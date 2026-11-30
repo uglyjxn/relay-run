@@ -105,6 +105,7 @@ func _draw() -> void:
 			_draw_end()
 			return
 	_draw_top_bar()
+	_draw_speed_button()
 	_draw_boss_bar()
 	if game.state == Game.State.BUILD:
 		_draw_build_bar()
@@ -127,6 +128,25 @@ func _draw() -> void:
 
 
 # ------------------------------------------------------------ top bar
+## Game speed toggle in the top-right corner of the top bar (alpha 0.6).
+func speed_rect() -> Rect2:
+	return Rect2(604, 4, 32, 14)
+
+
+func _draw_speed_button() -> void:
+	var r: Rect2 = speed_rect()
+	var fast: bool = game.game_speed > 1
+	var hover: bool = r.has_point(get_local_mouse_position())
+	draw_rect(r, Color(GOLD, 0.3) if fast else Color(0, 0, 0, 0.6))
+	draw_rect(r, GOLD if fast else (TXT if hover else DIM), false, 1.0)
+	# two play triangles, the second one lit at x2
+	for k in 2:
+		var x0: float = r.position.x + 4 + k * 6
+		var col: Color = (GOLD if fast else TXT) if (k == 0 or fast) else Color(DIM, 0.6)
+		draw_colored_polygon(PackedVector2Array([Vector2(x0, r.position.y + 3), Vector2(x0 + 5, r.position.y + 7), Vector2(x0, r.position.y + 11)]), col)
+	text(self, Vector2(r.position.x + 18, r.position.y + 11), "x%d" % game.game_speed, 7, GOLD if fast else TXT)
+
+
 func _draw_top_bar() -> void:
 	draw_rect(Rect2(0, 0, 640, 22), BG)
 	draw_line(Vector2(0, 22), Vector2(640, 22), EDGE)

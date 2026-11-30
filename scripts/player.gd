@@ -14,6 +14,7 @@ var dash_dir: Vector2 = Vector2.RIGHT
 var ko_t: float = 0.0
 var hurt_flash: float = 0.0
 var step_anim: float = 0.0
+var moving: bool = false
 var trail: Array[Vector2] = []
 var bounced: bool = false        # Ricochet Dash: this dash already rebounded
 var distance_moved: float = 0.0   # distance this frame, read by upgrades
@@ -171,7 +172,8 @@ func update(delta: float) -> void:
 	if _was_dashing and dash_t <= 0.0 and game.aug.has("slingshot"):
 		slingshot_t = game.aug.v("slingshot", "time")
 	_was_dashing = dash_t > 0.0
-	if vel.length() > 10.0:
+	moving = vel.length() > 10.0
+	if moving:
 		step_anim += delta * 12.0
 	queue_redraw()
 
@@ -232,8 +234,14 @@ func _draw() -> void:
 	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var bob: float = -1.0 if fmod(step_anim, 2.0) > 1.0 else 0.0
+	var bob: float = 0.0
+	# 0.6: run cycle while moving, dash lean while dashing, still frame when standing
+	var pkey: String = "player"
+	if dash_t > 0.0:
+		pkey = Art.frame("player_dash", (1.0 - dash_t / maxf(0.01, float(Balance.PLAYER["dash_time"]))) * 2.0)
+	elif moving:
+		pkey = Art.frame("player", step_anim * 0.85)
 	var blink: bool = iframe_t > 0.0 and fmod(iframe_t * 16.0, 2.0) > 1.0
 	if blink:
 		return
-	Art.draw_sprite(self, "player", Vector2(0, bob * 2.0 - 6.0), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD)
+	Art.draw_sprite(self, pkey, Vector2(0, bob * 2.0 - 6.0), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD)

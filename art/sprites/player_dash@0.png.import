@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cf4way8e5gp2c"
+path="res://.godot/imported/player_dash@0.png-1fd9f2344516ae2df4d886e3a61d1cca.image"
+
+[deps]
+
+source_file="res://art/sprites/player_dash@0.png"
+dest_files=["res://.godot/imported/player_dash@0.png-1fd9f2344516ae2df4d886e3a61d1cca.image"]
+
+[params]
+

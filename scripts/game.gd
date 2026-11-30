@@ -27,6 +27,9 @@ var player: Player
 var arena: Arena
 var hud: Hud
 var fx: Fx
+var coins: Coins
+var instant_coins: bool = false     # tests only: kill gold goes straight to the purse
+var game_speed: int = 1             # x1 / x2 (alpha 0.6), toggled with G or the top-bar button
 var aug: Augments
 var augment_options: Array[String] = []
 var coupon_used: bool = false       # Coupon: first upgrade of the build phase was bought
@@ -114,6 +117,9 @@ func _ready() -> void:
 	world.add_child(aug)
 	fx = Fx.new()
 	world.add_child(fx)
+	coins = Coins.new()
+	coins.game = self
+	world.add_child(coins)
 	_cam = Camera2D.new()
 	_cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_cam)
@@ -284,6 +290,26 @@ func earn(amount: int, at: Vector2 = Vector2.INF, show: bool = true) -> void:
 	stats["gold_earned"] = int(stats["gold_earned"]) + amount
 	if show and at != Vector2.INF:
 		fx.text(at + Vector2(0, -14), "+%d" % amount, Color("ffd84a"), 6, 0.6, 12.0)
+
+
+## Kill gold lands on the floor where the foe died; the runner walks over it to collect.
+func drop_gold(at: Vector2, amount: int) -> void:
+	if amount <= 0:
+		return
+	if instant_coins:
+		earn(amount, at)   # tests of kill gold values skip the walk
+		return
+	coins.drop(at, amount)
+
+
+## Pickup radius multiplier (hook for augments; 1.0 for now).
+func pickup_mult() -> float:
+	return 1.0
+
+
+func toggle_speed() -> void:
+	game_speed = 2 if game_speed == 1 else 1
+	Sfx.play("pick", 1.0 if game_speed == 1 else 1.3)
 
 
 func spend(amount: int) -> bool:
@@ -460,10 +486,16 @@ func start_wave() -> void:
 				lanes.append(l0 % n_lanes)
 		else:
 			lanes = [mini(lane_v, n_lanes - 1)]
-		for i in int(g["count"]):
+		# alpha 0.6: bigger waves; elites and the boss keep their counts
+		var cnt: int = int(g["count"])
+		var gap: float = float(g["gap"])
+		if not bool(g.get("elite", false)) and String(g["type"]) != "breaker":
+			cnt = int(round(cnt * Balance.WAVE_COUNT_MULT))
+			gap *= Balance.WAVE_GAP_MULT
+		for i in cnt:
 			for k in lanes.size():
-				var offs: float = 0.0 if n_lanes > 1 else k * float(g["gap"]) * 0.5
-				spawn_queue.append({"t": float(g["t"]) + i * float(g["gap"]) + offs, "type": g["type"], "lane": lanes[k], "elite": bool(g.get("elite", false))})
+				var offs: float = 0.0 if n_lanes > 1 else k * gap * 0.5
+				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": bool(g.get("elite", false))})
 	if has_upgrade("bounty_hunter") and wave_index + 1 >= int(aug.v("bounty_hunter", "from_wave")):
 		# Bounty Hunter: crowned copies of the wave's first lane foe join mid-wave
 		var kind_e: String = "grunt"
@@ -501,6 +533,7 @@ func start_wave() -> void:
 
 func _wave_cleared() -> void:
 	Sfx.play("wave_clear")
+	coins.collect_all()
 	bolts_clear()
 	fx.clear()
 	ground.clear()
@@ -782,6 +815,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed("pause"):
 				open_menu("pause")
 				return
+			if event.is_action_pressed("speed"):
+				toggle_speed()
+				return
+			if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+				if hud.speed_rect().has_point(hud.get_local_mouse_position()):
+					toggle_speed()
+					get_viewport().set_input_as_handled()
+					return
 			if state == State.BUILD:
 				_build_input(event)
 
@@ -1088,10 +1129,13 @@ func _process(delta: float) -> void:
 			t.queue_redraw()
 		fx.update(dt)
 		return
-	if hitstop_t > 0.0:
-		hitstop_t -= dt
-		return
-	_update_wave(dt)
+	for _i in game_speed:
+		if state != State.WAVE or paused:
+			break
+		if hitstop_t > 0.0:
+			hitstop_t -= dt
+			continue
+		_update_wave(dt)
 
 
 func _update_wave(dt: float) -> void:
@@ -1122,6 +1166,7 @@ func _update_wave(dt: float) -> void:
 	for s: Shell in shells:
 		if not s.dead:
 			s.update(dt)
+	coins.update(dt)
 	fx.update(dt)
 	_cleanup()
 	if core_hp <= 0.0:
@@ -1162,7 +1207,7 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 		flyer_spawn_i += 1
 	e.setup(self, kind, lane, sp, elite)
 	if state == State.WAVE and wave_index < Balance.WAVES.size():
-		e.max_hp *= float(Balance.WAVES[wave_index].get("hp_mult", 1.0))
+		e.max_hp *= float(Balance.WAVES[wave_index].get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE
 		e.hp = e.max_hp
 	enemies.append(e)
 	if role == "boss":
@@ -1895,7 +1940,10 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		g += aug.v("toll_for_gold", "gold")
 	if has_upgrade("gold_rush") and player.is_active() and player.position.distance_to(e.position) <= aug.v("gold_rush", "radius"):
 		g *= aug.v("gold_rush", "mult")
-	earn(int(round(g)), e.position)
+	# alpha 0.6: three times the foes, so each one is worth less (random rounding keeps the average)
+	g *= Balance.econ("kill_gold_mult")
+	var gi: int = int(floor(g)) + (1 if rng.randf() < g - floor(g) else 0)
+	drop_gold(e.position, gi)
 	fx.spark(e.position, Color("ffffff"), 8, 80.0)
 	fx.ring(e.position, 2.0, e.radius + 8.0, 0.25, Color(1, 1, 1, 0.8), 1.0)
 	Sfx.play("kill", randf_range(0.9, 1.1), 0.05)

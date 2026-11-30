@@ -48,6 +48,9 @@ var AUGMENT_CHOICES: int = 3
 var REROLLS_PER_SLOT: int = 1
 var RARITIES: Dictionary = {}
 var SETS: Dictionary = {}
+var WAVE_COUNT_MULT: float = 1.0
+var WAVE_GAP_MULT: float = 1.0
+var WAVE_HP_SCALE: float = 1.0
 
 
 func _init() -> void:
@@ -77,7 +80,11 @@ func _init() -> void:
 	var e: Dictionary = _table("enemies")
 	ENEMIES = e["enemies"]
 	ELITE = e["elite"]
-	WAVES = _table("waves")["waves"]
+	var wv: Dictionary = _table("waves")
+	WAVES = wv["waves"]
+	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
+	WAVE_GAP_MULT = float(wv.get("gap_mult", 1.0))
+	WAVE_HP_SCALE = float(wv.get("hp_scale", 1.0))
 	var g: Dictionary = _table("augments")
 	AUGMENTS = g["augments"]
 	AUGMENT_CHOICES = int(g["choices"])

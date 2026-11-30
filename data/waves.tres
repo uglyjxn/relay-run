@@ -4,8 +4,11 @@
 
 [resource]
 script = ExtResource("1_xaf5e")
-notes = "The 12 wave scripts. t = start time (s), lane 0 west / 1 east / 2 both, gap = seconds between spawns, elite = crowned version."
+notes = "The 12 wave scripts. count_mult/gap_mult (0.6) scale every non-elite, non-boss group. t = start time (s), lane 0 west / 1 east / 2 both, gap = seconds between spawns, elite = crowned version."
 data = {
+"count_mult": 3.0,
+"gap_mult": 0.4,
+"hp_scale": 0.6,
 "waves": [{
 "groups": [{
 "count": 4,

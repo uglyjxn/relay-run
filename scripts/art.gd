@@ -191,6 +191,9 @@ const SPRITES := {
 const PNG_SPRITES: Array[String] = ["ballista", "bell", "mortar", "coil", "core", "player", "grunt", "hunter", "heavy", "darter", "harrier", "mender", "breaker"]
 ## Upgrade-stage looks: <tower>_<path>_<stage>, stage 1 = tiers 1-2, stage 2 = tier 3 (28 px canvas).
 const TOWER_KINDS: Array[String] = ["ballista", "bell", "mortar", "coil"]
+## Frame animations (alpha 0.6): <key>@<frame>.png, 4 frames each (player_dash has 2).
+const ANIMATED: Dictionary = {"player": 4, "player_dash": 2, "grunt": 4, "hunter": 4, "heavy": 4,
+	"breaker": 4, "mender": 4, "darter": 4, "harrier": 4}
 
 var tex := {}
 var flash := {}
@@ -222,6 +225,9 @@ func _ready() -> void:
 		for p in 2:
 			for st in [1, 2]:
 				keys.append("%s_%d_%d" % [t, p, st])
+	for a: String in ANIMATED.keys():
+		for f in int(ANIMATED[a]):
+			keys.append("%s@%d" % [a, f])
 	for key: String in keys:
 		# The PNGs are imported as plain Images (see the .import files) so this also works headless.
 		var loaded: Image = load("res://art/sprites/%s.png" % key) as Image
@@ -238,6 +244,17 @@ func _ready() -> void:
 					white.set_pixel(x, y, Color(1, 1, 1, 1))
 		tex[key] = ImageTexture.create_from_image(src)
 		flash[key] = ImageTexture.create_from_image(white)
+
+
+## Key of animation frame `t` (in frames, any float) for `key`, or the still sprite.
+func frame(key: String, t: float) -> String:
+	var n: int = int(ANIMATED.get(key, 0))
+	if n == 0:
+		return key
+	var k: String = "%s@%d" % [key, posmod(int(floor(t)), n)]
+	if tex.has(k):
+		return k
+	return key if tex.has(key) else key.get_slice("_", 0)
 
 
 ## World actors are drawn at 1x: the PNG sprites are already at world size.

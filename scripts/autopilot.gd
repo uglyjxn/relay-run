@@ -139,6 +139,9 @@ func _run_async(name: String) -> void:
 		"juice": await _test_juice()
 		"augments2": await _test_new_augments()
 		"looks": await _test_looks()
+		"coins": await _test_coins()
+		"speed": await _test_speed()
+		"anim": await _test_anim()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -580,6 +583,18 @@ func _drive(delta: float) -> void:
 		goal = soon.position - away * (Balance.ZONE_RADIUS + 14.0)
 		if soon.player_inside:
 			goal = soon.position - away * (Balance.ZONE_RADIUS + 20.0)
+	# 0.6: pick up dropped gold: always when idle, and on the way when a coin is close
+	var best_c: Vector2 = Vector2.INF
+	var best_d: float = 160.0 if target_t == null else 70.0
+	for c: Dictionary in game.coins.items:
+		if bool(c["fly"]):
+			continue
+		var cd: float = (c["pos"] as Vector2).distance_to(p.position)
+		if cd < best_d or (target_t == null and best_c == Vector2.INF):
+			best_d = cd
+			best_c = c["pos"]
+	if best_c != Vector2.INF:
+		goal = best_c
 	var dir: Vector2 = goal - p.position
 	var move: Vector2 = dir.normalized() if dir.length() > 3.0 else Vector2.ZERO
 	# dodge hunters and harriers
@@ -829,6 +844,9 @@ func _has_drop() -> bool:
 
 # ------------------------------------------------------------ economy: buy, soft cap, sell, gold income
 func _test_economy() -> void:
+	# kill-gold values are checked at their 0.5 size and paid straight away; --test=coins covers drops
+	game.instant_coins = true
+	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var start: int = int(Balance.econ("start_gold"))
 	check(game.gold == start, "Run starts with %d gold (%d)" % [start, game.gold])
 	var base_cost: int = int(Balance.TOWERS["ballista"]["cost"])
@@ -1037,7 +1055,7 @@ func _test_enemies() -> void:
 	h.dead = true
 	# Elites
 	var el: Enemy = game._spawn("heavy", 0, true)
-	check(is_equal_approx(el.max_hp, float(Balance.ENEMIES["heavy"]["hp"]) * float(Balance.ELITE["hp_mult"])), "Elite Heavy has x%.0f hp (%.0f)" % [float(Balance.ELITE["hp_mult"]), el.max_hp])
+	check(is_equal_approx(el.max_hp, float(Balance.ENEMIES["heavy"]["hp"]) * float(Balance.ELITE["hp_mult"]) * float(Balance.WAVES[game.wave_index].get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE), "Elite Heavy has x%.0f hp (%.0f)" % [float(Balance.ELITE["hp_mult"]), el.max_hp])
 	check(el.armor() == float(Balance.ENEMIES["heavy"]["armor"]) + float(Balance.ELITE["armor_add"]) and el.radius > float(Balance.ENEMIES["heavy"]["radius"]), "Elite is bigger and better armoured (armour %.0f)" % el.armor())
 	el.dead = true
 	# waves: 12, elites in every wave from 6, boss on 12
@@ -1414,6 +1432,9 @@ func _reset_augs() -> void:
 
 
 func _test_new_augments() -> void:
+	# kill-gold values are checked at their 0.5 size and paid straight away; --test=coins covers drops
+	game.instant_coins = true
+	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
 	check(Balance.AUGMENTS.size() == 52, "52 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	check(Balance.SETS.has("wager"), "Wager set exists")
@@ -1706,3 +1727,85 @@ func _test_looks() -> void:
 			spot_i += 1
 		await _wait(0.3)
 		await _shot("looks")
+
+
+## Alpha 0.6: kill gold drops on the floor and is collected by walking near it.
+func _test_coins() -> void:
+	var p: Player = game.player
+	game.place_tower("ballista", 2)
+	_empty_wave()
+	game.towers[0].attack_timer = 9999.0
+	p.position = Vector2(80, 300)
+	var g0: int = game.gold
+	var e: Enemy = _frozen_at("heavy", Vector2(400, 300), 10.0)
+	game.damage_enemy(e, 5000.0, false, e.position)
+	await _wait(0.1)
+	var on_field: int = game.coins.value_on_field()
+	check(game.coins.items.size() == 1 and on_field > 0, "A kill drops a coin on the floor (%d gold)" % on_field)
+	check(game.gold == g0, "Dropped gold is not paid until it is picked up")
+	await _wait(0.5)
+	check(game.coins.items.size() == 1, "The coin stays put while the runner is far away")
+	var cpos: Vector2 = game.coins.items[0]["pos"]
+	p.position = cpos + Vector2(Balance.econ("pickup_radius") - 6.0, 0)
+	await _wait(0.6)
+	check(game.coins.items.is_empty() and game.gold == g0 + on_field, "Walking within %d px collects it (+%d)" % [int(Balance.econ("pickup_radius")), game.gold - g0])
+	# expiry
+	p.position = Vector2(80, 300)
+	var e2: Enemy = _frozen_at("heavy", Vector2(400, 300), 10.0)
+	game.damage_enemy(e2, 5000.0, false, e2.position)
+	await _wait(0.1)
+	var n_before: int = game.coins.items.size()
+	game.coins.items[0]["t"] = Balance.econ("coin_life") - 0.1
+	await _wait(0.3)
+	check(n_before == 1 and game.coins.items.is_empty(), "Uncollected coins fade after %ds" % int(Balance.econ("coin_life")))
+	# wave clear collects the rest
+	var e3: Enemy = _frozen_at("heavy", Vector2(400, 300), 10.0)
+	game.damage_enemy(e3, 5000.0, false, e3.position)
+	await _wait(0.1)
+	var left: int = game.coins.value_on_field()
+	var g3: int = game.gold
+	var bonus: int = game.wave_bonus()
+	for en: Enemy in game.enemies:
+		en.dead = true
+	await _wait(0.2)
+	check(game.coins.items.is_empty() and game.gold >= g3 + left + bonus, "Clearing the wave collects coins still on the floor (+%d)" % left)
+	# wave size
+	var groups: int = 0
+	for g: Dictionary in Balance.WAVES[0]["groups"]:
+		groups += int(g["count"])
+	check(Balance.WAVE_COUNT_MULT >= 3.0, "Waves send at least 3x the foes (x%.1f, wave 1 base %d)" % [Balance.WAVE_COUNT_MULT, groups])
+
+
+## Alpha 0.6: x1/x2 game speed.
+func _test_speed() -> void:
+	game.place_tower("ballista", 2)
+	_empty_wave()
+	check(game.game_speed == 1, "Game starts at x1")
+	var t0: float = game.wave_time
+	await _wait(0.5)
+	var d1: float = game.wave_time - t0
+	game.toggle_speed()
+	check(game.game_speed == 2, "Speed button switches to x2")
+	t0 = game.wave_time
+	await _wait(0.5)
+	var d2: float = game.wave_time - t0
+	check(d2 > d1 * 1.8, "x2 runs the wave twice as fast (%.2f vs %.2f s)" % [d2, d1])
+	game.toggle_speed()
+	check(game.game_speed == 1, "...and back to x1")
+	var r: Rect2 = game.hud.speed_rect()
+	check(r.position.x + r.size.x <= 640.0 and r.position.y < 22.0, "Speed button sits in the top bar")
+
+
+## Alpha 0.6: frame animations load and cycle.
+func _test_anim() -> void:
+	for key: String in Art.ANIMATED.keys():
+		for f in int(Art.ANIMATED[key]):
+			check(Art.tex.has("%s@%d" % [key, f]), "Frame loaded: %s@%d" % [key, f])
+	check(Art.frame("grunt", 0.2) == "grunt@0" and Art.frame("grunt", 1.5) == "grunt@1" and Art.frame("grunt", 4.1) == "grunt@0", "Frames cycle 0-3 and wrap")
+	check(Art.frame("core", 3.0) == "core", "Unanimated sprites stay still")
+	check(Art.frame("player_dash", 1.2) == "player_dash@1", "Dash has its own frames")
+	game.place_tower("ballista", 2)
+	_empty_wave()
+	var e: Enemy = game._spawn("grunt", 0)
+	await _wait(0.3)
+	check(not e.dead and e.vel.length() > 0.0, "A walking foe animates without errors")

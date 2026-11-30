@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://kqrgrmq4ppi0"
+path="res://.godot/imported/mender@0.png-d3e1c6755a2267ae8f871bf63632698f.image"
+
+[deps]
+
+source_file="res://art/sprites/mender@0.png"
+dest_files=["res://.godot/imported/mender@0.png-d3e1c6755a2267ae8f871bf63632698f.image"]
+
+[params]
+

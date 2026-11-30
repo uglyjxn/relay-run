@@ -1,4 +1,4 @@
-# Relay Run (alpha 0.5)
+# Relay Run (alpha 0.6)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
@@ -32,18 +32,26 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Enter | Back | Start the next wave |
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (1 reroll per card, every draft) |
+| G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
 | M | | Mute |
 
 ## How a run works
 
+- **Bigger waves (0.6).** Every group sends 3× the foes (elites and the boss excepted), spawning faster
+  (gap ×0.4). To keep the run winnable foes have 60% of their 0.5 HP, kills pay 40% of the old gold
+  (random rounding), and a Darter hits the core for 1 instead of 5. Knobs: `count_mult`, `gap_mult`,
+  `hp_scale` in data/waves.tres, `kill_gold_mult`, `pickup_radius`, `coin_life` in data/towers.tres.
+- **Animations (0.6).** Foes and the runner use 4-frame cycles (walk, waddle, robe sway, wing beats),
+  the runner has a 2-frame dash lean. Frames are art/sprites/<name>@<frame>.png, built by tools/animate.py.
 - **Twelve waves** defend a central core (150 HP). Lane enemies come through a single ENTRANCE on the
   west side and walk one long lane (left side, along the bottom, up the east side) into the core.
   The 0.3 two-entrance layout is kept in `data/arena.tres` (`lanes_two_entrances`) for later levels. Flyers ignore the lanes. If you run out of hearts you are knocked out for 3 s,
   respawn at the core, and the core loses 12 HP. Hearts refill after each wave. The run is lost only when the core falls.
-- **Gold.** You start with 330 gold, enough for about three towers. Every kill pays gold (elites ×5),
-  and each cleared wave pays a bonus (40 + 10 per wave). Gold buys towers and tower upgrades between waves.
+- **Gold.** You start with 330 gold, enough for about three towers. Every kill drops a gold coin where the
+  foe died (elites ×5): walk within 56 px of it and it flies to you. Coins blink and fade after 25 s; coins
+  still on the floor when the wave is cleared are collected for you. Each cleared wave pays a bonus (40 + 10 per wave). Gold buys towers and tower upgrades between waves.
   The first three towers cost their base price; every tower after that costs +50% more each (soft cap).
   Selling refunds 50% of everything spent on the tower, or 100% if you bought it in the same build phase.
 - **Build spots.** 14 marked spots around the lane. **C** = near the core, **L** = lane side (some augments care).
@@ -165,6 +173,8 @@ scripts/art.gd, sfx.gd              sprite loading and synthesised sound
 art/sprites/*.png      "Warm & Soft" pixel art with the 0.4 depth shading (towers and big foes have raised bases)
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
 tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
+tools/animate.py       builds the 0.6 animation frames from tools/sprites-0.3-flat/
+scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave clear
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
 ```
@@ -191,6 +201,9 @@ godot --headless --fixed-fps 60 -- --test=save       # snapshot, restore, mid-wa
 godot --headless --fixed-fps 60 -- --test=menus      # title, settings, rebinding, pause, save and quit, continue
 godot --headless --fixed-fps 60 -- --test=pool       # enemies and bolts are reused
 godot --headless --fixed-fps 60 -- --test=juice      # hit-stop, damage numbers and screen shake toggles
+godot --headless --fixed-fps 60 -- --test=coins      # kill gold drops, pickup radius, fade-out, wave-clear collect, 3x waves
+godot --headless --fixed-fps 60 -- --test=speed      # x1/x2 game speed button
+godot --headless --fixed-fps 60 -- --test=anim       # animation frames load and cycle
 godot --headless --fixed-fps 60 -- --test=looks      # tower sprite follows the upgrade stage (tiers 1-2 / tier 3, per path)
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
@@ -202,25 +215,23 @@ so run those two one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
 
-## Playtest notes (bot, alpha 0.4)
+## Playtest notes (bot, alpha 0.6)
 
-Six seeds per layout on the single-entrance map, bot buying from a fixed plan and picking augments from a preference list
-(which now includes several of the new augments):
+Six seeds per layout, bot buying from a fixed plan; it now also walks to dropped coins (always when
+waiting for a tower, on the way when a coin is within 70 px):
 
-- **Core Ring** (Ballista, Coil, Mortar around the core, later Bell, Ballista, Mortar): 6 of 6 wins, core 44–150 of 150 left.
-- **Lane Split** (Ballista and Mortar beside the lane, Bell on the west side, later Coil, Ballista, Mortar): 5 of 6 wins
-  (core 10–150 left). The loss came in wave 8 with Overdrive picked early (the bot fires specials constantly).
-- 0.3 had 6 of 6 and 3 of 6, so runs are easier now, as expected from stronger towers with the same waves.
-- Runner damage stayed at 0–2% of all damage.
-
-Tuning in this version: Overdrive costs the core 0.5 HP per special (1 HP made it a trap for the bot).
+- **Core Ring**: 6 of 6 wins, core 41-136 of 150 left. About 1,700 kills per run (0.4: about 570).
+- **Lane Split**: 3 of 6 wins (core 56-122 left); two losses in the boss wave, one in wave 9.
+- 0.4 had 6 of 6 and 5 of 6, so 0.6 is a little harder, about where 0.3 was.
+- Tuning steps: 3x foes at full HP lost every run by wave 4-7, almost all core damage from Darters
+  (3x as many dives). Then HP x0.5 and Darter core hit 2 still lost 11 of 12 to Darters.
+  Darter hit 1 and HP x0.5 won 12 of 12, so HP went up to x0.6.
 
 ## Known issues / alpha limits
 
 - Balance comes from bot runs. The bot follows a fixed shopping list and keeps unspent gold late in
   the run, so a human who spends everything should find the later waves easier than the numbers suggest.
-- Tower upgrades show as pips and a tier-3 halo; towers do not get new sprites per tier yet.
-- The sprites have no walk or attack animation frames yet (they bob and flash only).
+- Towers have no firing animation frames yet (they flash when they fire).
 - Text uses Godot's default font.
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.
 - Save and quit during a wave restarts that wave on Continue.

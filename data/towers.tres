@@ -7,6 +7,9 @@ script = ExtResource("1_sl6ga")
 notes = "Towers, their upgrade paths and the gold economy."
 data = {
 "economy": {
+"coin_life": 25.0,
+"kill_gold_mult": 0.4,
+"pickup_radius": 56.0,
 "extra_tower_tax": 0.5,
 "free_towers": 3,
 "max_secondary_tier": 1,

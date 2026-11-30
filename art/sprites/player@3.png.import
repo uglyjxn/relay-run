@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://brk25q3n4xho3"
+path="res://.godot/imported/player@3.png-15ef51c53810808b8116651bfc3437ed.image"
+
+[deps]
+
+source_file="res://art/sprites/player@3.png"
+dest_files=["res://.godot/imported/player@3.png-15ef51c53810808b8116651bfc3437ed.image"]
+
+[params]
+

@@ -36,7 +36,7 @@ data = {
 "darter": {
 "armor": 0.0,
 "core_dps": 0.0,
-"core_hit": 5.0,
+"core_hit": 1.0,
 "flying": true,
 "gold": 3,
 "hp": 22.0,

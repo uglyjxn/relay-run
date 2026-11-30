@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://baj1rwkni2g24"
+path="res://.godot/imported/breaker@1.png-b44a6d0b1a61f5f6a1aa52278cbcf702.image"
+
+[deps]
+
+source_file="res://art/sprites/breaker@1.png"
+dest_files=["res://.godot/imported/breaker@1.png-b44a6d0b1a61f5f6a1aa52278cbcf702.image"]
+
+[params]
+

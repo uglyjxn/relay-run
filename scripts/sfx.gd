@@ -39,6 +39,7 @@ func _ready() -> void:
 	_make("place", "square", 520, 780, 0.08, 0.22, 0.0)
 	_make("remove", "square", 520, 260, 0.08, 0.20, 0.0)
 	_make("pick", "sine", 660, 990, 0.2, 0.25, 0.0)
+	_make("coin", "sine", 1320, 1760, 0.07, 0.16, 0.0)
 	_make("wave_start", "square", 330, 660, 0.35, 0.25, 0.0)
 	_make("wave_clear", "sine", 520, 1040, 0.45, 0.28, 0.0)
 	_make("relay", "sine", 1320, 1980, 0.25, 0.25, 0.0)

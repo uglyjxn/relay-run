@@ -440,9 +440,10 @@ func _draw() -> void:
 	var off: Vector2 = Vector2(0, -lift)
 	if attack_anim > 0.25:
 		off += (Balance.CORE_POS - position).normalized() * 2.0
-	var bob: float = -1.0 if fmod(anim * 6.0, 2.0) > 1.0 else 0.0
-	if fly:
-		bob = 0.0
+	# 0.6: real frame cycles replace the old 1 px bob (walk ~8 fps, wings ~12 fps)
+	var bob: float = 0.0
+	var fps: float = 12.0 if fly else 8.0 * clampf(vel.length() / maxf(1.0, float(def["speed"])), 0.5, 1.5)
+	var fkey: String = Art.frame(kind, anim * fps)
 	var mod: Color = Color.WHITE
 	if slow_amt > 0.0:
 		mod = Color(0.75, 0.85, 1.25)
@@ -464,7 +465,7 @@ func _draw() -> void:
 	var flip: bool = vel.x < -1.0
 	if role == "diver":
 		flip = vel.x < 0.0
-	Art.draw_sprite(self, kind, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
+	Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
 	if elite:
 		# crown pip
 		var cy: float = -h * 0.5 - 6.0 - lift + bob * 2.0

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bvp5j1su3rr4r"
+path="res://.godot/imported/grunt@2.png-bac2b71cbbb784b7e5c6b4e44427e50f.image"
+
+[deps]
+
+source_file="res://art/sprites/grunt@2.png"
+dest_files=["res://.godot/imported/grunt@2.png-bac2b71cbbb784b7e5c6b4e44427e50f.image"]
+
+[params]
+

@@ -1,0 +1,102 @@
+class_name Coins
+extends Node2D
+## Gold that enemies drop where they die (alpha 0.6). The runner collects a coin by walking
+## within `pickup_radius`; it then flies to the runner. Coins fade after `coin_life` seconds,
+## and coins still lying around when a wave is cleared fly to the runner on their own.
+
+var game: Game
+var items: Array[Dictionary] = []   # {pos, value, t, fly, vel}
+var anim: float = 0.0
+
+
+func _ready() -> void:
+	z_index = 2
+
+
+func drop(pos: Vector2, value: int) -> void:
+	if value <= 0:
+		return
+	var v: Vector2 = Vector2.from_angle(randf() * TAU) * randf_range(20.0, 50.0)
+	items.append({"pos": pos, "value": value, "t": 0.0, "fly": false, "vel": v})
+	queue_redraw()
+
+
+func value_on_field() -> int:
+	var s: int = 0
+	for c: Dictionary in items:
+		s += int(c["value"])
+	return s
+
+
+func update(delta: float) -> void:
+	anim += delta
+	var p: Vector2 = game.player.position
+	var reach: float = Balance.econ("pickup_radius") * game.pickup_mult()
+	var life: float = Balance.econ("coin_life")
+	for i in range(items.size() - 1, -1, -1):
+		var c: Dictionary = items[i]
+		c["t"] = float(c["t"]) + delta
+		var pos: Vector2 = c["pos"]
+		if not bool(c["fly"]):
+			# small hop out of the body, then rest
+			var vel: Vector2 = c["vel"]
+			pos += vel * delta
+			c["vel"] = vel * maxf(0.0, 1.0 - 6.0 * delta)
+			if game.player.is_active() and pos.distance_to(p) <= reach:
+				c["fly"] = true
+			elif float(c["t"]) >= life:
+				game.fx.puff(pos, Color("8a7a4a"))
+				items.remove_at(i)
+				continue
+		if bool(c["fly"]):
+			var to: Vector2 = p - pos
+			var step: float = (260.0 + 400.0 * minf(1.0, float(c["t"]) * 0.5)) * delta
+			if to.length() <= maxf(6.0, step):
+				_collect(c, p)
+				items.remove_at(i)
+				continue
+			pos += to.normalized() * step
+		c["pos"] = pos
+	queue_redraw()
+
+
+## Wave cleared: everything left on the field flies home and is counted.
+func collect_all() -> void:
+	for c: Dictionary in items:
+		_collect(c, game.player.position)
+	items.clear()
+	queue_redraw()
+
+
+func clear() -> void:
+	items.clear()
+	queue_redraw()
+
+
+func _collect(c: Dictionary, at: Vector2) -> void:
+	game.earn(int(c["value"]), at)
+	game.stats["coins"] = int(game.stats.get("coins", 0)) + 1
+	Sfx.play("coin", randf_range(0.95, 1.1), 0.04)
+
+
+func _draw() -> void:
+	var life: float = Balance.econ("coin_life")
+	for c: Dictionary in items:
+		var t: float = float(c["t"])
+		if not bool(c["fly"]) and t > life - 5.0 and fmod(t * 6.0, 1.0) < 0.35:
+			continue   # blink before it fades
+		var pos: Vector2 = (c["pos"] as Vector2).round()
+		var v: int = int(c["value"])
+		var r: float = 2.5 if v < 4 else (3.5 if v < 10 else 4.5)
+		var bob: float = 0.0 if bool(c["fly"]) else roundf(sin(anim * 4.0 + pos.x) * 1.0)
+		draw_set_transform(pos + Vector2(0, 3), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, r, Color(0.04, 0.02, 0.08, 0.35))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var spin: float = absf(cos(anim * 3.0 + pos.y * 0.1))
+		var w: float = maxf(1.0, r * spin)
+		var cp: Vector2 = pos + Vector2(0, -2 + bob)
+		draw_set_transform(cp, 0.0, Vector2(w / r, 1.0))
+		draw_circle(Vector2.ZERO, r + 1.0, Color("5a3a08"))
+		draw_circle(Vector2.ZERO, r, Color("ffd84a"))
+		draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.45, Color("fff4b0"))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
