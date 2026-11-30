@@ -17,6 +17,12 @@ var step_anim: float = 0.0
 var trail: Array[Vector2] = []
 var bounced: bool = false        # Ricochet Dash: this dash already rebounded
 var distance_moved: float = 0.0   # distance this frame, read by upgrades
+var dash_charges: int = 1         # Double Dash: dashes stored
+var slingshot_t: float = 0.0      # Slingshot: speed boost after a dash
+var tailwind_t: float = 0.0       # Tailwind: speed boost after specials
+var tailwind_stacks: int = 0
+var blink_ready: bool = false     # Blink Relay: the next dash goes further
+var _was_dashing: bool = false
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])
@@ -26,6 +32,7 @@ func setup(g: Game) -> void:
 	game = g
 	max_hp = int(Balance.PLAYER["hp"])
 	hp = max_hp
+	dash_charges = 1
 	position = Balance.CORE_POS + Vector2(0, 34)
 	z_index = 3
 
@@ -35,17 +42,51 @@ func refresh_stats() -> void:
 	var want: int = int(Balance.PLAYER["hp"])
 	if game.aug.has("second_wind"):
 		want += int(game.aug.v("second_wind", "hearts"))
+	if game.aug.has("iron_shins"):
+		want += int(game.aug.v("iron_shins", "hearts"))
+	if game.aug.has("blood_pact"):
+		want = int(game.aug.v("blood_pact", "hearts"))
+	dash_charges = mini(maxi(dash_charges, 1), max_dash_charges())
 	if want != max_hp:
-		hp += want - max_hp
+		hp = clampi(hp + want - max_hp, 1, want)
 		max_hp = want
 
 
 func move_speed() -> float:
-	return float(Balance.PLAYER["speed"]) * game.aug.set_value("stride", "speed_mult", 1.0)
+	var s: float = float(Balance.PLAYER["speed"]) * game.aug.set_value("stride", "speed_mult", 1.0)
+	if slingshot_t > 0.0 and game.aug.has("slingshot"):
+		s *= game.aug.v("slingshot", "speed_mult")
+	if tailwind_t > 0.0 and tailwind_stacks > 0 and game.aug.has("tailwind"):
+		s *= 1.0 + game.aug.v("tailwind", "per_stack") * tailwind_stacks
+	return s
 
 
 func dash_cooldown() -> float:
 	return float(Balance.PLAYER["dash_cooldown"]) * game.aug.set_value("stride", "dash_cd_mult", 1.0)
+
+
+func max_dash_charges() -> int:
+	return int(game.aug.v("double_dash", "charges")) if game.aug.has("double_dash") else 1
+
+
+## Tailwind: a special was fired.
+func on_special() -> void:
+	if game.aug.has("tailwind"):
+		tailwind_stacks = mini(tailwind_stacks + 1, int(game.aug.v("tailwind", "max_stacks")))
+		tailwind_t = game.aug.v("tailwind", "time")
+	if game.aug.has("blink_relay"):
+		dash_charges = max_dash_charges()
+		dash_cd = 0.0
+		blink_ready = true
+
+
+func reset_wave() -> void:
+	slingshot_t = 0.0
+	tailwind_t = 0.0
+	tailwind_stacks = 0
+	blink_ready = false
+	dash_charges = max_dash_charges()
+	dash_cd = 0.0
 
 
 func is_active() -> bool:
@@ -64,6 +105,14 @@ func update(delta: float) -> void:
 	var p: Dictionary = Balance.PLAYER
 	iframe_t = maxf(0.0, iframe_t - delta)
 	dash_cd = maxf(0.0, dash_cd - delta)
+	if dash_cd <= 0.0 and dash_charges < max_dash_charges():
+		dash_charges += 1
+		if dash_charges < max_dash_charges():
+			dash_cd = dash_cooldown()
+	slingshot_t = maxf(0.0, slingshot_t - delta)
+	tailwind_t = maxf(0.0, tailwind_t - delta)
+	if tailwind_t <= 0.0:
+		tailwind_stacks = 0
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	distance_moved = 0.0
 	if ko_t > 0.0:
@@ -83,10 +132,15 @@ func update(delta: float) -> void:
 	if input.length() > 0.1:
 		facing = input.normalized()
 
-	if game.wants_dash() and dash_cd <= 0.0 and dash_t <= 0.0:
+	if game.wants_dash() and dash_charges > 0 and dash_t <= 0.0:
 		dash_dir = facing if input.length() < 0.1 else input.normalized()
 		dash_t = float(p["dash_time"])
-		dash_cd = dash_cooldown()
+		if blink_ready:
+			dash_t *= game.aug.v("blink_relay", "dash_mult")
+			blink_ready = false
+		dash_charges -= 1
+		if dash_cd <= 0.0:
+			dash_cd = dash_cooldown()
 		bounced = false
 		Sfx.play("dash", randf_range(0.9, 1.1))
 		game.fx.puff(position, Color(1, 1, 1, 0.6))
@@ -114,6 +168,9 @@ func update(delta: float) -> void:
 		dash_t = float(p["dash_time"]) * float(Balance.AUGMENTS["ricochet_dash"]["bounce_time_frac"])
 		vel = dash_dir * float(p["dash_speed"])
 	distance_moved = position.distance_to(old_pos)
+	if _was_dashing and dash_t <= 0.0 and game.aug.has("slingshot"):
+		slingshot_t = game.aug.v("slingshot", "time")
+	_was_dashing = dash_t > 0.0
 	if vel.length() > 10.0:
 		step_anim += delta * 12.0
 	queue_redraw()
@@ -154,7 +211,7 @@ func hurt(amount: int, from: Vector2) -> void:
 	if not can_be_hit():
 		return
 	hp -= amount
-	iframe_t = float(Balance.PLAYER["iframes"])
+	iframe_t = float(Balance.PLAYER["iframes"]) + (game.aug.v("iron_shins", "iframes_add") if game.aug.has("iron_shins") else 0.0)
 	hurt_flash = 0.25
 	var dir: Vector2 = (position - from).normalized()
 	vel = dir * float(Balance.PLAYER["knockback"])

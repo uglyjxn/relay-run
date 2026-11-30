@@ -29,7 +29,9 @@ var hud: Hud
 var fx: Fx
 var aug: Augments
 var augment_options: Array[String] = []
-var rerolls_left: int = 0
+var coupon_used: bool = false       # Coupon: first upgrade of the build phase was bought
+var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
+var slot_rerolls: Array[int] = []   # rerolls left on each draft card (reset every draft)
 var forced_augment: String = "-"   # tests: "-" = normal pick, "" = none, or an augment id
 var player_in_zone: bool = false
 var world: Node2D
@@ -140,6 +142,12 @@ func _ready() -> void:
 
 
 # ================================================================ helpers
+static func lane_name(li: int) -> String:
+	if li < Balance.LANE_NAMES.size():
+		return String(Balance.LANE_NAMES[li])
+	return "WEST" if li == 0 else "EAST"
+
+
 static func distance_to_lanes(p: Vector2) -> float:
 	var best: float = INF
 	for lane: Array in Balance.LANES:
@@ -220,6 +228,11 @@ func long_haul_bonus() -> float:
 	return minf(aug.v("long_haul", "max"), aug.v("long_haul", "per_100px") * haul_dist / 100.0)
 
 
+## Core max HP (Glass Engine lowers it).
+func core_max() -> float:
+	return Balance.CORE_HP - (aug.v("glass_engine", "core_hp_loss") if has_upgrade("glass_engine") else 0.0)
+
+
 func later(delay: float, f: Callable) -> void:
 	timers.append({"t": delay, "f": f})
 
@@ -232,7 +245,8 @@ func discount_mult() -> float:
 func tower_cost(kind: String) -> int:
 	var base: float = float(Balance.TOWERS[kind]["cost"])
 	var extra: int = maxi(0, towers.size() - (int(Balance.econ("free_towers")) - 1))
-	return int(round(base * (1.0 + Balance.econ("extra_tower_tax") * extra) * discount_mult()))
+	var scrap: float = 1.0 - (aug.v("scrapyard", "discount") if scrap_discount and has_upgrade("scrapyard") else 0.0)
+	return int(round(base * (1.0 + Balance.econ("extra_tower_tax") * extra) * discount_mult() * scrap))
 
 
 ## Gold needed for the next tier on `path`, or -1 when it cannot be bought.
@@ -240,7 +254,8 @@ func upgrade_cost(t: Tower, path: int) -> int:
 	if upgrade_block_reason(t, path) != "":
 		return -1
 	var td: Dictionary = Balance.tier(t.kind, path, t.lvl(path) + 1)
-	return int(round(float(td["cost"]) * discount_mult()))
+	var coupon: float = 1.0 - (aug.v("coupon", "discount") if has_upgrade("coupon") and not coupon_used else 0.0)
+	return int(round(float(td["cost"]) * discount_mult() * coupon))
 
 
 func upgrade_block_reason(t: Tower, path: int) -> String:
@@ -264,6 +279,7 @@ func sell_value(t: Tower) -> int:
 func earn(amount: int, at: Vector2 = Vector2.INF, show: bool = true) -> void:
 	if amount <= 0:
 		return
+	amount = int(round(amount * aug.set_value("wager", "gold_mult", 1.0)))
 	gold += amount
 	stats["gold_earned"] = int(stats["gold_earned"]) + amount
 	if show and at != Vector2.INF:
@@ -291,7 +307,6 @@ func _start_run() -> void:
 	menu_stack.clear()
 	wave_index = 0
 	gold = int(Balance.econ("start_gold"))
-	rerolls_left = Balance.REROLLS
 	core_hp = Balance.CORE_HP
 	if forced_augment != "-":
 		aug.owned.clear()
@@ -321,33 +336,68 @@ func _roll_rarity() -> String:
 
 func _roll_augments(start: bool) -> void:
 	augment_options.clear()
+	slot_rerolls.clear()
 	var tries: int = 0
-	while augment_options.size() < Balance.AUGMENT_CHOICES and tries < 40:
+	while augment_options.size() < draft_size() and tries < 40:
 		tries += 1
-		var rarity: String = "standard" if start else _roll_rarity()
-		var pool: Array[String] = []
-		for id: String in Balance.AUGMENTS.keys():
-			if aug.has(id) or augment_options.has(id):
-				continue
-			if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
-				pool.append(id)
-		if pool.is_empty():
-			for id2: String in Balance.AUGMENTS.keys():
-				if not aug.has(id2) and not augment_options.has(id2):
-					pool.append(id2)
-		if pool.is_empty():
+		var id: String = _roll_one(start)
+		if id == "":
 			break
-		pool.sort()
-		augment_options.append(pool[rng.randi_range(0, pool.size() - 1)])
+		augment_options.append(id)
+	for i in augment_options.size():
+		slot_rerolls.append(Balance.REROLLS_PER_SLOT)
 
 
-func reroll_augments() -> void:
-	if (state != State.AUGMENT and state != State.DRAFT) or rerolls_left <= 0:
+## Number of cards in a draft (Bounty Hunter adds one).
+func draft_size() -> int:
+	return Balance.AUGMENT_CHOICES + (int(aug.v("bounty_hunter", "extra_choices")) if aug.has("bounty_hunter") else 0)
+
+
+## One random augment the player does not own and is not on offer.
+func _roll_one(start: bool) -> String:
+	var rarity: String = "standard" if start else _roll_rarity()
+	var pool: Array[String] = []
+	for id: String in Balance.AUGMENTS.keys():
+		if aug.has(id) or augment_options.has(id):
+			continue
+		if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
+			pool.append(id)
+	if pool.is_empty():
+		for id2: String in Balance.AUGMENTS.keys():
+			if not aug.has(id2) and not augment_options.has(id2):
+				pool.append(id2)
+	if pool.is_empty():
+		return ""
+	pool.sort()
+	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+## Rerolls one card of the draft. Every card has its own rerolls (reset every draft).
+func reroll_slot(i: int) -> void:
+	if (state != State.AUGMENT and state != State.DRAFT) or i < 0 or i >= augment_options.size() \
+			or i >= slot_rerolls.size() or slot_rerolls[i] <= 0:
 		Sfx.play("denied")
 		return
-	rerolls_left -= 1
-	_roll_augments(state == State.AUGMENT)
+	var old: String = augment_options[i]
+	var id: String = _roll_one(state == State.AUGMENT)
+	if id == "":
+		Sfx.play("denied")
+		return
+	augment_options[i] = id
+	slot_rerolls[i] -= 1
+	if old == id:
+		push_warning("reroll returned the same augment")
 	Sfx.play("pick", 1.3)
+
+
+## Old entry point: rerolls the focused card.
+func reroll_augments() -> void:
+	reroll_slot(hud.card_focus if hud != null else 0)
+
+
+## Rerolls left on a card.
+func rerolls_on(i: int) -> int:
+	return slot_rerolls[i] if i >= 0 and i < slot_rerolls.size() else 0
 
 
 func pick_augment(i: int) -> void:
@@ -376,6 +426,8 @@ func pick_upgrade(i: int) -> void:
 func _enter_build(msg: String) -> void:
 	state = State.BUILD
 	selected_tower = null
+	coupon_used = false
+	core_hp = minf(core_hp, core_max())
 	for t: Tower in towers:
 		t.fresh_spent = 0
 	banner(msg, 3.0)
@@ -398,18 +450,33 @@ func start_wave() -> void:
 	drag_tower = null
 	var w: Dictionary = Balance.WAVES[wave_index]
 	for g: Dictionary in w["groups"]:
+		# Wave scripts name lane 0, 1 or 2 (= both). With a single entrance every group walks
+		# lane 0, and a "both" group still sends its foes twice, half a gap apart.
+		var n_lanes: int = Balance.LANES.size()
 		var lanes: Array[int] = []
 		var lane_v: int = int(g["lane"])
 		if lane_v == 2:
-			lanes = [0, 1]
+			for l0 in maxi(2, n_lanes):
+				lanes.append(l0 % n_lanes)
 		else:
-			lanes = [lane_v]
+			lanes = [mini(lane_v, n_lanes - 1)]
 		for i in int(g["count"]):
-			for l: int in lanes:
-				spawn_queue.append({"t": float(g["t"]) + i * float(g["gap"]), "type": g["type"], "lane": l, "elite": bool(g.get("elite", false))})
+			for k in lanes.size():
+				var offs: float = 0.0 if n_lanes > 1 else k * float(g["gap"]) * 0.5
+				spawn_queue.append({"t": float(g["t"]) + i * float(g["gap"]) + offs, "type": g["type"], "lane": lanes[k], "elite": bool(g.get("elite", false))})
+	if has_upgrade("bounty_hunter") and wave_index + 1 >= int(aug.v("bounty_hunter", "from_wave")):
+		# Bounty Hunter: crowned copies of the wave's first lane foe join mid-wave
+		var kind_e: String = "grunt"
+		for g2: Dictionary in w["groups"]:
+			if String(Balance.ENEMIES[String(g2["type"])]["role"]) == "lane":
+				kind_e = String(g2["type"])
+				break
+		for i in int(aug.v("bounty_hunter", "extra_elites")):
+			spawn_queue.append({"t": 8.0 + 5.0 * i, "type": kind_e, "lane": 0, "elite": true})
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	for t: Tower in towers:
 		t.cooldown = 0.0
+		t.ready_wait = 0.0
 		t.attack_timer = 0.5
 		t.jam_t = 0.0
 		t.fresh_spent = 0
@@ -423,6 +490,7 @@ func start_wave() -> void:
 	ground.clear()
 	timers.clear()
 	aug.reset_wave()
+	player.reset_wave()
 	outside_time = 0.0
 	haul_dist = 0.0
 	core_shield = aug.v("bulwark_core", "shield") if has_upgrade("bulwark_core") else 0.0
@@ -447,6 +515,14 @@ func _wave_cleared() -> void:
 		t.cooldown = 0.0
 		t.jam_t = 0.0
 	var bonus: int = wave_bonus()
+	if has_upgrade("double_or_nothing"):
+		var cd_arr: Array = stats["core_damage_by_wave"]
+		var clean: bool = cd_arr.is_empty() or float(cd_arr[cd_arr.size() - 1]) <= 0.0
+		bonus = int(round(bonus * aug.v("double_or_nothing", "mult"))) if clean else 0
+		banner("DOUBLE!" if clean else "NOTHING: the core was hit", 2.0)
+	if has_upgrade("dividend"):
+		for t: Tower in towers:
+			bonus += int(aug.v("dividend", "per_tier")) * (t.lvl(0) + t.lvl(1))
 	if has_upgrade("savings_vault"):
 		bonus += mini(int(aug.v("savings_vault", "max")), int(floor(gold * aug.v("savings_vault", "rate"))))
 	earn(bonus, Vector2.INF, false)
@@ -557,6 +633,7 @@ func place_tower(kind: String, spot: int) -> bool:
 	if not spend(cost):
 		return false
 	var t: Tower = _create_tower(kind, spot)
+	scrap_discount = false
 	t.invested = cost
 	t.fresh_spent = cost
 	Sfx.play("place")
@@ -578,6 +655,9 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	if not spend(cost):
 		return false
 	t.set_level(path, t.lvl(path) + 1)
+	if has_upgrade("coupon") and not coupon_used:
+		coupon_used = true
+		fx.text(t.position + Vector2(0, -36), "COUPON", Color("ffd84a"), 7, 1.0)
 	t.invested += cost
 	t.fresh_spent += cost
 	stats["upgrades_bought"] = int(stats["upgrades_bought"]) + 1
@@ -598,6 +678,8 @@ func sell_tower(t: Tower) -> void:
 	if aug.line_tower == t:
 		aug.line_tower = null
 	gold += v   # a refund, not income: gold_earned stays as it is
+	if has_upgrade("scrapyard"):
+		scrap_discount = true
 	fx.text(t.position + Vector2(0, -14), "+%d" % v, Color("ffd84a"), 8, 0.8)
 	fx.ring(t.position, 18.0, 4.0, 0.3, Color("ffd84a"))
 	t.queue_free()
@@ -673,7 +755,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif end_t > 0.8 and event.is_action_pressed("pause"):
 				quit_to_title(false)
 		State.AUGMENT, State.DRAFT:
-			for i in 3:
+			for i in mini(4, augment_options.size()):
 				if event.is_action_pressed("slot_%d" % (i + 1)):
 					pick_augment(i)
 					return
@@ -692,8 +774,10 @@ func _unhandled_input(event: InputEvent) -> void:
 					if hud.draft_card_rect(i).has_point(mp):
 						pick_augment(i)
 						return
-				if hud.reroll_rect().has_point(mp):
-					reroll_augments()
+				for i in augment_options.size():
+					if hud.reroll_rect(i).has_point(mp):
+						reroll_slot(i)
+						return
 		State.BUILD, State.WAVE:
 			if event.is_action_pressed("pause"):
 				open_menu("pause")
@@ -1066,6 +1150,7 @@ func _cleanup() -> void:
 
 
 func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
+	lane = clampi(lane, 0, Balance.LANES.size() - 1)
 	var e: Enemy = _acquire("enemy", func() -> Node2D: return Enemy.new()) as Enemy
 	var role: String = String(Balance.ENEMIES[kind]["role"])
 	var sp: Vector2 = Vector2.ZERO
@@ -1093,6 +1178,7 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 
 ## Spawn a lane walker part-way down a lane (boss summons).
 func spawn_on_lane(kind: String, lane: int, dist: float) -> Enemy:
+	lane = clampi(lane, 0, Balance.LANES.size() - 1)
 	var e: Enemy = _spawn(kind, lane)
 	e.place_on_lane(lane, dist)
 	return e
@@ -1181,6 +1267,8 @@ func _on_zone_enter(t: Tower) -> void:
 
 func special_cooldown_mult(t: Tower) -> float:
 	var m: float = aug.set_value("circuit", "special_cd_mult", 1.0)
+	if has_upgrade("overdrive"):
+		m *= aug.v("overdrive", "cd_mult")
 	if has_upgrade("tight_circuit"):
 		for o: Tower in towers:
 			if o != t and o.position.distance_to(t.position) <= Balance.TIGHT_CIRCUIT_DIST:
@@ -1211,6 +1299,8 @@ func basic_damage_mult(t: Tower) -> float:
 func trigger_special(t: Tower) -> void:
 	var power: float = 1.0 + aug.set_value("circuit", "special_power", 0.0)
 	var tags: Array[String] = []
+	if has_upgrade("blood_pact"):
+		power += aug.v("blood_pact", "power")
 	var dashed: bool = player.is_dashing()
 	if has_upgrade("close_quarters") and t.near_core:
 		power += aug.v("close_quarters", "power")
@@ -1250,7 +1340,11 @@ func trigger_special(t: Tower) -> void:
 		tags.append("OVERCLOCK")
 	t.cooldown = cd
 	t.cooldown_total = maxf(cd, 0.01)
+	t.ready_wait = 0.0
 	t.special_flash = 0.25
+	player.on_special()
+	if has_upgrade("overdrive"):
+		damage_core(aug.v("overdrive", "core_cost"), "overdrive")
 	t.specials_fired += 1
 	aug.line_tower = t
 	stats["specials"] = int(stats["specials"]) + 1
@@ -1375,13 +1469,17 @@ func _volley(t: Tower, dir: Vector2, power: float) -> void:
 func _special_bell(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var radius: float = float(d["mark_radius"]) * (1.0 + 0.25 * (power - 1.0))
+	var mark_time: float = float(d["mark_time"])
+	if has_upgrade("long_echo"):
+		radius *= aug.v("long_echo", "radius_mult")
+		mark_time *= aug.v("long_echo", "time_mult")
 	var base_mult: float = t.tv(0, 3, "mark_mult") if t.lvl(0) >= 3 else float(d["mark_mult"])
 	var mult: float = 1.0 + (base_mult - 1.0) * power
 	var marked: int = 0
 	for e: Enemy in enemies:
 		if e.dead or e.position.distance_to(t.position) > radius:
 			continue
-		e.mark_t = float(d["mark_time"])
+		e.mark_t = mark_time
 		e.mark_mult = mult
 		e.slow_amt = maxf(e.slow_amt, float(d["mark_slow"]))
 		e.slow_t = maxf(e.slow_t, float(d["mark_slow_time"]))
@@ -1404,7 +1502,7 @@ func _special_bell(t: Tower, power: float) -> void:
 			near.ready_pop = 0.5
 			fx.lightning([t.position + Vector2(0, -10), near.position + Vector2(0, -10)] as Array[Vector2], Color("a0f0a0"), 0.4)
 			fx.text(near.position + Vector2(0, -20), "SANCTUARY", Color("a0f0a0"), 8, 1.0)
-		core_hp = minf(Balance.CORE_HP, core_hp + t.tv(1, 3, "heal"))
+		core_hp = minf(core_max(), core_hp + t.tv(1, 3, "heal"))
 	Sfx.play("special_bell")
 
 
@@ -1413,6 +1511,8 @@ func _special_bombard(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var aoe: float = float(d["bombard_aoe"]) * (1.0 + 0.2 * (power - 1.0))
 	var flyers: bool = t.lvl(1) >= 1
+	if has_upgrade("danger_close"):
+		_danger_close(t, power, aoe, flyers)
 	if t.lvl(0) >= 3:
 		_carpet_bomb(t, power, aoe)
 		return
@@ -1425,6 +1525,32 @@ func _special_bombard(t: Tower, power: float) -> void:
 		s.drop = true
 	fx.ring(t.position, 8.0, 40.0, 0.3, Color("e8665a"), 2.0)
 	Sfx.play("special_mortar")
+
+
+## Danger Close: extra bombardment shells on the foes nearest the runner.
+func _danger_close(t: Tower, power: float, aoe: float, flyers: bool) -> void:
+	var d: Dictionary = t.def
+	var cands: Array[Enemy] = []
+	for e: Enemy in enemies:
+		if not e.dead and (flyers or not e.is_flying()):
+			cands.append(e)
+	cands.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_to(player.position) < b.position.distance_to(player.position))
+	var placed: Array[Vector2] = []
+	for e: Enemy in cands:
+		if placed.size() >= int(aug.v("danger_close", "shells")):
+			break
+		var far: bool = true
+		for p: Vector2 in placed:
+			if p.distance_to(e.position) < aoe * 0.8:
+				far = false
+		if not far:
+			continue
+		placed.append(e.position)
+		var s: Shell = new_shell()
+		s.setup(self, t, t.position, e.position, float(d["bombard_fall"]) * 0.8, float(d["bombard_damage"]) * power, aoe, true)
+		s.drop = true
+	if not placed.is_empty():
+		fx.text(player.position + Vector2(0, -18), "DANGER CLOSE", Color("ff9a5a"), 7, 0.8)
 
 
 ## Barrage tier 3: a line of shells walking up the lane with the most ground foes.
@@ -1484,6 +1610,11 @@ func _special_coil(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var start_range: float = float(d["chain_start_range"])
 	var jumps: int = int(d["chain_jumps"]) + int((power - 1.0) * 3.0)
+	if has_upgrade("battery_pack"):
+		var extra_j: int = mini(int(aug.v("battery_pack", "max")), int(floor(t.ready_wait * aug.v("battery_pack", "per_second"))))
+		if extra_j > 0:
+			jumps += extra_j
+			fx.text(t.position + Vector2(0, -36), "BATTERY +%d" % extra_j, Color("5ad2ff"), 7, 1.0)
 	if t.lvl(1) >= 1:
 		start_range *= t.tv(1, 1, "start_range_mult")
 		jumps += int(t.tv(1, 1, "jumps_add"))
@@ -1608,7 +1739,8 @@ func tower_basic_attack(t: Tower) -> bool:
 				return false
 			var lead: Vector2 = best.vel * float(d["flight"]) * 0.8 if not best.at_core else Vector2.ZERO
 			var s: Shell = new_shell()
-			s.setup(self, t, t.position, best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, float(d["aoe"]), false)
+			var aoe_b: float = float(d["aoe"]) * (aug.v("big_payload", "aoe_mult") if has_upgrade("big_payload") else 1.0)
+			s.setup(self, t, t.position, best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, aoe_b, false)
 			Sfx.play("lob", 1.0, 0.1)
 			return true
 		"coil":
@@ -1631,6 +1763,8 @@ func tower_basic_attack(t: Tower) -> bool:
 				pts.append(e.position)
 			for e: Enemy in hits:
 				damage_enemy(e, cdmg, false, e.position, "tower", t)
+				if has_upgrade("grounded") and not e.dead:
+					e.stun(aug.v("grounded", "stun_flyer") if e.is_flying() else aug.v("grounded", "stun"))
 			fx.lightning(pts, Color("5ad2ff"), 0.12)
 			Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
 			return true
@@ -1700,6 +1834,10 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		dmg *= aug.v("skyhook", "mult")
 	if (e.elite or e.is_boss() or e.kind == "heavy") and has_upgrade("giant_slayer"):
 		dmg *= aug.v("giant_slayer", "mult")
+	if source == "tower":
+		dmg *= aug.set_value("wager", "tower_damage_mult", 1.0)
+		if has_upgrade("glass_engine"):
+			dmg *= aug.v("glass_engine", "mult")
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
@@ -1749,8 +1887,14 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 	var g: float = float(e.def.get("gold", 0)) * aug.set_value("salvage", "kill_gold_mult", 1.0)
 	if e.elite:
 		g *= float(Balance.ELITE["gold_mult"])
+		if has_upgrade("bounty_board"):
+			g *= aug.v("bounty_board", "mult")
 	if has_upgrade("scrap_collector"):
 		g += aug.v("scrap_collector", "per_elite") if e.elite else aug.v("scrap_collector", "per_kill")
+	if was_marked and has_upgrade("toll_for_gold"):
+		g += aug.v("toll_for_gold", "gold")
+	if has_upgrade("gold_rush") and player.is_active() and player.position.distance_to(e.position) <= aug.v("gold_rush", "radius"):
+		g *= aug.v("gold_rush", "mult")
 	earn(int(round(g)), e.position)
 	fx.spark(e.position, Color("ffffff"), 8, 80.0)
 	fx.ring(e.position, 2.0, e.radius + 8.0, 0.25, Color(1, 1, 1, 0.8), 1.0)
@@ -1897,15 +2041,22 @@ func boss_slam(b: Enemy) -> void:
 		player.hurt(1, b.position)
 
 
-## Breaker lane switch: leaps to the other lane at the same share of the way, summoning escorts.
+## Breaker leap: with two lanes it leaps to the other lane at the same share of the way;
+## with a single entrance it leaps back up the lane. Either way it summons escorts.
 func boss_switch(b: Enemy) -> void:
 	var frac: float = b.progress / maxf(1.0, lane_length(b.lane))
-	var new_lane: int = 1 - b.lane
+	var new_lane: int = (b.lane + 1) % Balance.LANES.size()
 	var from: Vector2 = b.position
-	b.place_on_lane(new_lane, frac * lane_length(new_lane))
+	if Balance.LANES.size() > 1:
+		b.place_on_lane(new_lane, frac * lane_length(new_lane))
+	else:
+		b.place_on_lane(0, maxf(0.0, b.progress - float(b.def.get("leap_back", 0.35)) * lane_length(0)))
 	fx.ring(from, 30.0, 4.0, 0.4, Color("ff9a5a"), 3.0)
 	fx.ring(b.position, 4.0, 60.0, 0.6, Color("ff9a5a"), 3.0)
-	banner("THE BREAKER SWITCHES TO THE %s LANE" % ("WEST" if new_lane == 0 else "EAST"), 2.5)
+	if Balance.LANES.size() > 1:
+		banner("THE BREAKER SWITCHES TO THE %s LANE" % lane_name(new_lane), 2.5)
+	else:
+		banner("THE BREAKER LEAPS BACK UP THE LANE", 2.5)
 	add_shake(7.0)
 	hitstop(juice("hitstop_boss"))
 	Sfx.play("slam", 0.7)

@@ -4,10 +4,10 @@
 
 [resource]
 script = ExtResource("1_nokjj")
-notes = "Arena geometry, the core, the runner and build spots."
+notes = "Arena geometry, the core, the runner and build spots. lanes = the lanes in use (alpha 0.4: one entrance). lanes_two_entrances = the 0.3 two-lane layout, kept for later levels; its build spots were those of 0.3."
 data = {
 "arena": Vector2(640, 360),
-"build_spots": [Vector2(166, 232), Vector2(56, 168), Vector2(264, 148), Vector2(376, 228), Vector2(474, 148), Vector2(588, 206), Vector2(320, 72), Vector2(320, 300), Vector2(166, 128), Vector2(474, 244), Vector2(52, 252), Vector2(588, 118), Vector2(226, 58), Vector2(414, 306)],
+"build_spots": [Vector2(180, 230), Vector2(60, 170), Vector2(264, 140), Vector2(376, 232), Vector2(500, 230), Vector2(470, 150), Vector2(180, 150), Vector2(276, 236), Vector2(390, 140), Vector2(60, 250), Vector2(280, 320), Vector2(440, 320), Vector2(190, 70), Vector2(60, 40)],
 "core_hp": 150.0,
 "core_pos": Vector2(320, 188),
 "core_radius": 17.0,
@@ -23,7 +23,9 @@ data = {
 "shake_special": 2.5
 },
 "lane_side_dist": 58.0,
-"lanes": [[Vector2(-16, 70), Vector2(110, 70), Vector2(110, 284), Vector2(222, 284), Vector2(222, 188), Vector2(300, 188)], [Vector2(656, 300), Vector2(530, 300), Vector2(530, 96), Vector2(418, 96), Vector2(418, 188), Vector2(340, 188)]],
+"lanes": [[Vector2(-16, 96), Vector2(120, 96), Vector2(120, 280), Vector2(440, 280), Vector2(440, 188), Vector2(340, 188)]],
+"lane_names": ["ENTRANCE"],
+"lanes_two_entrances": [[Vector2(-16, 70), Vector2(110, 70), Vector2(110, 284), Vector2(222, 284), Vector2(222, 188), Vector2(300, 188)], [Vector2(656, 300), Vector2(530, 300), Vector2(530, 96), Vector2(418, 96), Vector2(418, 188), Vector2(340, 188)]],
 "near_core_dist": 110.0,
 "play_bottom": 340.0,
 "play_top": 24.0,

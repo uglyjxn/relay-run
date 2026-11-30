@@ -22,7 +22,7 @@ data = {
 "bolt_speed": 380.0,
 "color": Color(0.909804, 0.658824, 0.352941, 1),
 "cost": 100,
-"damage": 12.0,
+"damage": 15.6,
 "interval": 1.1,
 "name": "Ballista",
 "paths": [{
@@ -62,8 +62,8 @@ data = {
 "name": "Barbed Tips"
 }, {
 "cost": 300,
-"desc": "Special: a harpoon crosses the map, 70 dmg, drags lane foes back.",
-"harpoon_damage": 70.0,
+"desc": "Special: a harpoon crosses the map, 140 dmg, drags lane foes back.",
+"harpoon_damage": 140.0,
 "harpoon_pull": 55.0,
 "harpoon_speed": 620.0,
 "name": "Harpoon"
@@ -71,17 +71,17 @@ data = {
 }],
 "range": 230.0,
 "short": "volley: pierce",
-"special_cd": 9.0,
+"special_cd": 18.0,
 "volley_count": 5,
-"volley_damage": 30.0,
+"volley_damage": 60.0,
 "volley_speed": 460.0,
 "volley_spread_deg": 7.0
 },
 "bell": {
-"blurb": "Pulses to slow nearby foes. Special: mark foes for bonus damage.",
+"blurb": "Pulses to slow nearby foes. Special: mark foes for x4 special damage.",
 "color": Color(0.956863, 0.823529, 0.290196, 1),
 "cost": 90,
-"mark_mult": 2.5,
+"mark_mult": 4.0,
 "mark_radius": 120.0,
 "mark_slow": 0.6,
 "mark_slow_time": 2.0,
@@ -103,10 +103,10 @@ data = {
 "name": "Resonance"
 }, {
 "cost": 260,
-"desc": "Special stuns the ring 1.5s; marks deal x3.5.",
-"mark_mult": 3.5,
+"desc": "Special stuns the ring 3s; marks deal x6.",
+"mark_mult": 6.0,
 "name": "Grand Toll",
-"stun": 1.5
+"stun": 3.0
 }]
 }, {
 "color": Color(0.627451, 0.941176, 0.627451, 1),
@@ -124,27 +124,27 @@ data = {
 "shatter_time": 4.0
 }, {
 "cost": 280,
-"desc": "Special readies the nearest tower and heals the core 2.",
-"heal": 2.0,
+"desc": "Special readies the nearest tower and heals the core 4.",
+"heal": 4.0,
 "name": "Sanctuary"
 }]
 }],
 "pulse_interval": 2.6,
 "pulse_radius": 72.0,
-"short": "mark: x2.5 hit",
+"short": "mark: x4 hit",
 "slow": 0.45,
-"slow_time": 1.6,
-"special_cd": 10.0
+"slow_time": 2.1,
+"special_cd": 20.0
 },
 "coil": {
 "blurb": "Shocks the nearest foe. Special: chain lightning around you.",
-"chain_damage": 26.0,
+"chain_damage": 52.0,
 "chain_jumps": 6,
 "chain_range": 75.0,
 "chain_start_range": 110.0,
 "color": Color(0.352941, 0.823529, 1, 1),
 "cost": 110,
-"damage": 11.0,
+"damage": 14.3,
 "interval": 0.55,
 "name": "Coil",
 "paths": [{
@@ -162,12 +162,12 @@ data = {
 "overload_every": 4,
 "overload_jumps": 4
 }, {
-"cloak_damage": 16.0,
+"cloak_damage": 32.0,
 "cloak_radius": 34.0,
 "cloak_tick": 0.4,
 "cloak_time": 4.0,
 "cost": 290,
-"desc": "Special cloaks you in static for 4s (16 per 0.4s).",
+"desc": "Special cloaks you in static for 4s (32 per 0.4s).",
 "name": "Storm Cloak"
 }]
 }, {
@@ -191,18 +191,18 @@ data = {
 }],
 "range": 110.0,
 "short": "chain near you",
-"special_cd": 8.0
+"special_cd": 16.0
 },
 "mortar": {
 "aoe": 32.0,
 "blurb": "Lobs shells at ground groups. Special: Lane Bombardment.",
 "bombard_aoe": 42.0,
-"bombard_damage": 20.0,
+"bombard_damage": 40.0,
 "bombard_fall": 0.25,
 "bombard_shells": 3,
 "color": Color(0.909804, 0.4, 0.352941, 1),
 "cost": 120,
-"damage": 16.0,
+"damage": 20.8,
 "flight": 0.85,
 "interval": 2.6,
 "min_range": 40.0,
@@ -258,7 +258,7 @@ data = {
 }],
 "range": 270.0,
 "short": "bombard 3 groups",
-"special_cd": 12.0
+"special_cd": 24.0
 }
 }
 }

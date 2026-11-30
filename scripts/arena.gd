@@ -50,7 +50,7 @@ func _draw() -> void:
 			d += 24.0
 		# lane entrance marker
 		var start: Vector2 = pts[1]
-		Hud.text(self, start + Vector2(0, -14), "WEST" if li == 0 else "EAST", 7, Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
+		Hud.text(self, start + Vector2(0, -14), Game.lane_name(li), 7, Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
 	# burning ground (Firebed) and craters (Skyfall)
 	for g: Dictionary in game.ground:
 		var k: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)
@@ -94,7 +94,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var bob: float = sin(anim * 2.0) * 1.5
 	Art.draw_sprite(self, "core", cp + Vector2(0, -6 + bob), game.core_flash > 0.0, false, Color.WHITE, Art.WORLD)
-	var hpk: float = game.core_hp / Balance.CORE_HP
+	var hpk: float = game.core_hp / game.core_max()
 	draw_rect(Rect2(cp + Vector2(-14, 14), Vector2(28, 3)), Color(0, 0, 0, 0.8))
 	draw_rect(Rect2(cp + Vector2(-14, 14), Vector2(28 * hpk, 3)), Color("5ad2ff") if hpk > 0.35 else Color("ff5a5a"))
 

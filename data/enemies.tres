@@ -23,6 +23,7 @@ data = {
 "jam_time": 3.0,
 "name": "The Breaker",
 "radius": 15.0,
+"leap_back": 0.35,
 "role": "boss",
 "slam_interval": 7.0,
 "slam_radius": 85.0,

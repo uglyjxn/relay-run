@@ -20,6 +20,7 @@ var CORE_POS: Vector2 = Vector2(320, 188)
 var CORE_RADIUS: float = 17.0
 var CORE_HP: float = 150.0
 var LANES: Array = []
+var LANE_NAMES: Array = []
 var HUNTER_SPAWNS: Array = []
 var FLYER_SPAWNS: Array = []
 var BUILD_SPOTS: Array = []
@@ -44,7 +45,7 @@ var WAVES: Array = []
 # ---------------------------------------------------------------- augments (data/augments.tres)
 var AUGMENTS: Dictionary = {}
 var AUGMENT_CHOICES: int = 3
-var REROLLS: int = 2
+var REROLLS_PER_SLOT: int = 1
 var RARITIES: Dictionary = {}
 var SETS: Dictionary = {}
 
@@ -58,6 +59,7 @@ func _init() -> void:
 	CORE_RADIUS = float(a["core_radius"])
 	CORE_HP = float(a["core_hp"])
 	LANES = a["lanes"]
+	LANE_NAMES = a.get("lane_names", [])
 	HUNTER_SPAWNS = a["hunter_spawns"]
 	FLYER_SPAWNS = a["flyer_spawns"]
 	BUILD_SPOTS = a["build_spots"]
@@ -79,7 +81,7 @@ func _init() -> void:
 	var g: Dictionary = _table("augments")
 	AUGMENTS = g["augments"]
 	AUGMENT_CHOICES = int(g["choices"])
-	REROLLS = int(g["rerolls"])
+	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
 	RARITIES = g["rarities"]
 	SETS = g["sets"]
 

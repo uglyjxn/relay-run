@@ -1,7 +1,7 @@
 class_name Augments
 extends Node2D
 ## Augments: picked 1 of 3 at the start of a run and after every wave. Each has a rarity
-## (Standard / Rare / Mythic) and a synergy tag (Stride / Circuit / Salvage / Bastion);
+## (Standard / Rare / Mythic) and a synergy tag (Stride / Circuit / Salvage / Bastion / Wager);
 ## owning enough of one tag unlocks set bonuses. Values live in data/augments.tres.
 ## This node also runs the runner-movement augments (dash damage, trails, cords).
 
@@ -132,6 +132,23 @@ func status_chips() -> Array:
 		out.append(["Momentum x%d" % game.momentum_links, Color("ffb050")])
 	if has("overclock") and not game.overclock_used and game.state == Game.State.WAVE:
 		out.append(["Overclock", Color("ffb050")])
+	if has("double_dash"):
+		out.append(["Dash %d/%d" % [game.player.dash_charges, game.player.max_dash_charges()], Color("9ff0ff")])
+	if has("tailwind") and game.player.tailwind_stacks > 0:
+		out.append(["Tailwind x%d" % game.player.tailwind_stacks, Color("9ff0ff")])
+	if has("blink_relay") and game.player.blink_ready:
+		out.append(["Blink READY", Color("9ff0ff")])
+	if has("coupon") and game.state == Game.State.BUILD:
+		out.append(["Coupon " + ("used" if game.coupon_used else "-40%"), Color("ffd84a")])
+	if has("scrapyard") and game.scrap_discount and game.state == Game.State.BUILD:
+		out.append(["Scrap -25%", Color("ffd84a")])
+	if has("battery_pack") and game.state == Game.State.WAVE:
+		var best: int = 0
+		for t: Tower in game.towers:
+			if t.kind == "coil" and t.is_ready():
+				best = maxi(best, mini(int(v("battery_pack", "max")), int(floor(t.ready_wait * v("battery_pack", "per_second")))))
+		if best > 0:
+			out.append(["Battery +%d" % best, Color("5ad2ff")])
 	return out
 
 

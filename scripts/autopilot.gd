@@ -50,10 +50,10 @@ const PLANS := {
 		["buy", "mortar", 11], ["up", 5, 1], ["up", 5, 0], ["up", 5, 0], ["up", 5, 0]],
 }
 const PREFS := {
-	"A": ["close_quarters", "tight_circuit", "return_trip", "momentum", "chain_reaction", "hot_pursuit", "giant_slayer",
+	"A": ["battery_pack", "dividend", "close_quarters", "long_echo", "tight_circuit", "return_trip", "momentum", "chain_reaction", "hot_pursuit", "giant_slayer",
 		"bulwark_core", "skyhook", "dead_run", "overclock", "contractor", "scrap_collector", "golden_route", "slipstream",
 		"lane_watch", "kindling", "savings_vault", "second_wind"],
-	"B": ["long_haul", "lane_watch", "return_trip", "chain_reaction", "momentum", "skyhook", "giant_slayer", "savings_vault",
+	"B": ["long_haul", "splinter_bolts", "danger_close", "tailwind", "lane_watch", "return_trip", "chain_reaction", "momentum", "skyhook", "giant_slayer", "savings_vault",
 		"contractor", "dead_run", "golden_route", "bulwark_core", "kindling", "overclock", "scrap_collector", "tight_circuit",
 		"second_wind", "hot_pursuit"],
 }
@@ -137,6 +137,7 @@ func _run_async(name: String) -> void:
 		"menus": await _test_menus()
 		"pool": await _test_pool()
 		"juice": await _test_juice()
+		"augments2": await _test_new_augments()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -185,8 +186,8 @@ func _spawn_frozen_line(from: Vector2, to: Vector2, n: int) -> Array[Enemy]:
 func _test_combo() -> void:
 	match step:
 		0:
-			game.place_tower("bell", 2)       # (262,128)
-			game.place_tower("ballista", 6)   # (320,72)
+			game.place_tower("bell", 2)       # (264,140)
+			game.place_tower("ballista", 6)   # (180,150)
 			game.player.position = Vector2(320, 230)
 			game.start_wave()
 			game.spawn_queue.clear()
@@ -195,10 +196,11 @@ func _test_combo() -> void:
 			dummy.stun_t = 999.0
 			dummy.hp = 1.0e6
 			# a tight group, lined up away from the ballista, inside the bell's mark radius
-			var grp: Array[Enemy] = _spawn_frozen_line(Vector2(262, 165), Vector2(200, 225), 6)
+			var grp: Array[Enemy] = _spawn_frozen_line(Vector2(222, 163), Vector2(292, 184), 6)
 			marks["group"] = grp
 			for e: Enemy in grp:
-				e.max_hp = 34.0
+				e.max_hp = 100.0
+				e.hp = 100.0
 			game.towers[0].attack_timer = 999.0   # keep basic attacks out of this measurement
 			game.towers[1].attack_timer = 999.0
 			step = 2
@@ -236,8 +238,11 @@ func _test_combo() -> void:
 			check(game.stats["specials"] == 2, "Two specials fired (bell, ballista)")
 			check(cashed == 6, "Piercing volley cashed all 6 marks (%d)" % cashed)
 			check(kills == 6, "Marked group wiped by one volley (%d/6 killed)" % kills)
-			# control group: same volley without marks must NOT kill (30 dmg < 34 hp)
-			var grp2: Array[Enemy] = _spawn_frozen_line(Vector2(262, 165), Vector2(200, 225), 6)
+			# control group: same volley without marks must NOT kill (60 dmg < 100 hp; marked x4 = 240)
+			var grp2: Array[Enemy] = _spawn_frozen_line(Vector2(222, 163), Vector2(292, 184), 6)
+			for e: Enemy in grp2:
+				e.max_hp = 100.0
+				e.hp = 100.0
 			marks["group2"] = grp2
 			game.towers[1].cooldown = 0.0
 			game.player.position = Vector2(400, 60)
@@ -413,7 +418,7 @@ func _autopilot(delta: float) -> void:
 		if game.state == Game.State.AUGMENT and not shots_taken.has("augment"):
 			_shot("augment")
 			return
-		if game.state == Game.State.DRAFT and game.wave_index == 5:
+		if game.state == Game.State.DRAFT and game.wave_index == 1:
 			if not shots_taken.has("draft"):
 				_shot("draft")
 				return
@@ -974,7 +979,10 @@ func _test_upgrades() -> void:
 	m.set_level(1, 0)
 	m.set_level(0, 2)
 	e2.dead = true
-	var fg: Enemy = _frozen_at("grunt", m.position + Vector2(100, 0), 9999.0)
+	var fg: Enemy = _frozen_at("grunt", m.position + Vector2(0, 110), 9999.0)
+	for o: Enemy in game.enemies:
+		if o != fg and not o.is_boss() and o.position.distance_to(Vector2(630, 345)) > 5.0:
+			o.dead = true   # leave only the target (and the far dummy) for the mortar to pick
 	game.tower_basic_attack(m)
 	await _wait(1.2)
 	var fires: int = 0
@@ -1076,10 +1084,14 @@ func _test_boss() -> void:
 	var n0: int = game.enemies.size()
 	b.hp = b.max_hp * 0.6
 	await _wait(float(Balance.ENEMIES["breaker"]["switch_windup"]) + 0.3)
-	check(b.lane == 1, "At 66%% hp the boss leaps to the east lane (lane %d)" % b.lane)
-	var frac0: float = 330.0 / Game.lane_length(0)
-	var frac1: float = b.progress / Game.lane_length(1)
-	check(absf(frac0 - frac1) < 0.08, "...at the same share of the way (%.2f vs %.2f)" % [frac0, frac1])
+	if Balance.LANES.size() > 1:
+		check(b.lane == 1, "At 66%% hp the boss leaps to the east lane (lane %d)" % b.lane)
+		var frac0: float = 330.0 / Game.lane_length(0)
+		var frac1: float = b.progress / Game.lane_length(1)
+		check(absf(frac0 - frac1) < 0.08, "...at the same share of the way (%.2f vs %.2f)" % [frac0, frac1])
+	else:
+		var back: float = float(Balance.ENEMIES["breaker"]["leap_back"]) * Game.lane_length(0)
+		check(b.lane == 0 and b.progress < 330.0 - back + 20.0, "At 66%% hp the boss leaps back up the single lane (%.0f -> %.0f)" % [330.0, b.progress])
 	check(game.enemies.size() - n0 >= int(Balance.ENEMIES["breaker"]["summon"]), "...and summons %d escorts" % (game.enemies.size() - n0))
 	b.stun(5.0)
 	check(b.stun_t <= 0.0, "The boss cannot be stunned")
@@ -1126,11 +1138,21 @@ func _test_sets() -> void:
 	check(game.tower_cost("ballista") == int(round(float(Balance.TOWERS["ballista"]["cost"]) * 0.85)), "Contractor: towers cost 15%% less (%d)" % game.tower_cost("ballista"))
 	# reroll
 	game.state = Game.State.DRAFT
-	game.rerolls_left = 1
-	game.reroll_augments()
-	check(game.rerolls_left == 0 and game.augment_options.size() == 3, "Reroll gives a new offer and uses a reroll")
-	game.reroll_augments()
-	check(game.rerolls_left == 0, "No rerolls left: reroll refused")
+	game._roll_augments(false)
+	check(str(game.slot_rerolls) == "[1, 1, 1]", "Every draft card starts with 1 reroll %s" % str(game.slot_rerolls))
+	var before: Array[String] = game.augment_options.duplicate()
+	game.reroll_slot(1)
+	check(str(game.slot_rerolls) == "[1, 0, 1]" and game.augment_options.size() == 3, "Rerolling card 2 uses only its reroll")
+	check(game.augment_options[0] == before[0] and game.augment_options[2] == before[2] and game.augment_options[1] != before[1], "Only card 2 changes on its reroll")
+	check(not before.has(game.augment_options[1]), "The new card is not a duplicate of the offer")
+	var still: String = game.augment_options[1]
+	game.reroll_slot(1)
+	check(game.augment_options[1] == still and game.slot_rerolls[1] == 0, "Card 2 has no rerolls left: refused")
+	game.reroll_slot(0)
+	game.reroll_slot(2)
+	check(str(game.slot_rerolls) == "[0, 0, 0]", "Cards 1 and 3 can still reroll once each")
+	game._roll_augments(false)
+	check(str(game.slot_rerolls) == "[1, 1, 1]", "The next draft resets every card to 1 reroll (no carry-over)")
 	game.pick_augment(0)
 	check(game.state == Game.State.BUILD and game.aug.owned.size() == 5, "Picking an augment returns to the build phase")
 	# chain reaction, golden route
@@ -1382,3 +1404,257 @@ func _cam_offset() -> Vector2:
 		if c is Camera2D:
 			return (c as Camera2D).offset
 	return Vector2.ZERO
+
+
+# ------------------------------------------------------------ the 23 augments added in alpha 0.4
+func _reset_augs() -> void:
+	game.aug.owned.clear()
+	game.player.refresh_stats()
+
+
+func _test_new_augments() -> void:
+	var p: Player = game.player
+	check(Balance.AUGMENTS.size() == 52, "52 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.SETS.has("wager"), "Wager set exists")
+	game.gold = 5000
+	# --- movement
+	_empty_wave()
+	p.position = Vector2(600, 330)
+	var base_speed: float = p.move_speed()
+	game.aug.add("slingshot")
+	game.bot_move = Vector2.ZERO
+	game.bot_dash = true
+	await _wait(0.4)
+	check(p.slingshot_t > 0.0 and is_equal_approx(p.move_speed(), base_speed * 1.3), "Slingshot: +30%% speed after a dash (%.0f -> %.0f)" % [base_speed, p.move_speed()])
+	await _wait(1.6)
+	check(is_equal_approx(p.move_speed(), base_speed), "Slingshot wears off")
+	_reset_augs()
+	var hp0: int = p.max_hp
+	game.aug.add("iron_shins")
+	check(p.max_hp == hp0 + 1, "Iron Shins: +1 heart (%d)" % p.max_hp)
+	p.iframe_t = 0.0
+	p.hurt(1, p.position + Vector2(10, 0))
+	check(is_equal_approx(p.iframe_t, float(Balance.PLAYER["iframes"]) + 0.5), "Iron Shins: +0.5s invulnerability (%.2f)" % p.iframe_t)
+	p.hp = p.max_hp
+	_reset_augs()
+	game.aug.add("double_dash")
+	p.reset_wave()
+	check(p.dash_charges == 2, "Double Dash: 2 charges")
+	game.bot_dash = true
+	await _wait(0.3)
+	game.bot_dash = true
+	await _wait(0.3)
+	check(p.dash_charges == 0, "Double Dash: two dashes in a row")
+	await _wait(p.dash_cooldown() * 2.0 + 0.3)
+	check(p.dash_charges == 2, "Double Dash: both charges come back")
+	_reset_augs()
+	game.aug.add("tailwind")
+	game.aug.add("blink_relay")
+	var b0: Tower = null
+	game.place_tower("ballista", 1) if game.state == Game.State.BUILD else null
+	p.dash_cd = 5.0
+	p.dash_charges = 0
+	p.on_special()
+	p.on_special()
+	p.on_special()
+	check(p.tailwind_stacks == 2 and is_equal_approx(p.move_speed(), base_speed * 1.4), "Tailwind: stacks twice to +40%% (%.0f)" % p.move_speed())
+	check(p.dash_charges == 1 and p.blink_ready, "Blink Relay: a special resets the dash")
+	var from: Vector2 = p.position
+	p.position = Vector2(300, 330)
+	from = p.position
+	game.bot_move = Vector2.LEFT
+	game.bot_dash = true
+	await _wait(0.5)
+	game.bot_move = Vector2.ZERO
+	var blink_d: float = from.distance_to(p.position)
+	check(blink_d > float(Balance.PLAYER["dash_speed"]) * float(Balance.PLAYER["dash_time"]) * 1.6, "Blink Relay: the next dash goes about twice as far (%.0f px)" % blink_d)
+	_reset_augs()
+	game.damage_enemy(game.enemies[0], 1.0e8, false, Vector2.ZERO, "test")
+	await _wait(0.6)
+	# --- economy
+	game.state = Game.State.BUILD
+	game._enter_build("test")
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+	game.gold = 5000
+	game.place_tower("ballista", 2)
+	var tw0: Tower = game.tower_at_spot(2)
+	game.aug.add("coupon")
+	var full: int = int(round(float(Balance.tier("ballista", 0, 1)["cost"])))
+	check(game.upgrade_cost(tw0, 0) == int(round(full * 0.6)), "Coupon: first upgrade 40%% off (%d of %d)" % [game.upgrade_cost(tw0, 0), full])
+	game.try_upgrade(tw0, 0)
+	check(game.upgrade_cost(tw0, 0) == int(round(float(Balance.tier("ballista", 0, 2)["cost"]))), "Coupon: only the first upgrade of the phase")
+	game._enter_build("test")
+	check(game.upgrade_cost(tw0, 0) < int(round(float(Balance.tier("ballista", 0, 2)["cost"]))), "Coupon: resets every build phase")
+	_reset_augs()
+	game.aug.add("scrapyard")
+	var c_before: int = game.tower_cost("coil")
+	game.place_tower("mortar", 3)
+	game.sell_tower(game.tower_at_spot(3))
+	var c_after: int = game.tower_cost("coil")
+	check(c_after == int(round(c_before * 0.75)), "Scrapyard: next tower after a sale costs 25%% less (%d -> %d)" % [c_before, c_after])
+	game.place_tower("coil", 3)
+	check(game.tower_cost("coil") > c_after, "Scrapyard: only the next tower")
+	_reset_augs()
+	game.aug.add("dividend")
+	game.aug.add("double_or_nothing")
+	_empty_wave()
+	var g0: int = game.gold
+	var expect_div: int = 0
+	for tw: Tower in game.towers:
+		expect_div += 3 * (tw.lvl(0) + tw.lvl(1))
+	var bonus0: int = game.wave_bonus()
+	for e: Enemy in game.enemies:
+		game.damage_enemy(e, 1.0e8, false, e.position, "test")
+	await _wait(0.6)
+	var wave_gain: int = game.last_wave_bonus
+	check(wave_gain == bonus0 * 2 + expect_div, "Double or Nothing (clean wave) + Dividend: %d = 2 x %d + %d" % [wave_gain, bonus0, expect_div])
+	game.pick_augment(0)
+	_reset_augs()
+	game.aug.add("double_or_nothing")
+	_empty_wave()
+	game.damage_core(1.0, "test")
+	for e: Enemy in game.enemies:
+		game.damage_enemy(e, 1.0e8, false, e.position, "test")
+	await _wait(0.6)
+	check(game.last_wave_bonus == 0, "Double or Nothing: a hit core means no wave bonus")
+	game.pick_augment(0)
+	_reset_augs()
+	# kill gold: bounty board, gold rush, toll for gold
+	_empty_wave()
+	var eg: Enemy = _frozen_at("grunt", Vector2(400, 40), 10.0, true)
+	g0 = game.gold
+	game.damage_enemy(eg, 1000.0, false, eg.position)
+	var plain_elite: int = game.gold - g0
+	game.aug.add("bounty_board")
+	eg = _frozen_at("grunt", Vector2(400, 40), 10.0, true)
+	g0 = game.gold
+	game.damage_enemy(eg, 1000.0, false, eg.position)
+	check(game.gold - g0 == plain_elite * 3, "Bounty Board: elites pay 3x (%d vs %d)" % [game.gold - g0, plain_elite])
+	_reset_augs()
+	var gp: Enemy = _frozen_at("grunt", p.position + Vector2(20, 0), 10.0)
+	g0 = game.gold
+	game.damage_enemy(gp, 1000.0, false, gp.position)
+	var plain: int = game.gold - g0
+	game.aug.add("gold_rush")
+	gp = _frozen_at("grunt", p.position + Vector2(20, 0), 10.0)
+	g0 = game.gold
+	game.damage_enemy(gp, 1000.0, false, gp.position)
+	check(game.gold - g0 == plain * 2, "Gold Rush: double gold near the runner (%d vs %d)" % [game.gold - g0, plain])
+	_reset_augs()
+	game.aug.add("toll_for_gold")
+	var gm: Enemy = _frozen_at("grunt", Vector2(400, 40), 10.0)
+	gm.mark_t = 3.0
+	gm.mark_mult = 2.0
+	g0 = game.gold
+	game.damage_enemy(gm, 1000.0, false, gm.position)
+	check(game.gold - g0 == plain + 3, "Toll for Gold: marked kills drop +3 (%d)" % (game.gold - g0))
+	_reset_augs()
+	# --- tower augments
+	var bal: Tower = game.tower_at_spot(2)
+	game.aug.add("splinter_bolts")
+	var victim: Enemy = _frozen_at("grunt", bal.position + Vector2(30, 0), 1.0)
+	var bystander: Enemy = _frozen_at("grunt", bal.position + Vector2(70, 14), 500.0)
+	var nb: int = game.bolts.size()
+	var bolt: Bolt = game.new_bolt()
+	bolt.setup(game, bal, bal.position, Vector2.RIGHT, 380.0, 20.0, false, 200.0)
+	await _wait(0.25)
+	check(game.pool_created["bolt"] >= 0 and bystander.hp < 500.0, "Splinter Bolts: the killing bolt splits and a splinter hits the foe behind (%.0f hp left)" % bystander.hp)
+	_reset_augs()
+	game.aug.add("pinning_shot")
+	var pin: Enemy = _frozen_at("grunt", bal.position + Vector2(40, 0), 5000.0)
+	pin.stun_t = 0.0
+	var sb: Bolt = game.new_bolt()
+	var shared: Array[int] = []
+	sb.setup(game, bal, bal.position, Vector2.RIGHT, 460.0, 10.0, true, 200.0, shared)
+	await _wait(0.2)
+	check(pin.stun_t > 0.9, "Pinning Shot: special bolts pin foes (%.2fs)" % pin.stun_t)
+	_reset_augs()
+	# Big Payload, Grounded, Long Echo, Danger Close, Battery Pack
+	game.aug.add("big_payload")
+	game.place_tower("mortar", 7)
+	var mo: Tower = game.tower_at_spot(7)
+	var tgt: Enemy = _frozen_at("grunt", mo.position + Vector2(120, -40), 5000.0)
+	var ns: int = game.shells.size()
+	game.tower_basic_attack(mo)
+	var shell: Shell = game.shells[game.shells.size() - 1]
+	check(is_equal_approx(shell.aoe, float(Balance.TOWERS["mortar"]["aoe"]) * 1.35), "Big Payload: mortar blast 35%% wider (%.1f)" % shell.aoe)
+	_reset_augs()
+	game.aug.add("grounded")
+	game.place_tower("coil", 0)
+	var co: Tower = game.tower_at_spot(0)
+	var sh: Enemy = _frozen_at("grunt", co.position + Vector2(30, 0), 5000.0)
+	sh.stun_t = 0.0
+	var fl: Enemy = _frozen_at("darter", co.position + Vector2(-40, 0), 5000.0)
+	fl.stun_t = 0.0
+	game.tower_basic_attack(co)
+	var stunned: Enemy = sh if sh.stun_t > 0.0 else fl
+	check(sh.stun_t > 0.0 or fl.stun_t > 0.0, "Grounded: coil shocks stun (%.2f / %.2f)" % [sh.stun_t, fl.stun_t])
+	_reset_augs()
+	game.aug.add("battery_pack")
+	co.cooldown = 0.0
+	co.ready_wait = 0.0
+	await _wait(3.2)
+	check(co.ready_wait >= 3.0, "Battery Pack: a ready coil counts its waiting time (%.1fs)" % co.ready_wait)
+	_reset_augs()
+	game.aug.add("long_echo")
+	game.place_tower("bell", 6)
+	var be: Tower = game.tower_at_spot(6)
+	var far_r: float = float(be.def["mark_radius"]) * 1.15
+	var em: Enemy = _frozen_at("grunt", be.position + Vector2(0, -1).rotated(0.3) * far_r, 5000.0)
+	game._special_bell(be, 1.0)
+	check(em.mark_t >= float(be.def["mark_time"]) * 2.0 - 0.01, "Long Echo: 30%% bigger ring, twice the mark time (%.1fs)" % em.mark_t)
+	_reset_augs()
+	game.aug.add("danger_close")
+	var dc: Enemy = _frozen_at("grunt", p.position + Vector2(16, 0), 5000.0)
+	ns = game.shells.size()
+	game._special_bombard(mo, 1.0)
+	var near_shell: bool = false
+	for s2: Shell in game.shells:
+		if not s2.dead and s2.target.distance_to(dc.position) < 4.0:
+			near_shell = true
+	check(near_shell, "Danger Close: a bombard shell lands on the foe next to the runner")
+	_reset_augs()
+	# --- wager
+	game.aug.add("glass_engine")
+	check(is_equal_approx(game.core_max(), Balance.CORE_HP - 40.0), "Glass Engine: core max HP -40 (%.0f)" % game.core_max())
+	var ge: Enemy = _frozen_at("grunt", Vector2(400, 40), 5000.0)
+	var d_glass: float = game.damage_enemy(ge, 100.0, false, ge.position, "tower")
+	check(is_equal_approx(d_glass, 140.0 - ge.armor()), "Glass Engine: towers +40%% damage (%.0f)" % d_glass)
+	_reset_augs()
+	game.aug.add("blood_pact")
+	check(p.max_hp == 2 and p.hp <= 2, "Blood Pact: only 2 hearts (%d)" % p.max_hp)
+	_reset_augs()
+	check(p.max_hp == int(Balance.PLAYER["hp"]), "Hearts come back when Blood Pact is gone (%d)" % p.max_hp)
+	game.aug.add("overdrive")
+	var core0: float = game.core_hp
+	co.cooldown = 0.0
+	game.trigger_special(co)
+	check(is_equal_approx(co.cooldown, float(co.def["special_cd"]) * 0.6), "Overdrive: special cooldown -40%% (%.1fs)" % co.cooldown)
+	check(is_equal_approx(game.core_hp, core0 - float(Balance.AUGMENTS["overdrive"]["core_cost"])), "Overdrive: a special costs the core %.1f HP" % float(Balance.AUGMENTS["overdrive"]["core_cost"]))
+	_reset_augs()
+	game.aug.add("bounty_hunter")
+	check(game.draft_size() == 4, "Bounty Hunter: 4 cards per draft")
+	game._roll_augments(false)
+	check(game.augment_options.size() == 4 and game.slot_rerolls.size() == 4, "Bounty Hunter: 4 cards, each with a reroll")
+	# Wager set bonuses
+	game.aug.add("glass_engine")
+	check(game.aug.set_tier("wager") == 1, "Two Wager augments unlock Wager 2")
+	g0 = game.gold
+	game.earn(100)
+	check(game.gold - g0 == 120, "Wager 2: +20%% gold (%d)" % (game.gold - g0))
+	game.aug.add("overdrive")
+	game.aug.add("blood_pact")
+	var gw: Enemy = _frozen_at("grunt", Vector2(400, 40), 5000.0)
+	var d_w: float = game.damage_enemy(gw, 100.0, false, gw.position, "tower")
+	check(is_equal_approx(d_w, 100.0 * 1.15 * 1.4 - gw.armor()), "Wager 4: towers +15%% on top (%.1f)" % d_w)
+	_reset_augs()
+	game.wave_index = 2
+	game.aug.add("bounty_hunter")
+	game.state = Game.State.BUILD
+	game.start_wave()
+	var elites: int = 0
+	for q: Dictionary in game.spawn_queue:
+		if bool(q["elite"]):
+			elites += 1
+	check(elites >= 2, "Bounty Hunter: wave 3 brings 2 extra elites (%d elites queued)" % elites)

@@ -15,6 +15,7 @@ var hit_ids: Array[int] = []
 var bleed_dps: float = 0.0
 var bleed_time: float = 0.0
 var harpoon_pull: float = 0.0
+var splinter: bool = false   # Splinter Bolts: this bolt is a splinter and cannot split again
 
 
 func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: float, dmg: float, is_special: bool, range_px: float, shared_hits: Array[int] = []) -> void:
@@ -33,6 +34,7 @@ func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: floa
 	bleed_dps = 0.0
 	bleed_time = 0.0
 	harpoon_pull = 0.0
+	splinter = false
 	queue_redraw()
 
 
@@ -53,6 +55,10 @@ func update(delta: float) -> void:
 				e.bleed_t = bleed_time
 				e.bleed_tower = tw
 			game.damage_enemy(e, damage, special, position, "tower", tw if is_instance_valid(tw) else null)
+			if special and not e.dead and game.has_upgrade("pinning_shot"):
+				e.stun(game.aug.v("pinning_shot", "pin"))
+			if not special and e.dead and not splinter and game.has_upgrade("splinter_bolts"):
+				_split(e)
 			if harpoon_pull > 0.0 and not e.dead and e.on_lane():
 				e.pull_back(harpoon_pull)
 				game.fx.spark(e.position, Color("8ad0ff"), 4, 50.0)
@@ -61,6 +67,20 @@ func update(delta: float) -> void:
 				return
 			pierce_left -= 1
 	queue_redraw()
+
+
+## Splinter Bolts: a killing basic bolt bursts into weaker bolts that fly on.
+func _split(victim: Enemy) -> void:
+	var n: int = int(game.aug.v("splinter_bolts", "count"))
+	var spread: float = deg_to_rad(game.aug.v("splinter_bolts", "spread_deg"))
+	var dir: Vector2 = vel.normalized()
+	for i in n:
+		var a: float = (i - (n - 1) * 0.5) * spread * (2.0 if n > 1 else 0.0) / maxf(1.0, n - 1)
+		var b: Bolt = game.new_bolt()
+		var shared: Array[int] = [victim.uid]
+		b.setup(game, tw if is_instance_valid(tw) else null, position, dir.rotated(a), vel.length(), damage * game.aug.v("splinter_bolts", "dmg_frac"), false, 120.0)
+		b.hit_ids = shared
+		b.splinter = true
 
 
 func _draw() -> void:

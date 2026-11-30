@@ -1,4 +1,4 @@
-# Relay Run (alpha 0.3)
+# Relay Run (alpha 0.4)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
@@ -30,27 +30,28 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Build: X, right-click a tower | B | Sell the tower |
 | Build: drag a tower | | Move it to another spot (swaps if that spot is taken) |
 | Enter | Back | Start the next wave |
-| Augment pick: 1 / 2 / 3, arrows + Enter, click | D-pad + A | Pick an augment |
-| Augment pick: R | Y | Reroll the offer (2 per run) |
+| Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
+| Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (1 reroll per card, every draft) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
 | M | | Mute |
 
 ## How a run works
 
-- **Twelve waves** defend a central core (150 HP). Lane enemies walk two fixed lanes (WEST and EAST)
-  and attack the core. Flyers ignore the lanes. If you run out of hearts you are knocked out for 3 s,
+- **Twelve waves** defend a central core (150 HP). Lane enemies come through a single ENTRANCE on the
+  west side and walk one long lane (left side, along the bottom, up the east side) into the core.
+  The 0.3 two-entrance layout is kept in `data/arena.tres` (`lanes_two_entrances`) for later levels. Flyers ignore the lanes. If you run out of hearts you are knocked out for 3 s,
   respawn at the core, and the core loses 12 HP. Hearts refill after each wave. The run is lost only when the core falls.
 - **Gold.** You start with 330 gold, enough for about three towers. Every kill pays gold (elites ×5),
   and each cleared wave pays a bonus (40 + 10 per wave). Gold buys towers and tower upgrades between waves.
   The first three towers cost their base price; every tower after that costs +50% more each (soft cap).
   Selling refunds 50% of everything spent on the tower, or 100% if you bought it in the same build phase.
-- **Build spots.** 14 marked spots. **C** = near the core, **L** = lane side (some augments care).
+- **Build spots.** 14 marked spots around the lane. **C** = near the core, **L** = lane side (some augments care).
   The top-right card shows which foes the next wave brings and how many elites.
 - **Elites** (every wave from 6 on) are bigger, have ×3 HP and +2 armour, glow gold and wear a crown.
 - **Wave 12** brings **The Breaker**: it slams the ground every 7 s and *jams* nearby towers
-  (no basic attacks for 3 s), and at 66% and 33% HP it leaps to the other lane with three escorts,
-  so the route you planned has to change mid-wave. It cannot be stunned.
+  (no basic attacks for 3 s), and at 66% and 33% HP it leaps back up the lane (35% of its length) with
+  three escorts, so the route you planned has to change mid-wave. It cannot be stunned.
 - **Saving.** The run saves itself at the start of every build phase and every wave. *Save and quit*
   during a wave keeps the state from the start of that wave, so *Continue* replays the wave.
   The save is deleted when a run ends.
@@ -76,18 +77,24 @@ Each tower has two paths of three tiers. One path can go to tier 3 while the oth
 
 | Tower (cost) | Basic attack / special | Path 1 | Path 2 |
 | --- | --- | --- | --- |
-| Ballista (100) | Shoots the lane foe furthest along / piercing volley of 5 bolts | **Siege Rack**: Heavy Bolts (pierce +1, +4 dmg), Twin Rack (2 bolts per shot), Storm Volley (special fires 3 volleys) | **Hawkeye**: Long Sight (+35% range, flyers first), Barbed Tips (bleed through armour), Harpoon (special becomes a map-crossing harpoon that drags lane foes back) |
-| Bell (90) | Pulse slows nearby foes / marks foes in a ring: next special hit ×2.5 | **Toll**: Echo Peal (pulses mark lightly), Resonance (marks jump on when a marked foe dies), Grand Toll (special stuns 1.5 s, marks ×3.5) | **Ward**: Quickening (towers within 100 px attack 20% faster), Shatter Pulse (pulses strip armour), Sanctuary (special readies the nearest tower and heals the core 2) |
+| Ballista (100) | Shoots the lane foe furthest along / piercing volley of 5 bolts (60 each) | **Siege Rack**: Heavy Bolts (pierce +1, +4 dmg), Twin Rack (2 bolts per shot), Storm Volley (special fires 3 volleys) | **Hawkeye**: Long Sight (+35% range, flyers first), Barbed Tips (bleed through armour), Harpoon (special becomes a map-crossing harpoon that drags lane foes back) |
+| Bell (90) | Pulse slows nearby foes / marks foes in a ring: next special hit ×4 | **Toll**: Echo Peal (pulses mark lightly), Resonance (marks jump on when a marked foe dies), Grand Toll (special stuns 3 s, marks ×6) | **Ward**: Quickening (towers within 100 px attack 20% faster), Shatter Pulse (pulses strip armour), Sanctuary (special readies the nearest tower and heals the core 4) |
 | Mortar (120) | Shells on ground groups / Lane Bombardment: 3 near-instant shells on the biggest groups | **Barrage**: Cluster Shells (3 bomblets), Firebed (burning ground), Carpet Bombing (special walks 8 shells up the busiest lane) | **Flak**: Airburst (hits flyers), Concussion (stun + knock back), Skyfall (special ×2 vs elites and boss, craters slow) |
 | Coil (110) | Shocks the nearest foe / chain lightning that starts at you | **Arc**: Fork (shock jumps once more), Overload (every 4th shock chains 4), Storm Cloak (special wraps you in static for 4 s) | **Capacitor**: Conductor (chain starts farther, +2 jumps), Ground Rod (special makes every tower fire at once), Relay Coil (any other special also fires a ready Coil) |
+
+Alpha 0.4 tower tuning: basic damage +30% (Ballista 15.6, Coil 14.3, Mortar 20.8; Bell slows last 30% longer),
+special cooldowns doubled (Ballista 18 s, Bell 20 s, Coil 16 s, Mortar 24 s) and special effects doubled
+(volley, harpoon, bombardment, chain and cloak damage, mark bonus, Grand Toll stun, Sanctuary heal).
+Wave scripts are unchanged.
 
 Combo: trigger the Bell, then run to the Ballista. The volley cashes every mark at once (pink numbers).
 
 ### Augments
 
 You pick **1 of 3** at the start of the run (Standard only) and after every wave. Later waves roll
-**Rare** and **Mythic** augments more often. Each augment carries one of four tags; owning 2 or 4 of
-a tag unlocks its set bonus. You get 2 rerolls per run.
+**Rare** and **Mythic** augments more often. Each augment carries one of five tags; owning 2 or 4 of
+a tag unlocks its set bonus. **Rerolls:** every card in a draft has its own reroll, one per card, and they
+reset every draft (unused rerolls do not carry over).
 
 | Set | 2 augments | 4 augments |
 | --- | --- | --- |
@@ -95,12 +102,23 @@ a tag unlocks its set bonus. You get 2 rerolls per run.
 | Circuit | Special cooldowns −10% | Specials +20% power |
 | Salvage | Kill gold +25% | Wave bonus +50% |
 | Bastion | Tower basic damage +15% | Towers attack 15% faster |
+| Wager | All gold +20% | Towers deal +15% damage |
 
-29 augments in total. Standard: Dash Strike, Wake Trail, Shoulder Check, Ricochet Dash, Slipstream (Stride);
-Tight Circuit (Circuit); Hot Pursuit, Lane Watch, Kindling, Skyhook (Bastion); Scrap Collector, Contractor,
-Salvage Rights (Salvage). Rare: Static Step, Afterimage, Second Wind (Stride); Drag Line, Dead Run, Long Haul,
-Overclock (Circuit); Close Quarters, Bulwark Core, Giant Slayer (Bastion); Savings Vault (Salvage).
-Mythic: Live Wire (Stride); Return Trip, Chain Reaction, Momentum (Circuit); Golden Route (Salvage).
+52 augments in total (23 new in 0.4, marked *).
+Standard: Dash Strike, Wake Trail, Shoulder Check, Ricochet Dash, Slipstream, Slingshot*, Iron Shins* (Stride);
+Tight Circuit, Long Echo* (Bell), Grounded* (Coil) (Circuit); Hot Pursuit, Lane Watch, Kindling, Skyhook,
+Splinter Bolts* (Ballista), Big Payload* (Mortar) (Bastion); Scrap Collector, Contractor, Salvage Rights,
+Bounty Board*, Coupon*, Scrapyard* (Salvage).
+Rare: Static Step, Afterimage, Second Wind, Double Dash*, Tailwind* (Stride); Drag Line, Dead Run, Long Haul,
+Overclock, Danger Close* (Mortar), Battery Pack* (Coil) (Circuit); Close Quarters, Bulwark Core, Giant Slayer,
+Pinning Shot* (Ballista) (Bastion); Savings Vault, Gold Rush*, Toll for Gold* (Bell) (Salvage);
+Glass Engine*, Double or Nothing* (Wager).
+Mythic: Live Wire, Blink Relay* (Stride); Return Trip, Chain Reaction, Momentum (Circuit); Golden Route,
+Dividend* (Salvage); Blood Pact*, Overdrive*, Bounty Hunter* (Wager).
+
+Wager augments are risky: each has a reward and a cost written on its card (for example Glass Engine:
+towers +40% damage, but the core loses 40 max HP; Bounty Hunter: 4 cards per draft, but 2 extra elites
+every wave from wave 3). Tower augments show the tower's name on the card.
 The pause menu lists what each one you own does. Runner damage (cyan numbers) stays small on purpose.
 
 ## Settings
@@ -114,11 +132,11 @@ debug overlay, key rebinding and a reset. They are stored in `user://settings.cf
 Every number lives in the `.tres` tables in `data/`. Open one in the Godot inspector (the `data`
 dictionary) or in a text editor:
 
-- `arena.tres`: core HP, lanes, build spots, spawn points, the runner, hit-stop and shake amounts
+- `arena.tres`: core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats and gold, elite multipliers, the boss
 - `waves.tres`: the 12 wave scripts (time, type, lane, count, gap, elite, hp_mult)
-- `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls
+- `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls per card
 
 Game logic reads them through `scripts/balance.gd` and holds no balance numbers.
 
@@ -138,8 +156,9 @@ scripts/augments.gd    augments, rarities, synergy sets, runner-movement effects
 scripts/bolt.gd, shell.gd, fx.gd    projectiles (pooled) and effects
 scripts/arena.gd, hud.gd            backdrop, HUD, menus and all screens
 scripts/art.gd, sfx.gd              sprite loading and synthesised sound
-art/sprites/*.png      "Warm & Soft" pixel art
+art/sprites/*.png      "Warm & Soft" pixel art with the 0.4 depth shading (towers and big foes have raised bases)
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
+tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
 ```
 
@@ -155,11 +174,12 @@ godot --headless --fixed-fps 60 -- --test=cooldown   # zone entry, stay-inside, 
 godot --headless --fixed-fps 60 -- --test=defeat     # core dies -> defeat screen -> R -> fresh run
 godot --headless --fixed-fps 60 -- --test=bombard    # Lane Bombardment hits 3 separate groups
 godot --headless --fixed-fps 60 -- --test=augments   # the 7 runner-movement augments deal their damage
+godot --headless --fixed-fps 60 -- --test=augments2  # the 23 augments added in 0.4 and the Wager set
 godot --headless --fixed-fps 60 -- --test=economy    # start gold, soft cap, refusal, sell refunds, kill/elite/wave gold
 godot --headless --fixed-fps 60 -- --test=upgrades   # crosspath rules and 9 tier behaviours (twin, airburst, carpet, harpoon...)
 godot --headless --fixed-fps 60 -- --test=enemies    # darter, mender, harrier, elites, 12 waves with elites from 6
 godot --headless --fixed-fps 60 -- --test=boss       # Breaker slam jams towers, lane switch + escorts, no stun
-godot --headless --fixed-fps 60 -- --test=sets       # rarities, draft rolls, set bonuses, reroll, chain reaction
+godot --headless --fixed-fps 60 -- --test=sets       # rarities, draft rolls, set bonuses, per-card rerolls, chain reaction
 godot --headless --fixed-fps 60 -- --test=save       # snapshot, restore, mid-wave save keeps the wave start
 godot --headless --fixed-fps 60 -- --test=menus      # title, settings, rebinding, pause, save and quit, continue
 godot --headless --fixed-fps 60 -- --test=pool       # enemies and bolts are reused
@@ -169,22 +189,23 @@ godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the 
 ```
 
 Add `--augment=<id>` to start a bot run with that augment. Each prints PASS/FAIL lines and exits with
-code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings.
+code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings,
+so run those two one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
 
-## Playtest notes (bot, alpha 0.3)
+## Playtest notes (bot, alpha 0.4)
 
-Six seeds per layout, with the bot buying from a fixed plan and picking augments from a preference list:
+Six seeds per layout on the single-entrance map, bot buying from a fixed plan and picking augments from a preference list
+(which now includes several of the new augments):
 
-- **Core Ring** (Ballista, Coil, Mortar around the core, later a Bell, a second Ballista and Mortar): 6 of 6 wins, core 23–150 of 150 left.
-- **Lane Split** (Ballista and Mortar in the lane pockets, Bell on top, later Coil, Ballista, Mortar): 3 of 6 wins
-  (core 28–69 left); the losses came in waves 9, 11 and 12 (two to The Breaker reaching the core).
-- Darters do most of the core damage in the mid waves; the boss decides the close runs.
-- Runner damage stayed at 0–2% of all damage in every run.
+- **Core Ring** (Ballista, Coil, Mortar around the core, later Bell, Ballista, Mortar): 6 of 6 wins, core 44–150 of 150 left.
+- **Lane Split** (Ballista and Mortar beside the lane, Bell on the west side, later Coil, Ballista, Mortar): 5 of 6 wins
+  (core 10–150 left). The loss came in wave 8 with Overdrive picked early (the bot fires specials constantly).
+- 0.3 had 6 of 6 and 3 of 6, so runs are easier now, as expected from stronger towers with the same waves.
+- Runner damage stayed at 0–2% of all damage.
 
-Tuning in this version: wave HP multipliers rise from ×1.0 to ×4.2, the boss has 3000 base HP (×4.2 on
-wave 12) and 15 core damage per second, Coil damage 8 → 11 and range 96 → 110, Sanctuary heals 2.
+Tuning in this version: Overdrive costs the core 0.5 HP per special (1 HP made it a trap for the bot).
 
 ## Known issues / alpha limits
 
@@ -196,5 +217,6 @@ wave 12) and 15 core damage per second, Coil damage 8 → 11 and range 96 → 11
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.
 - Save and quit during a wave restarts that wave on Continue.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.
+- The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
 - Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb). Fullscreen,
   controller input and the Windows exe still need a check on a real Windows PC.

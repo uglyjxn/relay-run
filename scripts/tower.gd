@@ -14,6 +14,7 @@ var fresh_spent: int = 0          # gold spent during the current build phase (r
 var attack_timer: float = 0.0
 var cooldown: float = 0.0
 var cooldown_total: float = 1.0
+var ready_wait: float = 0.0   # seconds the special has been ready this wave (Battery Pack)
 var jam_t: float = 0.0            # Breaker slam: basic attacks are off
 var player_inside: bool = false
 var near_core: bool = false
@@ -102,6 +103,8 @@ func update(delta: float) -> void:
 	denied_flash = maxf(0.0, denied_flash - delta)
 	ready_pop = maxf(0.0, ready_pop - delta)
 	jam_t = maxf(0.0, jam_t - delta)
+	if cooldown <= 0.0 and game.state == Game.State.WAVE:
+		ready_wait += delta
 	if cooldown > 0.0:
 		cooldown -= delta
 		if cooldown <= 0.0:
@@ -166,6 +169,10 @@ func _draw() -> void:
 	var mod: Color = Color.WHITE if (is_ready() or not in_wave) else Color(0.7, 0.7, 0.78)
 	if jam_t > 0.0:
 		mod = Color(0.55, 0.5, 0.5)
+	# ground shadow, cast down-right (light comes from the top-left)
+	draw_set_transform(Vector2(1.5, 5.0), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2.ZERO, 12.0, Color(0.04, 0.02, 0.08, 0.38))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	Art.draw_sprite(self, kind, Vector2(0, -8), special_flash > 0.12 or fire_flash > 0.08, flip, mod, Art.WORLD)
 	# ---- upgrade pips: left column path 1, right column path 2
 	for p in 2:

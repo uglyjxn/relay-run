@@ -61,11 +61,16 @@ func sell_rect() -> Rect2:
 
 
 func draft_card_rect(i: int) -> Rect2:
-	return Rect2(40 + i * 192, 104, 176, 156)
+	var n: int = maxi(3, game.augment_options.size())
+	var step: float = minf(192.0, 600.0 / n)
+	var x0: float = 320.0 - (n * step - 16.0) / 2.0
+	return Rect2(x0 + i * step, 104, step - 16.0, 156)
 
 
-func reroll_rect() -> Rect2:
-	return Rect2(250, 268, 140, 16)
+## The reroll button under draft card i.
+func reroll_rect(i: int) -> Rect2:
+	var r: Rect2 = draft_card_rect(i)
+	return Rect2(r.position.x + 14, 266, r.size.x - 28, 16)
 
 
 func menu_item_rect(i: int, n: int) -> Rect2:
@@ -129,7 +134,7 @@ func _draw_top_bar() -> void:
 	text(self, Vector2(5, 15), "WAVE %d/%d" % [w, Balance.WAVES.size()], 9, TXT)
 	# core hp (+ shield)
 	text(self, Vector2(74, 15), "CORE", 7, DIM)
-	var k: float = clampf(game.core_hp / Balance.CORE_HP, 0.0, 1.0)
+	var k: float = clampf(game.core_hp / game.core_max(), 0.0, 1.0)
 	draw_rect(Rect2(98, 7, 80, 9), Color(0, 0, 0, 0.8))
 	var cc: Color = ACCENT if k > 0.35 else Color("ff5a5a")
 	if game.core_flash > 0.0:
@@ -196,7 +201,7 @@ func _draw_boss_bar() -> void:
 	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(b.hp / b.max_hp, 0.0, 1.0), r.size.y)), Color("c8502a"))
 	for m: Variant in b.def["switch_at"]:
 		draw_line(r.position + Vector2(r.size.x * float(m), 0), r.position + Vector2(r.size.x * float(m), r.size.y), Color(0, 0, 0, 0.8), 1.0)
-	text(self, r.position + Vector2(0, 8), String(b.def["name"]).to_upper() + ("  -  SWITCHING LANES" if b.switch_t > 0.0 else ""), 7, Color("fff0d8"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	text(self, r.position + Vector2(0, 8), String(b.def["name"]).to_upper() + (("  -  SWITCHING LANES" if Balance.LANES.size() > 1 else "  -  LEAPING") if b.switch_t > 0.0 else ""), 7, Color("fff0d8"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 # ------------------------------------------------------------ build phase
@@ -345,7 +350,7 @@ func _draw_augment_pick() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72))
 	var first: bool = game.state == Game.State.AUGMENT
 	text(self, Vector2(320, 62), "CHOOSE A STARTING AUGMENT" if first else "WAVE %d CLEARED (+%d gold)  -  CHOOSE AN AUGMENT" % [game.wave_index, game.last_wave_bonus], 14, Color("9ff0ff") if first else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 80), "Augments last the whole run. Collect matching tags for set bonuses.  (1 / 2 / 3, arrows + Enter, or click)", 7, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 80), "Augments last the whole run. Collect matching tags for set bonuses.  (number keys, arrows + Enter, or click)", 7, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	card_focus = clampi(card_focus, 0, maxi(0, game.augment_options.size() - 1))
 	for i in game.augment_options.size():
 		var id: String = game.augment_options[i]
@@ -358,7 +363,10 @@ func _draw_augment_pick() -> void:
 		var hover: bool = r.has_point(get_global_mouse_position()) or i == card_focus
 		_panel(r, rc if hover else Color(rc, 0.45))
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(rc, 0.25))
-		text(self, r.position + Vector2(6, 10), "%d  %s" % [i + 1, String(rar["name"]).to_upper()], 7, rc)
+		var head: String = "%d  %s" % [i + 1, String(rar["name"]).to_upper()]
+		if a.has("tower"):
+			head += "  " + String(Balance.TOWERS[String(a["tower"])]["name"]).to_upper()
+		text(self, r.position + Vector2(6, 10), head, 7, rc)
 		if not sd.is_empty():
 			var have: int = game.aug.tag_count(tag)
 			var lbl: String = "%s %d>%d" % [String(sd["name"]), have, have + 1]
@@ -373,10 +381,15 @@ func _draw_augment_pick() -> void:
 					var col: Color = sd["color"] if int(td["count"]) == have2 else DIM
 					_wrapped(r.position + Vector2(10, r.size.y - 22), "%s %d: %s" % [String(sd["name"]), int(td["count"]), String(td["desc"])], r.size.x - 20, 7, col)
 					break
-	var rr: Rect2 = reroll_rect()
-	var can: bool = game.rerolls_left > 0
-	draw_rect(rr, Color(0.25, 0.2, 0.3, 0.9 if rr.has_point(get_global_mouse_position()) and can else 0.6))
-	text(self, rr.position + Vector2(0, 11), "%s: reroll (%d left)" % [Settings.key_hint("reroll"), game.rerolls_left], 8, TXT if can else DIM, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
+	for i in game.augment_options.size():
+		var rr: Rect2 = reroll_rect(i)
+		var can: bool = game.rerolls_on(i) > 0
+		var hot: bool = can and (rr.has_point(get_global_mouse_position()) or i == card_focus)
+		draw_rect(rr, Color(0.25, 0.2, 0.3, 0.9 if hot else 0.6))
+		var lbl: String = ("Reroll" if can else "Rerolled")
+		if can and i == card_focus:
+			lbl = "%s: reroll" % Settings.key_hint("reroll")
+		text(self, rr.position + Vector2(0, 11), lbl, 8, TXT if can else DIM, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
 	_draw_owned_line(300)
 
 
@@ -506,7 +519,7 @@ func _draw_end() -> void:
 	var secs: int = int(game.run_time) % 60
 	var lines: Array[String] = [
 		"Run time  %d:%02d" % [mins, secs],
-		"Core left  %d / %d" % [ceili(maxf(0.0, game.core_hp)), int(Balance.CORE_HP)],
+		"Core left  %d / %d" % [ceili(maxf(0.0, game.core_hp)), int(game.core_max())],
 		"Foes defeated  %d    elites  %d" % [int(s["kills"]), int(s["elites"])],
 		"Specials fired  %d    marks cashed  %d" % [int(s["specials"]), int(s["marks_cashed"])],
 		"Gold earned  %d    upgrades bought  %d" % [int(s["gold_earned"]), int(s["upgrades_bought"])],

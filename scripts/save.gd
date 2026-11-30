@@ -20,7 +20,6 @@ static func snapshot(g: Game) -> Dictionary:
 		"wave_index": g.wave_index,
 		"core_hp": g.core_hp,
 		"gold": g.gold,
-		"rerolls": g.rerolls_left,
 		"run_time": g.run_time,
 		"augments": g.aug.owned.duplicate(),
 		"towers": towers,
@@ -38,7 +37,6 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.wave_index = int(d.get("wave_index", 0))
 	g.core_hp = float(d.get("core_hp", Balance.CORE_HP))
 	g.gold = int(d.get("gold", 0))
-	g.rerolls_left = int(d.get("rerolls", Balance.REROLLS))
 	g.run_time = float(d.get("run_time", 0.0))
 	g.selected_kind = String(d.get("selected_kind", "ballista"))
 	g.aug.owned.clear()

@@ -23,12 +23,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Art style is "Warm & Soft" (jan's pick): 24 px towers, 16 px runner/small foes, 32 px boss,
   coloured outlines, 5 tones, no dither. World sprites are PNGs in `art/sprites/` (imported as
   Image), loaded by `scripts/art.gd`; HUD hearts stay text grids. The enemy sprites added in 0.3
-  come from `tools/sprites.py`. Show jan a preview before changing the art style.
+  come from `tools/sprites.py`. Since 0.4 the sprites carry stronger depth shading (jan's option B:
+  raised bases on towers, core, Heavy, Breaker), made by `tools/make_depth_sprites.sh` from the flat
+  originals in `tools/sprites-0.3-flat/`. Show jan a preview before changing the art style.
   Sound is synthesised in `scripts/sfx.gd`. Keep lanes, build spots, activation zones,
   flyers, elites and cooldown states readable.
 
-## Scope (alpha 0.3, agreed with jan on 2026-11-30)
-- One arena, two fixed lanes, a central core, 12 waves. Elites in every wave from 6, boss
+## Scope (alpha 0.4, agreed with jan on 2026-11-30)
+- One arena with a single entrance and one long lane, a central core, 12 waves. The two-entrance
+  layout is kept in data for later levels only (jan's call), not used in this run. Elites in every wave from 6, boss
   (The Breaker) on wave 12.
 - Gold economy: start gold buys about 3 towers, kills and wave bonuses pay gold, gold also buys
   tower upgrades. A soft cap raises the price of every tower beyond the third. Selling refunds 50%.
@@ -37,7 +40,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
   behaviour, not only numbers. One path can reach tier 3 while the other stays at tier 1.
 - Seven enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
   flyers), The Breaker (boss). The Mortar cannot hit flyers without its Airburst upgrade.
-- Augments: 1 of 3 at the start and after every wave, 3 rarities, 4 synergy sets, 2 rerolls.
+- Augments: 52, 1 of 3 at the start and after every wave, 3 rarities, 5 synergy sets (incl. Wager =
+  risky high-reward). One reroll per card in every draft, reset each draft, no carry-over.
+- Towers (0.4): base damage +30% over 0.3, special cooldowns and special effects both x2. Wave
+  difficulty unchanged.
   Towers must stay the main damage source (target: runner damage well under 10% of the total).
 - Settings menu, pause menu, save and continue, controller support, debug DPS overlay (F3),
   hit-stop, damage numbers and optional screen shake.
@@ -47,6 +53,8 @@ Persistent rules for anyone (human or Claude) working in this folder.
 
 ## Working order
 - Build and verify the core loop before adding content.
+- Never delete project files. Move anything removed from piss1 into Desktop\piss1-removed\YYYY-MM-DD_short-reason\
+  (relative paths kept) and add a line to its README.txt.
 
 ## Verification before calling something done
 - Run the headless checks (see README "Automated checks"): every `--test=` suite and full
