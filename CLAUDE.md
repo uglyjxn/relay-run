@@ -51,6 +51,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
   shrinking the Windows build. Still out of scope: meta-progression, extra arenas, procedural
   levels, multiplayer/online.
 
+## UI rules (0.7)
+- HUD bars must never cover build spots: the build bar starts at `Hud.BUILD_BAR_Y` (336) and the
+  bottom planters sit at y 320. Check a new spot or bar height against the `--test=qol` check.
+- Anything that throws progress away needs a second press: selling an upgraded / older tower,
+  *Restart run*, *New run* over a save. Esc first closes a panel before it opens the pause menu.
+- The run is saved at build start, wave start and wave clear (with the open draft); closing the window
+  saves like *Save and quit*.
+- Run `--test=uishots --shots=DIR` under a display after HUD changes and look at the pictures.
+
 ## Working order
 - Build and verify the core loop before adding content.
 - Never delete project files. Move anything removed from piss1 into Desktop\piss1-removed\YYYY-MM-DD_short-reason\

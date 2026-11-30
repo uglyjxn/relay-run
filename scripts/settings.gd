@@ -10,6 +10,8 @@ var screen_shake: bool = true
 var damage_numbers: bool = true
 var hit_stop: bool = true
 var debug_overlay: bool = false
+var game_speed: int = 1           # 0.7: x1 / x2 is remembered between runs
+var rebind_note: String = ""      # 0.7: shown on the Controls screen after a key moved between actions
 
 ## Rebindable actions, in the order the Controls screen lists them.
 ## keys = default keyboard keys, joy = controller buttons, axes = [axis, direction] stick bindings.
@@ -49,6 +51,7 @@ func _ready() -> void:
 
 
 func reset_bindings() -> void:
+	rebind_note = ""
 	bindings.clear()
 	for a: Dictionary in ACTIONS:
 		bindings[a["id"]] = (a["keys"] as Array).duplicate()
@@ -76,7 +79,31 @@ func key_hint(id: String) -> String:
 	return OS.get_keycode_string(int(arr[0]))
 
 
+## Actions that are only read in one part of the game. Keys may be shared across contexts
+## (R rerolls in a draft and nothing else uses it there), but not inside one.
+static func _context(id: String) -> String:
+	if id in ["place", "upgrade_1", "upgrade_2", "sell", "prev_tower", "next_tower", "start"]:
+		return "build"
+	if id == "reroll":
+		return "draft"
+	return "any"
+
+
 func rebind(id: String, keycode: int) -> void:
+	# 0.7: a key can only do one thing at a time. Take it off any other action that is
+	# active in the same part of the game and say so on the Controls screen.
+	rebind_note = ""
+	var moved: Array[String] = []
+	for other: String in bindings.keys():
+		if other == id or not (bindings[other] as Array).has(keycode):
+			continue
+		var c1: String = _context(id)
+		var c2: String = _context(other)
+		if c1 == c2 or c1 == "any" or c2 == "any":
+			(bindings[other] as Array).erase(keycode)
+			moved.append(action_label(other))
+	if not moved.is_empty():
+		rebind_note = "%s moved here from: %s" % [OS.get_keycode_string(keycode), ", ".join(moved)]
 	bindings[id] = [keycode]
 	apply_input_map()
 	save_settings()
@@ -131,12 +158,12 @@ func load_settings() -> void:
 	damage_numbers = bool(cf.get_value("juice", "damage_numbers", damage_numbers))
 	hit_stop = bool(cf.get_value("juice", "hit_stop", hit_stop))
 	debug_overlay = bool(cf.get_value("debug", "overlay", debug_overlay))
+	game_speed = clampi(int(cf.get_value("play", "game_speed", game_speed)), 1, 2)
 	for a: Dictionary in ACTIONS:
 		var id: String = a["id"]
 		if cf.has_section_key("keys", id):
 			var arr: Array = cf.get_value("keys", id, [])
-			if not arr.is_empty():
-				bindings[id] = arr
+			bindings[id] = arr   # may be empty when its key was given to another action
 
 
 func save_settings() -> void:
@@ -147,6 +174,7 @@ func save_settings() -> void:
 	cf.set_value("juice", "damage_numbers", damage_numbers)
 	cf.set_value("juice", "hit_stop", hit_stop)
 	cf.set_value("debug", "overlay", debug_overlay)
+	cf.set_value("play", "game_speed", game_speed)
 	for id: String in bindings.keys():
 		cf.set_value("keys", id, bindings[id])
 	cf.save(PATH)
@@ -159,6 +187,8 @@ func reset_to_defaults() -> void:
 	damage_numbers = true
 	hit_stop = true
 	debug_overlay = false
+	game_speed = 1
+	rebind_note = ""
 	reset_bindings()
 	apply()
 	save_settings()

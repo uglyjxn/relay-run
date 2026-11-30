@@ -1,4 +1,4 @@
-# Relay Run (alpha 0.6.1)
+# Relay Run (alpha 0.7)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
@@ -27,15 +27,37 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Build: 1–4, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type (1–4 also buys if you stand on a spot) |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
 | Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2 |
-| Build: X, right-click a tower | B | Sell the tower |
+| Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
 | Build: drag a tower | | Move it to another spot (swaps if that spot is taken) |
+| Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
 | Enter | Back | Start the next wave |
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (1 reroll per card, every draft) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
-| Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit) |
+| Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
 | M | | Mute |
+
+## UI and quality-of-life pass (0.7)
+
+- **Build bar** is now 24 px tall, like the wave bar, so the two planters at the bottom of the square are
+  visible and clickable during the build phase (they used to sit under the bar). Hover a tower card for a
+  short explanation; hover an upgrade card for its full text when it does not fit.
+- **Saving**: the run is also saved the moment a wave is cleared, with the augment cards on offer. Quitting
+  during a draft (menu, closing the window) no longer replays the wave you just won; *Continue* shows
+  the same cards and rerolls. Closing the window with the X button or Alt+F4 saves like *Save and quit*.
+- **Safety**: selling an upgraded or older tower needs a second press, *Restart run* and *New run* over a
+  saved run need a second press, and the first Esc in the build phase only closes the tower panel.
+- **Pause**: Esc works during the augment draft. Alt-tabbing out of a wave pauses the game.
+- **Gold feedback**: the purse flashes and shows "+N" while coins come in, and the wave bar shows how much
+  gold is still lying on the floor.
+- **Wave card** (top right) shows how many foes the next wave really sends.
+- **Game speed** x1 / x2 is remembered between runs (settings.cfg).
+- **Key rebinding** moves a key off any other action that is active at the same time and says so on the
+  Controls screen (keys may be shared between the build phase and the draft).
+- Fixes: augment chips no longer slide under the speed button, the spot label stays on screen near the top
+  edge, the Controls screen's last row no longer overlaps the footer, the KO message and the end screen
+  have a dark backing so they stay readable on the bright noon floor, cut-off text ends in "...".
 
 ## How a run works
 
@@ -66,8 +88,9 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 - **Wave 12** brings **The Breaker**: it slams the ground every 7 s and *jams* nearby towers
   (no basic attacks for 3 s), and at 66% and 33% HP it leaps back up the lane (35% of its length) with
   three escorts, so the route you planned has to change mid-wave. It cannot be stunned.
-- **Saving.** The run saves itself at the start of every build phase and every wave. *Save and quit*
-  during a wave keeps the state from the start of that wave, so *Continue* replays the wave.
+- **Saving.** The run saves itself at the start of every build phase, every wave and right after a wave is
+  cleared (with the draft). *Save and quit* during a wave keeps the state from the start of that wave, so
+  *Continue* replays the wave. Closing the window saves the same way.
   The save is deleted when a run ends.
 
 ### Enemies
@@ -214,13 +237,16 @@ godot --headless --fixed-fps 60 -- --test=speed      # x1/x2 game speed button
 godot --headless --fixed-fps 60 -- --test=anim       # animation frames load and cycle
 godot --headless --fixed-fps 60 -- --test=looks      # tower sprite follows the upgrade stage (tiers 1-2 / tier 3, per path)
 godot --headless --fixed-fps 60 -- --test=daynight   # floor layers load, step every 2 waves, fade vs snap
+godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planters clear of the bar, sell/restart/new-run confirmation,
+                                                     #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
+godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 ```
 
 Add `--augment=<id>` to start a bot run with that augment. Each prints PASS/FAIL lines and exits with
 code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings,
-so run those two one at a time (not in parallel with other runs).
+so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
 
@@ -242,9 +268,11 @@ waiting for a tower, on the way when a coin is within 70 px):
   the run, so a human who spends everything should find the later waves easier than the numbers suggest.
 - Towers have no firing animation frames yet (they flash when they fire).
 - Text uses Godot's default font.
+- Buying several upgrades on one tower in quick succession stacks their name pop-ups on top of each other.
+- With a controller, A both dashes and places a tower (standing on an empty spot in the build phase).
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.
 - Save and quit during a wave restarts that wave on Continue.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.
 - The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
 - Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb). Fullscreen,
-  controller input and the Windows exe still need a check on a real Windows PC.
+  controller input, alt-tab pausing and closing the window still need a check on a real Windows PC.

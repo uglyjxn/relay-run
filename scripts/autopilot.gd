@@ -143,6 +143,8 @@ func _run_async(name: String) -> void:
 		"speed": await _test_speed()
 		"anim": await _test_anim()
 		"daynight": await _test_daynight()
+		"uishots": await _test_uishots()
+		"qol": await _test_qol()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -1859,3 +1861,216 @@ func _test_anim() -> void:
 	var e: Enemy = game._spawn("grunt", 0)
 	await _wait(0.3)
 	check(not e.dead and e.vel.length() > 0.0, "A walking foe animates without errors")
+
+
+# ------------------------------------------------------------ UI audit screenshots (run under a display with --shots=DIR)
+func _mouse(p: Vector2) -> void:
+	var wp: Vector2 = get_viewport().get_final_transform() * p
+	get_viewport().warp_mouse(p)
+	var ev: InputEventMouseMotion = InputEventMouseMotion.new()
+	ev.position = wp
+	ev.global_position = wp
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+
+
+func _test_uishots() -> void:
+	game.forced_augment = "-"
+	SaveGame.erase()
+	game.gold = 4000
+	for i in 6:
+		game.place_tower(Balance.TOWER_ORDER[i % 4], [2, 3, 6, 7, 8, 9][i])
+	for k in 3:
+		game.try_upgrade(game.towers[0], 0)
+	await _wait(0.2)
+	await _shot("ui_build")
+	await _mouse(game.hud.build_card_rect(2).get_center())
+	await _wait(0.1)
+	await _shot("ui_build_card_tip")
+	game.selected_tower = game.towers[0]
+	await _mouse(game.hud.upgrade_rect(1).get_center())
+	game.try_upgrade(game.towers[0], 1)
+	game.towers[0].fresh_spent = 0
+	game.request_sell(game.towers[0])
+	await _wait(0.1)
+	await _shot("ui_build_tower")
+	game.selected_tower = null
+	game.sell_armed = null
+	await _mouse(Balance.BUILD_SPOTS[10])
+	await _wait(0.1)
+	await _shot("ui_hover_spot")
+	await _mouse(Balance.BUILD_SPOTS[13])
+	await _wait(0.1)
+	await _shot("ui_hover_spot2")
+	for id: String in ["contractor", "momentum", "dash_strike", "wake_trail", "glass_engine", "double_or_nothing", "overclock", "dead_run", "second_wind", "battery_pack"]:
+		game.aug.add(id)
+	game.start_wave()
+	game.game_speed = 2
+	await _wait(14.0)
+	await _shot("ui_wave")
+	await _press("pause")
+	await _shot("ui_pause")
+	await _press("pause")
+	game.player.hp = 0
+	game.on_player_ko()
+	await _wait(0.5)
+	await _shot("ui_ko")
+	game.spawn_queue.clear()
+	for e: Enemy in game.enemies:
+		e.dead = true
+	await _wait(1.0)
+	await _shot("ui_draft")
+	game.pick_augment(0)
+	await _wait(0.5)
+	await _shot("ui_build2")
+	game.wave_index = 11
+	game.start_wave()
+	await _wait(25.0)
+	await _shot("ui_boss")
+	game.core_hp = 0.0
+	await _wait(1.5)
+	await _shot("ui_defeat")
+	game.state = Game.State.VICTORY
+	await _wait(0.2)
+	await _shot("ui_victory")
+	SaveGame.erase()
+
+
+# ------------------------------------------------------------ 0.7 UI / QoL fixes
+## Click at a point of the 640x360 base screen. Needs a real window (run under a display / Xvfb).
+func _click(p: Vector2, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var wp: Vector2 = get_viewport().get_final_transform() * p
+	get_viewport().warp_mouse(p)
+	for pressed: bool in [true, false]:
+		var ev: InputEventMouseButton = InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = pressed
+		ev.position = wp
+		ev.global_position = wp
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+
+
+func _test_qol() -> void:
+	if stage == "qol_after_quit":
+		await _qol_after_reload()
+		return
+	SaveGame.erase()
+	var saved_speed: int = Settings.game_speed
+	carried["speed"] = saved_speed
+	_select("new")
+	game.menu_activate("new", 0)
+	check(game.state == Game.State.BUILD, "No save: New run starts at once")
+	game.gold = 3000
+	# the build bar no longer covers the two bottom planters
+	for i in [10, 11]:
+		var sp: Vector2 = Balance.BUILD_SPOTS[i]
+		check(sp.y + 14.0 <= Hud.BUILD_BAR_Y, "Bottom planter %d (y %d) is above the build bar (y %d)" % [i, int(sp.y), int(Hud.BUILD_BAR_Y)])
+	var r0: Rect2 = game.hud.upgrade_rect(1)
+	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(3).end.x < 458.0, "Build bar cards fit inside the 24 px bar")
+	# sell confirmation
+	game.place_tower("ballista", 2)
+	var t: Tower = game.tower_at_spot(2)
+	game.request_sell(t)
+	check(game.towers.is_empty(), "A tower bought this build phase sells with one press (full refund)")
+	game.place_tower("ballista", 2)
+	t = game.tower_at_spot(2)
+	t.fresh_spent = 0   # as if bought in an earlier build phase
+	game.request_sell(t)
+	check(game.towers.size() == 1 and game.sell_armed == t, "An older tower asks for a second press")
+	game.request_sell(t)
+	check(game.towers.is_empty(), "Second press sells it")
+	game.place_tower("ballista", 2)
+	t = game.tower_at_spot(2)
+	t.fresh_spent = 0
+	game.request_sell(t)
+	await _wait(3.0)
+	game.request_sell(t)
+	check(game.towers.size() == 1, "The sell confirmation runs out after 2.5 s")
+	game.sell_tower(t)
+	# wave preview counts the real spawns
+	var w0: Dictionary = Balance.WAVES[0]
+	var expect: int = 0
+	for g: Dictionary in w0["groups"]:
+		expect += game.group_spawn_count(g)
+	game.place_tower("coil", 3)
+	game.start_wave()
+	check(game.spawn_queue.size() == expect, "Wave preview count matches the spawn queue (%d / %d)" % [expect, game.spawn_queue.size()])
+	# clear the wave -> draft, which is saved right away
+	game.spawn_queue.clear()
+	for e: Enemy in game.enemies:
+		e.dead = true
+	await _wait(0.3)
+	check(game.state == Game.State.DRAFT, "Wave cleared opens the draft")
+	var d: Dictionary = SaveGame.read()
+	check(int(d.get("wave_index", -1)) == 1 and (d.get("draft", []) as Array).size() == game.augment_options.size(), "Clearing a wave saves at once, with the draft cards (wave %d)" % int(d.get("wave_index", -1)))
+	# Esc during the draft opens the pause menu
+	await _press("pause")
+	check(game.menu_screen() == "pause", "Esc during the draft opens the pause menu")
+	# restart needs two presses
+	_select("restart")
+	game.menu_activate("restart", 0)
+	check(game.confirm_id == "restart" and game.state == Game.State.DRAFT, "Restart run asks for a second press")
+	check(String(game.menu_items()[game.menu_index]["value"]).begins_with("press again"), "The menu says to press again")
+	await _wait(3.2)
+	check(game.confirm_id == "", "The restart confirmation runs out")
+	await _press("pause")
+	check(game.menu_stack.is_empty() and game.state == Game.State.DRAFT, "Esc closes the menu and the draft is still there")
+	# rebinding: a key moves off the other action in the same context
+	Settings.rebind("upgrade_1", KEY_E)
+	check(Settings.key_text("upgrade_2") == "-" and Settings.rebind_note.contains("upgrade path 2"), "Rebinding E to path 1 takes it off path 2 (%s)" % Settings.rebind_note)
+	Settings.rebind("reroll", KEY_Q)
+	check(Settings.key_text("upgrade_1") == "E" and Settings.key_text("reroll") == "Q", "Keys may be shared across contexts (draft reroll vs build)")
+	Settings.reset_bindings()
+	Settings.apply_input_map()
+	Settings.save_settings()
+	check(Settings.key_text("upgrade_2") == "E" and Settings.rebind_note == "", "Reset restores the keys")
+	# save and quit during the draft, continue offers the same cards
+	carried["draft"] = game.augment_options.duplicate()
+	carried["gold"] = game.gold
+	carried["fails"] = fails
+	stage = "qol_after_quit"
+	reloading = true
+	game.menu_activate("save_quit", 0)
+
+
+func _qol_after_reload() -> void:
+	fails = int(carried.get("fails", 0))
+	stage = ""
+	check(game.state == Game.State.TITLE and String(game.menu_items()[0]["id"]) == "continue", "Title offers Continue after quitting in a draft")
+	check(String(game.menu_items()[0]["value"]).begins_with("wave 2"), "Continue names the next wave (%s)" % String(game.menu_items()[0]["value"]))
+	_select("new")
+	game.menu_activate("new", 0)
+	check(game.state == Game.State.TITLE and SaveGame.exists(), "New run asks for a second press when a save exists")
+	_select("continue")
+	game.menu_activate("continue", 0)
+	check(game.state == Game.State.DRAFT and game.augment_options == (carried["draft"] as Array) and game.gold == int(carried["gold"]) and game.wave_index == 1, "Continue reopens the same draft (wave %d, %d gold)" % [game.wave_index + 1, game.gold])
+	game.pick_augment(0)
+	check(game.state == Game.State.BUILD and game.towers.size() == 1, "Picking from the restored draft goes to the build phase")
+	# a click on bottom planter 10 buys a tower there
+	game.selected_tower = null
+	game.player.position = Balance.CORE_POS + Vector2(0, 30)
+	var n0: int = game.towers.size()
+	if DisplayServer.get_name() == "headless":
+		_log("(headless: mouse click on the bottom planter skipped, run under a display to check it)")
+		game.place_tower(game.selected_kind, 10)
+	else:
+		await _click(Balance.BUILD_SPOTS[10])
+		check(game.get_global_mouse_position().distance_to(Balance.BUILD_SPOTS[10]) < 2.0, "Mouse lands on the planter (%s)" % str(game.get_global_mouse_position()))
+	check(game.towers.size() == n0 + 1 and game.tower_at_spot(10) != null, "Clicking a bottom planter buys a tower there")
+	# Esc with a tower selected closes the panel first
+	game.selected_tower = game.tower_at_spot(10)
+	await _press("pause")
+	check(game.selected_tower == null and game.menu_stack.is_empty(), "First Esc closes the tower panel, not the game")
+	await _press("pause")
+	check(game.menu_screen() == "pause", "Second Esc opens the pause menu")
+	await _press("pause")
+	# game speed remembered
+	Settings.game_speed = 2
+	Settings.save_settings()
+	Settings.game_speed = 1
+	Settings.load_settings()
+	check(Settings.game_speed == 2, "Game speed is stored in settings.cfg")
+	Settings.game_speed = int(carried.get("speed", 1))
+	Settings.save_settings()
+	SaveGame.erase()

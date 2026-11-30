@@ -1,6 +1,7 @@
 class_name SaveGame
 extends RefCounted
-## Save and continue. The run is saved at the start of every build phase and every wave.
+## Save and continue. The run is saved at the start of every build phase, every wave and
+## (since 0.7) right after a wave is cleared, together with the augment draft on offer.
 ## "Save and quit" during a wave stores the snapshot from the start of that wave, so
 ## continuing replays the wave. The save is deleted when a run ends.
 
@@ -27,6 +28,10 @@ static func snapshot(g: Game) -> Dictionary:
 		"stats": g.stats.duplicate(true),
 		"rng_state": str(g.rng.state),
 		"saved_at": Time.get_datetime_string_from_system(),
+		# 0.7: saved during an augment draft -> Continue offers the same cards again
+		"draft": g.augment_options.duplicate() if g.state == Game.State.DRAFT else [],
+		"draft_rerolls": g.slot_rerolls.duplicate() if g.state == Game.State.DRAFT else [],
+		"last_wave_bonus": g.last_wave_bonus,
 	}
 
 

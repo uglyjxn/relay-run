@@ -62,6 +62,10 @@ var hover_spot: int = -1
 var drag_tower: Tower = null
 var drag_start: Vector2 = Vector2.ZERO
 var drag_moved: bool = false
+var sell_armed: Tower = null        # 0.7: selling an upgraded / older tower needs a second press
+var sell_armed_t: float = 0.0
+var confirm_id: String = ""         # 0.7: menu item waiting for a second press (restart, new run)
+var confirm_t: float = 0.0
 
 var banner_text: String = ""
 var banner_t: float = 0.0
@@ -141,7 +145,10 @@ func _ready() -> void:
 				forced_augment = ""
 		if a.begins_with("--augment="):
 			forced_augment = a.split("=")[1]
-	if skip_title or (bot_active and not "--test=title" in args and not "--test=menus" in args):
+	if not bot_active:
+		game_speed = clampi(Settings.game_speed, 1, 2)
+	get_tree().auto_accept_quit = true
+	if skip_title or (bot_active and not "--test=title" in args and not "--test=menus" in args and not "--test=qol" in args):
 		_start_run()
 	else:
 		open_menu("title")
@@ -310,6 +317,9 @@ func pickup_mult() -> float:
 func toggle_speed() -> void:
 	game_speed = 2 if game_speed == 1 else 1
 	Sfx.play("pick", 1.0 if game_speed == 1 else 1.3)
+	if not bot_active:
+		Settings.game_speed = game_speed   # remembered across runs (0.7)
+		Settings.save_settings()
 
 
 func spend(amount: int) -> bool:
@@ -460,6 +470,15 @@ func _enter_build(msg: String) -> void:
 	SaveGame.write(SaveGame.snapshot(self))
 
 
+## How many foes a wave-script group really spawns (0.6 count multiplier, "both lanes" groups).
+func group_spawn_count(g: Dictionary) -> int:
+	var cnt: int = int(g["count"])
+	if not bool(g.get("elite", false)) and String(g["type"]) != "breaker":
+		cnt = int(round(cnt * Balance.WAVE_COUNT_MULT))
+	var lanes: int = maxi(2, Balance.LANES.size()) if int(g["lane"]) == 2 else 1
+	return cnt * lanes
+
+
 func start_wave() -> void:
 	if state != State.BUILD:
 		return
@@ -568,6 +587,9 @@ func _wave_cleared() -> void:
 	_roll_augments(false)
 	state = State.DRAFT
 	banner_t = 0.0
+	# 0.7: save the cleared wave right away, with the draft on offer, so quitting
+	# during the draft no longer replays the wave that was just won
+	SaveGame.write(SaveGame.snapshot(self))
 
 
 func _end(won: bool) -> void:
@@ -587,7 +609,7 @@ func restart() -> void:
 func save_for_quit() -> void:
 	if state == State.WAVE and not wave_snapshot.is_empty():
 		SaveGame.write(wave_snapshot)
-	elif state == State.BUILD:
+	elif state == State.BUILD or state == State.DRAFT:
 		SaveGame.write(SaveGame.snapshot(self))
 
 
@@ -605,6 +627,20 @@ func continue_run() -> void:
 		return
 	menu_stack.clear()
 	SaveGame.apply(self, data)
+	var offered: Array = data.get("draft", [])
+	if not offered.is_empty():
+		# saved during an augment draft: offer the same cards again
+		augment_options.clear()
+		slot_rerolls.clear()
+		var rr: Array = data.get("draft_rerolls", [])
+		for i in offered.size():
+			if Balance.AUGMENTS.has(String(offered[i])) and not aug.has(String(offered[i])):
+				augment_options.append(String(offered[i]))
+				slot_rerolls.append(int(rr[i]) if i < rr.size() else Balance.REROLLS_PER_SLOT)
+		if not augment_options.is_empty():
+			last_wave_bonus = int(data.get("last_wave_bonus", 0))
+			state = State.DRAFT
+			return
 	_enter_build("Run continued: wave %d. Press %s when ready" % [wave_index + 1, Settings.key_hint("start")])
 
 
@@ -719,6 +755,24 @@ func sell_tower(t: Tower) -> void:
 	Sfx.play("sell")
 
 
+## Sell from player input (0.7). A tower bought in this build phase (full refund) sells at once;
+## anything else needs a second press within a few seconds, so a stray right-click or X
+## cannot throw away an upgraded tower.
+func request_sell(t: Tower) -> void:
+	if t == null or state != State.BUILD:
+		return
+	if t.fresh_spent >= t.invested or (sell_armed == t and sell_armed_t > 0.0):
+		sell_armed = null
+		sell_armed_t = 0.0
+		sell_tower(t)
+		return
+	sell_armed = t
+	sell_armed_t = 2.5
+	selected_tower = t
+	Sfx.play("denied", 1.4)
+	banner("Sell %s %d-%d for +%dg?  Press %s or right-click again" % [t.def["name"], t.lvl(0), t.lvl(1), sell_value(t), Settings.key_hint("sell")], 2.5)
+
+
 ## Old name kept for tests: removing a tower sells it.
 func remove_tower(t: Tower) -> void:
 	sell_tower(t)
@@ -788,6 +842,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif end_t > 0.8 and event.is_action_pressed("pause"):
 				quit_to_title(false)
 		State.AUGMENT, State.DRAFT:
+			if event.is_action_pressed("pause"):
+				open_menu("pause")   # 0.7: settings, save and quit are reachable during a draft
+				return
 			for i in mini(4, augment_options.size()):
 				if event.is_action_pressed("slot_%d" % (i + 1)):
 					pick_augment(i)
@@ -813,6 +870,15 @@ func _unhandled_input(event: InputEvent) -> void:
 						return
 		State.BUILD, State.WAVE:
 			if event.is_action_pressed("pause"):
+				if state == State.BUILD and (selected_tower != null or drag_tower != null):
+					# first Esc closes the tower panel (0.7)
+					if drag_tower != null:
+						drag_tower.move_to_spot(drag_tower.spot)
+						drag_tower = null
+					selected_tower = null
+					sell_armed = null
+					Sfx.play("pick", 1.2)
+					return
 				open_menu("pause")
 				return
 			if event.is_action_pressed("speed"):
@@ -855,7 +921,7 @@ func _build_input(event: InputEvent) -> void:
 	if event.is_action_pressed("sell"):
 		var ft: Tower = focus_tower()
 		if ft != null:
-			sell_tower(ft)
+			request_sell(ft)
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		var mp: Vector2 = get_global_mouse_position()
@@ -867,7 +933,7 @@ func _build_input(event: InputEvent) -> void:
 						try_upgrade(ft2, pi)
 						return
 				if hud.sell_rect().has_point(mp):
-					sell_tower(ft2)
+					request_sell(ft2)
 					return
 			else:
 				for i in 4:
@@ -875,7 +941,7 @@ func _build_input(event: InputEvent) -> void:
 						selected_kind = Balance.TOWER_ORDER[i]
 						Sfx.play("place", 1.5)
 						return
-			if mp.y >= 312.0:
+			if mp.y >= Hud.BUILD_BAR_Y:
 				return
 			var s: int = _spot_at(mp)
 			if s >= 0:
@@ -903,7 +969,7 @@ func _build_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			var s3: int = _spot_at(mp)
 			if s3 >= 0 and tower_at_spot(s3) != null:
-				sell_tower(tower_at_spot(s3))
+				request_sell(tower_at_spot(s3))
 			else:
 				selected_tower = null
 		elif mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
@@ -952,13 +1018,13 @@ func menu_items() -> Array[Dictionary]:
 			var sv: Dictionary = SaveGame.peek()
 			if not sv.is_empty():
 				items.append({"id": "continue", "label": "Continue run", "value": "wave %d, %d gold" % [int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
-			items.append({"id": "new", "label": "New run", "value": ""})
+			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
 		"pause":
 			items.append({"id": "resume", "label": "Resume", "value": ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
-			items.append({"id": "restart", "label": "Restart run", "value": ""})
+			items.append({"id": "restart", "label": "Restart run", "value": "press again to restart" if confirm_id == "restart" else ""})
 			items.append({"id": "save_quit", "label": "Save and quit to title", "value": "wave restarts" if state == State.WAVE else ""})
 			items.append({"id": "quit", "label": "Quit game", "value": "saves first"})
 		"settings":
@@ -984,6 +1050,8 @@ func _menu_input(event: InputEvent) -> void:
 	var items: Array[Dictionary] = menu_items()
 	if items.is_empty():
 		return
+	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+		confirm_id = ""
 	if event.is_action_pressed("ui_up"):
 		menu_index = posmod(menu_index - 1, items.size())
 		Sfx.play("pick", 2.0, 0.01)
@@ -1002,7 +1070,8 @@ func _menu_input(event: InputEvent) -> void:
 		elif menu_screen() != "title":
 			close_menu()
 	elif menu_screen() == "pause" and event.is_action_pressed("restart"):
-		restart()
+		_select_menu_item("restart")
+		menu_activate("restart", 0)
 	if event is InputEventMouseMotion:
 		var mp: Vector2 = hud.get_global_mouse_position()
 		for i in items.size():
@@ -1032,6 +1101,8 @@ func menu_activate(id: String, dir: int) -> void:
 				continue_run()
 		"new":
 			if dir == 0:
+				if SaveGame.exists() and not _confirmed("new"):
+					return
 				SaveGame.erase()
 				menu_stack.clear()
 				_start_run()
@@ -1043,14 +1114,15 @@ func menu_activate(id: String, dir: int) -> void:
 				open_menu("controls")
 		"quit":
 			if dir == 0:
-				if state == State.BUILD or state == State.WAVE:
-					quit_to_title(true)
+				save_for_quit()
 				get_tree().quit()
 		"resume":
 			if dir == 0:
 				close_menu()
 		"restart":
 			if dir == 0:
+				if not _confirmed("restart"):
+					return
 				restart()
 		"save_quit":
 			if dir == 0:
@@ -1085,6 +1157,35 @@ func menu_activate(id: String, dir: int) -> void:
 	Sfx.play("pick", 1.5)
 
 
+## Two-step confirmation for menu items that throw a run away. Returns true on the second press.
+func _confirmed(id: String) -> bool:
+	if confirm_id == id and confirm_t > 0.0:
+		confirm_id = ""
+		return true
+	confirm_id = id
+	confirm_t = 3.0
+	Sfx.play("denied", 1.2)
+	return false
+
+
+func _select_menu_item(id: String) -> void:
+	var items: Array[Dictionary] = menu_items()
+	for i in items.size():
+		if String(items[i]["id"]) == id:
+			menu_index = i
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		# 0.7: closing the window (X button, Alt+F4) keeps the run like "Save and quit"
+		if not bot_active and state != State.TITLE and state != State.VICTORY and state != State.DEFEAT:
+			save_for_quit()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		# 0.7: alt-tabbing out of a wave pauses it
+		if not bot_active and state == State.WAVE and menu_stack.is_empty():
+			open_menu("pause")
+
+
 func _rebind_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var k: InputEventKey = event
@@ -1104,6 +1205,12 @@ func _process(delta: float) -> void:
 	banner_t = maxf(0.0, banner_t - dt)
 	core_flash = maxf(0.0, core_flash - dt)
 	core_sfx_t = maxf(0.0, core_sfx_t - dt)
+	confirm_t = maxf(0.0, confirm_t - delta)
+	if confirm_t <= 0.0:
+		confirm_id = ""
+	sell_armed_t = maxf(0.0, sell_armed_t - delta)
+	if sell_armed_t <= 0.0:
+		sell_armed = null
 	shake = maxf(0.0, shake - dt * 20.0)
 	if shake > 0.0 and Settings.screen_shake:
 		_cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
