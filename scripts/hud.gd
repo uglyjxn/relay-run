@@ -521,7 +521,7 @@ func _draw_menu() -> void:
 		var val: String = String(it["value"])
 		if val != "":
 			var vc: Color = GOLD if sel else Color(DIM, 0.9)
-			if scr == "settings" and (it["id"] in ["volume"]):
+			if scr == "settings" and (it["id"] in ["volume", "music_volume", "sfx_volume"]):
 				val = "<  %s  >" % val
 			text(self, Vector2(r.end.x - 6, ty), val, size - 1 if scr != "controls" else size, vc, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
 	if scr == "controls":

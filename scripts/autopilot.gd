@@ -143,6 +143,7 @@ func _run_async(name: String) -> void:
 		"speed": await _test_speed()
 		"anim": await _test_anim()
 		"daynight": await _test_daynight()
+		"audio": await _test_audio()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -1859,3 +1860,80 @@ func _test_anim() -> void:
 	var e: Enemy = game._spawn("grunt", 0)
 	await _wait(0.3)
 	check(not e.dead and e.vel.length() > 0.0, "A walking foe animates without errors")
+
+
+# ------------------------------------------------------------ alpha 0.8: sound and music
+func _test_audio() -> void:
+	var missing: Array[String] = []
+	for sname: String in Sfx.NAMES:
+		if not Sfx.has_sound(sname):
+			missing.append(sname)
+	check(missing.is_empty(), "All %d sound effects load (missing: %s)" % [Sfx.NAMES.size(), ", ".join(missing)])
+	check(Sfx.streams["hit"] is AudioStreamRandomizer and (Sfx.streams["hit"] as AudioStreamRandomizer).streams_count == 3, "Hits pick from 3 variants")
+	check(AudioServer.get_bus_index("Music") > 0 and AudioServer.get_bus_index("SFX") > 0, "Music and SFX buses exist")
+	check(Sfx.players[0].bus == "SFX", "Sound effects play on the SFX bus")
+	var tracks: Array[String] = ["menu", "boss"]
+	var steps: Array = Balance.DAY_NIGHT.get("steps", [])
+	for i in steps.size():
+		tracks.append(Music.track_for_wave(i * int(Balance.DAY_NIGHT.get("waves_per_step", 2))))
+	var bad: Array[String] = []
+	for tr: String in tracks:
+		var st: AudioStream = Music._stream(tr)
+		if st == null or not (st is AudioStreamOggVorbis) or not (st as AudioStreamOggVorbis).loop:
+			bad.append(tr)
+	check(bad.is_empty() and tracks.size() == 8, "Music loops for menu, boss and all %d day steps (bad: %s)" % [steps.size(), ", ".join(bad)])
+	check(Music.track_for_wave(0) == "noon" and Music.track_for_wave(9) == "night_market" and Music.track_for_wave(11) == "deepest_night", "Day steps map to their loops")
+	# coin chain climbs in pitch
+	Sfx._coin_last = -10.0
+	Sfx.muted = false
+	Sfx.play("coin", 1.0, 0.0)
+	var p0: float = Sfx.players[posmod(Sfx._next - 1, Sfx.VOICES)].pitch_scale
+	Sfx.play("coin", 1.0, 0.0)
+	Sfx.play("coin", 1.0, 0.0)
+	var p2: float = Sfx.players[posmod(Sfx._next - 1, Sfx.VOICES)].pitch_scale
+	check(p2 > p0 * 1.2, "Quick coin pickups climb in pitch (%.2f -> %.2f)" % [p0, p2])
+	Sfx.muted = true
+	# music follows the game: build = muffled, wave = open, boss theme while the boss lives
+	game.state = Game.State.BUILD
+	game.wave_index = 0
+	await _wait(1.2)
+	check(Music.current() == "noon", "Build phase of wave 1 plays the noon loop (%s)" % Music.current())
+	check(Music._cutoff < 3000.0, "Build phase muffles the music (%.0f Hz)" % Music._cutoff)
+	var keep: Enemy = game._spawn("heavy", 0)
+	game.state = Game.State.WAVE
+	await _wait(1.2)
+	keep.dead = true
+	check(Music._cutoff > 10000.0, "A wave opens the music up (%.0f Hz)" % Music._cutoff)
+	game.state = Game.State.DRAFT
+	game.wave_index = 6
+	await _wait(0.3)
+	check(Music.current() == "night", "Draft before wave 7 already moves to the night loop (%s)" % Music.current())
+	game.state = Game.State.WAVE
+	game.wave_index = 11
+	var b: Enemy = game._spawn("breaker", 0)
+	await _wait(0.3)
+	check(Music.current() == "boss", "Boss theme starts when The Breaker spawns (%s)" % Music.current())
+	b.dead = true
+	game.boss = null
+	await _wait(0.3)
+	check(Music.current() == "boss", "Boss theme holds until the wave is cleared")
+	game.state = Game.State.TITLE
+	await _wait(0.3)
+	check(Music.current() == "menu", "Title screen plays the menu theme")
+	# volume rows
+	game.state = Game.State.BUILD
+	game.open_menu("settings")
+	var mv: float = Settings.music_volume
+	check(_select("music_volume") and _select("sfx_volume"), "Settings has Music and Sound effects sliders")
+	_select("music_volume")
+	game.menu_activate("music_volume", -1)
+	check(is_equal_approx(Settings.music_volume, clampf(snappedf(mv - 0.1, 0.1), 0.0, 1.0)), "Left lowers the music volume (%.1f)" % Settings.music_volume)
+	var sv: float = Settings.sfx_volume
+	game.menu_activate("sfx_volume", 1)
+	check(is_equal_approx(Settings.sfx_volume, clampf(snappedf(sv + 0.1, 0.1), 0.0, 1.0)), "Right raises the sound volume (%.1f)" % Settings.sfx_volume)
+	check(is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("SFX")), Settings.bus_db("sfx")), "SFX bus follows its slider")
+	Settings.music_volume = mv
+	Settings.sfx_volume = sv
+	Settings.apply()
+	Settings.save_settings()
+	game.close_menu()

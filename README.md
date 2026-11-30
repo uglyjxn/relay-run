@@ -35,7 +35,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
-| M | | Mute |
+| M | | Mute (sound and music) |
 
 ## How a run works
 
@@ -143,9 +143,24 @@ The pause menu lists what each one you own does. Runner damage (cyan numbers) st
 
 ## Settings
 
-*Settings* (title or pause menu): volume, fullscreen, screen shake, damage numbers, hit-stop,
+*Settings* (title or pause menu): master volume, music volume, sound-effects volume, fullscreen, screen shake, damage numbers, hit-stop,
 debug overlay, key rebinding and a reset. They are stored in `user://settings.cfg`
 (on Windows: `%APPDATA%\Godot\app_userdata\Relay Run\`), next to the run save `run_save.json`.
+
+## Sound and music
+
+All sound and music is original and made procedurally by the scripts in `tools/audio/`
+(no samples, no third-party assets). `python3 tools/audio/sfx.py audio/sfx` and
+`python3 tools/audio/music.py audio/music` rebuild them (music renders WAV; encode with
+`ffmpeg -i x.wav -c:a libvorbis -q:a 5 x.ogg`).
+
+- Each day-to-night step has its own loop: noon, golden hour, dusk, night, night market, deepest night
+  (step key `music` in `arena.tres` overrides the file name). The boss has its own theme, the title a menu theme.
+- Outside a wave (augment pick, build, draft) the music is low-passed and a little quieter; it opens up when the
+  wave starts. Victory and defeat duck it under their stingers.
+- Hits, kills, shots, zaps and coins have 3 variants and random pitch. Coins picked up in quick
+  succession climb in pitch. Every menu button clicks.
+- Mix trims per sound are in `scripts/sfx.gd` (`TRIM`).
 
 ## Editing balance
 
@@ -175,7 +190,11 @@ scripts/tower.gd       towers, upgrade tiers, activation zones, cooldown display
 scripts/augments.gd    augments, rarities, synergy sets, runner-movement effects
 scripts/bolt.gd, shell.gd, fx.gd    projectiles (pooled) and effects
 scripts/arena.gd, hud.gd            backdrop, HUD, menus and all screens
-scripts/art.gd, sfx.gd              sprite loading and synthesised sound
+scripts/art.gd                      sprite loading
+scripts/sfx.gd         sound bank (autoload Sfx): variants, random pitch, coin pitch chain, button clicks
+scripts/music.gd       music director (autoload Music): day-step loops, boss theme, muffled build phase
+audio/sfx/*.wav        38 sound effects (+ variants), audio/music/*.ogg 8 seamless loops (0.8)
+tools/audio/           synth.py, sfx.py, music.py regenerate all audio from scratch (Python + numpy + scipy)
 art/sprites/*.png      "Warm & Soft" pixel art with the 0.4 depth shading (towers and big foes have raised bases)
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
 tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
@@ -214,6 +233,7 @@ godot --headless --fixed-fps 60 -- --test=speed      # x1/x2 game speed button
 godot --headless --fixed-fps 60 -- --test=anim       # animation frames load and cycle
 godot --headless --fixed-fps 60 -- --test=looks      # tower sprite follows the upgrade stage (tiers 1-2 / tier 3, per path)
 godot --headless --fixed-fps 60 -- --test=daynight   # floor layers load, step every 2 waves, fade vs snap
+godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 ```

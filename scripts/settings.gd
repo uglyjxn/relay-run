@@ -5,6 +5,8 @@ extends Node
 const PATH := "user://settings.cfg"
 
 var volume: float = 0.8           # 0..1, master bus
+var music_volume: float = 0.7     # 0..1, "Music" bus (alpha 0.8)
+var sfx_volume: float = 0.9       # 0..1, "SFX" bus (alpha 0.8)
 var fullscreen: bool = false
 var screen_shake: bool = true
 var damage_numbers: bool = true
@@ -43,6 +45,7 @@ var bindings: Dictionary = {}     # action id -> Array of keycodes (keyboard onl
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	ensure_buses()
 	reset_bindings()
 	load_settings()
 	apply()
@@ -84,12 +87,40 @@ func rebind(id: String, keycode: int) -> void:
 
 func apply() -> void:
 	apply_input_map()
+	ensure_buses()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(0, volume <= 0.001)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), bus_db("sfx"))
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("SFX"), sfx_volume <= 0.001)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), music_volume <= 0.001)
 	if DisplayServer.get_name() != "headless":
 		var want: int = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != want:
 			DisplayServer.window_set_mode(want)
+
+
+## Creates the "Music" and "SFX" buses (children of Master) once. Music gets a low-pass filter that
+## the Music director sweeps between the build phase (muffled) and a wave (open).
+func ensure_buses() -> void:
+	if AudioServer.get_bus_index("Music") == -1:
+		AudioServer.add_bus()
+		var i: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, "Music")
+		AudioServer.set_bus_send(i, "Master")
+		var lpf: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+		lpf.cutoff_hz = 20000.0
+		AudioServer.add_bus_effect(i, lpf)
+	if AudioServer.get_bus_index("SFX") == -1:
+		AudioServer.add_bus()
+		var j: int = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(j, "SFX")
+		AudioServer.set_bus_send(j, "Master")
+
+
+## Slider value (0..1) of "music" or "sfx" as bus gain in dB.
+func bus_db(which: String) -> float:
+	var v: float = music_volume if which == "music" else sfx_volume
+	return linear_to_db(maxf(v, 0.0001))
 
 
 func apply_input_map() -> void:
@@ -126,6 +157,8 @@ func load_settings() -> void:
 	if cf.load(PATH) != OK:
 		return
 	volume = clampf(float(cf.get_value("audio", "volume", volume)), 0.0, 1.0)
+	music_volume = clampf(float(cf.get_value("audio", "music", music_volume)), 0.0, 1.0)
+	sfx_volume = clampf(float(cf.get_value("audio", "sfx", sfx_volume)), 0.0, 1.0)
 	fullscreen = bool(cf.get_value("display", "fullscreen", fullscreen))
 	screen_shake = bool(cf.get_value("juice", "screen_shake", screen_shake))
 	damage_numbers = bool(cf.get_value("juice", "damage_numbers", damage_numbers))
@@ -142,6 +175,8 @@ func load_settings() -> void:
 func save_settings() -> void:
 	var cf: ConfigFile = ConfigFile.new()
 	cf.set_value("audio", "volume", volume)
+	cf.set_value("audio", "music", music_volume)
+	cf.set_value("audio", "sfx", sfx_volume)
 	cf.set_value("display", "fullscreen", fullscreen)
 	cf.set_value("juice", "screen_shake", screen_shake)
 	cf.set_value("juice", "damage_numbers", damage_numbers)
@@ -154,6 +189,8 @@ func save_settings() -> void:
 
 func reset_to_defaults() -> void:
 	volume = 0.8
+	music_volume = 0.7
+	sfx_volume = 0.9
 	fullscreen = false
 	screen_shake = true
 	damage_numbers = true

@@ -15,6 +15,7 @@ Settings="*res://scripts/settings.gd"
 Balance="*res://scripts/balance.gd"
 Art="*res://scripts/art.gd"
 Sfx="*res://scripts/sfx.gd"
+Music="*res://scripts/music.gd"
 
 [display]
 
