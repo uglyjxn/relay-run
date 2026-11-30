@@ -30,6 +30,24 @@ func setup(g: Game) -> void:
 	z_index = 3
 
 
+## Re-read stats that augments change (extra hearts).
+func refresh_stats() -> void:
+	var want: int = int(Balance.PLAYER["hp"])
+	if game.aug.has("second_wind"):
+		want += int(game.aug.v("second_wind", "hearts"))
+	if want != max_hp:
+		hp += want - max_hp
+		max_hp = want
+
+
+func move_speed() -> float:
+	return float(Balance.PLAYER["speed"]) * game.aug.set_value("stride", "speed_mult", 1.0)
+
+
+func dash_cooldown() -> float:
+	return float(Balance.PLAYER["dash_cooldown"]) * game.aug.set_value("stride", "dash_cd_mult", 1.0)
+
+
 func is_active() -> bool:
 	return ko_t <= 0.0
 
@@ -68,7 +86,7 @@ func update(delta: float) -> void:
 	if game.wants_dash() and dash_cd <= 0.0 and dash_t <= 0.0:
 		dash_dir = facing if input.length() < 0.1 else input.normalized()
 		dash_t = float(p["dash_time"])
-		dash_cd = float(p["dash_cooldown"])
+		dash_cd = dash_cooldown()
 		bounced = false
 		Sfx.play("dash", randf_range(0.9, 1.1))
 		game.fx.puff(position, Color(1, 1, 1, 0.6))
@@ -84,7 +102,7 @@ func update(delta: float) -> void:
 	else:
 		if not trail.is_empty():
 			trail.pop_front()
-		var target: Vector2 = input * float(p["speed"])
+		var target: Vector2 = input * move_speed()
 		var rate: float = float(p["accel"]) if input.length() > 0.1 else float(p["friction"])
 		vel = vel.move_toward(target, rate * delta)
 

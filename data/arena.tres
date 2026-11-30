@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_nokjj"]
+
+[resource]
+script = ExtResource("1_nokjj")
+notes = "Arena geometry, the core, the runner and build spots."
+data = {
+"arena": Vector2(640, 360),
+"build_spots": [Vector2(166, 232), Vector2(56, 168), Vector2(264, 148), Vector2(376, 228), Vector2(474, 148), Vector2(588, 206), Vector2(320, 72), Vector2(320, 300), Vector2(166, 128), Vector2(474, 244), Vector2(52, 252), Vector2(588, 118), Vector2(226, 58), Vector2(414, 306)],
+"core_hp": 150.0,
+"core_pos": Vector2(320, 188),
+"core_radius": 17.0,
+"flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
+"hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-16, 70), Vector2(110, 70), Vector2(110, 284), Vector2(222, 284), Vector2(222, 188), Vector2(300, 188)], [Vector2(656, 300), Vector2(530, 300), Vector2(530, 96), Vector2(418, 96), Vector2(418, 188), Vector2(340, 188)]],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"accel": 1500.0,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0
+}

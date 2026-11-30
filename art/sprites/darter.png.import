@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://doqygkf4y7noe"
+path="res://.godot/imported/darter.png-bd270a5e4903be5dd5cf73f9bed307b4.image"
+
+[deps]
+
+source_file="res://art/sprites/darter.png"
+dest_files=["res://.godot/imported/darter.png-bd270a5e4903be5dd5cf73f9bed307b4.image"]
+
+[params]
+

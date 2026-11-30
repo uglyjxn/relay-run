@@ -1,0 +1,325 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_eq05b"]
+
+[resource]
+script = ExtResource("1_eq05b")
+notes = "Augments (picked 1 of 3 at the start and after every wave), rarities and synergy sets."
+data = {
+"augments": {
+"afterimage": {
+"damage": 14.0,
+"delay": 0.5,
+"desc": "Each dash leaves a ghost that explodes after 0.5s.",
+"name": "Afterimage",
+"radius": 32.0,
+"rarity": "rare",
+"tag": "stride"
+},
+"bulwark_core": {
+"desc": "The core starts every wave with a 30 HP shield.",
+"name": "Bulwark Core",
+"rarity": "rare",
+"shield": 30.0,
+"tag": "bastion"
+},
+"chain_reaction": {
+"damage": 20.0,
+"desc": "Foes killed by a special explode for 20 damage around them.",
+"name": "Chain Reaction",
+"radius": 30.0,
+"rarity": "mythic",
+"tag": "circuit"
+},
+"close_quarters": {
+"desc": "Specials from towers near the core hit +80% harder.",
+"name": "Close Quarters",
+"power": 0.8,
+"rarity": "rare",
+"tag": "bastion"
+},
+"contractor": {
+"desc": "Towers and tower upgrades cost 15% less.",
+"discount": 0.15,
+"name": "Contractor",
+"rarity": "standard",
+"tag": "salvage"
+},
+"dash_strike": {
+"damage": 10.0,
+"desc": "Your dash damages every foe you pass through.",
+"name": "Dash Strike",
+"rarity": "standard",
+"reach": 7.0,
+"tag": "stride"
+},
+"dead_run": {
+"desc": "Spend 3s outside every zone: your next special is +100% stronger.",
+"name": "Dead Run",
+"power": 1.0,
+"rarity": "rare",
+"tag": "circuit",
+"time": 3.0
+},
+"drag_line": {
+"damage": 3.0,
+"desc": "A lightning cord links you to the last tower you fired. Foes crossing it get shocked.",
+"max_length": 220.0,
+"name": "Drag Line",
+"rarity": "rare",
+"tag": "circuit",
+"tick": 0.4,
+"width": 6.0
+},
+"giant_slayer": {
+"desc": "+40% damage to elites, Heavies and the boss.",
+"mult": 1.4,
+"name": "Giant Slayer",
+"rarity": "rare",
+"tag": "bastion"
+},
+"golden_route": {
+"desc": "Every special you fire earns 3 gold.",
+"gold": 3,
+"name": "Golden Route",
+"rarity": "mythic",
+"tag": "salvage"
+},
+"hot_pursuit": {
+"desc": "Specials deal +60% to Hunters and Harriers and stun them for 1.5s.",
+"mult": 1.6,
+"name": "Hot Pursuit",
+"rarity": "standard",
+"stun": 1.5,
+"tag": "bastion"
+},
+"kindling": {
+"desc": "Basic hits set foes alight: 2 damage per second for 3s, through armour.",
+"dps": 2.0,
+"name": "Kindling",
+"rarity": "standard",
+"tag": "bastion",
+"time": 3.0
+},
+"lane_watch": {
+"desc": "Towers beside a lane attack 40% faster and deal +25% basic damage.",
+"dmg_mult": 1.25,
+"name": "Lane Watch",
+"rarity": "standard",
+"rate_mult": 0.72,
+"tag": "bastion"
+},
+"live_wire": {
+"damage": 12.0,
+"desc": "Every dash zaps the 3 nearest foes within 90px for 12.",
+"name": "Live Wire",
+"range": 90.0,
+"rarity": "mythic",
+"tag": "stride",
+"targets": 3
+},
+"long_haul": {
+"desc": "Specials gain +15% per 100px you ran since your last special (max +90%).",
+"max": 0.9,
+"name": "Long Haul",
+"per_100px": 0.15,
+"rarity": "rare",
+"tag": "circuit"
+},
+"momentum": {
+"desc": "Fire specials within 3s of each other: +20% power per link (max +80%).",
+"max": 0.8,
+"name": "Momentum",
+"per_link": 0.2,
+"rarity": "mythic",
+"tag": "circuit",
+"window": 3.0
+},
+"overclock": {
+"desc": "The first special you fire each wave goes off without a cooldown.",
+"name": "Overclock",
+"rarity": "rare",
+"tag": "circuit"
+},
+"return_trip": {
+"desc": "After you fire a special, firing two OTHER towers refreshes the first one.",
+"name": "Return Trip",
+"rarity": "mythic",
+"tag": "circuit"
+},
+"ricochet_dash": {
+"bounce_time_frac": 0.9,
+"damage": 14.0,
+"desc": "Dash into a wall or tower to bounce back, damaging foes on the rebound.",
+"name": "Ricochet Dash",
+"rarity": "standard",
+"reach": 8.0,
+"tag": "stride"
+},
+"salvage_rights": {
+"desc": "Selling a tower refunds 80% instead of 50%.",
+"name": "Salvage Rights",
+"rarity": "standard",
+"refund": 0.8,
+"tag": "salvage"
+},
+"savings_vault": {
+"desc": "At the end of each wave gain 12% of your unspent gold (max 60).",
+"max": 60,
+"name": "Savings Vault",
+"rarity": "rare",
+"rate": 0.12,
+"tag": "salvage"
+},
+"scrap_collector": {
+"desc": "Every kill drops +1 gold. Elites drop +10.",
+"name": "Scrap Collector",
+"per_elite": 10,
+"per_kill": 1,
+"rarity": "standard",
+"tag": "salvage"
+},
+"second_wind": {
+"desc": "+2 hearts. Being knocked out costs the core only 4.",
+"hearts": 2,
+"ko_core_damage": 4.0,
+"name": "Second Wind",
+"rarity": "rare",
+"tag": "stride"
+},
+"shoulder_check": {
+"cooldown": 3.0,
+"damage": 6.0,
+"desc": "Running into a Hunter or Harrier knocks it back and stuns it instead of hurting you.",
+"knockback": 220.0,
+"name": "Shoulder Check",
+"rarity": "standard",
+"stun": 1.0,
+"tag": "stride"
+},
+"skyhook": {
+"desc": "Towers deal +50% damage to flyers.",
+"mult": 1.5,
+"name": "Skyhook",
+"rarity": "standard",
+"tag": "bastion"
+},
+"slipstream": {
+"cd_mult": 0.6,
+"desc": "Dash into a zone: special +25% and its cooldown is 40% shorter.",
+"name": "Slipstream",
+"power": 0.25,
+"rarity": "standard",
+"tag": "stride"
+},
+"static_step": {
+"damage_per_charge": 10.0,
+"desc": "Every 10 steps stores a charge (max 3). Your next dash releases them as a shock.",
+"max_charges": 3,
+"name": "Static Step",
+"radius": 46.0,
+"rarity": "rare",
+"step_px": 12.0,
+"steps_per_charge": 10,
+"tag": "stride"
+},
+"tight_circuit": {
+"cd_mult": 0.7,
+"desc": "Towers with a neighbour close by recharge specials 30% faster.",
+"name": "Tight Circuit",
+"rarity": "standard",
+"tag": "circuit"
+},
+"wake_trail": {
+"damage": 4.0,
+"desc": "Running at full speed outside all zones leaves a sparking trail that hurts foes.",
+"life": 1.4,
+"min_speed_frac": 0.85,
+"name": "Wake Trail",
+"radius": 7.0,
+"rarity": "standard",
+"spacing": 9.0,
+"tag": "stride",
+"tick": 0.45
+}
+},
+"choices": 3,
+"rarities": {
+"mythic": {
+"color": Color(1, 0.690196, 0.313726, 1),
+"min": 0.0,
+"name": "Mythic",
+"per_wave": 2.5,
+"start": 4.0
+},
+"rare": {
+"color": Color(0.784314, 0.627451, 1, 1),
+"min": 0.0,
+"name": "Rare",
+"per_wave": 2.5,
+"start": 26.0
+},
+"standard": {
+"color": Color(0.623529, 0.941176, 1, 1),
+"min": 25.0,
+"name": "Standard",
+"per_wave": -5.0,
+"start": 70.0
+}
+},
+"rerolls": 2,
+"sets": {
+"bastion": {
+"color": Color(0.54902, 0.941176, 0.419608, 1),
+"name": "Bastion",
+"tiers": [{
+"basic_damage_mult": 1.15,
+"count": 2,
+"desc": "Tower basic damage +15%"
+}, {
+"basic_rate_mult": 0.85,
+"count": 4,
+"desc": "Towers attack 15% faster"
+}]
+},
+"circuit": {
+"color": Color(0.784314, 0.721569, 1, 1),
+"name": "Circuit",
+"tiers": [{
+"count": 2,
+"desc": "Special cooldowns -10%",
+"special_cd_mult": 0.9
+}, {
+"count": 4,
+"desc": "Specials +20% power",
+"special_power": 0.2
+}]
+},
+"salvage": {
+"color": Color(1, 0.847059, 0.290196, 1),
+"name": "Salvage",
+"tiers": [{
+"count": 2,
+"desc": "Kill gold +25%",
+"kill_gold_mult": 1.25
+}, {
+"count": 4,
+"desc": "Wave bonus +50%",
+"wave_bonus_mult": 1.5
+}]
+},
+"stride": {
+"color": Color(0.623529, 0.941176, 1, 1),
+"name": "Stride",
+"tiers": [{
+"count": 2,
+"dash_cd_mult": 0.75,
+"desc": "Dash cooldown -25%"
+}, {
+"count": 4,
+"desc": "Move speed +12%",
+"speed_mult": 1.12
+}]
+}
+}
+}

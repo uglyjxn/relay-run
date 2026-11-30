@@ -188,7 +188,7 @@ const SPRITES := {
 	],
 }
 
-const PNG_SPRITES: Array[String] = ["ballista", "bell", "mortar", "coil", "core", "player", "grunt", "hunter", "heavy"]
+const PNG_SPRITES: Array[String] = ["ballista", "bell", "mortar", "coil", "core", "player", "grunt", "hunter", "heavy", "darter", "harrier", "mender", "breaker"]
 
 var tex := {}
 var flash := {}

@@ -1,10 +1,11 @@
 class_name Hud
 extends Control
-## HUD and full-screen overlays (controls, draft, pause, victory, defeat).
-## Everything is drawn in the 640x360 base resolution.
+## HUD and full-screen overlays (title and pause menus, settings, controls, augment
+## draft, build panel, victory, defeat, debug overlay). Drawn in the 640x360 base resolution.
 
 var game: Game
 var anim: float = 0.0
+var card_focus: int = 0
 
 const BG := Color(0.11, 0.09, 0.11, 0.92)
 const PANEL := Color("2a2128")
@@ -12,6 +13,7 @@ const EDGE := Color("6e5856")
 const TXT := Color("faece0")
 const DIM := Color("b09a94")
 const ACCENT := Color("3ec1d3")
+const GOLD := Color("ffd84a")
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
@@ -25,6 +27,10 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Color,
 		w = 400.0
 		p.x -= 400.0
 	ci.draw_string(font, p, s, align, w, size, col)
+
+
+static func text_width(s: String, size: int) -> float:
+	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
 func _ready() -> void:
@@ -42,8 +48,37 @@ func build_card_rect(i: int) -> Rect2:
 	return Rect2(8 + i * 112, 316, 106, 40)
 
 
+func tower_name_rect() -> Rect2:
+	return Rect2(8, 316, 110, 40)
+
+
+func upgrade_rect(i: int) -> Rect2:
+	return Rect2(122 + i * 166, 316, 162, 40)
+
+
+func sell_rect() -> Rect2:
+	return Rect2(11, 342, 104, 12)
+
+
 func draft_card_rect(i: int) -> Rect2:
-	return Rect2(40 + i * 192, 110, 176, 150)
+	return Rect2(40 + i * 192, 104, 176, 156)
+
+
+func reroll_rect() -> Rect2:
+	return Rect2(250, 268, 140, 16)
+
+
+func menu_item_rect(i: int, n: int) -> Rect2:
+	match game.menu_screen():
+		"title":
+			return Rect2(220, 150 + i * 19, 200, 16)
+		"pause":
+			return Rect2(36, 104 + i * 19, 236, 16)
+		"settings":
+			return Rect2(160, 78 + i * 19, 320, 16)
+		"controls":
+			return Rect2(110, 50 + i * 14.4, 420, 13)
+	return Rect2(220, 120 + i * 18, 200, 16)
 
 
 func _panel(r: Rect2, edge: Color = EDGE) -> void:
@@ -54,13 +89,18 @@ func _panel(r: Rect2, edge: Color = EDGE) -> void:
 func _draw() -> void:
 	match game.state:
 		Game.State.TITLE:
-			_draw_title()
+			if game.menu_screen() == "title":
+				_draw_title()
+			else:
+				draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.96))
+			_draw_menu()
 			return
 		Game.State.VICTORY, Game.State.DEFEAT:
 			_draw_top_bar()
 			_draw_end()
 			return
 	_draw_top_bar()
+	_draw_boss_bar()
 	if game.state == Game.State.BUILD:
 		_draw_build_bar()
 	else:
@@ -72,95 +112,123 @@ func _draw() -> void:
 	if game.player.hurt_flash > 0.0:
 		var a: float = game.player.hurt_flash * 1.2
 		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(1, 0, 0, a * 0.25))
-	if game.state == Game.State.DRAFT:
-		_draw_draft()
-	if game.state == Game.State.AUGMENT:
+	if Settings.debug_overlay:
+		_draw_debug()
+	if game.state == Game.State.DRAFT or game.state == Game.State.AUGMENT:
 		_draw_augment_pick()
-	if game.paused:
-		_draw_pause()
+	if not game.menu_stack.is_empty():
+		_draw_pause_backdrop()
+		_draw_menu()
 
 
+# ------------------------------------------------------------ top bar
 func _draw_top_bar() -> void:
 	draw_rect(Rect2(0, 0, 640, 22), BG)
 	draw_line(Vector2(0, 22), Vector2(640, 22), EDGE)
 	var w: int = mini(game.wave_index + 1, Balance.WAVES.size())
-	text(self, Vector2(6, 15), "WAVE %d/%d" % [w, Balance.WAVES.size()], 10, TXT)
-	# core hp
-	text(self, Vector2(84, 15), "CORE", 8, DIM)
+	text(self, Vector2(5, 15), "WAVE %d/%d" % [w, Balance.WAVES.size()], 9, TXT)
+	# core hp (+ shield)
+	text(self, Vector2(74, 15), "CORE", 7, DIM)
 	var k: float = clampf(game.core_hp / Balance.CORE_HP, 0.0, 1.0)
-	draw_rect(Rect2(110, 7, 90, 9), Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(98, 7, 80, 9), Color(0, 0, 0, 0.8))
 	var cc: Color = ACCENT if k > 0.35 else Color("ff5a5a")
 	if game.core_flash > 0.0:
 		cc = Color.WHITE
-	draw_rect(Rect2(111, 8, 88 * k, 7), cc)
-	text(self, Vector2(155, 15), str(ceili(game.core_hp)), 7, Color.BLACK if k > 0.5 else TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(99, 8, 78 * k, 7), cc)
+	if game.core_shield > 0.0:
+		var sk: float = clampf(game.core_shield / Balance.CORE_HP, 0.0, 1.0)
+		draw_rect(Rect2(99, 14, 78 * sk, 2), Color("c8e8ff"))
+	text(self, Vector2(138, 15), str(ceili(game.core_hp)), 7, Color.BLACK if k > 0.5 else TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	# hearts
+	var hx: float = 186.0
 	for i in game.player.max_hp:
-		Art.draw_sprite(self, "heart" if i < game.player.hp else "heart_empty", Vector2(214 + i * 9, 11))
+		Art.draw_sprite(self, "heart" if i < game.player.hp else "heart_empty", Vector2(hx + i * 8, 11))
+	hx += game.player.max_hp * 8 + 4
 	# dash
-	var dk: float = 1.0 - game.player.dash_cd / float(Balance.PLAYER["dash_cooldown"])
-	text(self, Vector2(262, 15), "DASH", 7, TXT if dk >= 1.0 else DIM)
-	draw_rect(Rect2(284, 9, 24, 5), Color(0, 0, 0, 0.8))
-	draw_rect(Rect2(284, 9, 24 * dk, 5), ACCENT if dk >= 1.0 else DIM)
-	# augment, upgrades and their live state
-	var x: float = 316.0
-	if game.aug.id != "":
-		var al: String = game.aug.display_name()
-		var st: String = game.aug.status_text()
-		if st != "":
-			al += " " + st
-		var aw: float = ThemeDB.fallback_font.get_string_size(al, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-		draw_rect(Rect2(x, 5, aw + 6, 12), Color(0.1, 0.3, 0.35, 0.9))
-		text(self, Vector2(x + 3, 14), al, 7, Color("9ff0ff"))
-		x += aw + 10
-	for id: String in game.upgrades:
-		var u: Dictionary = Balance.UPGRADES[id]
-		var label: String = String(u["name"])
-		var col: Color = Color("c8b8ff")
-		match id:
-			"dead_run":
-				if game.dead_run_charged:
-					label += " READY"
-					col = Color("ffd84a")
-				else:
-					label += " %d%%" % int(100.0 * game.outside_time / float(u["time"]))
-			"long_haul":
-				label += " +%d%%" % int(100.0 * game.long_haul_bonus())
-			"return_trip":
-				if game.trip_anchor != null:
-					label += " %d/2" % game.trip_others.size()
-		var tw: float = ThemeDB.fallback_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 7).x
-		if x + tw + 6 > 636:
-			text(self, Vector2(x, 15), "...", 7, DIM)
+	var dk: float = 1.0 - game.player.dash_cd / maxf(0.01, game.player.dash_cooldown())
+	text(self, Vector2(hx, 15), "DASH", 7, TXT if dk >= 1.0 else DIM)
+	draw_rect(Rect2(hx + 21, 9, 18, 5), Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(hx + 21, 9, 18 * clampf(dk, 0.0, 1.0), 5), ACCENT if dk >= 1.0 else DIM)
+	hx += 44
+	# gold
+	_coin(Vector2(hx + 4, 11))
+	text(self, Vector2(hx + 10, 15), str(game.gold), 9, GOLD)
+	hx += 14 + text_width(str(game.gold), 9) + 6
+	# synergy sets, then live augment states
+	var x: float = hx
+	for tag: String in Balance.SETS.keys():
+		var n: int = game.aug.tag_count(tag)
+		if n == 0:
+			continue
+		var sd: Dictionary = Balance.SETS[tag]
+		var tier: int = game.aug.set_tier(tag)
+		var label: String = "%s %d" % [String(sd["name"]).substr(0, 3).to_upper(), n]
+		var col: Color = sd["color"]
+		var tw: float = text_width(label, 7)
+		draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.28 if tier > 0 else 0.1))
+		if tier > 0:
+			draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.8), false, 1.0)
+		text(self, Vector2(x + 3, 14), label, 7, col if tier > 0 else DIM)
+		x += tw + 9
+	for chip: Array in game.aug.status_chips():
+		var s: String = chip[0]
+		var tw2: float = text_width(s, 7)
+		if x + tw2 + 6 > 637:
 			break
-		draw_rect(Rect2(x, 5, tw + 6, 12), Color(0.2, 0.16, 0.3, 0.8))
-		text(self, Vector2(x + 3, 14), label, 7, col)
-		x += tw + 10
+		draw_rect(Rect2(x, 5, tw2 + 6, 12), Color(0.2, 0.16, 0.3, 0.8))
+		text(self, Vector2(x + 3, 14), s, 7, chip[1])
+		x += tw2 + 9
 
 
+func _coin(c: Vector2) -> void:
+	draw_circle(c, 4.0, Color("1a1424"))
+	draw_circle(c, 3.0, Color("e0a420"))
+	draw_circle(c + Vector2(-0.5, -0.5), 2.0, GOLD)
+	draw_rect(Rect2(c + Vector2(-1, -2), Vector2(1, 2)), Color("fff4c0"))
+
+
+func _draw_boss_bar() -> void:
+	var b: Enemy = game.boss
+	if b == null or b.dead or game.state != Game.State.WAVE:
+		return
+	var r: Rect2 = Rect2(170, 25, 300, 9)
+	draw_rect(r.grow(1), Color(0, 0, 0, 0.85))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(b.hp / b.max_hp, 0.0, 1.0), r.size.y)), Color("c8502a"))
+	for m: Variant in b.def["switch_at"]:
+		draw_line(r.position + Vector2(r.size.x * float(m), 0), r.position + Vector2(r.size.x * float(m), r.size.y), Color(0, 0, 0, 0.8), 1.0)
+	text(self, r.position + Vector2(0, 8), String(b.def["name"]).to_upper() + ("  -  SWITCHING LANES" if b.switch_t > 0.0 else ""), 7, Color("fff0d8"), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+# ------------------------------------------------------------ build phase
 func _draw_build_bar() -> void:
 	draw_rect(Rect2(0, 312, 640, 48), BG)
 	draw_line(Vector2(0, 312), Vector2(640, 312), EDGE)
-	for i in Balance.TOWER_ORDER.size():
-		var kind: String = Balance.TOWER_ORDER[i]
-		var d: Dictionary = Balance.TOWERS[kind]
-		var r: Rect2 = build_card_rect(i)
-		var sel: bool = game.selected_kind == kind
-		_panel(r, d["color"] if sel else EDGE)
-		if sel:
-			draw_rect(r.grow(-1), Color(d["color"], 0.12))
-		Art.draw_sprite(self, kind, r.position + Vector2(12, 20), false, false, Color.WHITE, 1.0)
-		text(self, r.position + Vector2(26, 11), "%d %s" % [i + 1, d["name"]], 8, d["color"])
-		text(self, r.position + Vector2(26, 21), "special cd %ds" % int(d["special_cd"]), 7, DIM)
-		text(self, r.position + Vector2(26, 31), _short_blurb(kind), 7, DIM)
+	var ft: Tower = game.focus_tower()
+	if ft != null:
+		_draw_tower_panel(ft)
+	else:
+		for i in Balance.TOWER_ORDER.size():
+			var kind: String = Balance.TOWER_ORDER[i]
+			var d: Dictionary = Balance.TOWERS[kind]
+			var r: Rect2 = build_card_rect(i)
+			var sel: bool = game.selected_kind == kind
+			var cost: int = game.tower_cost(kind)
+			var afford: bool = cost <= game.gold
+			_panel(r, d["color"] if sel else EDGE)
+			if sel:
+				draw_rect(r.grow(-1), Color(d["color"], 0.12))
+			Art.draw_sprite(self, kind, r.position + Vector2(12, 20), false, false, Color.WHITE if afford else Color(0.6, 0.6, 0.6), 1.0)
+			text(self, r.position + Vector2(26, 11), "%d %s" % [i + 1, d["name"]], 8, d["color"])
+			_coin(r.position + Vector2(29, 18))
+			text(self, r.position + Vector2(35, 21), str(cost), 7, GOLD if afford else Color("ff7a6a"))
+			text(self, r.position + Vector2(26, 31), String(d["short"]), 7, DIM)
 	var info: Rect2 = Rect2(458, 316, 176, 40)
 	_panel(info)
-	text(self, info.position + Vector2(6, 11), "Towers %d/%d" % [game.towers.size(), Balance.MAX_TOWERS], 8, TXT)
-	text(self, info.position + Vector2(6, 22), "L-click spot: place / drag to move", 7, DIM)
-	text(self, info.position + Vector2(6, 31), "R-click: remove", 7, DIM)
-	var blink: float = 0.6 + 0.4 * sin(anim * 4.0)
-	var start_col: Color = Color(ACCENT, blink) if not game.towers.is_empty() else DIM
-	text(self, Vector2(320, 37), "BUILD PHASE  -  press ENTER to start wave %d: %s" % [game.wave_index + 1, Balance.WAVES[game.wave_index]["name"]], 9, start_col, HORIZONTAL_ALIGNMENT_CENTER)
+	var extra: int = maxi(0, game.towers.size() - (int(Balance.econ("free_towers")) - 1))
+	text(self, info.position + Vector2(6, 11), "Towers %d   next +%d%% price" % [game.towers.size(), int(Balance.econ("extra_tower_tax") * extra * 100.0)], 7, TXT)
+	text(self, info.position + Vector2(6, 22), "L-click spot: buy / select / drag", 7, DIM)
+	text(self, info.position + Vector2(6, 32), "R-click: sell   %s/%s cycle type" % [Settings.key_hint("prev_tower"), Settings.key_hint("next_tower")], 7, DIM)
+	_draw_wave_preview()
 	if game.hover_spot >= 0:
 		var p: Vector2 = Balance.BUILD_SPOTS[game.hover_spot]
 		var tags: Array[String] = []
@@ -168,89 +236,177 @@ func _draw_build_bar() -> void:
 			tags.append("near core")
 		if Game.distance_to_lanes(p) <= Balance.LANE_SIDE_DIST:
 			tags.append("lane side")
-		if not tags.is_empty():
-			text(self, p + Vector2(0, -16), ", ".join(tags), 8, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		if game.tower_at_spot(game.hover_spot) == null:
+			tags.append("%s %dg" % [Balance.TOWERS[game.selected_kind]["name"], game.tower_cost(game.selected_kind)])
+		text(self, p + Vector2(0, -16), ", ".join(tags), 8, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _short_blurb(kind: String) -> String:
-	match kind:
-		"ballista": return "volley: pierce"
-		"bell": return "mark: x2.5 hit"
-		"mortar": return "bombard 3 groups"
-		"coil": return "chain near you"
-	return ""
+## Top-right card: how to start the next wave and which foes it brings (flyers, elites, boss).
+func _draw_wave_preview() -> void:
+	var w: Dictionary = Balance.WAVES[game.wave_index]
+	var r: Rect2 = Rect2(446, 26, 190, 36)
+	draw_rect(r, Color(BG, 0.85))
+	draw_rect(r, EDGE, false, 1.0)
+	var blink: float = 0.6 + 0.4 * sin(anim * 4.0)
+	var start_col: Color = Color(ACCENT, blink) if not game.towers.is_empty() else DIM
+	text(self, r.position + Vector2(5, 10), "%s: start wave %d  %s" % [Settings.key_hint("start"), game.wave_index + 1, w["name"]], 7, start_col)
+	var kinds: Array[String] = []
+	var elites: int = 0
+	for g: Dictionary in w["groups"]:
+		if not kinds.has(String(g["type"])):
+			kinds.append(String(g["type"]))
+		if bool(g.get("elite", false)):
+			elites += 1
+	var x: float = r.position.x + 6.0
+	for kd: String in kinds:
+		Art.draw_sprite(self, kd, Vector2(x + 7, r.position.y + 24), false, false, Color.WHITE, 0.5 if kd == "breaker" or kd == "heavy" else 0.75)
+		x += 17.0
+	if elites > 0:
+		text(self, Vector2(x + 2, r.position.y + 28), "+%d ELITE" % elites, 7, GOLD)
+
+
+func _draw_tower_panel(t: Tower) -> void:
+	var nr: Rect2 = tower_name_rect()
+	_panel(nr, t.color())
+	text(self, nr.position + Vector2(5, 10), String(t.def["name"]), 8, t.color())
+	text(self, nr.position + Vector2(56, 10), "%d-%d" % [t.lvl(0), t.lvl(1)], 7, DIM)
+	text(self, nr.position + Vector2(5, 21), "spent %dg" % t.invested, 7, DIM)
+	var sr: Rect2 = sell_rect()
+	var hov: bool = sr.has_point(get_global_mouse_position())
+	draw_rect(sr, Color(0.35, 0.25, 0.12, 0.9 if hov else 0.6))
+	text(self, sr.position + Vector2(3, 9), "%s sell  +%dg" % [Settings.key_hint("sell"), game.sell_value(t)], 7, GOLD)
+	for p in 2:
+		var r: Rect2 = upgrade_rect(p)
+		var pc: Color = Balance.path_color(t.kind, p)
+		var next: int = t.lvl(p) + 1
+		var block: String = game.upgrade_block_reason(t, p)
+		var hover: bool = r.has_point(get_global_mouse_position())
+		_panel(r, pc if hover and block == "" else EDGE)
+		# tier pips
+		for i in 3:
+			var pr: Rect2 = Rect2(r.position + Vector2(r.size.x - 26 + i * 8, 4), Vector2(6, 4))
+			draw_rect(pr, pc if i < t.lvl(p) else Color(0, 0, 0, 0.6))
+		var key: String = Settings.key_hint("upgrade_1" if p == 0 else "upgrade_2")
+		if block == "MAX":
+			text(self, r.position + Vector2(5, 10), "%s  %s" % [key, Balance.path_name(t.kind, p)], 7, pc)
+			var top: Dictionary = Balance.tier(t.kind, p, t.lvl(p))
+			text(self, r.position + Vector2(5, 21), "MAXED: " + String(top["name"]), 7, TXT)
+			continue
+		var td: Dictionary = Balance.tier(t.kind, p, next)
+		var cost: int = game.upgrade_cost(t, p)
+		text(self, r.position + Vector2(5, 10), "%s  %s %d: %s" % [key, Balance.path_name(t.kind, p), next, td["name"]], 7, pc)
+		if block == "LOCKED":
+			text(self, r.position + Vector2(5, 21), "Locked: the other path is past tier 1", 7, Color("ff7a6a"))
+		else:
+			_wrapped(r.position + Vector2(5, 20), String(td["desc"]), r.size.x - 40, 7, TXT, 2, 9)
+			_coin(r.position + Vector2(r.size.x - 30, 33))
+			text(self, r.position + Vector2(r.size.x - 24, 36), str(cost), 7, GOLD if cost <= game.gold else Color("ff7a6a"))
 
 
 func _draw_wave_bar() -> void:
 	draw_rect(Rect2(0, 340, 640, 20), BG)
 	draw_line(Vector2(0, 340), Vector2(640, 340), EDGE)
+	var n: int = game.towers.size()
+	var cw: float = minf(120.0, (560.0 - 6.0) / maxf(1.0, n) - 4.0)
 	var x: float = 6.0
 	for t: Tower in game.towers:
 		var c: Color = t.color()
-		var r: Rect2 = Rect2(x, 343, 120, 14)
+		var r: Rect2 = Rect2(x, 343, cw, 14)
+		var nm: String = String(t.def["name"])
+		if cw < 70.0:
+			nm = nm.substr(0, 3)
 		draw_rect(r, Color(0, 0, 0, 0.6))
-		if t.is_ready():
+		if t.jam_t > 0.0:
+			draw_rect(r, Color(0.6, 0.3, 0.1, 0.4))
+			text(self, r.position + Vector2(3, 10), "%s JAM" % nm, 7, Color("ff9a5a"))
+		elif t.is_ready():
 			draw_rect(r, Color(c, 0.35 + 0.15 * sin(anim * 5.0)))
-			text(self, r.position + Vector2(4, 10), "%s  READY" % t.def["name"], 7, Color.WHITE)
+			text(self, r.position + Vector2(3, 10), "%s %s" % [nm, "READY" if cw >= 70.0 else "!"], 7, Color.WHITE)
 		else:
 			var k: float = 1.0 - t.cooldown / maxf(0.01, t.cooldown_total)
 			draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(c, 0.3))
-			text(self, r.position + Vector2(4, 10), "%s  %.1fs" % [t.def["name"], t.cooldown], 7, DIM)
+			text(self, r.position + Vector2(3, 10), "%s %.0f" % [nm, ceilf(t.cooldown)], 7, DIM)
 		draw_rect(r, Color(c, 0.8), false, 1.0)
-		x += 126.0
+		x += cw + 4.0
 	var remaining: int = game.enemies.size() + game.spawn_queue.size()
-	text(self, Vector2(634, 353), "foes left %d" % remaining, 8, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	text(self, Vector2(634, 353), "foes %d" % remaining, 8, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_banner() -> void:
 	if game.banner_t <= 0.0:
 		return
 	var a: float = clampf(game.banner_t, 0.0, 1.0)
-	draw_rect(Rect2(0, 52, 640, 30), Color(0, 0, 0, 0.55 * a))
-	text(self, Vector2(320, 72), game.banner_text, 16, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(0, 76, 640, 26), Color(0, 0, 0, 0.55 * a))
+	text(self, Vector2(320, 94), game.banner_text, 13, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
 
 
+# ------------------------------------------------------------ augment draft
 func _draw_augment_pick() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.7))
-	text(self, Vector2(320, 70), "CHOOSE A STARTING AUGMENT", 16, Color("9ff0ff"), HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 92), "It lasts the whole run  (1 / 2 / 3 or click)", 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72))
+	var first: bool = game.state == Game.State.AUGMENT
+	text(self, Vector2(320, 62), "CHOOSE A STARTING AUGMENT" if first else "WAVE %d CLEARED (+%d gold)  -  CHOOSE AN AUGMENT" % [game.wave_index, game.last_wave_bonus], 14, Color("9ff0ff") if first else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 80), "Augments last the whole run. Collect matching tags for set bonuses.  (1 / 2 / 3, arrows + Enter, or click)", 7, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	card_focus = clampi(card_focus, 0, maxi(0, game.augment_options.size() - 1))
 	for i in game.augment_options.size():
-		var a: Dictionary = Balance.AUGMENTS[game.augment_options[i]]
+		var id: String = game.augment_options[i]
+		var a: Dictionary = Balance.AUGMENTS[id]
+		var rar: Dictionary = Balance.RARITIES[String(a["rarity"])]
+		var rc: Color = rar["color"]
+		var tag: String = String(a.get("tag", ""))
+		var sd: Dictionary = Balance.SETS.get(tag, {})
 		var r: Rect2 = draft_card_rect(i)
-		var hover: bool = r.has_point(game.get_global_mouse_position())
-		_panel(r, Color("9ff0ff") if hover else EDGE)
-		text(self, r.position + Vector2(8, 16), str(i + 1), 10, DIM)
-		text(self, r.position + Vector2(r.size.x * 0.5, 34), String(a["name"]), 12, Color("9ff0ff"), HORIZONTAL_ALIGNMENT_CENTER)
-		_wrapped(r.position + Vector2(10, 56), String(a["desc"]), r.size.x - 20, 8, TXT)
-	text(self, Vector2(320, 290), "Augments add a little damage of your own. Towers still do the heavy lifting.", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		var hover: bool = r.has_point(get_global_mouse_position()) or i == card_focus
+		_panel(r, rc if hover else Color(rc, 0.45))
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(rc, 0.25))
+		text(self, r.position + Vector2(6, 10), "%d  %s" % [i + 1, String(rar["name"]).to_upper()], 7, rc)
+		if not sd.is_empty():
+			var have: int = game.aug.tag_count(tag)
+			var lbl: String = "%s %d>%d" % [String(sd["name"]), have, have + 1]
+			text(self, r.position + Vector2(r.size.x - 6 - text_width(lbl, 7), 10), lbl, 7, sd["color"])
+		text(self, r.position + Vector2(0, 36), String(a["name"]), 12, rc, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		_wrapped(r.position + Vector2(10, 58), String(a["desc"]), r.size.x - 20, 8, TXT)
+		# what the next set tier would give
+		if not sd.is_empty():
+			var have2: int = game.aug.tag_count(tag) + 1
+			for td: Dictionary in sd["tiers"]:
+				if int(td["count"]) >= have2:
+					var col: Color = sd["color"] if int(td["count"]) == have2 else DIM
+					_wrapped(r.position + Vector2(10, r.size.y - 22), "%s %d: %s" % [String(sd["name"]), int(td["count"]), String(td["desc"])], r.size.x - 20, 7, col)
+					break
+	var rr: Rect2 = reroll_rect()
+	var can: bool = game.rerolls_left > 0
+	draw_rect(rr, Color(0.25, 0.2, 0.3, 0.9 if rr.has_point(get_global_mouse_position()) and can else 0.6))
+	text(self, rr.position + Vector2(0, 11), "%s: reroll (%d left)" % [Settings.key_hint("reroll"), game.rerolls_left], 8, TXT if can else DIM, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
+	_draw_owned_line(300)
 
 
-func _draw_draft() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.65))
-	text(self, Vector2(320, 70), "WAVE %d CLEARED" % game.wave_index, 16, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 92), "Pick one upgrade  (1 / 2 / 3 or click)", 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	for i in game.draft_options.size():
-		var id: String = game.draft_options[i]
-		var u: Dictionary = Balance.UPGRADES[id]
-		var r: Rect2 = draft_card_rect(i)
-		var hover: bool = r.has_point(game.get_global_mouse_position())
-		_panel(r, Color("c8b8ff") if hover else EDGE)
-		text(self, r.position + Vector2(8, 16), str(i + 1), 10, DIM)
-		text(self, r.position + Vector2(r.size.x * 0.5, 34), String(u["name"]), 12, Color("c8b8ff"), HORIZONTAL_ALIGNMENT_CENTER)
-		_wrapped(r.position + Vector2(10, 56), String(u["desc"]), r.size.x - 20, 8, TXT)
-	text(self, Vector2(320, 290), "You can rearrange all towers after picking.", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+func _draw_owned_line(y: float) -> void:
+	if game.aug.owned.is_empty():
+		text(self, Vector2(320, y), "Towers do the heavy lifting. Augments bend the rules around your route.", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var parts: Array[String] = []
+	for tag: String in Balance.SETS.keys():
+		var n: int = game.aug.tag_count(tag)
+		if n > 0:
+			parts.append("%s %d" % [Balance.SETS[tag]["name"], n])
+	text(self, Vector2(320, y), "Owned: %d augments   Sets: %s" % [game.aug.owned.size(), ", ".join(parts)], 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color) -> void:
+func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_lines: int = 99, line_h: float = -1.0) -> void:
 	var font: Font = ThemeDB.fallback_font
 	var words: PackedStringArray = s.split(" ")
 	var line: String = ""
 	var y: float = pos.y
+	var lh: float = line_h if line_h > 0.0 else float(size + 4)
+	var lines: int = 0
 	for wd: String in words:
 		var trial: String = wd if line == "" else line + " " + wd
 		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
 			text(self, Vector2(pos.x, y), line, size, col)
-			y += size + 4
+			lines += 1
+			if lines >= max_lines:
+				return
+			y += lh
 			line = wd
 		else:
 			line = trial
@@ -258,65 +414,133 @@ func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color) -> v
 		text(self, Vector2(pos.x, y), line, size, col)
 
 
-func _controls_block(top: float) -> void:
-	var rows: Array = [
-		["WASD / Arrows", "move"],
-		["Space / Shift", "dash (brief invulnerability)"],
-		["Walk INTO a zone", "fire that tower's special (if READY)"],
-		["Stay inside", "nothing - step out and back in to fire again"],
-		["Build: 1-4 / L-click", "choose tower, place on a marked spot"],
-		["Build: drag / R-click", "move or remove a tower (max 3)"],
-		["Enter", "start the next wave"],
-		["Esc", "pause (R restarts from pause)    M: mute"],
-	]
-	for i in rows.size():
-		text(self, Vector2(300, top + i * 13), rows[i][0], 8, ACCENT, HORIZONTAL_ALIGNMENT_RIGHT)
-		text(self, Vector2(312, top + i * 13), rows[i][1], 8, TXT)
-
-
+# ------------------------------------------------------------ title, menus, pause
 func _draw_title() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.82))
-	text(self, Vector2(320, 62), "RELAY RUN", 32, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 82), "Place towers, plan a route, run it under pressure.", 9, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "hunter"]
+	text(self, Vector2(320, 58), "RELAY RUN", 32, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 76), "Buy towers, plan a route, run it under pressure.", 9, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "hunter", "darter", "harrier", "mender"]
 	for i in title_art.size():
 		var key: String = title_art[i]
-		Art.draw_sprite(self, key, Vector2(180 + i * 56, 114), false, key == "hunter", Color.WHITE, 2.0)
-	_controls_block(146)
-	text(self, Vector2(320, 262), "Defend the core for six waves. Lane foes attack the core, Hunters chase you,", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 274), "armoured Heavies shrug off basic shots: hit them with specials (marked = x2.5).", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	var blink: float = 0.55 + 0.45 * sin(anim * 4.0)
-	text(self, Vector2(320, 310), "press ENTER or click to begin", 11, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER)
+		Art.draw_sprite(self, key, Vector2(128 + i * 48, 112), false, key in ["hunter", "harrier", "mender"], Color.WHITE, 2.0)
+	text(self, Vector2(320, 300), "Twelve waves. Elites from wave 6. Something big on wave 12.", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 314), "Arrows / mouse / controller to choose, Enter to confirm", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(636, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-func _draw_pause() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.75))
-	text(self, Vector2(320, 110), "PAUSED", 20, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	_controls_block(140)
-	text(self, Vector2(320, 260), "Esc: resume     R: restart run", 9, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+func _draw_pause_backdrop() -> void:
+	var scr: String = game.menu_screen()
+	if scr == "title":
+		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.95))
+		return
+	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.78))
+	if scr == "pause":
+		text(self, Vector2(154, 86), "PAUSED", 18, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+		_draw_run_info(Rect2(300, 60, 320, 270))
 
 
+func _draw_run_info(r: Rect2) -> void:
+	_panel(r)
+	text(self, r.position + Vector2(8, 14), "THIS RUN", 9, ACCENT)
+	text(self, r.position + Vector2(r.size.x - 8, 14), "wave %d   %dg   core %d" % [game.wave_index + 1, game.gold, ceili(game.core_hp)], 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+	var y: float = r.position.y + 30.0
+	for tag: String in Balance.SETS.keys():
+		var sd: Dictionary = Balance.SETS[tag]
+		var n: int = game.aug.tag_count(tag)
+		var tier: int = game.aug.set_tier(tag)
+		var line: String = "%s %d" % [sd["name"], n]
+		for i in (sd["tiers"] as Array).size():
+			var td: Dictionary = sd["tiers"][i]
+			line += "   [%d] %s" % [int(td["count"]), td["desc"]]
+		text(self, Vector2(r.position.x + 8, y), line, 7, sd["color"] if tier > 0 else DIM)
+		y += 11.0
+	y += 4.0
+	for id: String in game.aug.owned:
+		if y > r.end.y - 8:
+			text(self, Vector2(r.position.x + 8, y), "...", 7, DIM)
+			break
+		var a: Dictionary = Balance.AUGMENTS[id]
+		var rc: Color = Balance.RARITIES[String(a["rarity"])]["color"]
+		text(self, Vector2(r.position.x + 8, y), String(a["name"]), 7, rc)
+		_wrapped(Vector2(r.position.x + 92, y), String(a["desc"]), r.size.x - 100, 7, DIM, 1)
+		y += 11.0
+
+
+func _draw_menu() -> void:
+	var scr: String = game.menu_screen()
+	if scr == "":
+		return
+	var items: Array[Dictionary] = game.menu_items()
+	if scr == "settings":
+		text(self, Vector2(320, 62), "SETTINGS", 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	elif scr == "controls":
+		text(self, Vector2(320, 40), "CONTROLS  -  Enter: rebind (then press a key, Esc cancels).  Controller buttons are fixed.", 8, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in items.size():
+		var r: Rect2 = menu_item_rect(i, items.size())
+		var sel: bool = i == game.menu_index
+		var it: Dictionary = items[i]
+		if sel:
+			draw_rect(r, Color(ACCENT, 0.22))
+			draw_rect(r, Color(ACCENT, 0.8), false, 1.0)
+		var size: int = 7 if scr == "controls" else 9
+		var ty: float = r.position.y + r.size.y - 4.0
+		text(self, Vector2(r.position.x + 6, ty), String(it["label"]), size, TXT if sel else DIM)
+		var val: String = String(it["value"])
+		if val != "":
+			var vc: Color = GOLD if sel else Color(DIM, 0.9)
+			if scr == "settings" and (it["id"] in ["volume"]):
+				val = "<  %s  >" % val
+			text(self, Vector2(r.end.x - 6, ty), val, size - 1 if scr != "controls" else size, vc, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+	if scr == "controls":
+		text(self, Vector2(320, 322), "Controller: stick/d-pad move, A dash or place, X/Y upgrade, B sell, LB/RB tower type, Back starts the wave, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+# ------------------------------------------------------------ end screen
 func _draw_end() -> void:
 	var won: bool = game.state == Game.State.VICTORY
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72))
-	text(self, Vector2(320, 100), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 120), "The core held through all six waves." if won else "The core has fallen in wave %d." % (game.wave_index + 1), 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 90), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 110), "The core held through all %d waves." % Balance.WAVES.size() if won else "The core has fallen in wave %d." % (game.wave_index + 1), 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	var s: Dictionary = game.stats
 	var mins: int = int(game.run_time) / 60
 	var secs: int = int(game.run_time) % 60
 	var lines: Array[String] = [
 		"Run time  %d:%02d" % [mins, secs],
 		"Core left  %d / %d" % [ceili(maxf(0.0, game.core_hp)), int(Balance.CORE_HP)],
-		"Foes defeated  %d" % int(s["kills"]),
+		"Foes defeated  %d    elites  %d" % [int(s["kills"]), int(s["elites"])],
 		"Specials fired  %d    marks cashed  %d" % [int(s["specials"]), int(s["marks_cashed"])],
+		"Gold earned  %d    upgrades bought  %d" % [int(s["gold_earned"]), int(s["upgrades_bought"])],
 		"Times knocked out  %d" % int(s["ko"]),
 	]
-	var ups: Array[String] = []
-	for id: String in game.upgrades:
-		ups.append(String(Balance.UPGRADES[id]["name"]))
-	lines.append("Upgrades: " + (", ".join(ups) if not ups.is_empty() else "none"))
+	var names: Array[String] = []
+	for id: String in game.aug.owned:
+		names.append(String(Balance.AUGMENTS[id]["name"]))
 	for i in lines.size():
-		text(self, Vector2(320, 150 + i * 14), lines[i], 9, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(320, 136 + i * 14), lines[i], 9, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	_wrapped(Vector2(110, 136 + lines.size() * 14 + 4), "Augments: " + (", ".join(names) if not names.is_empty() else "none"), 420, 8, DIM, 3)
 	if game.end_t > 0.8:
 		var blink: float = 0.55 + 0.45 * sin(anim * 4.0)
-		text(self, Vector2(320, 270), "press R or ENTER to run again", 11, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(320, 292), "R or Enter: run again     Esc: title", 11, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER)
+
+
+# ------------------------------------------------------------ debug overlay (F3)
+func _draw_debug() -> void:
+	var r: Rect2 = Rect2(4, 50, 210, 22 + game.towers.size() * 10 + 40)
+	draw_rect(r, Color(0, 0, 0, 0.7))
+	var now: float = game.run_time
+	text(self, r.position + Vector2(5, 10), "DEBUG  fps %d  foes %d  bolts %d  shells %d" % [Engine.get_frames_per_second(), game.enemies.size(), game.bolts.size(), game.shells.size()], 7, Color("9ff0ff"))
+	var y: float = r.position.y + 21.0
+	var total: float = 0.0
+	for t: Tower in game.towers:
+		var d: float = t.dps(now)
+		total += d
+		text(self, Vector2(r.position.x + 5, y), "%s@%d %d-%d" % [t.def["name"], t.spot, t.lvl(0), t.lvl(1)], 7, t.color())
+		text(self, Vector2(r.position.x + 110, y), "%5.1f dps  %6d total" % [d, int(t.total_damage)], 7, TXT)
+		y += 10.0
+	var pd: float = game.aug.dps(now)
+	text(self, Vector2(r.position.x + 5, y), "Runner (augments)", 7, Color("9ff0ff"))
+	text(self, Vector2(r.position.x + 110, y), "%5.1f dps  %6d total" % [pd, int(game.aug.total_damage)], 7, TXT)
+	y += 10.0
+	text(self, Vector2(r.position.x + 5, y), "All towers %.1f dps (last 5s)" % total, 7, GOLD)
+	y += 10.0
+	text(self, Vector2(r.position.x + 5, y), "pools: enemy %d new / %d reused, bolt %d / %d" % [int(game.pool_created["enemy"]), int(game.pool_reused["enemy"]), int(game.pool_created["bolt"]), int(game.pool_reused["bolt"])], 7, DIM)

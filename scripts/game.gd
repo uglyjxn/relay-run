@@ -1,9 +1,13 @@
 class_name Game
 extends Node2D
-## Relay Run main controller: run state machine, waves, combat resolution,
-## tower specials and upgrade effects. Numbers come from Balance (balance.gd).
+## Relay Run main controller: run state machine, economy, waves, combat resolution,
+## tower specials, upgrade paths, menus and saving. Numbers come from Balance (data/*.tres).
 
 enum State { TITLE, AUGMENT, BUILD, WAVE, DRAFT, VICTORY, DEFEAT }
+
+## damage_enemy flags
+const DMG_PIERCE_ARMOR := 1   # ignore armour (bleed, burn, fire)
+const DMG_QUIET := 2          # no number, no hit sound (damage-over-time ticks)
 
 static var skip_title: bool = false
 
@@ -11,10 +15,13 @@ var state: State = State.TITLE
 var paused: bool = false
 var wave_index: int = 0
 var core_hp: float = 100.0
+var core_shield: float = 0.0
 var core_flash: float = 0.0
 var run_time: float = 0.0
 var wave_time: float = 0.0
 var end_t: float = 0.0
+var gold: int = 0
+var last_wave_bonus: int = 0
 
 var player: Player
 var arena: Arena
@@ -22,6 +29,7 @@ var hud: Hud
 var fx: Fx
 var aug: Augments
 var augment_options: Array[String] = []
+var rerolls_left: int = 0
 var forced_augment: String = "-"   # tests: "-" = normal pick, "" = none, or an augment id
 var player_in_zone: bool = false
 var world: Node2D
@@ -30,13 +38,21 @@ var enemies: Array[Enemy] = []
 var bolts: Array[Bolt] = []
 var shells: Array[Shell] = []
 var spawn_queue: Array[Dictionary] = []
+var ground: Array[Dictionary] = []      # burning ground and craters
+var timers: Array[Dictionary] = []      # delayed actions inside a wave (volley waves, carpet shells)
+var boss: Enemy = null
 
-var upgrades: Array[String] = []
-var draft_options: Array[String] = []
+# object pools: released nodes stay in the tree, hidden, and are reused
+var pools: Dictionary = {"enemy": [], "bolt": [], "shell": []}
+var pool_created: Dictionary = {"enemy": 0, "bolt": 0, "shell": 0}
+var pool_reused: Dictionary = {"enemy": 0, "bolt": 0, "shell": 0}
+
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var hunter_spawn_i: int = 0
+var flyer_spawn_i: int = 0
 
 var selected_kind: String = "ballista"
+var selected_tower: Tower = null
 var hover_spot: int = -1
 var drag_tower: Tower = null
 var drag_start: Vector2 = Vector2.ZERO
@@ -45,16 +61,32 @@ var drag_moved: bool = false
 var banner_text: String = ""
 var banner_t: float = 0.0
 var shake: float = 0.0
+var hitstop_t: float = 0.0
 var core_sfx_t: float = 0.0
 
-# upgrade trackers
+# menus: a stack of screens ("title", "pause", "settings", "controls")
+var menu_stack: Array[String] = []
+var menu_index: int = 0
+var rebinding: String = ""
+var wave_snapshot: Dictionary = {}
+
+# augment trackers
 var outside_time: float = 0.0
 var dead_run_charged: bool = false
 var haul_dist: float = 0.0
 var trip_anchor: Tower = null
 var trip_others: Array[Tower] = []
+var overclock_used: bool = false
+var momentum_links: int = 0
+var last_special_t: float = -99.0
+var cloak_t: float = 0.0
+var cloak_tick: float = 0.0
+var cloak_tower: Tower = null
+var _relaying: bool = false
 
-var stats: Dictionary = {"kills": 0, "specials": 0, "marks_cashed": 0, "ko": 0, "hits_taken": 0, "relays": 0, "core_damage_by_wave": [], "core_damage_by_source": {}, "player_damage": 0.0, "tower_damage": 0.0}
+var stats: Dictionary = {"kills": 0, "specials": 0, "marks_cashed": 0, "ko": 0, "hits_taken": 0, "relays": 0,
+	"core_damage_by_wave": [], "core_damage_by_source": {}, "player_damage": 0.0, "tower_damage": 0.0,
+	"gold_earned": 0, "gold_spent": 0, "elites": 0, "upgrades_bought": 0}
 
 # autopilot / tests hook in here (see autopilot.gd)
 var bot_active: bool = false
@@ -65,7 +97,6 @@ var _cam: Camera2D
 
 
 func _ready() -> void:
-	_setup_input()
 	rng.randomize()
 	core_hp = Balance.CORE_HP
 	world = Node2D.new()
@@ -102,27 +133,10 @@ func _ready() -> void:
 				forced_augment = ""
 		if a.begins_with("--augment="):
 			forced_augment = a.split("=")[1]
-	if skip_title or (bot_active and not "--test=title" in args):
+	if skip_title or (bot_active and not "--test=title" in args and not "--test=menus" in args):
 		_start_run()
-
-
-func _setup_input() -> void:
-	var map: Dictionary = {
-		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"dash": [KEY_SPACE, KEY_SHIFT], "start": [KEY_ENTER, KEY_KP_ENTER],
-		"restart": [KEY_R], "pause": [KEY_ESCAPE], "mute": [KEY_M],
-		"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
-		"remove": [KEY_X],
-	}
-	for action: String in map.keys():
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		for key: Key in map[action]:
-			var ev: InputEventKey = InputEventKey.new()
-			ev.physical_keycode = key
-			InputMap.action_add_event(action, ev)
+	else:
+		open_menu("title")
 
 
 # ================================================================ helpers
@@ -135,8 +149,30 @@ static func distance_to_lanes(p: Vector2) -> float:
 	return best
 
 
+static func lane_length(li: int) -> float:
+	var lane: Array = Balance.LANES[li]
+	var total: float = 0.0
+	for i in lane.size() - 1:
+		total += (lane[i] as Vector2).distance_to(lane[i + 1])
+	return total
+
+
+## Point at `dist` along lane li: [position, index of the next lane point].
+static func lane_point(li: int, dist: float) -> Array:
+	var lane: Array = Balance.LANES[li]
+	var d: float = maxf(0.0, dist)
+	for i in lane.size() - 1:
+		var a: Vector2 = lane[i]
+		var b: Vector2 = lane[i + 1]
+		var l: float = a.distance_to(b)
+		if d <= l:
+			return [a.lerp(b, d / maxf(l, 0.001)), i + 1]
+		d -= l
+	return [lane[lane.size() - 1], lane.size()]
+
+
 func has_upgrade(id: String) -> bool:
-	return upgrades.has(id)
+	return aug.has(id)
 
 
 func tower_at_spot(i: int) -> Tower:
@@ -157,7 +193,7 @@ func wants_dash() -> bool:
 		var d: bool = bot_dash
 		bot_dash = false
 		return d
-	return Input.is_action_just_pressed("dash")
+	return state == State.WAVE and Input.is_action_just_pressed("dash")
 
 
 func banner(s: String, dur: float = 2.0) -> void:
@@ -165,41 +201,185 @@ func banner(s: String, dur: float = 2.0) -> void:
 	banner_t = dur
 
 
+func add_shake(amount: float) -> void:
+	shake = maxf(shake, amount)
+
+
+func hitstop(seconds: float) -> void:
+	if Settings.hit_stop:
+		hitstop_t = maxf(hitstop_t, seconds)
+
+
+func juice(key: String) -> float:
+	return float(Balance.JUICE[key])
+
+
 func long_haul_bonus() -> float:
 	if not has_upgrade("long_haul"):
 		return 0.0
-	var u: Dictionary = Balance.UPGRADES["long_haul"]
-	return minf(float(u["max"]), float(u["per_100px"]) * haul_dist / 100.0)
+	return minf(aug.v("long_haul", "max"), aug.v("long_haul", "per_100px") * haul_dist / 100.0)
+
+
+func later(delay: float, f: Callable) -> void:
+	timers.append({"t": delay, "f": f})
+
+
+# ================================================================ economy
+func discount_mult() -> float:
+	return 1.0 - (aug.v("contractor", "discount") if has_upgrade("contractor") else 0.0)
+
+
+func tower_cost(kind: String) -> int:
+	var base: float = float(Balance.TOWERS[kind]["cost"])
+	var extra: int = maxi(0, towers.size() - (int(Balance.econ("free_towers")) - 1))
+	return int(round(base * (1.0 + Balance.econ("extra_tower_tax") * extra) * discount_mult()))
+
+
+## Gold needed for the next tier on `path`, or -1 when it cannot be bought.
+func upgrade_cost(t: Tower, path: int) -> int:
+	if upgrade_block_reason(t, path) != "":
+		return -1
+	var td: Dictionary = Balance.tier(t.kind, path, t.lvl(path) + 1)
+	return int(round(float(td["cost"]) * discount_mult()))
+
+
+func upgrade_block_reason(t: Tower, path: int) -> String:
+	var next: int = t.lvl(path) + 1
+	if Balance.tier(t.kind, path, next).is_empty():
+		return "MAX"
+	var other: int = t.lvl(1 - path)
+	if next > int(Balance.econ("max_secondary_tier")) and other > int(Balance.econ("max_secondary_tier")):
+		return "LOCKED"
+	return ""
+
+
+func refund_rate() -> float:
+	return aug.v("salvage_rights", "refund") if has_upgrade("salvage_rights") else Balance.econ("sell_refund")
+
+
+func sell_value(t: Tower) -> int:
+	return int(round(t.fresh_spent + (t.invested - t.fresh_spent) * refund_rate()))
+
+
+func earn(amount: int, at: Vector2 = Vector2.INF, show: bool = true) -> void:
+	if amount <= 0:
+		return
+	gold += amount
+	stats["gold_earned"] = int(stats["gold_earned"]) + amount
+	if show and at != Vector2.INF:
+		fx.text(at + Vector2(0, -14), "+%d" % amount, Color("ffd84a"), 6, 0.6, 12.0)
+
+
+func spend(amount: int) -> bool:
+	if amount > gold:
+		Sfx.play("denied")
+		banner("Not enough gold (%d needed)" % amount, 1.2)
+		return false
+	gold -= amount
+	stats["gold_spent"] = int(stats["gold_spent"]) + amount
+	return true
+
+
+func wave_bonus() -> int:
+	var b: float = Balance.econ("wave_bonus_base") + Balance.econ("wave_bonus_per_wave") * wave_index
+	b *= aug.set_value("salvage", "wave_bonus_mult", 1.0)
+	return int(round(b))
 
 
 # ================================================================ run flow
 func _start_run() -> void:
+	menu_stack.clear()
 	wave_index = 0
+	gold = int(Balance.econ("start_gold"))
+	rerolls_left = Balance.REROLLS
+	core_hp = Balance.CORE_HP
 	if forced_augment != "-":
-		aug.id = forced_augment
-		state = State.BUILD
-		banner("Place up to 3 towers, then press ENTER", 3.0)
+		aug.owned.clear()
+		if forced_augment != "":
+			aug.add(forced_augment)
+		_enter_build("Buy towers with gold, then press %s" % Settings.key_hint("start"))
 		return
-	# offer AUGMENT_CHOICES random starting augments
-	var pool: Array[String] = []
-	for id: String in Balance.AUGMENTS.keys():
-		pool.append(id)
-	augment_options.clear()
-	for i in mini(Balance.AUGMENT_CHOICES, pool.size()):
-		var j: int = rng.randi_range(0, pool.size() - 1)
-		augment_options.append(pool[j])
-		pool.remove_at(j)
+	_roll_augments(true)
 	state = State.AUGMENT
 
 
-func pick_augment(i: int) -> void:
-	if state != State.AUGMENT or i < 0 or i >= augment_options.size():
+func _roll_rarity() -> String:
+	var weights: Dictionary = {}
+	var total: float = 0.0
+	for r: String in Balance.RARITIES.keys():
+		var rd: Dictionary = Balance.RARITIES[r]
+		var w: float = maxf(float(rd["min"]), float(rd["start"]) + float(rd["per_wave"]) * wave_index)
+		weights[r] = w
+		total += w
+	var roll: float = rng.randf() * total
+	for r: String in weights.keys():
+		roll -= float(weights[r])
+		if roll <= 0.0:
+			return r
+	return "standard"
+
+
+func _roll_augments(start: bool) -> void:
+	augment_options.clear()
+	var tries: int = 0
+	while augment_options.size() < Balance.AUGMENT_CHOICES and tries < 40:
+		tries += 1
+		var rarity: String = "standard" if start else _roll_rarity()
+		var pool: Array[String] = []
+		for id: String in Balance.AUGMENTS.keys():
+			if aug.has(id) or augment_options.has(id):
+				continue
+			if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
+				pool.append(id)
+		if pool.is_empty():
+			for id2: String in Balance.AUGMENTS.keys():
+				if not aug.has(id2) and not augment_options.has(id2):
+					pool.append(id2)
+		if pool.is_empty():
+			break
+		pool.sort()
+		augment_options.append(pool[rng.randi_range(0, pool.size() - 1)])
+
+
+func reroll_augments() -> void:
+	if (state != State.AUGMENT and state != State.DRAFT) or rerolls_left <= 0:
+		Sfx.play("denied")
 		return
-	aug.id = augment_options[i]
+	rerolls_left -= 1
+	_roll_augments(state == State.AUGMENT)
+	Sfx.play("pick", 1.3)
+
+
+func pick_augment(i: int) -> void:
+	if (state != State.AUGMENT and state != State.DRAFT) or i < 0 or i >= augment_options.size():
+		return
+	var id: String = augment_options[i]
+	var first: bool = state == State.AUGMENT
+	aug.add(id)
 	augment_options.clear()
 	Sfx.play("pick")
+	var msg: String = "%s! " % aug.display_name(id)
+	var unlocked: String = aug.last_unlock
+	if unlocked != "":
+		msg = "%s set bonus: %s! " % [Balance.SETS[unlocked]["name"], aug.last_unlock_desc]
+	if first:
+		_enter_build(msg + "Buy towers, then %s" % Settings.key_hint("start"))
+	else:
+		_enter_build(msg + "Upgrade and rearrange, then %s" % Settings.key_hint("start"))
+
+
+# kept for tests / old callers
+func pick_upgrade(i: int) -> void:
+	pick_augment(i)
+
+
+func _enter_build(msg: String) -> void:
 	state = State.BUILD
-	banner("%s! Place up to 3 towers, then ENTER" % aug.display_name(), 3.0)
+	selected_tower = null
+	for t: Tower in towers:
+		t.fresh_spent = 0
+	banner(msg, 3.0)
+	SaveGame.write(SaveGame.snapshot(self))
 
 
 func start_wave() -> void:
@@ -209,9 +389,13 @@ func start_wave() -> void:
 		banner("Place at least one tower first", 1.5)
 		Sfx.play("denied")
 		return
+	wave_snapshot = SaveGame.snapshot(self)
+	SaveGame.write(wave_snapshot)
 	state = State.WAVE
 	wave_time = 0.0
 	spawn_queue.clear()
+	selected_tower = null
+	drag_tower = null
 	var w: Dictionary = Balance.WAVES[wave_index]
 	for g: Dictionary in w["groups"]:
 		var lanes: Array[int] = []
@@ -222,17 +406,26 @@ func start_wave() -> void:
 			lanes = [lane_v]
 		for i in int(g["count"]):
 			for l: int in lanes:
-				spawn_queue.append({"t": float(g["t"]) + i * float(g["gap"]), "type": g["type"], "lane": l})
+				spawn_queue.append({"t": float(g["t"]) + i * float(g["gap"]), "type": g["type"], "lane": l, "elite": bool(g.get("elite", false))})
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	for t: Tower in towers:
 		t.cooldown = 0.0
 		t.attack_timer = 0.5
+		t.jam_t = 0.0
+		t.fresh_spent = 0
 		t.player_inside = player.position.distance_to(t.position) <= Balance.ZONE_RADIUS
 	trip_anchor = null
 	trip_others.clear()
+	overclock_used = false
+	momentum_links = 0
+	last_special_t = -99.0
+	cloak_t = 0.0
+	ground.clear()
+	timers.clear()
 	aug.reset_wave()
 	outside_time = 0.0
 	haul_dist = 0.0
+	core_shield = aug.v("bulwark_core", "shield") if has_upgrade("bulwark_core") else 0.0
 	banner("WAVE %d  -  %s" % [wave_index + 1, w["name"]], 2.5)
 	Sfx.play("wave_start")
 	stats["core_damage_by_wave"].append(0.0)
@@ -242,48 +435,38 @@ func _wave_cleared() -> void:
 	Sfx.play("wave_clear")
 	bolts_clear()
 	fx.clear()
+	ground.clear()
+	timers.clear()
+	cloak_t = 0.0
+	core_shield = 0.0
+	boss = null
 	for t: Tower in towers:
 		t.fire_flash = 0.0
 		t.special_flash = 0.0
 		t.denied_flash = 0.0
 		t.cooldown = 0.0
+		t.jam_t = 0.0
+	var bonus: int = wave_bonus()
+	if has_upgrade("savings_vault"):
+		bonus += mini(int(aug.v("savings_vault", "max")), int(floor(gold * aug.v("savings_vault", "rate"))))
+	earn(bonus, Vector2.INF, false)
+	last_wave_bonus = bonus
 	wave_index += 1
 	player.hp = player.max_hp
 	if wave_index >= Balance.WAVES.size():
 		_end(true)
 		return
-	_roll_draft()
+	_roll_augments(false)
 	state = State.DRAFT
-
-
-func _roll_draft() -> void:
-	var pool: Array[String] = []
-	for id: String in Balance.UPGRADES.keys():
-		if not upgrades.has(id):
-			pool.append(id)
-	draft_options.clear()
-	for i in mini(Balance.DRAFT_SIZE, pool.size()):
-		var j: int = rng.randi_range(0, pool.size() - 1)
-		draft_options.append(pool[j])
-		pool.remove_at(j)
-
-
-func pick_upgrade(i: int) -> void:
-	if state != State.DRAFT or i < 0 or i >= draft_options.size():
-		return
-	var id: String = draft_options[i]
-	upgrades.append(id)
-	Sfx.play("pick")
-	draft_options.clear()
-	state = State.BUILD
-	banner("%s acquired! Rearrange towers, then ENTER" % Balance.UPGRADES[id]["name"], 3.0)
+	banner_t = 0.0
 
 
 func _end(won: bool) -> void:
 	state = State.VICTORY if won else State.DEFEAT
 	end_t = 0.0
 	Sfx.play("victory" if won else "defeat")
-	shake = 6.0
+	add_shake(6.0)
+	SaveGame.erase()
 
 
 func restart() -> void:
@@ -291,43 +474,139 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 
+## Write the save used by "Save and quit": mid-wave this is the snapshot from the wave's start.
+func save_for_quit() -> void:
+	if state == State.WAVE and not wave_snapshot.is_empty():
+		SaveGame.write(wave_snapshot)
+	elif state == State.BUILD:
+		SaveGame.write(SaveGame.snapshot(self))
+
+
+func quit_to_title(save: bool) -> void:
+	if save:
+		save_for_quit()
+	Game.skip_title = false
+	get_tree().reload_current_scene()
+
+
+func continue_run() -> void:
+	var data: Dictionary = SaveGame.read()
+	if data.is_empty():
+		Sfx.play("denied")
+		return
+	menu_stack.clear()
+	SaveGame.apply(self, data)
+	_enter_build("Run continued: wave %d. Press %s when ready" % [wave_index + 1, Settings.key_hint("start")])
+
+
 func bolts_clear() -> void:
 	for b: Bolt in bolts:
-		b.queue_free()
+		_release("bolt", b)
 	bolts.clear()
 	for s: Shell in shells:
-		s.queue_free()
+		_release("shell", s)
 	shells.clear()
 
 
+# ================================================================ pools
+func _acquire(kind: String, maker: Callable) -> Node2D:
+	var free: Array = pools[kind]
+	var n: Node2D
+	if free.is_empty():
+		n = maker.call()
+		world.add_child(n)
+		pool_created[kind] = int(pool_created[kind]) + 1
+	else:
+		n = free.pop_back()
+		pool_reused[kind] = int(pool_reused[kind]) + 1
+	n.visible = true
+	return n
+
+
+func _release(kind: String, n: Node2D) -> void:
+	n.visible = false
+	(pools[kind] as Array).append(n)
+
+
+func new_bolt() -> Bolt:
+	var b: Bolt = _acquire("bolt", func() -> Node2D: return Bolt.new()) as Bolt
+	bolts.append(b)
+	return b
+
+
+func new_shell() -> Shell:
+	var s: Shell = _acquire("shell", func() -> Node2D: return Shell.new()) as Shell
+	shells.append(s)
+	return s
+
+
 # ================================================================ build phase
-func place_tower(kind: String, spot: int) -> bool:
-	var existing: Tower = tower_at_spot(spot)
-	if existing != null:
-		if existing.kind != kind:
-			existing.set_kind(kind)
-			Sfx.play("place")
-			fx.ring(existing.position, 4.0, 20.0, 0.3, existing.color())
-			return true
-		return false
-	if towers.size() >= Balance.MAX_TOWERS:
-		banner("Max %d towers - drag one to move it" % Balance.MAX_TOWERS, 1.5)
-		Sfx.play("denied")
-		return false
+func _create_tower(kind: String, spot: int) -> Tower:
 	var t: Tower = Tower.new()
 	t.setup(self, kind, spot)
 	world.add_child(t)
 	towers.append(t)
+	return t
+
+
+## Buy a tower of `kind` on an empty spot. Returns true on success.
+func place_tower(kind: String, spot: int) -> bool:
+	if tower_at_spot(spot) != null:
+		return false
+	var cost: int = tower_cost(kind)
+	if not spend(cost):
+		return false
+	var t: Tower = _create_tower(kind, spot)
+	t.invested = cost
+	t.fresh_spent = cost
 	Sfx.play("place")
 	fx.ring(t.position, 4.0, 20.0, 0.3, t.color())
+	fx.text(t.position + Vector2(0, -20), "-%d" % cost, Color("ffd84a"), 7, 0.8)
 	_unstick_player()
 	return true
 
 
-func remove_tower(t: Tower) -> void:
+func try_upgrade(t: Tower, path: int) -> bool:
+	if t == null or state != State.BUILD:
+		return false
+	var reason: String = upgrade_block_reason(t, path)
+	if reason != "":
+		banner("%s path is %s" % [Balance.path_name(t.kind, path), "maxed" if reason == "MAX" else "locked (other path is past tier 1)"], 1.5)
+		Sfx.play("denied")
+		return false
+	var cost: int = upgrade_cost(t, path)
+	if not spend(cost):
+		return false
+	t.set_level(path, t.lvl(path) + 1)
+	t.invested += cost
+	t.fresh_spent += cost
+	stats["upgrades_bought"] = int(stats["upgrades_bought"]) + 1
+	var td: Dictionary = Balance.tier(t.kind, path, t.lvl(path))
+	Sfx.play("upgrade", 1.0 + 0.12 * t.lvl(path))
+	fx.ring(t.position, 6.0, 30.0, 0.45, Balance.path_color(t.kind, path), 2.0)
+	fx.text(t.position + Vector2(0, -26), String(td["name"]).to_upper(), Balance.path_color(t.kind, path), 8, 1.2)
+	return true
+
+
+func sell_tower(t: Tower) -> void:
+	if t == null or state != State.BUILD:
+		return
+	var v: int = sell_value(t)
 	towers.erase(t)
+	if selected_tower == t:
+		selected_tower = null
+	if aug.line_tower == t:
+		aug.line_tower = null
+	gold += v   # a refund, not income: gold_earned stays as it is
+	fx.text(t.position + Vector2(0, -14), "+%d" % v, Color("ffd84a"), 8, 0.8)
+	fx.ring(t.position, 18.0, 4.0, 0.3, Color("ffd84a"))
 	t.queue_free()
-	Sfx.play("remove")
+	Sfx.play("sell")
+
+
+## Old name kept for tests: removing a tower sells it.
+func remove_tower(t: Tower) -> void:
+	sell_tower(t)
 
 
 func move_tower(t: Tower, spot: int) -> void:
@@ -354,44 +633,70 @@ func _spot_at(p: Vector2, r: float = 14.0) -> int:
 	return -1
 
 
+## The tower the build panel talks about: the clicked one, or the one the runner stands next to.
+func focus_tower() -> Tower:
+	if selected_tower != null and towers.has(selected_tower):
+		return selected_tower
+	var best: Tower = null
+	var bd: float = Balance.ZONE_RADIUS
+	for t: Tower in towers:
+		var d: float = t.position.distance_to(player.position)
+		if d <= bd:
+			bd = d
+			best = t
+	return best
+
+
+func _cycle_kind(dir: int) -> void:
+	var i: int = Balance.TOWER_ORDER.find(selected_kind)
+	selected_kind = Balance.TOWER_ORDER[posmod(i + dir, Balance.TOWER_ORDER.size())]
+	Sfx.play("place", 1.5)
+
+
 # ================================================================ input
 func _unhandled_input(event: InputEvent) -> void:
+	if not rebinding.is_empty():
+		_rebind_input(event)
+		return
 	if event.is_action_pressed("mute"):
 		Sfx.muted = not Sfx.muted
+	if event.is_action_pressed("debug"):
+		Settings.debug_overlay = not Settings.debug_overlay
+		Settings.save_settings()
+	if not menu_stack.is_empty():
+		_menu_input(event)
+		return
 	match state:
-		State.TITLE:
-			if event.is_action_pressed("start") or event.is_action_pressed("dash") or (event is InputEventMouseButton and event.pressed):
-				_start_run()
 		State.VICTORY, State.DEFEAT:
-			if end_t > 0.8 and (event.is_action_pressed("restart") or event.is_action_pressed("start")):
+			if end_t > 0.8 and (event.is_action_pressed("restart") or event.is_action_pressed("start") or event.is_action_pressed("ui_accept")):
 				restart()
-		State.AUGMENT:
+			elif end_t > 0.8 and event.is_action_pressed("pause"):
+				quit_to_title(false)
+		State.AUGMENT, State.DRAFT:
 			for i in 3:
 				if event.is_action_pressed("slot_%d" % (i + 1)):
 					pick_augment(i)
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				var mp0: Vector2 = get_global_mouse_position()
-				for i in augment_options.size():
-					if hud.draft_card_rect(i).has_point(mp0):
-						pick_augment(i)
-						break
-		State.DRAFT:
-			for i in 3:
-				if event.is_action_pressed("slot_%d" % (i + 1)):
-					pick_upgrade(i)
+					return
+			if event.is_action_pressed("reroll"):
+				reroll_augments()
+				return
+			if event.is_action_pressed("ui_left"):
+				hud.card_focus = posmod(hud.card_focus - 1, maxi(1, augment_options.size()))
+			elif event.is_action_pressed("ui_right"):
+				hud.card_focus = posmod(hud.card_focus + 1, maxi(1, augment_options.size()))
+			elif event.is_action_pressed("ui_accept") and not (event is InputEventKey and (event as InputEventKey).physical_keycode == KEY_SPACE):
+				pick_augment(hud.card_focus)
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 				var mp: Vector2 = get_global_mouse_position()
-				for i in draft_options.size():
+				for i in augment_options.size():
 					if hud.draft_card_rect(i).has_point(mp):
-						pick_upgrade(i)
-						break
+						pick_augment(i)
+						return
+				if hud.reroll_rect().has_point(mp):
+					reroll_augments()
 		State.BUILD, State.WAVE:
 			if event.is_action_pressed("pause"):
-				paused = not paused
-				return
-			if paused:
-				if event.is_action_pressed("restart"):
-					restart()
+				open_menu("pause")
 				return
 			if state == State.BUILD:
 				_build_input(event)
@@ -404,23 +709,49 @@ func _build_input(event: InputEvent) -> void:
 	for i in 4:
 		if event.is_action_pressed("slot_%d" % (i + 1)):
 			selected_kind = Balance.TOWER_ORDER[i]
-			# keyboard placement: stand on a spot and press 1-4
+			# keyboard placement: stand on an empty spot and press 1-4
 			var ps: int = _spot_at(player.position, 18.0)
-			if ps >= 0:
+			if ps >= 0 and tower_at_spot(ps) == null:
 				place_tower(selected_kind, ps)
-	if event.is_action_pressed("remove"):
-		var ps2: int = _spot_at(player.position, 18.0)
-		if ps2 >= 0 and tower_at_spot(ps2) != null:
-			remove_tower(tower_at_spot(ps2))
+			else:
+				Sfx.play("place", 1.5)
+	if event.is_action_pressed("prev_tower"):
+		_cycle_kind(-1)
+	if event.is_action_pressed("next_tower"):
+		_cycle_kind(1)
+	if event.is_action_pressed("place"):
+		var ps1: int = _spot_at(player.position, 18.0)
+		if ps1 >= 0 and tower_at_spot(ps1) == null:
+			place_tower(selected_kind, ps1)
+	if event.is_action_pressed("upgrade_1"):
+		try_upgrade(focus_tower(), 0)
+	if event.is_action_pressed("upgrade_2"):
+		try_upgrade(focus_tower(), 1)
+	if event.is_action_pressed("sell"):
+		var ft: Tower = focus_tower()
+		if ft != null:
+			sell_tower(ft)
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		var mp: Vector2 = get_global_mouse_position()
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
-			for i in 4:
-				if hud.build_card_rect(i).has_point(mp):
-					selected_kind = Balance.TOWER_ORDER[i]
-					Sfx.play("place", 1.5)
+			var ft2: Tower = focus_tower()
+			if ft2 != null:
+				for pi in 2:
+					if hud.upgrade_rect(pi).has_point(mp):
+						try_upgrade(ft2, pi)
+						return
+				if hud.sell_rect().has_point(mp):
+					sell_tower(ft2)
 					return
+			else:
+				for i in 4:
+					if hud.build_card_rect(i).has_point(mp):
+						selected_kind = Balance.TOWER_ORDER[i]
+						Sfx.play("place", 1.5)
+						return
+			if mp.y >= 312.0:
+				return
 			var s: int = _spot_at(mp)
 			if s >= 0:
 				var t: Tower = tower_at_spot(s)
@@ -429,7 +760,10 @@ func _build_input(event: InputEvent) -> void:
 					drag_start = mp
 					drag_moved = false
 				else:
+					selected_tower = null
 					place_tower(selected_kind, s)
+			else:
+				selected_tower = null
 		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and drag_tower != null:
 			var s2: int = _spot_at(mp)
 			if drag_moved:
@@ -438,17 +772,205 @@ func _build_input(event: InputEvent) -> void:
 				else:
 					drag_tower.move_to_spot(drag_tower.spot)
 			else:
-				place_tower(selected_kind, drag_tower.spot)
+				selected_tower = drag_tower
+				Sfx.play("place", 1.8)
 			drag_tower = null
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			var s3: int = _spot_at(mp)
 			if s3 >= 0 and tower_at_spot(s3) != null:
-				remove_tower(tower_at_spot(s3))
+				sell_tower(tower_at_spot(s3))
+			else:
+				selected_tower = null
+		elif mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			_cycle_kind(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	if event is InputEventMouseMotion and drag_tower != null:
 		var mp2: Vector2 = get_global_mouse_position()
 		if mp2.distance_to(drag_start) > 4.0:
 			drag_moved = true
 		drag_tower.position = mp2
+
+
+# ================================================================ menus
+func open_menu(screen: String) -> void:
+	menu_stack.append(screen)
+	menu_index = 0   # the title lists Continue first when a save exists
+	paused = state == State.BUILD or state == State.WAVE
+	Sfx.play("pick", 1.6)
+
+
+func close_menu() -> void:
+	if menu_stack.is_empty():
+		return
+	if menu_stack.back() == "title":
+		return
+	menu_stack.pop_back()
+	menu_index = 0
+	if menu_stack.is_empty():
+		paused = false
+		drag_tower = null
+	Sfx.play("pick", 1.2)
+
+
+func menu_screen() -> String:
+	return "" if menu_stack.is_empty() else String(menu_stack.back())
+
+
+func _on_off(b: bool) -> String:
+	return "ON" if b else "OFF"
+
+
+## Items of the current menu screen: {id, label, value}
+func menu_items() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	match menu_screen():
+		"title":
+			var sv: Dictionary = SaveGame.peek()
+			if not sv.is_empty():
+				items.append({"id": "continue", "label": "Continue run", "value": "wave %d, %d gold" % [int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
+			items.append({"id": "new", "label": "New run", "value": ""})
+			items.append({"id": "settings", "label": "Settings", "value": ""})
+			items.append({"id": "quit", "label": "Quit", "value": ""})
+		"pause":
+			items.append({"id": "resume", "label": "Resume", "value": ""})
+			items.append({"id": "settings", "label": "Settings", "value": ""})
+			items.append({"id": "restart", "label": "Restart run", "value": ""})
+			items.append({"id": "save_quit", "label": "Save and quit to title", "value": "wave restarts" if state == State.WAVE else ""})
+			items.append({"id": "quit", "label": "Quit game", "value": "saves first"})
+		"settings":
+			items.append({"id": "volume", "label": "Volume", "value": "%d%%" % roundi(Settings.volume * 100.0)})
+			items.append({"id": "fullscreen", "label": "Fullscreen", "value": _on_off(Settings.fullscreen)})
+			items.append({"id": "shake", "label": "Screen shake", "value": _on_off(Settings.screen_shake)})
+			items.append({"id": "numbers", "label": "Damage numbers", "value": _on_off(Settings.damage_numbers)})
+			items.append({"id": "hitstop", "label": "Hit-stop", "value": _on_off(Settings.hit_stop)})
+			items.append({"id": "debug", "label": "Debug overlay (DPS)", "value": _on_off(Settings.debug_overlay)})
+			items.append({"id": "controls", "label": "Controls", "value": "rebind keys"})
+			items.append({"id": "defaults", "label": "Reset all settings", "value": ""})
+			items.append({"id": "back", "label": "Back", "value": ""})
+		"controls":
+			for a: Dictionary in Settings.ACTIONS:
+				var id: String = a["id"]
+				items.append({"id": "bind:" + id, "label": String(a["label"]), "value": "press a key..." if rebinding == id else Settings.key_text(id)})
+			items.append({"id": "reset_keys", "label": "Reset keys to defaults", "value": ""})
+			items.append({"id": "back", "label": "Back", "value": ""})
+	return items
+
+
+func _menu_input(event: InputEvent) -> void:
+	var items: Array[Dictionary] = menu_items()
+	if items.is_empty():
+		return
+	if event.is_action_pressed("ui_up"):
+		menu_index = posmod(menu_index - 1, items.size())
+		Sfx.play("pick", 2.0, 0.01)
+	elif event.is_action_pressed("ui_down"):
+		menu_index = posmod(menu_index + 1, items.size())
+		Sfx.play("pick", 2.0, 0.01)
+	elif event.is_action_pressed("ui_left"):
+		menu_activate(String(items[menu_index]["id"]), -1)
+	elif event.is_action_pressed("ui_right"):
+		menu_activate(String(items[menu_index]["id"]), 1)
+	elif event.is_action_pressed("ui_accept"):
+		menu_activate(String(items[menu_index]["id"]), 0)
+	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		if menu_screen() == "pause":
+			close_menu()
+		elif menu_screen() != "title":
+			close_menu()
+	elif menu_screen() == "pause" and event.is_action_pressed("restart"):
+		restart()
+	if event is InputEventMouseMotion:
+		var mp: Vector2 = hud.get_global_mouse_position()
+		for i in items.size():
+			if hud.menu_item_rect(i, items.size()).has_point(mp):
+				menu_index = i
+	if event is InputEventMouseButton and event.pressed:
+		var mp2: Vector2 = hud.get_global_mouse_position()
+		for i in items.size():
+			if hud.menu_item_rect(i, items.size()).has_point(mp2):
+				menu_index = i
+				var dir: int = 0
+				if event.button_index == MOUSE_BUTTON_RIGHT:
+					dir = -1
+				menu_activate(String(items[i]["id"]), dir)
+				return
+
+
+func menu_activate(id: String, dir: int) -> void:
+	if id.begins_with("bind:"):
+		if dir == 0:
+			rebinding = id.trim_prefix("bind:")
+			Sfx.play("pick", 1.4)
+		return
+	match id:
+		"continue":
+			if dir == 0:
+				continue_run()
+		"new":
+			if dir == 0:
+				SaveGame.erase()
+				menu_stack.clear()
+				_start_run()
+		"settings":
+			if dir == 0:
+				open_menu("settings")
+		"controls":
+			if dir == 0:
+				open_menu("controls")
+		"quit":
+			if dir == 0:
+				if state == State.BUILD or state == State.WAVE:
+					quit_to_title(true)
+				get_tree().quit()
+		"resume":
+			if dir == 0:
+				close_menu()
+		"restart":
+			if dir == 0:
+				restart()
+		"save_quit":
+			if dir == 0:
+				quit_to_title(true)
+		"back":
+			if dir == 0:
+				close_menu()
+		"volume":
+			var step: int = dir if dir != 0 else 1
+			var v: float = Settings.volume + 0.1 * step
+			if dir == 0 and v > 1.001:
+				v = 0.0
+			Settings.volume = clampf(snappedf(v, 0.1), 0.0, 1.0)
+		"fullscreen":
+			Settings.fullscreen = not Settings.fullscreen
+		"shake":
+			Settings.screen_shake = not Settings.screen_shake
+		"numbers":
+			Settings.damage_numbers = not Settings.damage_numbers
+		"hitstop":
+			Settings.hit_stop = not Settings.hit_stop
+		"debug":
+			Settings.debug_overlay = not Settings.debug_overlay
+		"defaults":
+			if dir == 0:
+				Settings.reset_to_defaults()
+		"reset_keys":
+			if dir == 0:
+				Settings.reset_bindings()
+	Settings.apply()
+	Settings.save_settings()
+	Sfx.play("pick", 1.5)
+
+
+func _rebind_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var k: InputEventKey = event
+		if k.physical_keycode == KEY_ESCAPE:
+			rebinding = ""
+			get_viewport().set_input_as_handled()
+			return
+		Settings.rebind(rebinding, int(k.physical_keycode))
+		rebinding = ""
+		Sfx.play("pick")
+		get_viewport().set_input_as_handled()
 
 
 # ================================================================ main loop
@@ -458,7 +980,10 @@ func _process(delta: float) -> void:
 	core_flash = maxf(0.0, core_flash - dt)
 	core_sfx_t = maxf(0.0, core_sfx_t - dt)
 	shake = maxf(0.0, shake - dt * 20.0)
-	_cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake if shake > 0.0 else Vector2.ZERO
+	if shake > 0.0 and Settings.screen_shake:
+		_cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
+	else:
+		_cam.offset = Vector2.ZERO
 	if state == State.BUILD and not paused:
 		hover_spot = _spot_at(get_global_mouse_position())
 	else:
@@ -479,6 +1004,9 @@ func _process(delta: float) -> void:
 			t.queue_redraw()
 		fx.update(dt)
 		return
+	if hitstop_t > 0.0:
+		hitstop_t -= dt
+		return
 	_update_wave(dt)
 
 
@@ -487,7 +1015,13 @@ func _update_wave(dt: float) -> void:
 	wave_time += dt
 	while not spawn_queue.is_empty() and float(spawn_queue[0]["t"]) <= wave_time:
 		var e: Dictionary = spawn_queue.pop_front()
-		_spawn(String(e["type"]), int(e["lane"]))
+		_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)))
+	for i in range(timers.size() - 1, -1, -1):
+		timers[i]["t"] = float(timers[i]["t"]) - dt
+		if float(timers[i]["t"]) <= 0.0:
+			var f: Callable = timers[i]["f"]
+			timers.remove_at(i)
+			f.call()
 	player.update(dt)
 	_update_zones(dt)
 	aug.update(dt, player_in_zone)
@@ -496,6 +1030,8 @@ func _update_wave(dt: float) -> void:
 	for e: Enemy in enemies:
 		if not e.dead:
 			e.update(dt)
+	_update_ground(dt)
+	_update_cloak(dt)
 	for b: Bolt in bolts:
 		if not b.dead:
 			b.update(dt)
@@ -508,37 +1044,106 @@ func _update_wave(dt: float) -> void:
 		core_hp = 0.0
 		_end(false)
 		return
-	if spawn_queue.is_empty() and enemies.is_empty():
+	if spawn_queue.is_empty() and enemies.is_empty() and timers.is_empty():
 		_wave_cleared()
 
 
 func _cleanup() -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		if enemies[i].dead:
-			enemies[i].queue_free()
+			if enemies[i] == boss:
+				boss = null
+			_release("enemy", enemies[i])
 			enemies.remove_at(i)
 	for i in range(bolts.size() - 1, -1, -1):
 		if bolts[i].dead:
-			bolts[i].queue_free()
+			_release("bolt", bolts[i])
 			bolts.remove_at(i)
 	for i in range(shells.size() - 1, -1, -1):
 		if shells[i].dead:
-			shells[i].queue_free()
+			_release("shell", shells[i])
 			shells.remove_at(i)
 
 
-func _spawn(kind: String, lane: int) -> Enemy:
-	var e: Enemy = Enemy.new()
-	var sp: Vector2 = Balance.HUNTER_SPAWNS[hunter_spawn_i % Balance.HUNTER_SPAWNS.size()]
-	if String(Balance.ENEMIES[kind]["role"]) == "hunter":
+func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
+	var e: Enemy = _acquire("enemy", func() -> Node2D: return Enemy.new()) as Enemy
+	var role: String = String(Balance.ENEMIES[kind]["role"])
+	var sp: Vector2 = Vector2.ZERO
+	if role == "hunter":
+		sp = Balance.HUNTER_SPAWNS[hunter_spawn_i % Balance.HUNTER_SPAWNS.size()]
 		hunter_spawn_i += 1
-	e.setup(self, kind, lane, sp)
+	elif role == "diver" or role == "swooper":
+		sp = Balance.FLYER_SPAWNS[flyer_spawn_i % Balance.FLYER_SPAWNS.size()]
+		flyer_spawn_i += 1
+	e.setup(self, kind, lane, sp, elite)
 	if state == State.WAVE and wave_index < Balance.WAVES.size():
 		e.max_hp *= float(Balance.WAVES[wave_index].get("hp_mult", 1.0))
 		e.hp = e.max_hp
-	world.add_child(e)
 	enemies.append(e)
+	if role == "boss":
+		boss = e
+		banner(String(Balance.ENEMIES[kind]["name"]).to_upper() + " APPROACHES", 3.0)
+		add_shake(6.0)
+		hitstop(juice("hitstop_boss"))
+		Sfx.play("slam", 0.6)
+	elif elite:
+		fx.text(e.position + Vector2(0, -16), "ELITE", Color("ffd84a"), 8, 1.2)
 	return e
+
+
+## Spawn a lane walker part-way down a lane (boss summons).
+func spawn_on_lane(kind: String, lane: int, dist: float) -> Enemy:
+	var e: Enemy = _spawn(kind, lane)
+	e.place_on_lane(lane, dist)
+	return e
+
+
+# ================================================================ ground effects (Firebed, Skyfall craters)
+func add_ground(kind: String, pos: Vector2, radius: float, life: float, value: float, tw: Tower) -> void:
+	ground.append({"kind": kind, "pos": pos, "r": radius, "t": life, "life": life, "v": value, "tw": tw})
+
+
+func _update_ground(dt: float) -> void:
+	for i in range(ground.size() - 1, -1, -1):
+		var g: Dictionary = ground[i]
+		g["t"] = float(g["t"]) - dt
+		if float(g["t"]) <= 0.0:
+			ground.remove_at(i)
+			continue
+		var pos: Vector2 = g["pos"]
+		var r: float = float(g["r"])
+		for e: Enemy in enemies:
+			if e.dead or e.is_flying() or e.position.distance_to(pos) > r + e.radius:
+				continue
+			if g["kind"] == "fire":
+				if e.fire_cd <= 0.0:
+					e.fire_cd = 0.5
+					var tw: Tower = g["tw"] if is_instance_valid(g["tw"]) else null
+					damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, DMG_PIERCE_ARMOR | DMG_QUIET)
+			else:
+				e.slow_amt = maxf(e.slow_amt, float(g["v"]))
+				e.slow_t = maxf(e.slow_t, 0.2)
+
+
+func _update_cloak(dt: float) -> void:
+	if cloak_t <= 0.0:
+		return
+	cloak_t -= dt
+	cloak_tick -= dt
+	if cloak_tick > 0.0 or not player.is_active():
+		return
+	var tw: Tower = cloak_tower if is_instance_valid(cloak_tower) else null
+	if tw == null:
+		cloak_t = 0.0
+		return
+	cloak_tick = tw.tv(0, 3, "cloak_tick")
+	var r: float = tw.tv(0, 3, "cloak_radius")
+	var pts: Array[Vector2] = []
+	for e: Enemy in enemies:
+		if not e.dead and e.position.distance_to(player.position) <= r + e.radius:
+			damage_enemy(e, tw.tv(0, 3, "cloak_damage"), false, e.position, "tower", tw)
+			pts = [player.position, e.position]
+			fx.lightning(pts, Color("9ff0ff"), 0.1)
 
 
 # ================================================================ zones & specials
@@ -560,7 +1165,7 @@ func _update_zones(dt: float) -> void:
 			outside_time = 0.0
 		else:
 			outside_time += dt
-			if outside_time >= float(Balance.UPGRADES["dead_run"]["time"]):
+			if outside_time >= aug.v("dead_run", "time"):
 				dead_run_charged = true
 				fx.text(player.position + Vector2(0, -12), "DEAD RUN READY", Color("ffd84a"), 8, 1.0)
 				Sfx.play("ready", 0.8)
@@ -575,30 +1180,43 @@ func _on_zone_enter(t: Tower) -> void:
 
 
 func special_cooldown_mult(t: Tower) -> float:
-	var m: float = 1.0
+	var m: float = aug.set_value("circuit", "special_cd_mult", 1.0)
 	if has_upgrade("tight_circuit"):
 		for o: Tower in towers:
 			if o != t and o.position.distance_to(t.position) <= Balance.TIGHT_CIRCUIT_DIST:
-				m *= float(Balance.UPGRADES["tight_circuit"]["cd_mult"])
+				m *= aug.v("tight_circuit", "cd_mult")
 				break
 	return m
 
 
 func attack_interval_mult(t: Tower) -> float:
+	var m: float = aug.set_value("bastion", "basic_rate_mult", 1.0)
 	if has_upgrade("lane_watch") and t.lane_side:
-		return float(Balance.UPGRADES["lane_watch"]["rate_mult"])
-	return 1.0
+		m *= aug.v("lane_watch", "rate_mult")
+	# Bell Ward tier 1 (Quickening): nearby towers attack faster
+	for b: Tower in towers:
+		if b != t and b.kind == "bell" and b.lvl(1) >= 1 and b.position.distance_to(t.position) <= b.tv(1, 1, "aura_range"):
+			m *= b.tv(1, 1, "aura_rate")
+			break
+	return m
+
+
+func basic_damage_mult(t: Tower) -> float:
+	var m: float = aug.set_value("bastion", "basic_damage_mult", 1.0)
+	if has_upgrade("lane_watch") and t.lane_side:
+		m *= aug.v("lane_watch", "dmg_mult")
+	return m
 
 
 func trigger_special(t: Tower) -> void:
-	var power: float = 1.0
+	var power: float = 1.0 + aug.set_value("circuit", "special_power", 0.0)
 	var tags: Array[String] = []
 	var dashed: bool = player.is_dashing()
 	if has_upgrade("close_quarters") and t.near_core:
-		power += float(Balance.UPGRADES["close_quarters"]["power"])
+		power += aug.v("close_quarters", "power")
 		tags.append("CLOSE QUARTERS")
 	if has_upgrade("dead_run") and dead_run_charged:
-		power += float(Balance.UPGRADES["dead_run"]["power"])
+		power += aug.v("dead_run", "power")
 		dead_run_charged = false
 		tags.append("DEAD RUN")
 	var haul: float = long_haul_bonus()
@@ -606,31 +1224,64 @@ func trigger_special(t: Tower) -> void:
 		power += haul
 		tags.append("HAUL +%d%%" % int(haul * 100.0))
 	if has_upgrade("slipstream") and dashed:
-		power += float(Balance.UPGRADES["slipstream"]["power"])
+		power += aug.v("slipstream", "power")
 		tags.append("SLIPSTREAM")
+	if has_upgrade("momentum"):
+		if run_time - last_special_t <= aug.v("momentum", "window"):
+			momentum_links += 1
+		else:
+			momentum_links = 0
+		var mb: float = minf(aug.v("momentum", "max"), aug.v("momentum", "per_link") * momentum_links)
+		if mb > 0.0:
+			power += mb
+			tags.append("MOMENTUM +%d%%" % int(mb * 100.0))
+	last_special_t = run_time
 	haul_dist = 0.0
 	outside_time = 0.0
 
+	_fire_special(t, power)
+
+	var cd: float = float(t.def["special_cd"]) * special_cooldown_mult(t)
+	if has_upgrade("slipstream") and dashed:
+		cd *= aug.v("slipstream", "cd_mult")
+	if has_upgrade("overclock") and not overclock_used:
+		overclock_used = true
+		cd = 0.0
+		tags.append("OVERCLOCK")
+	t.cooldown = cd
+	t.cooldown_total = maxf(cd, 0.01)
+	t.special_flash = 0.25
+	t.specials_fired += 1
+	aug.line_tower = t
+	stats["specials"] = int(stats["specials"]) + 1
+	add_shake(juice("shake_special"))
+	hitstop(juice("hitstop_special"))
+	fx.ring(t.position, Balance.ZONE_RADIUS, Balance.ZONE_RADIUS + 14.0, 0.35, t.color(), 2.0)
+	for i in tags.size():
+		fx.text(t.position + Vector2(0, -26 - i * 9), tags[i], Color("c8b8ff"), 7, 1.1, 14.0)
+	if has_upgrade("golden_route"):
+		earn(int(aug.v("golden_route", "gold")), t.position + Vector2(0, -8))
+	_return_trip(t)
+	# Coil Capacitor tier 3 (Relay Coil): any other special also fires a ready coil from the runner
+	if t.kind != "coil" and not _relaying:
+		for c: Tower in towers:
+			if c.kind == "coil" and c.lvl(1) >= 3 and c.is_ready():
+				_relaying = true
+				_special_coil(c, power)
+				var ccd: float = float(c.def["special_cd"]) * special_cooldown_mult(c)
+				c.cooldown = ccd
+				c.cooldown_total = ccd
+				c.special_flash = 0.25
+				fx.text(c.position + Vector2(0, -26), "RELAY!", Color("ffe066"), 8, 1.0)
+				_relaying = false
+
+
+func _fire_special(t: Tower, power: float) -> void:
 	match t.kind:
 		"ballista": _special_ballista(t, power)
 		"bell": _special_bell(t, power)
 		"mortar": _special_bombard(t, power)
 		"coil": _special_coil(t, power)
-
-	var cd: float = float(t.def["special_cd"]) * special_cooldown_mult(t)
-	if has_upgrade("slipstream") and dashed:
-		cd *= float(Balance.UPGRADES["slipstream"]["cd_mult"])
-	t.cooldown = cd
-	t.cooldown_total = cd
-	t.special_flash = 0.25
-	t.specials_fired += 1
-	aug.line_tower = t
-	stats["specials"] = int(stats["specials"]) + 1
-	shake = maxf(shake, 2.5)
-	fx.ring(t.position, Balance.ZONE_RADIUS, Balance.ZONE_RADIUS + 14.0, 0.35, t.color(), 2.0)
-	for i in tags.size():
-		fx.text(t.position + Vector2(0, -26 - i * 9), tags[i], Color("c8b8ff"), 7, 1.1, 14.0)
-	_return_trip(t)
 
 
 func _return_trip(t: Tower) -> void:
@@ -654,13 +1305,10 @@ func _return_trip(t: Tower) -> void:
 		trip_others.clear()
 
 
-func _special_ballista(t: Tower, power: float) -> void:
-	var d: Dictionary = t.def
+func _volley_aim(t: Tower, reach: float, half_fan: float) -> Vector2:
 	# aim where the fan hits the most foes; marked foes count triple so Bell -> Ballista combos land
 	var dir: Vector2 = Vector2.ZERO
 	var best_score: float = 0.0
-	var reach: float = float(d["range"]) * 1.4
-	var half_fan: float = deg_to_rad(float(d["volley_spread_deg"])) * (int(d["volley_count"]) - 1) * 0.5 + 0.08
 	for c: Enemy in enemies:
 		if c.dead or c.position.distance_to(t.position) > reach:
 			continue
@@ -677,23 +1325,58 @@ func _special_ballista(t: Tower, power: float) -> void:
 			dir = cdir
 	if dir == Vector2.ZERO:
 		dir = _lane_direction(t.position)
+	return dir
+
+
+func _special_ballista(t: Tower, power: float) -> void:
+	var d: Dictionary = t.def
+	var reach: float = t.attack_range() * 1.4
+	var half_fan: float = deg_to_rad(float(d["volley_spread_deg"])) * (int(d["volley_count"]) - 1) * 0.5 + 0.08
+	if t.lvl(1) >= 3:
+		# Hawkeye tier 3: a single harpoon that crosses the map and drags lane foes back
+		var hdir: Vector2 = _volley_aim(t, 900.0, 0.12)
+		t.aim = hdir
+		var hits: Array[int] = []
+		var hb: Bolt = new_bolt()
+		hb.setup(self, t, t.position + hdir * 8.0, hdir, t.tv(1, 3, "harpoon_speed"), t.tv(1, 3, "harpoon_damage") * power, true, 900.0, hits)
+		hb.harpoon_pull = t.tv(1, 3, "harpoon_pull")
+		hb.pierce_left = 999
+		Sfx.play("special_ballista", 0.7)
+		return
+	var dir: Vector2 = _volley_aim(t, reach, half_fan)
 	t.aim = dir
+	var waves: int = 1
+	var gap: float = 0.0
+	if t.lvl(0) >= 3:
+		waves = int(t.tv(0, 3, "volley_waves"))
+		gap = t.tv(0, 3, "volley_wave_gap")
+	_volley(t, dir, power)
+	for w in range(1, waves):
+		later(gap * w, func() -> void:
+			if is_instance_valid(t) and state == State.WAVE:
+				_volley(t, _volley_aim(t, reach, half_fan), power))
+	Sfx.play("special_ballista")
+
+
+func _volley(t: Tower, dir: Vector2, power: float) -> void:
+	var d: Dictionary = t.def
 	var n: int = int(d["volley_count"])
 	var spread: float = deg_to_rad(float(d["volley_spread_deg"]))
 	var volley_hits: Array[int] = []
 	for i in n:
 		var a: float = (i - (n - 1) * 0.5) * spread
-		var b: Bolt = Bolt.new()
-		b.setup(self, t.position + dir * 8.0, dir.rotated(a), float(d["volley_speed"]), float(d["volley_damage"]) * power, true, 520.0, volley_hits)
-		world.add_child(b)
-		bolts.append(b)
-	Sfx.play("special_ballista")
+		var b: Bolt = new_bolt()
+		b.setup(self, t, t.position + dir * 8.0, dir.rotated(a), float(d["volley_speed"]), float(d["volley_damage"]) * power, true, 520.0, volley_hits)
+		if t.lvl(1) >= 2:
+			b.bleed_dps = t.tv(1, 2, "bleed_dps")
+			b.bleed_time = t.tv(1, 2, "bleed_time")
 
 
 func _special_bell(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var radius: float = float(d["mark_radius"]) * (1.0 + 0.25 * (power - 1.0))
-	var mult: float = 1.0 + (float(d["mark_mult"]) - 1.0) * power
+	var base_mult: float = t.tv(0, 3, "mark_mult") if t.lvl(0) >= 3 else float(d["mark_mult"])
+	var mult: float = 1.0 + (base_mult - 1.0) * power
 	var marked: int = 0
 	for e: Enemy in enemies:
 		if e.dead or e.position.distance_to(t.position) > radius:
@@ -702,10 +1385,26 @@ func _special_bell(t: Tower, power: float) -> void:
 		e.mark_mult = mult
 		e.slow_amt = maxf(e.slow_amt, float(d["mark_slow"]))
 		e.slow_t = maxf(e.slow_t, float(d["mark_slow_time"]))
+		if t.lvl(0) >= 3:
+			e.stun(t.tv(0, 3, "stun"))
 		marked += 1
 	fx.ring(t.position, 10.0, radius, 0.6, Color("ff4fd8"), 3.0)
 	fx.ring(t.position, 6.0, radius * 0.7, 0.45, Color("f4d24a"), 2.0)
 	fx.text(t.position + Vector2(0, -18), "MARKED x%d" % marked if marked > 0 else "no targets", Color("ff4fd8"), 8, 1.0)
+	if t.lvl(1) >= 3:
+		# Ward tier 3 (Sanctuary): ready the nearest other tower and mend the core
+		var near: Tower = null
+		var nd: float = INF
+		for o: Tower in towers:
+			if o != t and o.position.distance_to(t.position) < nd:
+				nd = o.position.distance_to(t.position)
+				near = o
+		if near != null and not near.is_ready():
+			near.cooldown = 0.0
+			near.ready_pop = 0.5
+			fx.lightning([t.position + Vector2(0, -10), near.position + Vector2(0, -10)] as Array[Vector2], Color("a0f0a0"), 0.4)
+			fx.text(near.position + Vector2(0, -20), "SANCTUARY", Color("a0f0a0"), 8, 1.0)
+		core_hp = minf(Balance.CORE_HP, core_hp + t.tv(1, 3, "heal"))
 	Sfx.play("special_bell")
 
 
@@ -713,28 +1412,55 @@ func _special_bell(t: Tower, power: float) -> void:
 func _special_bombard(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var aoe: float = float(d["bombard_aoe"]) * (1.0 + 0.2 * (power - 1.0))
-	var centers: Array[Vector2] = bombard_targets(int(d["bombard_shells"]), float(d["bombard_aoe"]))
+	var flyers: bool = t.lvl(1) >= 1
+	if t.lvl(0) >= 3:
+		_carpet_bomb(t, power, aoe)
+		return
+	var centers: Array[Vector2] = bombard_targets(int(d["bombard_shells"]), float(d["bombard_aoe"]), flyers)
 	if centers.is_empty():
 		fx.text(t.position + Vector2(0, -18), "no targets", Color("e8665a"), 8, 1.0)
 	for c: Vector2 in centers:
-		var s: Shell = Shell.new()
-		s.setup(self, t.position, c, float(d["bombard_fall"]), float(d["bombard_damage"]) * power, aoe, true)
+		var s: Shell = new_shell()
+		s.setup(self, t, t.position, c, float(d["bombard_fall"]), float(d["bombard_damage"]) * power, aoe, true)
 		s.drop = true
-		world.add_child(s)
-		shells.append(s)
 	fx.ring(t.position, 8.0, 40.0, 0.3, Color("e8665a"), 2.0)
 	Sfx.play("special_mortar")
 
 
+## Barrage tier 3: a line of shells walking up the lane with the most ground foes.
+func _carpet_bomb(t: Tower, power: float, aoe: float) -> void:
+	var d: Dictionary = t.def
+	var counts: Array[int] = [0, 0]
+	var lead: Array[float] = [0.0, 0.0]
+	for e: Enemy in enemies:
+		if e.dead or not e.on_lane():
+			continue
+		counts[e.lane] += 1
+		lead[e.lane] = maxf(lead[e.lane], e.progress)
+	var li: int = 0 if counts[0] >= counts[1] else 1
+	var n: int = int(t.tv(0, 3, "carpet_shells"))
+	var spacing: float = t.tv(0, 3, "carpet_spacing")
+	var start: float = lead[li] + spacing
+	if counts[li] == 0:
+		start = lane_length(li) * 0.6
+	for i in n:
+		var p: Vector2 = lane_point(li, start - i * spacing)[0]
+		var s: Shell = new_shell()
+		s.setup(self, t, t.position, p, float(d["bombard_fall"]) + i * t.tv(0, 3, "carpet_gap"), float(d["bombard_damage"]) * power, aoe * 0.8, true)
+		s.drop = true
+	fx.text(t.position + Vector2(0, -18), "CARPET!", Color("ff9a5a"), 8, 1.0)
+	Sfx.play("special_mortar", 0.8)
+
+
 ## Greedy pick of the densest enemy clusters, at least one blast radius apart.
-func bombard_targets(count: int, aoe: float) -> Array[Vector2]:
+func bombard_targets(count: int, aoe: float, flyers: bool = false) -> Array[Vector2]:
 	var scored: Array[Array] = []
 	for e: Enemy in enemies:
-		if e.dead:
+		if e.dead or (e.is_flying() and not flyers):
 			continue
 		var n: int = 0
 		for o: Enemy in enemies:
-			if not o.dead and o.position.distance_to(e.position) <= aoe:
+			if not o.dead and (flyers or not o.is_flying()) and o.position.distance_to(e.position) <= aoe:
 				n += 1
 		scored.append([n, e])
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
@@ -756,23 +1482,47 @@ func bombard_targets(count: int, aoe: float) -> Array[Vector2]:
 
 func _special_coil(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
+	var start_range: float = float(d["chain_start_range"])
 	var jumps: int = int(d["chain_jumps"]) + int((power - 1.0) * 3.0)
+	if t.lvl(1) >= 1:
+		start_range *= t.tv(1, 1, "start_range_mult")
+		jumps += int(t.tv(1, 1, "jumps_add"))
 	var dmg: float = float(d["chain_damage"]) * power
-	var first: Enemy = _nearest_enemy(player.position, float(d["chain_start_range"]), false)
+	var first: Enemy = _nearest_enemy(player.position, start_range, false)
 	var pts: Array[Vector2] = [t.position, player.position]
+	if t.lvl(0) >= 3:
+		cloak_t = t.tv(0, 3, "cloak_time")
+		cloak_tick = 0.0
+		cloak_tower = t
+	if t.lvl(1) >= 2:
+		# Capacitor tier 2 (Ground Rod): every other tower fires a basic attack at once
+		for o: Tower in towers:
+			if o != t:
+				fx.lightning([t.position + Vector2(0, -9), o.position + Vector2(0, -9)] as Array[Vector2], Color("ffe066"), 0.25)
+				if tower_basic_attack(o):
+					o.fire_flash = 0.12
 	if first == null:
-		fx.ring(player.position, 6.0, float(d["chain_start_range"]), 0.4, Color("5ad2ff"), 1.0)
+		fx.ring(player.position, 6.0, start_range, 0.4, Color("5ad2ff"), 1.0)
 		fx.lightning(pts, Color("5ad2ff"))
 		fx.text(player.position + Vector2(0, -14), "no targets", Color("5ad2ff"), 7)
 		Sfx.play("zap", 0.7)
 		return
+	var hit: Array[Enemy] = _chain_from(first, jumps, float(d["chain_range"]))
+	for e: Enemy in hit:
+		pts.append(e.position)
+	for e: Enemy in hit:
+		damage_enemy(e, dmg, true, e.position, "tower", t)
+	fx.lightning(pts, Color("5ad2ff"), 0.35)
+	Sfx.play("special_coil")
+
+
+func _chain_from(first: Enemy, jumps: int, chain_range: float) -> Array[Enemy]:
 	var hit: Array[Enemy] = []
 	var cur: Enemy = first
 	while cur != null and hit.size() < jumps:
 		hit.append(cur)
-		pts.append(cur.position)
 		var nxt: Enemy = null
-		var best: float = float(d["chain_range"])
+		var best: float = chain_range
 		for e: Enemy in enemies:
 			if e.dead or hit.has(e):
 				continue
@@ -781,31 +1531,40 @@ func _special_coil(t: Tower, power: float) -> void:
 				best = dist
 				nxt = e
 		cur = nxt
-	for e: Enemy in hit:
-		damage_enemy(e, dmg, true, e.position)
-	fx.lightning(pts, Color("5ad2ff"), 0.35)
-	Sfx.play("special_coil")
+	return hit
 
 
 # ================================================================ basic attacks
 func tower_basic_attack(t: Tower) -> bool:
 	var d: Dictionary = t.def
-	var dmg_mult: float = 1.0
-	if has_upgrade("lane_watch") and t.lane_side:
-		dmg_mult = float(Balance.UPGRADES["lane_watch"]["dmg_mult"])
+	var dmg_mult: float = basic_damage_mult(t)
 	match t.kind:
 		"ballista":
-			var target: Enemy = _furthest_lane_enemy(t.position, float(d["range"]))
+			var rng_px: float = t.attack_range()
+			var target: Enemy = null
+			if t.lvl(1) >= 1:
+				target = _nearest_enemy(t.position, rng_px, false, true)
 			if target == null:
-				target = _nearest_enemy(t.position, float(d["range"]), false)
+				target = _furthest_lane_enemy(t.position, rng_px)
+			if target == null:
+				target = _nearest_enemy(t.position, rng_px, false)
 			if target == null:
 				return false
 			var dir: Vector2 = (target.position + target.vel * 0.15 - t.position).normalized()
 			t.aim = dir
-			var b: Bolt = Bolt.new()
-			b.setup(self, t.position + dir * 6.0, dir, float(d["bolt_speed"]), float(d["damage"]) * dmg_mult, false, float(d["range"]) + 20.0)
-			world.add_child(b)
-			bolts.append(b)
+			var dmg: float = (float(d["damage"]) + (t.tv(0, 1, "damage_add") if t.lvl(0) >= 1 else 0.0)) * dmg_mult
+			var shots: Array[float] = [0.0]
+			if t.lvl(0) >= 2:
+				var sp: float = deg_to_rad(t.tv(0, 2, "twin_spread_deg")) * 0.5
+				shots = [-sp, sp]
+			for a: float in shots:
+				var b: Bolt = new_bolt()
+				b.setup(self, t, t.position + dir * 6.0, dir.rotated(a), float(d["bolt_speed"]), dmg, false, rng_px + 20.0)
+				if t.lvl(0) >= 1:
+					b.pierce_left = int(t.tv(0, 1, "pierce"))
+				if t.lvl(1) >= 2:
+					b.bleed_dps = t.tv(1, 2, "bleed_dps")
+					b.bleed_time = t.tv(1, 2, "bleed_time")
 			Sfx.play("shoot", randf_range(0.95, 1.05), 0.06)
 			return true
 		"bell":
@@ -814,25 +1573,33 @@ func tower_basic_attack(t: Tower) -> bool:
 				if not e.dead and e.position.distance_to(t.position) <= float(d["pulse_radius"]):
 					e.slow_amt = maxf(e.slow_amt, float(d["slow"]))
 					e.slow_t = maxf(e.slow_t, float(d["slow_time"]))
+					if t.lvl(0) >= 1 and (e.mark_t <= 0.0 or e.mark_mult <= t.tv(0, 1, "pulse_mark_mult")):
+						e.mark_t = maxf(e.mark_t, t.tv(0, 1, "pulse_mark_time"))
+						e.mark_mult = t.tv(0, 1, "pulse_mark_mult")
+					if t.lvl(1) >= 2:
+						e.armor_break_t = t.tv(1, 2, "shatter_time")
 					any = true
 			if any:
 				fx.ring(t.position, 6.0, float(d["pulse_radius"]), 0.5, Color("f4d24a", 0.7), 1.0)
+				if t.lvl(1) >= 2:
+					fx.ring(t.position, 4.0, float(d["pulse_radius"]) * 0.8, 0.4, Color("a0f0a0", 0.6), 1.0)
 				Sfx.play("pulse", 1.0, 0.2)
 			return any
 		"mortar":
+			var flyers: bool = t.lvl(1) >= 1
 			var best: Enemy = null
 			var best_n: int = 0
 			for e: Enemy in enemies:
-				if e.dead:
+				if e.dead or (e.is_flying() and not flyers):
 					continue
 				var dist: float = e.position.distance_to(t.position)
 				if dist > float(d["range"]) or dist < float(d["min_range"]):
 					continue
 				var n: int = 0
 				for o: Enemy in enemies:
-					if not o.dead and o.position.distance_to(e.position) <= float(d["aoe"]):
+					if not o.dead and (flyers or not o.is_flying()) and o.position.distance_to(e.position) <= float(d["aoe"]):
 						n += 1
-				if not e.is_hunter():
+				if e.on_lane():
 					n += 1   # prefer lane groups: they stand still long enough to be hit
 				if n > best_n:
 					best_n = n
@@ -840,29 +1607,41 @@ func tower_basic_attack(t: Tower) -> bool:
 			if best == null:
 				return false
 			var lead: Vector2 = best.vel * float(d["flight"]) * 0.8 if not best.at_core else Vector2.ZERO
-			var s: Shell = Shell.new()
-			s.setup(self, t.position, best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, float(d["aoe"]), false)
-			world.add_child(s)
-			shells.append(s)
+			var s: Shell = new_shell()
+			s.setup(self, t, t.position, best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, float(d["aoe"]), false)
 			Sfx.play("lob", 1.0, 0.1)
 			return true
 		"coil":
 			var target2: Enemy = _nearest_enemy(t.position, float(d["range"]), false)
 			if target2 == null:
 				return false
-			damage_enemy(target2, float(d["damage"]) * dmg_mult, false, target2.position)
-			var pts: Array[Vector2] = [t.position + Vector2(0, -9), target2.position]
+			var cdmg: float = float(d["damage"]) * dmg_mult
+			var hits: Array[Enemy] = [target2]
+			var jumps: int = 1
+			if t.lvl(0) >= 1:
+				jumps += int(t.tv(0, 1, "fork"))
+			t.shock_count += 1
+			if t.lvl(0) >= 2 and t.shock_count % int(t.tv(0, 2, "overload_every")) == 0:
+				jumps = int(t.tv(0, 2, "overload_jumps"))
+				fx.text(target2.position + Vector2(0, -16), "OVERLOAD", Color("9ff0ff"), 7, 0.7)
+			if jumps > 1:
+				hits = _chain_from(target2, jumps, float(Balance.TOWERS["coil"]["chain_range"]))
+			var pts: Array[Vector2] = [t.position + Vector2(0, -9)]
+			for e: Enemy in hits:
+				pts.append(e.position)
+			for e: Enemy in hits:
+				damage_enemy(e, cdmg, false, e.position, "tower", t)
 			fx.lightning(pts, Color("5ad2ff"), 0.12)
 			Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
 			return true
 	return false
 
 
-func _nearest_enemy(p: Vector2, max_range: float, lane_only: bool) -> Enemy:
+func _nearest_enemy(p: Vector2, max_range: float, lane_only: bool, flyers_only: bool = false) -> Enemy:
 	var best: Enemy = null
 	var bd: float = max_range
 	for e: Enemy in enemies:
-		if e.dead or (lane_only and e.is_hunter()):
+		if e.dead or (lane_only and not e.on_lane()) or (flyers_only and not e.is_flying()):
 			continue
 		var dist: float = e.position.distance_to(p)
 		if dist <= bd:
@@ -875,7 +1654,7 @@ func _furthest_lane_enemy(p: Vector2, max_range: float) -> Enemy:
 	var best: Enemy = null
 	var bp: float = -1.0
 	for e: Enemy in enemies:
-		if e.dead or e.is_hunter():
+		if e.dead or not e.on_lane():
 			continue
 		if e.position.distance_to(p) > max_range:
 			continue
@@ -902,97 +1681,249 @@ func _lane_direction(p: Vector2) -> Vector2:
 
 
 # ================================================================ damage
-func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: String = "tower") -> float:
+func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: String = "tower", tw: Tower = null, flags: int = 0) -> float:
 	if e.dead:
 		return 0.0
 	var dmg: float = amount
 	var cashed: bool = false
+	var was_marked: bool = e.mark_t > 0.0
 	if special and e.mark_t > 0.0:
 		dmg *= e.mark_mult
 		e.mark_t = 0.0
 		cashed = true
 		stats["marks_cashed"] = int(stats["marks_cashed"]) + 1
 		Sfx.play("mark_pop", randf_range(0.95, 1.1), 0.05)
-	if special and e.is_hunter() and has_upgrade("hot_pursuit"):
-		dmg *= float(Balance.UPGRADES["hot_pursuit"]["mult"])
-		e.stun_t = float(Balance.UPGRADES["hot_pursuit"]["stun"])
-	var armor: float = float(e.def["armor"])
+	if special and e.is_chaser() and has_upgrade("hot_pursuit"):
+		dmg *= aug.v("hot_pursuit", "mult")
+		e.stun(aug.v("hot_pursuit", "stun"))
+	if source == "tower" and e.is_flying() and has_upgrade("skyhook"):
+		dmg *= aug.v("skyhook", "mult")
+	if (e.elite or e.is_boss() or e.kind == "heavy") and has_upgrade("giant_slayer"):
+		dmg *= aug.v("giant_slayer", "mult")
+	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
+	var dealt: float = minf(dmg, e.hp)
 	e.hp -= dmg
 	var key: String = "player_damage" if source == "player" else "tower_damage"
-	stats[key] = float(stats[key]) + minf(dmg, dmg + e.hp)
-	e.flash_t = 0.06 if special else 0.04
-	var col: Color = Color.WHITE
-	var size: int = 7
-	if special:
-		col = Color("ffd84a")
-		size = 9
-	if cashed:
-		col = Color("ff4fd8")
-		size = 11
-	if source == "player":
-		col = Color("9ff0ff")
-	if armor > 0.0 and raw - dmg >= raw * 0.4:
-		col = Color("8a90a8")   # armour soaked most of it: read as "use bursts here"
-	fx.text(e.position + Vector2(0, -8), str(roundi(dmg)), col, size, 0.6 if not special else 0.9)
-	fx.spark(at, col if special else Color("fff1b8"), 6 if special else 3)
-	if cashed:
-		fx.ring(e.position, 3.0, 16.0, 0.3, Color("ff4fd8"), 2.0)
-	if e.is_hunter():
-		e.vel += (e.position - at).normalized() * (80.0 if special else 25.0)
-	Sfx.play("hit", randf_range(0.85, 1.15), 0.04)
+	stats[key] = float(stats[key]) + dealt
+	if tw != null and is_instance_valid(tw):
+		tw.log_damage(dealt, run_time)
+	elif source == "player":
+		aug.log_damage(dealt, run_time)
+	if not (flags & DMG_QUIET):
+		e.flash_t = 0.06 if special else 0.04
+		var col: Color = Color.WHITE
+		var size: int = 7
+		if special:
+			col = Color("ffd84a")
+			size = 9
+		if cashed:
+			col = Color("ff4fd8")
+			size = 11
+		if source == "player":
+			col = Color("9ff0ff")
+		if armor > 0.0 and raw - dmg >= raw * 0.4:
+			col = Color("8a90a8")   # armour soaked most of it: read as "use bursts here"
+		if Settings.damage_numbers:
+			fx.text(e.position + Vector2(0, -8), str(roundi(dmg)), col, size, 0.6 if not special else 0.9)
+		fx.spark(at, col if special else Color("fff1b8"), 6 if special else 3)
+		if cashed:
+			fx.ring(e.position, 3.0, 16.0, 0.3, Color("ff4fd8"), 2.0)
+		if e.is_chaser():
+			e.vel += (e.position - at).normalized() * (80.0 if special else 25.0)
+		Sfx.play("hit", randf_range(0.85, 1.15), 0.04)
+	# on-hit status from towers (basic hits only, so specials stay bursty)
+	if not special and source == "tower" and has_upgrade("kindling") and not (flags & DMG_QUIET):
+		e.burn_dps = aug.v("kindling", "dps")
+		e.burn_t = aug.v("kindling", "time")
+		e.burn_tower = tw
 	if e.hp <= 0.0:
-		_kill(e)
+		_kill(e, special, was_marked, tw)
 	return dmg
 
 
-func _kill(e: Enemy) -> void:
+func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tower = null) -> void:
 	e.dead = true
 	stats["kills"] = int(stats["kills"]) + 1
+	var g: float = float(e.def.get("gold", 0)) * aug.set_value("salvage", "kill_gold_mult", 1.0)
+	if e.elite:
+		g *= float(Balance.ELITE["gold_mult"])
+	if has_upgrade("scrap_collector"):
+		g += aug.v("scrap_collector", "per_elite") if e.elite else aug.v("scrap_collector", "per_kill")
+	earn(int(round(g)), e.position)
 	fx.spark(e.position, Color("ffffff"), 8, 80.0)
 	fx.ring(e.position, 2.0, e.radius + 8.0, 0.25, Color(1, 1, 1, 0.8), 1.0)
 	Sfx.play("kill", randf_range(0.9, 1.1), 0.05)
 	if e.kind == "heavy":
-		shake = maxf(shake, 4.0)
+		add_shake(juice("shake_heavy_kill"))
+	if e.elite:
+		stats["elites"] = int(stats["elites"]) + 1
+		add_shake(juice("shake_heavy_kill") + 1.0)
+		hitstop(juice("hitstop_elite_kill"))
+		fx.ring(e.position, 4.0, 34.0, 0.5, Color("ffd84a"), 2.0)
+		Sfx.play("elite_kill")
+	if e.is_boss():
+		add_shake(10.0)
+		hitstop(juice("hitstop_boss") * 2.0)
+		fx.ring(e.position, 6.0, 90.0, 0.9, Color("ff9a5a"), 3.0)
+		fx.spark(e.position, Color("ffb070"), 40, 160.0)
+		banner("THE BREAKER FALLS!", 3.0)
+		Sfx.play("boom", 0.6)
+	# Bell Toll tier 2 (Resonance): a marked foe passes its mark on
+	if was_marked:
+		for b: Tower in towers:
+			if b.kind == "bell" and b.lvl(0) >= 2:
+				var nxt: Enemy = null
+				var nd: float = b.tv(0, 2, "jump_range")
+				for o: Enemy in enemies:
+					if o.dead or o.mark_t > 0.0:
+						continue
+					var dd: float = o.position.distance_to(e.position)
+					if dd <= nd:
+						nd = dd
+						nxt = o
+				if nxt != null:
+					nxt.mark_t = float(b.def["mark_time"])
+					nxt.mark_mult = maxf(e.mark_mult, float(b.def["mark_mult"]))
+					fx.lightning([e.position, nxt.position] as Array[Vector2], Color("ff4fd8"), 0.25)
+				break
+	# Chain Reaction: special kills explode (the blast is not a special, so it cannot chain forever)
+	if by_special and has_upgrade("chain_reaction"):
+		var r: float = aug.v("chain_reaction", "radius")
+		fx.ring(e.position, 4.0, r, 0.3, Color("ffb050"), 2.0)
+		for o: Enemy in enemies:
+			if not o.dead and o.position.distance_to(e.position) <= r + o.radius:
+				damage_enemy(o, aug.v("chain_reaction", "damage"), false, e.position, "tower", tw)
 
 
 func explode_shell(s: Shell) -> void:
+	var tw: Tower = s.tw if is_instance_valid(s.tw) else null
+	var flyers: bool = s.ghost or (tw != null and tw.lvl(1) >= 1)
 	for e: Enemy in enemies:
-		if not e.dead and e.position.distance_to(s.target) <= s.aoe + e.radius:
-			damage_enemy(e, s.damage, s.special, s.target, s.source)
-	fx.ring(s.target, 4.0, s.aoe, 0.35, Color("ff9a5a"), 3.0 if s.special else 2.0)
+		if e.dead or (e.is_flying() and not flyers):
+			continue
+		if e.position.distance_to(s.target) <= s.aoe + e.radius:
+			var dmg: float = s.damage
+			if s.special and tw != null and tw.lvl(1) >= 3 and (e.elite or e.is_boss()):
+				dmg *= tw.tv(1, 3, "elite_mult")
+			damage_enemy(e, dmg, s.special, s.target, s.source, tw)
+			if tw != null and tw.lvl(1) >= 2 and not e.dead:
+				e.stun(tw.tv(1, 2, "stun"))
+				if e.on_lane():
+					e.pull_back(tw.tv(1, 2, "pushback"))
+	fx.ring(s.target, 4.0, s.aoe, 0.35, Color("ff9a5a") if not s.ghost else Color("9ff0ff"), 3.0 if s.special else 2.0)
 	fx.spark(s.target, Color("ff9a5a"), 14 if s.special else 6, 120.0 if s.special else 60.0)
+	if tw != null and not s.child:
+		if tw.lvl(0) >= 1 and not s.special:
+			# Barrage tier 1 (Cluster Shells)
+			var n: int = int(tw.tv(0, 1, "bomblets"))
+			for i in n:
+				var off: Vector2 = Vector2.from_angle(TAU * i / n + rng.randf() * 0.6) * tw.tv(0, 1, "bomblet_spread")
+				var c: Shell = new_shell()
+				c.setup(self, tw, s.target, s.target + off, 0.18 + 0.04 * i, s.damage * tw.tv(0, 1, "bomblet_frac"), tw.tv(0, 1, "bomblet_aoe"), false)
+				c.child = true
+				c.drop = true
+				c.small = true
+		if tw.lvl(0) >= 2:
+			add_ground("fire", s.target, tw.tv(0, 2, "fire_radius"), tw.tv(0, 2, "fire_time"), tw.tv(0, 2, "fire_dps"), tw)
+		if s.special and tw.lvl(1) >= 3:
+			add_ground("crater", s.target, tw.tv(1, 3, "crater_radius"), tw.tv(1, 3, "crater_time"), tw.tv(1, 3, "crater_slow"), tw)
 	if s.special:
-		shake = maxf(shake, 5.0)
+		add_shake(juice("shake_boom"))
 		Sfx.play("boom")
 	else:
 		Sfx.play("thump", randf_range(0.9, 1.1), 0.08)
 
 
 func damage_core(amount: float, source: String = "ko") -> void:
-	core_hp -= amount
+	var a: float = amount
+	if core_shield > 0.0:
+		var absorbed: float = minf(core_shield, a)
+		core_shield -= absorbed
+		a -= absorbed
+	core_hp -= a
 	var by: Dictionary = stats["core_damage_by_source"]
-	by[source] = float(by.get(source, 0.0)) + amount
+	by[source] = float(by.get(source, 0.0)) + a
 	var arr: Array = stats["core_damage_by_wave"]
 	if not arr.is_empty():
-		arr[arr.size() - 1] = float(arr[arr.size() - 1]) + amount
+		arr[arr.size() - 1] = float(arr[arr.size() - 1]) + a
 	if core_sfx_t <= 0.0:
 		core_sfx_t = 0.45
 		core_flash = 0.08
 		Sfx.play("core_hit")
 
 
+## A Darter reached the core: one burst of damage, no gold.
+func diver_hit(e: Enemy) -> void:
+	e.dead = true
+	damage_core(float(e.def["core_hit"]) * (2.0 if e.elite else 1.0), e.kind)
+	fx.spark(e.position, Color("ffb050"), 10, 90.0)
+	fx.ring(Balance.CORE_POS, Balance.CORE_RADIUS, Balance.CORE_RADIUS + 10.0, 0.25, Color("ffb050"), 2.0)
+	add_shake(2.0)
+
+
+## Mender pulse: heal nearby foes.
+func mender_heal(m: Enemy) -> void:
+	var r: float = float(m.def["heal_radius"])
+	var amt: float = float(m.def["heal"]) * (2.0 if m.elite else 1.0)
+	var n: int = 0
+	for e: Enemy in enemies:
+		if e.dead or e.position.distance_to(m.position) > r or e.hp >= e.max_hp:
+			continue
+		e.hp = minf(e.max_hp, e.hp + amt)
+		n += 1
+		if Settings.damage_numbers:
+			fx.text(e.position + Vector2(0, -10), "+%d" % roundi(amt), Color("8cf06b"), 7, 0.6)
+	fx.ring(m.position, 6.0, r, 0.5, Color("8cf06b", 0.8), 1.0)
+	if n > 0:
+		Sfx.play("heal", 1.0, 0.2)
+
+
+## Breaker slam: jams the basic attacks of nearby towers.
+func boss_slam(b: Enemy) -> void:
+	var r: float = float(b.def["slam_radius"])
+	var jammed: int = 0
+	for t: Tower in towers:
+		if t.position.distance_to(b.position) <= r:
+			t.jam_t = float(b.def["jam_time"])
+			jammed += 1
+			fx.text(t.position + Vector2(0, -26), "JAMMED", Color("ff9a5a"), 8, 1.2)
+	fx.ring(b.position, 8.0, r, 0.5, Color("ff9a5a"), 3.0)
+	fx.spark(b.position, Color("c8a888"), 18, 120.0)
+	add_shake(5.0)
+	Sfx.play("slam")
+	if player.is_active() and player.position.distance_to(b.position) < r * 0.6:
+		player.hurt(1, b.position)
+
+
+## Breaker lane switch: leaps to the other lane at the same share of the way, summoning escorts.
+func boss_switch(b: Enemy) -> void:
+	var frac: float = b.progress / maxf(1.0, lane_length(b.lane))
+	var new_lane: int = 1 - b.lane
+	var from: Vector2 = b.position
+	b.place_on_lane(new_lane, frac * lane_length(new_lane))
+	fx.ring(from, 30.0, 4.0, 0.4, Color("ff9a5a"), 3.0)
+	fx.ring(b.position, 4.0, 60.0, 0.6, Color("ff9a5a"), 3.0)
+	banner("THE BREAKER SWITCHES TO THE %s LANE" % ("WEST" if new_lane == 0 else "EAST"), 2.5)
+	add_shake(7.0)
+	hitstop(juice("hitstop_boss"))
+	Sfx.play("slam", 0.7)
+	for i in int(b.def["summon"]):
+		spawn_on_lane(String(b.def["summon_type"]), new_lane, maxf(0.0, b.progress - 20.0 - i * 16.0))
+
+
 func on_player_hurt() -> void:
 	stats["hits_taken"] = int(stats["hits_taken"]) + 1
-	shake = maxf(shake, 4.0)
+	add_shake(juice("shake_hurt"))
 	Sfx.play("hurt")
 	fx.spark(player.position, Color("ff5a5a"), 8, 80.0)
 
 
 func on_player_ko() -> void:
 	stats["ko"] = int(stats["ko"]) + 1
-	damage_core(float(Balance.PLAYER["ko_core_damage"]))
+	var cost: float = aug.v("second_wind", "ko_core_damage") if has_upgrade("second_wind") else float(Balance.PLAYER["ko_core_damage"])
+	damage_core(cost)
 	fx.text(player.position + Vector2(0, -12), "KNOCKED OUT", Color("ff5a5a"), 10, 1.4)
 	fx.spark(player.position, Color("3ec1d3"), 16, 100.0)
-	shake = 6.0
+	add_shake(6.0)

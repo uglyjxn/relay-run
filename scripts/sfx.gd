@@ -44,6 +44,12 @@ func _ready() -> void:
 	_make("relay", "sine", 1320, 1980, 0.25, 0.25, 0.0)
 	_make("victory", "square", 440, 1320, 0.9, 0.28, 0.0)
 	_make("defeat", "saw", 300, 60, 1.0, 0.30, 0.2)
+	_make("upgrade", "square", 440, 1100, 0.22, 0.24, 0.0)
+	_make("sell", "sine", 990, 660, 0.18, 0.22, 0.0)
+	_make("slam", "noise", 90, 30, 0.6, 0.55, 0.85)
+	_make("heal", "sine", 660, 990, 0.25, 0.14, 0.0)
+	_make("swoop", "noise", 1600, 500, 0.2, 0.16, 0.6)
+	_make("elite_kill", "square", 660, 1320, 0.3, 0.26, 0.1)
 
 
 func _make(sname: String, wave: String, f0: float, f1: float, dur: float, vol: float, noise_mix: float) -> void:

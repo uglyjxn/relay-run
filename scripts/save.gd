@@ -1,0 +1,97 @@
+class_name SaveGame
+extends RefCounted
+## Save and continue. The run is saved at the start of every build phase and every wave.
+## "Save and quit" during a wave stores the snapshot from the start of that wave, so
+## continuing replays the wave. The save is deleted when a run ends.
+
+const PATH := "user://run_save.json"
+const VERSION := 3
+
+static var _cache: Dictionary = {}
+static var _cached: bool = false
+
+
+static func snapshot(g: Game) -> Dictionary:
+	var towers: Array = []
+	for t: Tower in g.towers:
+		towers.append({"kind": t.kind, "spot": t.spot, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested})
+	return {
+		"version": VERSION,
+		"wave_index": g.wave_index,
+		"core_hp": g.core_hp,
+		"gold": g.gold,
+		"rerolls": g.rerolls_left,
+		"run_time": g.run_time,
+		"augments": g.aug.owned.duplicate(),
+		"towers": towers,
+		"selected_kind": g.selected_kind,
+		"stats": g.stats.duplicate(true),
+		"rng_state": str(g.rng.state),
+		"saved_at": Time.get_datetime_string_from_system(),
+	}
+
+
+static func apply(g: Game, d: Dictionary) -> void:
+	for t: Tower in g.towers:
+		t.queue_free()
+	g.towers.clear()
+	g.wave_index = int(d.get("wave_index", 0))
+	g.core_hp = float(d.get("core_hp", Balance.CORE_HP))
+	g.gold = int(d.get("gold", 0))
+	g.rerolls_left = int(d.get("rerolls", Balance.REROLLS))
+	g.run_time = float(d.get("run_time", 0.0))
+	g.selected_kind = String(d.get("selected_kind", "ballista"))
+	g.aug.owned.clear()
+	for id: Variant in d.get("augments", []):
+		g.aug.add(String(id))
+	for td: Variant in d.get("towers", []):
+		var tdict: Dictionary = td
+		var t: Tower = g._create_tower(String(tdict["kind"]), int(tdict["spot"]))
+		t.set_level(0, int(tdict.get("a", 0)))
+		t.set_level(1, int(tdict.get("b", 0)))
+		t.invested = int(tdict.get("invested", 0))
+	var st: Dictionary = d.get("stats", {})
+	for k: String in st.keys():
+		g.stats[k] = st[k]
+	if d.has("rng_state"):
+		g.rng.state = int(String(d["rng_state"]))
+	g.player.refresh_stats()
+	g.player.hp = g.player.max_hp
+
+
+static func write(d: Dictionary) -> void:
+	var f: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
+	if f == null:
+		push_warning("could not write save")
+		return
+	f.store_string(JSON.stringify(d))
+	f.close()
+	_cached = false
+
+
+static func read() -> Dictionary:
+	if not FileAccess.file_exists(PATH):
+		return {}
+	var txt: String = FileAccess.get_file_as_string(PATH)
+	var parsed: Variant = JSON.parse_string(txt)
+	if parsed is Dictionary and int((parsed as Dictionary).get("version", 0)) == VERSION:
+		return parsed
+	return {}
+
+
+## Cached read for the title menu, which asks every frame.
+static func peek() -> Dictionary:
+	if not _cached:
+		_cache = read()
+		_cached = true
+	return _cache
+
+
+static func exists() -> bool:
+	return not peek().is_empty()
+
+
+static func erase() -> void:
+	if FileAccess.file_exists(PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	_cached = false

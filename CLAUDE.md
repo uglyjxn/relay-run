@@ -5,35 +5,53 @@ Persistent rules for anyone (human or Claude) working in this folder.
 ## Game
 - Original single-player, top-down tower-defense roguelite. Tower placement shapes the route
   the player runs during a wave: walking INTO a tower's activation zone fires its special.
-- No copying of existing games' names, characters, art, music or levels.
+  Preserve that relationship when adding or tuning mechanics.
+- No copying of existing games' names, characters, art, music or levels. Ideas may be inspired
+  by other games (upgrade paths, augment drafts), but never with recognisable names or looks.
 
 ## Tech
 - Godot 4 (built and tested with 4.4.1), GL Compatibility renderer.
 - Typed GDScript everywhere (`var x: float`, typed arrays, typed function signatures).
-- All tunable numbers (tower stats, enemy stats, waves, upgrades, build spots, lanes) live in
-  `scripts/balance.gd`. Combat logic must read from it, never hard-code balance values.
-- Art style is "Warm & Soft" (jan's pick): 24 px towers, 16 px runner/small foes, coloured outlines,
-  5 tones, no dither. World sprites are PNGs in `art/sprites/` (imported as Image), loaded by
-  `scripts/art.gd`; HUD hearts stay text grids. Show jan a preview before changing the art style.
-  Sound is synthesised in `scripts/sfx.gd`. Keep lanes, build spots, activation zones and cooldown states readable.
+- All tunable numbers live in the `.tres` tables in `data/` (arena, towers + upgrade paths +
+  economy, enemies + elites + boss, waves, augments + rarities + sets). They are the source of
+  truth: edit them in the Godot inspector or a text editor. `scripts/balance.gd` only loads them.
+  Combat logic must read from Balance, never hard-code balance values.
+- Settings (volume, fullscreen, juice toggles, key bindings) live in `scripts/settings.gd` and
+  `user://settings.cfg`. The run save is `user://run_save.json` (`scripts/save.gd`).
+- Bolts, shells and enemies are pooled (`Game._acquire/_release`). Anything pooled must reset
+  every field in `setup()`.
+- Art style is "Warm & Soft" (jan's pick): 24 px towers, 16 px runner/small foes, 32 px boss,
+  coloured outlines, 5 tones, no dither. World sprites are PNGs in `art/sprites/` (imported as
+  Image), loaded by `scripts/art.gd`; HUD hearts stay text grids. The enemy sprites added in 0.3
+  come from `tools/sprites.py`. Show jan a preview before changing the art style.
+  Sound is synthesised in `scripts/sfx.gd`. Keep lanes, build spots, activation zones,
+  flyers, elites and cooldown states readable.
 
-## Alpha scope (do not expand without asking jan)
-- One arena, two fixed lanes, a central core, six waves.
-- Four towers: Ballista, Bell, Mortar, Coil. Max three placed; rearrangeable between waves.
-- Three enemy types: Grunt (lane), Hunter (chases player), Heavy (armoured lane enemy).
-- Eight upgrades, one picked from three after each wave.
-- Seven starting augments (pick 1 of 3 at run start): small movement-based player damage.
-  Towers must stay the main damage source (target: player damage well under 10% of the total).
-- Mortar special = Lane Bombardment (3 near-instant shells on the biggest groups).
-- Out of scope: meta-progression, extra arenas, procedural levels, multiplayer/online.
+## Scope (alpha 0.3, agreed with jan on 2026-11-30)
+- One arena, two fixed lanes, a central core, 12 waves. Elites in every wave from 6, boss
+  (The Breaker) on wave 12.
+- Gold economy: start gold buys about 3 towers, kills and wave bonuses pay gold, gold also buys
+  tower upgrades. A soft cap raises the price of every tower beyond the third. Selling refunds 50%.
+- 14 fixed build spots (no free placement). Towers can be moved between waves.
+- Four towers (Ballista, Bell, Mortar, Coil), each with 2 upgrade paths of 3 tiers that change
+  behaviour, not only numbers. One path can reach tier 3 while the other stays at tier 1.
+- Seven enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
+  flyers), The Breaker (boss). The Mortar cannot hit flyers without its Airburst upgrade.
+- Augments: 1 of 3 at the start and after every wave, 3 rarities, 4 synergy sets, 2 rerolls.
+  Towers must stay the main damage source (target: runner damage well under 10% of the total).
+- Settings menu, pause menu, save and continue, controller support, debug DPS overlay (F3),
+  hit-stop, damage numbers and optional screen shake.
+- Not now (jan's call): combo bonuses between specials, events or shops between waves,
+  shrinking the Windows build. Still out of scope: meta-progression, extra arenas, procedural
+  levels, multiplayer/online.
 
 ## Working order
-- Core loop first (one wave, Bell -> Ballista mark + volley), then content.
+- Build and verify the core loop before adding content.
 
 ## Verification before calling something done
-- Run the headless checks (see README "Automated checks"): combo, cooldown, defeat+restart,
-  bombard, augments, and full autopilot runs for both layouts (victory + restart).
-- Check victory, defeat, activation cooldowns and restart in Godot.
+- Run the headless checks (see README "Automated checks"): every `--test=` suite and full
+  autopilot runs for both layouts (victory or defeat, then restart).
+- Check victory, defeat, activation cooldowns, restart and save/continue in Godot.
 - Keep README.md current (controls, launch, known issues).
 - If Windows export templates are installed, export to `builds/windows/` and launch the .exe once.
 - Report which checks actually ran, and whether the export was built and launched.

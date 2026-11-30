@@ -51,6 +51,19 @@ func _draw() -> void:
 		# lane entrance marker
 		var start: Vector2 = pts[1]
 		Hud.text(self, start + Vector2(0, -14), "WEST" if li == 0 else "EAST", 7, Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
+	# burning ground (Firebed) and craters (Skyfall)
+	for g: Dictionary in game.ground:
+		var k: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)
+		var gp: Vector2 = g["pos"]
+		var gr: float = float(g["r"])
+		if g["kind"] == "fire":
+			draw_circle(gp, gr, Color(1.0, 0.45, 0.15, 0.18 * k))
+			for j in 5:
+				var fp: Vector2 = gp + Vector2.from_angle(j * 1.3 + anim * 2.0) * gr * 0.6 * fmod(anim * 0.7 + j * 0.37, 1.0)
+				draw_rect(Rect2(fp, Vector2(2, 2)), Color(1.0, 0.75, 0.3, k))
+		else:
+			draw_circle(gp, gr, Color(0.25, 0.2, 0.2, 0.35 * k))
+			draw_arc(gp, gr, 0.0, TAU, 24, Color(0.75, 0.75, 1.0, 0.4 * k), 1.0)
 	# build spots
 	for i in Balance.BUILD_SPOTS.size():
 		var p: Vector2 = Balance.BUILD_SPOTS[i]

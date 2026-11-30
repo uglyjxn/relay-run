@@ -2,14 +2,19 @@ class_name Tower
 extends Node2D
 ## A placed tower: automatic basic attack plus a special that fires when the player
 ## ENTERS its activation zone while it is ready. Staying inside never re-triggers.
+## Each tower has two upgrade paths (3 tiers each) that change how it behaves.
 
 var game: Game
 var kind: String = "ballista"
 var def: Dictionary = {}
 var spot: int = -1
+var levels: Array[int] = [0, 0]   # upgrade tier per path
+var invested: int = 0             # gold spent on this tower (price + upgrades)
+var fresh_spent: int = 0          # gold spent during the current build phase (refunded in full)
 var attack_timer: float = 0.0
 var cooldown: float = 0.0
 var cooldown_total: float = 1.0
+var jam_t: float = 0.0            # Breaker slam: basic attacks are off
 var player_inside: bool = false
 var near_core: bool = false
 var lane_side: bool = false
@@ -18,8 +23,11 @@ var special_flash: float = 0.0
 var denied_flash: float = 0.0
 var ready_pop: float = 0.0
 var specials_fired: int = 0
+var shock_count: int = 0          # Coil Overload counter
 var anim: float = 0.0
 var aim: Vector2 = Vector2.RIGHT
+var total_damage: float = 0.0
+var dmg_log: Array[Vector2] = []  # (time, damage) for the debug DPS overlay
 
 
 func setup(g: Game, k: String, spot_index: int) -> void:
@@ -34,6 +42,27 @@ func set_kind(k: String) -> void:
 	def = Balance.TOWERS[k]
 	attack_timer = 0.3
 	queue_redraw()
+
+
+func lvl(path: int) -> int:
+	return levels[path]
+
+
+func set_level(path: int, level: int) -> void:
+	levels[path] = level
+	queue_redraw()
+
+
+## Value `key` from upgrade tier `level` of `path` (0.0 if missing).
+func tv(path: int, level: int, key: String) -> float:
+	return float(Balance.tier(kind, path, level).get(key, 0.0))
+
+
+func attack_range() -> float:
+	var r: float = float(def.get("range", 0.0))
+	if kind == "ballista" and lvl(1) >= 1:
+		r *= tv(1, 1, "range_mult")
+	return r
 
 
 func move_to_spot(spot_index: int) -> void:
@@ -51,12 +80,28 @@ func color() -> Color:
 	return def["color"]
 
 
+func log_damage(amount: float, t: float) -> void:
+	total_damage += amount
+	dmg_log.append(Vector2(t, amount))
+
+
+## Damage per second over the last `window` seconds of wave time.
+func dps(now: float, window: float = 5.0) -> float:
+	while not dmg_log.is_empty() and dmg_log[0].x < now - window:
+		dmg_log.pop_front()
+	var s: float = 0.0
+	for v: Vector2 in dmg_log:
+		s += v.y
+	return s / window
+
+
 func update(delta: float) -> void:
 	anim += delta
 	fire_flash = maxf(0.0, fire_flash - delta)
 	special_flash = maxf(0.0, special_flash - delta)
 	denied_flash = maxf(0.0, denied_flash - delta)
 	ready_pop = maxf(0.0, ready_pop - delta)
+	jam_t = maxf(0.0, jam_t - delta)
 	if cooldown > 0.0:
 		cooldown -= delta
 		if cooldown <= 0.0:
@@ -64,7 +109,7 @@ func update(delta: float) -> void:
 			ready_pop = 0.5
 			Sfx.play("ready", 1.0 + 0.1 * Balance.TOWER_ORDER.find(kind), 0.1)
 	attack_timer -= delta
-	if attack_timer <= 0.0:
+	if attack_timer <= 0.0 and jam_t <= 0.0:
 		var interval: float = float(def.get("interval", def.get("pulse_interval", 1.0)))
 		interval *= game.attack_interval_mult(self)
 		if game.tower_basic_attack(self):
@@ -102,17 +147,38 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO, zr, 0.0, TAU, 40, Color(1, 0.2, 0.2, denied_flash * 2.0), 2.0)
 	else:
 		_dashed_circle(zr, Color(c, 0.45), 16)
+		if game.state == Game.State.BUILD and game.focus_tower() == self:
+			draw_arc(Vector2.ZERO, zr + 3.0, 0.0, TAU, 40, Color(1, 1, 1, 0.7 + 0.3 * sin(anim * 6.0)), 1.0)
+			if kind != "bell" and attack_range() > 0.0:
+				draw_arc(Vector2.ZERO, attack_range(), 0.0, TAU, 64, Color(c, 0.25), 1.0)
+	# ---- tier 3 crest: a coloured halo under the tower
+	for p in 2:
+		if lvl(p) >= 3:
+			var pc: Color = Balance.path_color(kind, p)
+			draw_set_transform(Vector2(0, 5), 0.0, Vector2(1.0, 0.45))
+			draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, Color(pc, 0.8), 2.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# ---- body
 	draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.4))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var flip: bool = aim.x < -0.2 and kind == "ballista"
 	var mod: Color = Color.WHITE if (is_ready() or not in_wave) else Color(0.7, 0.7, 0.78)
+	if jam_t > 0.0:
+		mod = Color(0.55, 0.5, 0.5)
 	Art.draw_sprite(self, kind, Vector2(0, -8), special_flash > 0.12 or fire_flash > 0.08, flip, mod, Art.WORLD)
-	# ---- cooldown label
-	if in_wave and not is_ready():
-		var txt: String = str(ceili(cooldown))
-		Hud.text(self, Vector2(0, -26), txt, 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+	# ---- upgrade pips: left column path 1, right column path 2
+	for p in 2:
+		var pc2: Color = Balance.path_color(kind, p)
+		for i in lvl(p):
+			var x: float = -13.0 if p == 0 else 11.0
+			draw_rect(Rect2(x, -4.0 - i * 4.0, 2, 3), Color(0.08, 0.06, 0.08))
+			draw_rect(Rect2(x, -4.0 - i * 4.0, 2, 2), pc2)
+	# ---- labels
+	if jam_t > 0.0 and in_wave:
+		Hud.text(self, Vector2(0, -26), "JAMMED %.0f" % ceilf(jam_t), 7, Color("ff9a5a"), HORIZONTAL_ALIGNMENT_CENTER)
+	elif in_wave and not is_ready():
+		Hud.text(self, Vector2(0, -26), str(ceili(cooldown)), 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and is_ready() and player_inside:
 		Hud.text(self, Vector2(0, -26), "STEP OUT", 7, Color(c, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and is_ready():

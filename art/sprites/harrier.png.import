@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dh7mbdhe6wh6o"
+path="res://.godot/imported/harrier.png-4490ba65aa3c2902c7a1012f6e8748ff.image"
+
+[deps]
+
+source_file="res://art/sprites/harrier.png"
+dest_files=["res://.godot/imported/harrier.png-4490ba65aa3c2902c7a1012f6e8748ff.image"]
+
+[params]
+

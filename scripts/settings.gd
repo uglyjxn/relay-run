@@ -1,0 +1,163 @@
+extends Node
+## Player settings (autoload "Settings"): volume, display, juice toggles and key bindings.
+## Stored in user://settings.cfg. Also builds the whole InputMap (keyboard + controller).
+
+const PATH := "user://settings.cfg"
+
+var volume: float = 0.8           # 0..1, master bus
+var fullscreen: bool = false
+var screen_shake: bool = true
+var damage_numbers: bool = true
+var hit_stop: bool = true
+var debug_overlay: bool = false
+
+## Rebindable actions, in the order the Controls screen lists them.
+## keys = default keyboard keys, joy = controller buttons, axes = [axis, direction] stick bindings.
+const ACTIONS := [
+	{"id": "move_up", "label": "Move up", "keys": [KEY_W, KEY_UP], "joy": [JOY_BUTTON_DPAD_UP], "axes": [[JOY_AXIS_LEFT_Y, -1.0]]},
+	{"id": "move_down", "label": "Move down", "keys": [KEY_S, KEY_DOWN], "joy": [JOY_BUTTON_DPAD_DOWN], "axes": [[JOY_AXIS_LEFT_Y, 1.0]]},
+	{"id": "move_left", "label": "Move left", "keys": [KEY_A, KEY_LEFT], "joy": [JOY_BUTTON_DPAD_LEFT], "axes": [[JOY_AXIS_LEFT_X, -1.0]]},
+	{"id": "move_right", "label": "Move right", "keys": [KEY_D, KEY_RIGHT], "joy": [JOY_BUTTON_DPAD_RIGHT], "axes": [[JOY_AXIS_LEFT_X, 1.0]]},
+	{"id": "dash", "label": "Dash", "keys": [KEY_SPACE, KEY_SHIFT], "joy": [JOY_BUTTON_A], "axes": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	{"id": "start", "label": "Start wave", "keys": [KEY_ENTER, KEY_KP_ENTER], "joy": [JOY_BUTTON_BACK], "axes": []},
+	{"id": "place", "label": "Build: place tower", "keys": [KEY_F], "joy": [JOY_BUTTON_A], "axes": []},
+	{"id": "upgrade_1", "label": "Build: upgrade path 1", "keys": [KEY_Q], "joy": [JOY_BUTTON_X], "axes": []},
+	{"id": "upgrade_2", "label": "Build: upgrade path 2", "keys": [KEY_E], "joy": [JOY_BUTTON_Y], "axes": []},
+	{"id": "sell", "label": "Build: sell tower", "keys": [KEY_X], "joy": [JOY_BUTTON_B], "axes": []},
+	{"id": "prev_tower", "label": "Build: previous tower type", "keys": [KEY_Z], "joy": [JOY_BUTTON_LEFT_SHOULDER], "axes": []},
+	{"id": "next_tower", "label": "Build: next tower type", "keys": [KEY_C, KEY_TAB], "joy": [JOY_BUTTON_RIGHT_SHOULDER], "axes": []},
+	{"id": "reroll", "label": "Augments: reroll", "keys": [KEY_R], "joy": [JOY_BUTTON_Y], "axes": []},
+	{"id": "pause", "label": "Pause / menu", "keys": [KEY_ESCAPE, KEY_P], "joy": [JOY_BUTTON_START], "axes": []},
+	{"id": "mute", "label": "Mute", "keys": [KEY_M], "joy": [], "axes": []},
+	{"id": "debug", "label": "Debug overlay", "keys": [KEY_F3], "joy": [], "axes": []},
+]
+## Fixed (not rebindable) actions.
+const FIXED := {
+	"restart": [KEY_R],
+	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
+}
+
+var bindings: Dictionary = {}     # action id -> Array of keycodes (keyboard only)
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	reset_bindings()
+	load_settings()
+	apply()
+
+
+func reset_bindings() -> void:
+	bindings.clear()
+	for a: Dictionary in ACTIONS:
+		bindings[a["id"]] = (a["keys"] as Array).duplicate()
+
+
+func action_label(id: String) -> String:
+	for a: Dictionary in ACTIONS:
+		if a["id"] == id:
+			return String(a["label"])
+	return id
+
+
+func key_text(id: String) -> String:
+	var parts: Array[String] = []
+	for k: int in bindings.get(id, []):
+		parts.append(OS.get_keycode_string(k))
+	return " / ".join(parts) if not parts.is_empty() else "-"
+
+
+## Primary key name, for on-screen hints ("Q", "Enter"...).
+func key_hint(id: String) -> String:
+	var arr: Array = bindings.get(id, FIXED.get(id, []))
+	if arr.is_empty():
+		return "?"
+	return OS.get_keycode_string(int(arr[0]))
+
+
+func rebind(id: String, keycode: int) -> void:
+	bindings[id] = [keycode]
+	apply_input_map()
+	save_settings()
+
+
+func apply() -> void:
+	apply_input_map()
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	AudioServer.set_bus_mute(0, volume <= 0.001)
+	if DisplayServer.get_name() != "headless":
+		var want: int = DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want:
+			DisplayServer.window_set_mode(want)
+
+
+func apply_input_map() -> void:
+	for a: Dictionary in ACTIONS:
+		var id: String = a["id"]
+		if InputMap.has_action(id):
+			InputMap.erase_action(id)
+		InputMap.add_action(id, 0.35)
+		for k: int in bindings.get(id, a["keys"]):
+			var ev: InputEventKey = InputEventKey.new()
+			ev.physical_keycode = k as Key
+			InputMap.action_add_event(id, ev)
+		for b: int in a["joy"]:
+			var jb: InputEventJoypadButton = InputEventJoypadButton.new()
+			jb.button_index = b as JoyButton
+			InputMap.action_add_event(id, jb)
+		for ax: Array in a["axes"]:
+			var jm: InputEventJoypadMotion = InputEventJoypadMotion.new()
+			jm.axis = int(ax[0]) as JoyAxis
+			jm.axis_value = float(ax[1])
+			InputMap.action_add_event(id, jm)
+	for id: String in FIXED.keys():
+		if InputMap.has_action(id):
+			InputMap.erase_action(id)
+		InputMap.add_action(id)
+		for k: int in FIXED[id]:
+			var ev2: InputEventKey = InputEventKey.new()
+			ev2.physical_keycode = k as Key
+			InputMap.action_add_event(id, ev2)
+
+
+func load_settings() -> void:
+	var cf: ConfigFile = ConfigFile.new()
+	if cf.load(PATH) != OK:
+		return
+	volume = clampf(float(cf.get_value("audio", "volume", volume)), 0.0, 1.0)
+	fullscreen = bool(cf.get_value("display", "fullscreen", fullscreen))
+	screen_shake = bool(cf.get_value("juice", "screen_shake", screen_shake))
+	damage_numbers = bool(cf.get_value("juice", "damage_numbers", damage_numbers))
+	hit_stop = bool(cf.get_value("juice", "hit_stop", hit_stop))
+	debug_overlay = bool(cf.get_value("debug", "overlay", debug_overlay))
+	for a: Dictionary in ACTIONS:
+		var id: String = a["id"]
+		if cf.has_section_key("keys", id):
+			var arr: Array = cf.get_value("keys", id, [])
+			if not arr.is_empty():
+				bindings[id] = arr
+
+
+func save_settings() -> void:
+	var cf: ConfigFile = ConfigFile.new()
+	cf.set_value("audio", "volume", volume)
+	cf.set_value("display", "fullscreen", fullscreen)
+	cf.set_value("juice", "screen_shake", screen_shake)
+	cf.set_value("juice", "damage_numbers", damage_numbers)
+	cf.set_value("juice", "hit_stop", hit_stop)
+	cf.set_value("debug", "overlay", debug_overlay)
+	for id: String in bindings.keys():
+		cf.set_value("keys", id, bindings[id])
+	cf.save(PATH)
+
+
+func reset_to_defaults() -> void:
+	volume = 0.8
+	fullscreen = false
+	screen_shake = true
+	damage_numbers = true
+	hit_stop = true
+	debug_overlay = false
+	reset_bindings()
+	apply()
+	save_settings()
