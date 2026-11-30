@@ -1028,7 +1028,9 @@ func menu_items() -> Array[Dictionary]:
 			items.append({"id": "save_quit", "label": "Save and quit to title", "value": "wave restarts" if state == State.WAVE else ""})
 			items.append({"id": "quit", "label": "Quit game", "value": "saves first"})
 		"settings":
-			items.append({"id": "volume", "label": "Volume", "value": "%d%%" % roundi(Settings.volume * 100.0)})
+			items.append({"id": "volume", "label": "Master volume", "value": "%d%%" % roundi(Settings.volume * 100.0)})
+			items.append({"id": "music_volume", "label": "Music", "value": "%d%%" % roundi(Settings.music_volume * 100.0)})
+			items.append({"id": "sfx_volume", "label": "Sound effects", "value": "%d%%" % roundi(Settings.sfx_volume * 100.0)})
 			items.append({"id": "fullscreen", "label": "Fullscreen", "value": _on_off(Settings.fullscreen)})
 			items.append({"id": "shake", "label": "Screen shake", "value": _on_off(Settings.screen_shake)})
 			items.append({"id": "numbers", "label": "Damage numbers", "value": _on_off(Settings.damage_numbers)})
@@ -1054,10 +1056,10 @@ func _menu_input(event: InputEvent) -> void:
 		confirm_id = ""
 	if event.is_action_pressed("ui_up"):
 		menu_index = posmod(menu_index - 1, items.size())
-		Sfx.play("pick", 2.0, 0.01)
+		Sfx.play("ui_hover", 1.0, 0.01)
 	elif event.is_action_pressed("ui_down"):
 		menu_index = posmod(menu_index + 1, items.size())
-		Sfx.play("pick", 2.0, 0.01)
+		Sfx.play("ui_hover", 1.0, 0.01)
 	elif event.is_action_pressed("ui_left"):
 		menu_activate(String(items[menu_index]["id"]), -1)
 	elif event.is_action_pressed("ui_right"):
@@ -1136,6 +1138,17 @@ func menu_activate(id: String, dir: int) -> void:
 			if dir == 0 and v > 1.001:
 				v = 0.0
 			Settings.volume = clampf(snappedf(v, 0.1), 0.0, 1.0)
+		"music_volume", "sfx_volume":
+			var mstep: int = dir if dir != 0 else 1
+			var cur: float = Settings.music_volume if id == "music_volume" else Settings.sfx_volume
+			var nv: float = cur + 0.1 * mstep
+			if dir == 0 and nv > 1.001:
+				nv = 0.0
+			nv = clampf(snappedf(nv, 0.1), 0.0, 1.0)
+			if id == "music_volume":
+				Settings.music_volume = nv
+			else:
+				Settings.sfx_volume = nv
 		"fullscreen":
 			Settings.fullscreen = not Settings.fullscreen
 		"shake":
@@ -1322,7 +1335,8 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 		banner(String(Balance.ENEMIES[kind]["name"]).to_upper() + " APPROACHES", 3.0)
 		add_shake(6.0)
 		hitstop(juice("hitstop_boss"))
-		Sfx.play("slam", 0.6)
+		Sfx.play("boss_intro")
+		later(1.8, func() -> void: Sfx.play("boss_roar"))
 	elif elite:
 		fx.text(e.position + Vector2(0, -16), "ELITE", Color("ffd84a"), 8, 1.2)
 	return e
@@ -2068,7 +2082,7 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		fx.ring(e.position, 6.0, 90.0, 0.9, Color("ff9a5a"), 3.0)
 		fx.spark(e.position, Color("ffb070"), 40, 160.0)
 		banner("THE BREAKER FALLS!", 3.0)
-		Sfx.play("boom", 0.6)
+		Sfx.play("boss_kill")
 	# Bell Toll tier 2 (Resonance): a marked foe passes its mark on
 	if was_marked:
 		for b: Tower in towers:

@@ -1,4 +1,4 @@
-# Relay Run (alpha 0.7)
+# Relay Run (alpha 0.8)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
@@ -36,7 +36,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
-| M | | Mute |
+| M | | Mute (sound and music) |
 
 ## UI and quality-of-life pass (0.7)
 
@@ -166,9 +166,24 @@ The pause menu lists what each one you own does. Runner damage (cyan numbers) st
 
 ## Settings
 
-*Settings* (title or pause menu): volume, fullscreen, screen shake, damage numbers, hit-stop,
+*Settings* (title or pause menu): master volume, music volume, sound-effects volume, fullscreen, screen shake, damage numbers, hit-stop,
 debug overlay, key rebinding and a reset. They are stored in `user://settings.cfg`
 (on Windows: `%APPDATA%\Godot\app_userdata\Relay Run\`), next to the run save `run_save.json`.
+
+## Sound and music
+
+All sound and music is original and made procedurally by the scripts in `tools/audio/`
+(no samples, no third-party assets). `python3 tools/audio/sfx.py audio/sfx` and
+`python3 tools/audio/music.py audio/music` rebuild them (music renders WAV; encode with
+`ffmpeg -i x.wav -c:a libvorbis -q:a 5 x.ogg`).
+
+- Each day-to-night step has its own loop: noon, golden hour, dusk, night, night market, deepest night
+  (step key `music` in `arena.tres` overrides the file name). The boss has its own theme, the title a menu theme.
+- Outside a wave (augment pick, build, draft) the music is low-passed and a little quieter; it opens up when the
+  wave starts. Victory and defeat duck it under their stingers.
+- Hits, kills, shots, zaps and coins have 3 variants and random pitch. Coins picked up in quick
+  succession climb in pitch. Every menu button clicks.
+- Mix trims per sound are in `scripts/sfx.gd` (`TRIM`).
 
 ## Editing balance
 
@@ -198,7 +213,11 @@ scripts/tower.gd       towers, upgrade tiers, activation zones, cooldown display
 scripts/augments.gd    augments, rarities, synergy sets, runner-movement effects
 scripts/bolt.gd, shell.gd, fx.gd    projectiles (pooled) and effects
 scripts/arena.gd, hud.gd            backdrop, HUD, menus and all screens
-scripts/art.gd, sfx.gd              sprite loading and synthesised sound
+scripts/art.gd                      sprite loading
+scripts/sfx.gd         sound bank (autoload Sfx): variants, random pitch, coin pitch chain, button clicks
+scripts/music.gd       music director (autoload Music): day-step loops, boss theme, muffled build phase
+audio/sfx/*.wav        38 sound effects (+ variants), audio/music/*.ogg 8 seamless loops (0.8)
+tools/audio/           synth.py, sfx.py, music.py regenerate all audio from scratch (Python + numpy + scipy)
 art/sprites/*.png      "Warm & Soft" pixel art with the 0.4 depth shading (towers and big foes have raised bases)
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
 tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
@@ -240,6 +259,7 @@ godot --headless --fixed-fps 60 -- --test=daynight   # floor layers load, step e
 godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planters clear of the bar, sell/restart/new-run confirmation,
                                                      #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
+godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 ```
@@ -274,5 +294,8 @@ waiting for a tower, on the way when a coin is within 70 px):
 - Save and quit during a wave restarts that wave on Continue.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.
 - The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
+- Audio (0.8) was checked in headless tests only (files load, buses, music switching). Mix levels were
+  set by measurement, not by ear on the target PC; tell Claude what is too loud or too quiet.
+- `--test=economy` can rarely fail its sell-refund check when the random augment pick changes refunds (test flake, not a game bug).
 - Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb). Fullscreen,
   controller input, alt-tab pausing and closing the window still need a check on a real Windows PC.
