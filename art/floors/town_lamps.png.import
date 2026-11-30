@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bissax00yp2w8"
+path="res://.godot/imported/town_lamps.png-3b7ce3b3ddedf68c603e73175030baca.image"
+
+[deps]
+
+source_file="res://art/floors/town_lamps.png"
+dest_files=["res://.godot/imported/town_lamps.png-3b7ce3b3ddedf68c603e73175030baca.image"]
+
+[params]
+

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://difg3u436oos1"
+path="res://.godot/imported/town_lanterns.png-b85143719346b1f837a89cbb174ece54.image"
+
+[deps]
+
+source_file="res://art/floors/town_lanterns.png"
+dest_files=["res://.godot/imported/town_lanterns.png-b85143719346b1f837a89cbb174ece54.image"]
+
+[params]
+

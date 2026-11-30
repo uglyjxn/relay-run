@@ -31,6 +31,8 @@ var ZONE_RADIUS: float = 26.0
 var TOWER_RADIUS: float = 10.0
 var PLAYER: Dictionary = {}
 var JUICE: Dictionary = {}
+var FLOOR: String = ""            # "town" = Old Town Square art in art/floors/, "" = plain tiles
+var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena.tres
 
 # ---------------------------------------------------------------- towers (data/towers.tres)
 var TOWER_ORDER: Array = []
@@ -73,6 +75,8 @@ func _init() -> void:
 	TOWER_RADIUS = float(a["tower_radius"])
 	PLAYER = a["player"]
 	JUICE = a["juice"]
+	FLOOR = String(a.get("floor", ""))
+	DAY_NIGHT = a.get("day_night", {})
 	var t: Dictionary = _table("towers")
 	TOWER_ORDER = t["order"]
 	TOWERS = t["towers"]

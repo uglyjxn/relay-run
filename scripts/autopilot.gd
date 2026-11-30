@@ -142,6 +142,7 @@ func _run_async(name: String) -> void:
 		"coins": await _test_coins()
 		"speed": await _test_speed()
 		"anim": await _test_anim()
+		"daynight": await _test_daynight()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -1727,6 +1728,55 @@ func _test_looks() -> void:
 			spot_i += 1
 		await _wait(0.3)
 		await _shot("looks")
+
+
+## Alpha 0.6.1: Old Town Square floor that turns from day to night every 2 waves.
+func _test_daynight() -> void:
+	var a: Arena = game.arena
+	check(a.floor_tex != null and a.lamps_tex != null and a.lanterns_tex != null, "Floor layers loaded (base, lamps, lanterns)")
+	check(Arena.step_for_wave(0) == 0 and Arena.step_for_wave(1) == 0, "Waves 1-2: noon")
+	check(Arena.step_for_wave(2) == 1 and Arena.step_for_wave(3) == 1, "Waves 3-4: golden hour")
+	check(Arena.step_for_wave(4) == 2, "Waves 5-6: dusk")
+	check(Arena.step_for_wave(10) == 5 and Arena.step_for_wave(11) == 5, "Waves 11-12: deepest night")
+	check(Arena.step_for_wave(40) == 5, "Later waves stay at the last step")
+	var steps: Array = Balance.DAY_NIGHT["steps"]
+	game.wave_index = 0
+	await _wait(0.1)
+	check(a.step == 0 and a.tint.is_equal_approx(Color.WHITE) and a.lamps == 0.0, "Run start: full daylight, lamps off")
+	var shots: bool = shot_dir != ""
+	if shots:
+		for sp: Array in [["ballista", 0], ["coil", 3], ["mortar", 2], ["bell", 4]]:
+			game.place_tower(String(sp[0]), int(sp[1]))
+		await _wait(0.2)
+		await _shot("daynight_1")
+	game.wave_index = 2
+	await _wait(0.5)
+	check(a.step == 1 and not a.tint.is_equal_approx(steps[1]["tint"]) and not a.tint.is_equal_approx(Color.WHITE), "Next step fades in, not instantly")
+	await _wait(2.0)
+	check(a.tint.is_equal_approx(steps[1]["tint"]), "Fade finishes within the fade time")
+	if shots:
+		await _shot("daynight_2")
+	game.wave_index = 4
+	await _wait(2.2)
+	check(a.lamps > 0.99 and a.lanterns == 0.0, "Dusk: lamps on, lanterns still off")
+	if shots:
+		await _shot("daynight_3")
+		game.wave_index = 6
+		await _wait(2.2)
+		await _shot("daynight_4")
+		game.wave_index = 8
+		await _wait(2.2)
+		await _shot("daynight_5")
+		game.wave_index = 2  # back to an early step, so the next change is a multi-step jump
+		await _wait(0.05)
+	game.wave_index = 10
+	await _wait(0.05)
+	check(a.step == 5 and a.lanterns > 0.99 and a.tint.is_equal_approx(steps[5]["tint"]), "A jump of several steps (load) snaps")
+	if shots:
+		await _shot("daynight_6")
+	game.wave_index = 0
+	await _wait(0.05)
+	check(a.step == 0 and a.lamps == 0.0 and a.tint.is_equal_approx(Color.WHITE), "New run snaps back to noon")
 
 
 ## Alpha 0.6: kill gold drops on the floor and is collected by walking near it.

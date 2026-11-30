@@ -1,4 +1,4 @@
-# Relay Run (alpha 0.6)
+# Relay Run (alpha 0.6.1)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
@@ -43,6 +43,12 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
   (gap ×0.4). To keep the run winnable foes have 60% of their 0.5 HP, kills pay 40% of the old gold
   (random rounding), and a Darter hits the core for 1 instead of 5. Knobs: `count_mult`, `gap_mult`,
   `hp_scale` in data/waves.tres, `kill_gold_mult`, `pickup_radius`, `coin_life` in data/towers.tres.
+- **Old Town Square, day to night (0.6.1).** The arena is a market square: a red-brick road is the lane,
+  round stone planters are the build spots. Every 2 waves the square gets darker during the break
+  (2 s fade): noon, golden hour, dusk (lamps light up), night, night market (lanterns), deepest night for
+  the boss. The road and planters catch the lamplight so they stay readable. Knobs: `floor` and
+  `day_night` (steps with tint, lamps, lanterns; `waves_per_step`, `fade_time`) in data/arena.tres.
+  Set `floor` to "" for the old plain tiles.
 - **Animations (0.6).** Foes and the runner use 4-frame cycles (walk, waddle, robe sway, wing beats),
   the runner has a 2-frame dash lean. Frames are art/sprites/<name>@<frame>.png, built by tools/animate.py.
 - **Twelve waves** defend a central core (150 HP). Lane enemies come through a single ENTRANCE on the
@@ -146,7 +152,7 @@ debug overlay, key rebinding and a reset. They are stored in `user://settings.cf
 Every number lives in the `.tres` tables in `data/`. Open one in the Godot inspector (the `data`
 dictionary) or in a text editor:
 
-- `arena.tres`: core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
+- `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats and gold, elite multipliers, the boss
 - `waves.tres`: the 12 wave scripts (time, type, lane, count, gap, elite, hp_mult)
@@ -176,6 +182,8 @@ tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ in
 tools/animate.py       builds the 0.6 animation frames from tools/sprites-0.3-flat/
 scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave clear
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
+art/floors/town_*.png  Old Town Square floor: base (daylight) plus lamp and lantern light layers (0.6.1)
+tools/floors/          make_floor_layers.py redraws art/floors/ (Python + Pillow; the other two are the mockup scripts)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
 ```
 
@@ -205,6 +213,7 @@ godot --headless --fixed-fps 60 -- --test=coins      # kill gold drops, pickup r
 godot --headless --fixed-fps 60 -- --test=speed      # x1/x2 game speed button
 godot --headless --fixed-fps 60 -- --test=anim       # animation frames load and cycle
 godot --headless --fixed-fps 60 -- --test=looks      # tower sprite follows the upgrade stage (tiers 1-2 / tier 3, per path)
+godot --headless --fixed-fps 60 -- --test=daynight   # floor layers load, step every 2 waves, fade vs snap
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 ```
