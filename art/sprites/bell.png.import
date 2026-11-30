@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://16mh0mxsu6lp"
+path="res://.godot/imported/bell.png-fff9fc3d721bff9ae18f8e3a0e593f7d.image"
+
+[deps]
+
+source_file="res://art/sprites/bell.png"
+dest_files=["res://.godot/imported/bell.png-fff9fc3d721bff9ae18f8e3a0e593f7d.image"]
+
+[params]
+

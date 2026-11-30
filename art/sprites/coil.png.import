@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cyla1g7v6st1d"
+path="res://.godot/imported/coil.png-8d686e017858e57fd03c984799e64303.image"
+
+[deps]
+
+source_file="res://art/sprites/coil.png"
+dest_files=["res://.godot/imported/coil.png-8d686e017858e57fd03c984799e64303.image"]
+
+[params]
+

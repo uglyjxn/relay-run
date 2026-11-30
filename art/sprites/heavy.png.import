@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://drvx7bjt0rsqd"
+path="res://.godot/imported/heavy.png-8cc71dd9e808d23304c213c2776b9058.image"
+
+[deps]
+
+source_file="res://art/sprites/heavy.png"
+dest_files=["res://.godot/imported/heavy.png-8cc71dd9e808d23304c213c2776b9058.image"]
+
+[params]
+

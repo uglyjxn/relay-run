@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://26te7ut0e1bk"
+path="res://.godot/imported/hunter.png-41af3b39db5e9d4b76f74441c393a465.image"
+
+[deps]
+
+source_file="res://art/sprites/hunter.png"
+dest_files=["res://.godot/imported/hunter.png-41af3b39db5e9d4b76f74441c393a465.image"]
+
+[params]
+
