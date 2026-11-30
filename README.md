@@ -1,4 +1,4 @@
-# Relay Run (alpha 0.4)
+# Relay Run (alpha 0.5)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
@@ -87,6 +87,12 @@ special cooldowns doubled (Ballista 18 s, Bell 20 s, Coil 16 s, Mortar 24 s) and
 (volley, harpoon, bombardment, chain and cloak damage, mark bonus, Grand Toll stun, Sanctuary heal).
 Wave scripts are unchanged.
 
+Alpha 0.5 upgrade looks: every tower changes its sprite by upgrade stage on each path, with the path's own
+colour. Tiers 1-2 show the stage I look, tier 3 the bigger stage II look (e.g. Siege Rack stacks bows,
+Hawkeye ends in a giant harpoon, Toll gets a temple roof, Ward a green shrine, Barrage a three-tube battery,
+Flak a tall sky cannon, Arc a storm cloud, Capacitor a copper tesla coil). The higher path decides the look;
+on a 1/1 tie the path bought first wins. The upgrade pips still show both paths.
+
 Combo: trigger the Bell, then run to the Ballista. The volley cashes every mark at once (pink numbers).
 
 ### Augments
@@ -159,6 +165,7 @@ scripts/art.gd, sfx.gd              sprite loading and synthesised sound
 art/sprites/*.png      "Warm & Soft" pixel art with the 0.4 depth shading (towers and big foes have raised bases)
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
 tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
+tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
 ```
 
@@ -184,6 +191,7 @@ godot --headless --fixed-fps 60 -- --test=save       # snapshot, restore, mid-wa
 godot --headless --fixed-fps 60 -- --test=menus      # title, settings, rebinding, pause, save and quit, continue
 godot --headless --fixed-fps 60 -- --test=pool       # enemies and bolts are reused
 godot --headless --fixed-fps 60 -- --test=juice      # hit-stop, damage numbers and screen shake toggles
+godot --headless --fixed-fps 60 -- --test=looks      # tower sprite follows the upgrade stage (tiers 1-2 / tier 3, per path)
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 ```

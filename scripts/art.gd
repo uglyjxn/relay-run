@@ -189,6 +189,8 @@ const SPRITES := {
 }
 
 const PNG_SPRITES: Array[String] = ["ballista", "bell", "mortar", "coil", "core", "player", "grunt", "hunter", "heavy", "darter", "harrier", "mender", "breaker"]
+## Upgrade-stage looks: <tower>_<path>_<stage>, stage 1 = tiers 1-2, stage 2 = tier 3 (28 px canvas).
+const TOWER_KINDS: Array[String] = ["ballista", "bell", "mortar", "coil"]
 
 var tex := {}
 var flash := {}
@@ -215,7 +217,12 @@ func _ready() -> void:
 		tex[key] = ImageTexture.create_from_image(img)
 		flash[key] = ImageTexture.create_from_image(wimg)
 	# PNG sprites replace the text-grid versions of the same key.
-	for key: String in PNG_SPRITES:
+	var keys: Array[String] = PNG_SPRITES.duplicate()
+	for t: String in TOWER_KINDS:
+		for p in 2:
+			for st in [1, 2]:
+				keys.append("%s_%d_%d" % [t, p, st])
+	for key: String in keys:
 		# The PNGs are imported as plain Images (see the .import files) so this also works headless.
 		var loaded: Image = load("res://art/sprites/%s.png" % key) as Image
 		if loaded == null:

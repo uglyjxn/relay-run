@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c6lmmswlvswgq"
+path="res://.godot/imported/ballista_1_2.png-8c9960667ddafff5220e92b5f36e1203.image"
+
+[deps]
+
+source_file="res://art/sprites/ballista_1_2.png"
+dest_files=["res://.godot/imported/ballista_1_2.png-8c9960667ddafff5220e92b5f36e1203.image"]
+
+[params]
+

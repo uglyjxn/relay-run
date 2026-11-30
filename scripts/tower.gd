@@ -9,6 +9,7 @@ var kind: String = "ballista"
 var def: Dictionary = {}
 var spot: int = -1
 var levels: Array[int] = [0, 0]   # upgrade tier per path
+var first_path: int = -1         # path upgraded first (breaks look ties)
 var invested: int = 0             # gold spent on this tower (price + upgrades)
 var fresh_spent: int = 0          # gold spent during the current build phase (refunded in full)
 var attack_timer: float = 0.0
@@ -50,7 +51,11 @@ func lvl(path: int) -> int:
 
 
 func set_level(path: int, level: int) -> void:
+	if first_path < 0 and level > 0:
+		first_path = path
 	levels[path] = level
+	if level == 0 and levels[1 - path] == 0:
+		first_path = -1
 	queue_redraw()
 
 
@@ -64,6 +69,19 @@ func attack_range() -> float:
 	if kind == "ballista" and lvl(1) >= 1:
 		r *= tv(1, 1, "range_mult")
 	return r
+
+
+## Sprite for the current upgrade stage: the higher path decides the look
+## (tiers 1-2 = stage 1, tier 3 = stage 2); a tie keeps the path bought first.
+func look_key() -> String:
+	var p: int = 0
+	if lvl(1) > lvl(0) or (lvl(1) == lvl(0) and first_path == 1):
+		p = 1
+	var l: int = lvl(p)
+	if l <= 0:
+		return kind
+	var key: String = "%s_%d_%d" % [kind, p, 1 if l <= 2 else 2]
+	return key if Art.tex.has(key) else kind
 
 
 func move_to_spot(spot_index: int) -> void:
@@ -173,7 +191,9 @@ func _draw() -> void:
 	draw_set_transform(Vector2(1.5, 5.0), 0.0, Vector2(1.0, 0.42))
 	draw_circle(Vector2.ZERO, 12.0, Color(0.04, 0.02, 0.08, 0.38))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	Art.draw_sprite(self, kind, Vector2(0, -8), special_flash > 0.12 or fire_flash > 0.08, flip, mod, Art.WORLD)
+	var key: String = look_key()
+	# sprites sit on their base: bottom edge 4 px below the tower centre
+	Art.draw_sprite(self, key, Vector2(0, 4.0 - Art.height(key) * 0.5), special_flash > 0.12 or fire_flash > 0.08, flip, mod, Art.WORLD)
 	# ---- upgrade pips: left column path 1, right column path 2
 	for p in 2:
 		var pc2: Color = Balance.path_color(kind, p)

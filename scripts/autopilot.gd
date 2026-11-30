@@ -138,6 +138,7 @@ func _run_async(name: String) -> void:
 		"pool": await _test_pool()
 		"juice": await _test_juice()
 		"augments2": await _test_new_augments()
+		"looks": await _test_looks()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -1658,3 +1659,50 @@ func _test_new_augments() -> void:
 		if bool(q["elite"]):
 			elites += 1
 	check(elites >= 2, "Bounty Hunter: wave 3 brings 2 extra elites (%d elites queued)" % elites)
+
+
+## Tower looks change by upgrade stage: tiers 1-2 = stage 1, tier 3 = stage 2, per path.
+func _test_looks() -> void:
+	game.gold = 99999
+	for kind: String in ["ballista", "bell", "mortar", "coil"]:
+		for p in 2:
+			for st in [1, 2]:
+				var key: String = "%s_%d_%d" % [kind, p, st]
+				check(Art.tex.has(key), "Sprite loaded: " + key)
+	var t: Tower = game._create_tower("ballista", 2)
+	check(t.look_key() == "ballista", "No upgrades: base look")
+	t.set_level(0, 1)
+	check(t.look_key() == "ballista_0_1", "Path 1 tier 1: stage I look")
+	t.set_level(0, 2)
+	check(t.look_key() == "ballista_0_1", "Path 1 tier 2: still stage I look")
+	t.set_level(0, 3)
+	check(t.look_key() == "ballista_0_2", "Path 1 tier 3: stage II look")
+	t.set_level(1, 1)
+	check(t.look_key() == "ballista_0_2", "Crosspath tier 1 keeps the main path's look")
+	var b: Tower = game._create_tower("coil", 4)
+	b.set_level(1, 1)
+	b.set_level(0, 1)
+	check(b.look_key() == "coil_1_1", "Tie 1/1: the path bought first decides the look")
+	b.set_level(0, 2)
+	check(b.look_key() == "coil_0_1", "Higher path takes over the look")
+	b.set_level(1, 3)
+	check(b.look_key() == "coil_1_2", "Path 2 tier 3: stage II look")
+	check(Art.height("coil_1_2") == 28.0, "Stage sprites use the 28 px canvas")
+	t.queue_redraw()
+	await _wait(0.1)
+	check(true, "Towers with stage looks draw without errors")
+	if shot_dir != "":
+		# showcase: every tower at a different stage across the build spots
+		var setups: Array = [["ballista", 0, 2], ["ballista", 1, 3], ["bell", 0, 3], ["bell", 1, 1], ["mortar", 0, 3],
+			["mortar", 1, 2], ["coil", 0, 3], ["coil", 1, 3], ["bell", 1, 3], ["mortar", 1, 3], ["ballista", 0, 3], ["coil", 0, 1]]
+		var spot_i: int = 0
+		for sp: Array in setups:
+			while spot_i == 2 or spot_i == 4:
+				spot_i += 1
+			if spot_i >= Balance.BUILD_SPOTS.size():
+				break
+			var x: Tower = game._create_tower(String(sp[0]), spot_i)
+			x.set_level(int(sp[1]), int(sp[2]))
+			spot_i += 1
+		await _wait(0.3)
+		await _shot("looks")

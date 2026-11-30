@@ -14,7 +14,7 @@ static var _cached: bool = false
 static func snapshot(g: Game) -> Dictionary:
 	var towers: Array = []
 	for t: Tower in g.towers:
-		towers.append({"kind": t.kind, "spot": t.spot, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested})
+		towers.append({"kind": t.kind, "spot": t.spot, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
 	return {
 		"version": VERSION,
 		"wave_index": g.wave_index,
@@ -47,6 +47,7 @@ static func apply(g: Game, d: Dictionary) -> void:
 		var t: Tower = g._create_tower(String(tdict["kind"]), int(tdict["spot"]))
 		t.set_level(0, int(tdict.get("a", 0)))
 		t.set_level(1, int(tdict.get("b", 0)))
+		t.first_path = int(tdict.get("f", t.first_path))
 		t.invested = int(tdict.get("invested", 0))
 	var st: Dictionary = d.get("stats", {})
 	for k: String in st.keys():
