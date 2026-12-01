@@ -383,6 +383,16 @@ so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
 
+## Playtest notes (bot, alpha 0.13, one bot per runner)
+
+- **Alpha Map, Core Ring (A), seeds 1-3**: Chuddy 3/3 wins, Lamplighter 3/3, Kestrel 2/3, Warden 2/3
+  (0.12 without kits: 1/3). Lane Split (B) stays the hard layout: Chuddy 2/2 wins (core 105-131), the
+  other three lose in waves 2-4. The bot plays each kit simply (dash into zones, lanterns in zones,
+  bash groups, hold the lane), so a person should do better with Kestrel, Lamplighter and Warden.
+- **Switchback, seed 1**: all four win towers-round-the-core (C) without core damage; on D Chuddy and
+  Lamplighter win untouched, Warden wins with 34 core left, Kestrel loses in wave 12.
+- Runner damage stays at 0-2.3% of all damage in every run.
+
 ## Playtest notes (bot, alpha 0.12, with the three new foes)
 
 - **Alpha Map**, Core Ring: seed 2 won (core 150), seed 1 lost in wave 6 (an elite Heavy), seed 3 lost in
