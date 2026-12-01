@@ -4,12 +4,11 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "0.14: 80 augments, 16 joke ones in the Greentext set (flavor = green card line). Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
 data = {
 "augments": {
 "touch_grass": {
 "desc": "Spend 4s outside every zone and away from the lane: heal 1 heart (once per wave).",
-"flavor": ">went outside >it was fine actually",
 "hearts": 1,
 "lane_dist": 40.0,
 "name": "Touch Grass",
@@ -20,7 +19,6 @@ data = {
 "based": {
 "desc": "Every 10th kill is BASED: it pops up big and pays 10 gold.",
 "every": 10,
-"flavor": ">based on what? >on the gold",
 "gold": 10,
 "name": "Based",
 "rarity": "standard",
@@ -28,7 +26,6 @@ data = {
 },
 "cope": {
 "desc": "Each time the core takes damage, towers attack 25% faster for 3s.",
-"flavor": ">core is fine >this is fine",
 "name": "Cope",
 "rarity": "standard",
 "rate_mult": 0.8,
@@ -37,7 +34,6 @@ data = {
 },
 "seethe": {
 "desc": "Foes within 70px of the core take +30% damage from towers.",
-"flavor": ">they're seething >and taking crits",
 "mult": 1.3,
 "name": "Seethe",
 "radius": 70.0,
@@ -46,7 +42,6 @@ data = {
 },
 "skill_issue": {
 "desc": "Each time you get knocked out, +1 max heart for the rest of the run (max +3).",
-"flavor": ">have you tried not getting hit",
 "max": 3,
 "name": "Skill Issue",
 "rarity": "standard",
@@ -54,7 +49,6 @@ data = {
 },
 "average_enjoyer": {
 "desc": "+8% tower damage, move speed and gold. Perfectly average.",
-"flavor": ">likes towers >normal amount",
 "mult": 1.08,
 "name": "Average Enjoyer",
 "rarity": "standard",
@@ -62,7 +56,6 @@ data = {
 },
 "bump": {
 "desc": "Every draft card gets +1 reroll.",
-"flavor": ">bump >bump >bump",
 "name": "Bump",
 "rarity": "standard",
 "rerolls": 1,
@@ -70,7 +63,6 @@ data = {
 },
 "mald": {
 "desc": "Each heart you lose makes specials +20% stronger for the rest of the wave (max +80%).",
-"flavor": ">lose a heart >mald >crit",
 "max": 0.8,
 "name": "Mald",
 "per_heart": 0.2,
@@ -79,7 +71,6 @@ data = {
 },
 "greentext_saga": {
 "desc": "Every special in a wave adds a line to your story. The 5th special of a wave is +150% and prints the whole greentext.",
-"flavor": ">be tower >fire special >mfw",
 "lines": 5,
 "name": "Greentext Saga",
 "power": 1.5,
@@ -88,7 +79,6 @@ data = {
 },
 "ratio": {
 "desc": "A special that kills more foes than your previous special refunds half its cooldown.",
-"flavor": ">ratio >L >fell off",
 "name": "Ratio",
 "rarity": "rare",
 "refund": 0.5,
@@ -97,7 +87,6 @@ data = {
 },
 "mogged": {
 "desc": "Elites and the boss within 60px of you move 30% slower and take +30% damage.",
-"flavor": ">jawline check >elite failed",
 "mult": 1.3,
 "name": "Mogged",
 "radius": 60.0,
@@ -108,7 +97,6 @@ data = {
 "doomer": {
 "core_hp_loss": 20.0,
 "desc": "It's over: every foe that reaches the core pays 15 gold. RISK: the core loses 20 max HP.",
-"flavor": ">it's over >at least it pays",
 "gold": 15,
 "name": "Doomer",
 "rarity": "rare",
@@ -117,7 +105,6 @@ data = {
 "gigachad": {
 "damage": 10.0,
 "desc": "Your runner is 50% bigger and bulldozes foes it runs into (knockback + 10 damage). Specials +25%. RISK: 15% slower.",
-"flavor": ">yes",
 "hit_cd": 0.6,
 "knockback": 120.0,
 "name": "Gigachad",
@@ -129,7 +116,6 @@ data = {
 },
 "two_more_weeks": {
 "desc": "Wave bonuses are held back; every 2nd wave pays both at +60%.",
-"flavor": ">trust the plan",
 "mult": 1.6,
 "name": "Two More Weeks",
 "rarity": "mythic",
@@ -137,14 +123,12 @@ data = {
 },
 "copium_tank": {
 "desc": "Once per run, when the core would fall it holds at 1 HP and every tower fires its special.",
-"flavor": ">just one more wave bro",
 "name": "Copium Tank",
 "rarity": "mythic",
 "tag": "greentext"
 },
 "sigma_grindset": {
 "desc": "Each augment you own with no set partner gives +7% tower damage.",
-"flavor": ">no synergy >only grind",
 "name": "Sigma Grindset",
 "per": 0.07,
 "rarity": "mythic",

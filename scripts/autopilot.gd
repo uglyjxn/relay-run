@@ -2734,8 +2734,6 @@ func _test_augments3() -> void:
 		rar[String(a["rarity"])] = int(rar.get(String(a["rarity"]), 0)) + 1
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
-			if not a.has("flavor"):
-				check(false, "%s has a greentext flavour line" % id)
 	check(jokes == 16 and Balance.SETS.has("greentext"), "16 joke augments in the Greentext set")
 	check(int(rar["standard"]) == 32 and int(rar["rare"]) == 29 and int(rar["mythic"]) == 19, "Rarities 32 / 29 / 19 %s" % str(rar))
 	game.gold = 9000

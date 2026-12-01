@@ -20,7 +20,8 @@ const ACCENT := Color("3ec1d3")
 const GOLD := Color("ffd84a")
 
 
-# Font mock-up (jan, 0.14): --ui-font=jersey | pixelify swaps the in-game UI font (OFL fonts in art/fonts).
+# In-game UI font (jan, 0.14): Jersey 20. --ui-font=jersey | pixelify | default overrides it
+# (default = Godot's built-in font). OFL fonts and licences in art/fonts.
 static var _font: Font = null
 static var font_scale: float = 1.0
 static var font_live: bool = false   # true while drawing the in-game UI (not the title screen)
@@ -36,6 +37,8 @@ static func load_font(choice: String) -> void:
 			path = "res://art/fonts/PixelifySans-Regular.ttf"
 			font_scale = 1.15
 	if path == "":
+		_font = null
+		font_scale = 1.0
 		return
 	var f: FontFile = load(path)
 	# pixel fonts: no smoothing
@@ -71,6 +74,7 @@ static func text_width(s: String, size: int) -> float:
 
 
 func _ready() -> void:
+	Hud.load_font("jersey")   # 0.14: jan picked Jersey 20 for the in-game UI (title screen keeps the default)
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--ui-style="):
 			Ornate.style = a.get_slice("=", 1)
@@ -585,14 +589,6 @@ func _draw_augment_pick() -> void:
 		Ornate.shadow_text(self, r.position + Vector2(0, 36), String(a["name"]), 12, rc, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		Ornate.divider(self, r.position + Vector2(r.size.x / 2.0, 44), r.size.x - 40, rc)
 		_wrapped(r.position + Vector2(10, 58), String(a["desc"]), r.size.x - 20, 8, TXT)
-		if a.has("flavor"):
-			# 0.14 joke augments: a green greentext line near the bottom of the card
-			var fl: Array[String] = []
-			for part: String in String(a["flavor"]).split(">", false):
-				fl.append(">" + part.strip_edges())
-			var fy: float = r.position.y + r.size.y - 30.0 - 10.0 * fl.size()
-			for k in fl.size():
-				text(self, Vector2(r.position.x + 10, fy + 10.0 * k), fl[k], 7, Color("78cc4a"))
 		# what the next set tier would give
 		if not sd.is_empty():
 			var have2: int = game.aug.tag_count(tag) + 1

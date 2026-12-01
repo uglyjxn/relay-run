@@ -16,8 +16,10 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
   the frame: Standard bronze, Rare silver with filigree and a gem crest, Mythic gold with a glow, wings, a
   shimmer sweep and twinkles. The title screen keeps the old look for now. Drawing code: `scripts/ornate.gd`
   (`--ui-style=arcane` shows the other mock-up look, B).
-- **28 new augments (80 in total)**, 16 of them joke augments in the new green **Greentext** set, each with
-  a `>greentext` line on its card. See the Augments section.
+- **28 new augments (80 in total)**, 16 of them joke augments in the new green **Greentext** set. See the
+  Augments section.
+- **UI font: Jersey 20** (jan's pick, OFL, `art/fonts/`) for the in-game UI; the title screen keeps Godot's
+  default font for now. `--ui-font=pixelify` or `--ui-font=default` shows the alternatives.
 
 ## Character select (0.13)
 
@@ -462,7 +464,7 @@ waiting for a tower, on the way when a coin is within 70 px):
 - The older 24 px art tools (tools/sprites.py, shade.py, animate.py, tower_stages.py) still describe the
   0.3-0.6 art; tools/hd/ is what builds the current art.
 - At the 1280x720 fallback window and at 1080p fullscreen the HD pixels are not an exact multiple.
-- Text uses Godot's default font.
+- The in-game UI uses Jersey 20; the title screen and the floating combat numbers still use Godot's default font.
 - Buying several upgrades on one tower in quick succession stacks their name pop-ups on top of each other.
 - With a controller, A both dashes and places a tower (standing on an empty spot in the build phase).
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.

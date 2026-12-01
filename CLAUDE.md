@@ -71,7 +71,8 @@ Persistent rules for anyone (human or Claude) working in this folder.
 ## UI rules (0.7)
 - 0.14: the in-game UI is "Gilded" ornate (jan's pick): `scripts/ornate.gd` draws frames, bars, ribbons,
   gems and buttons; draft card frames show rarity (bronze / silver / gold). The title screen is not
-  restyled yet: ask jan before changing it.
+  restyled yet: ask jan before changing it. UI font: Jersey 20 (jan picked it over Pixelify Sans, 0.14);
+  jan had the joke augments' ">greentext" card flavour lines removed, so keep cards to name + effect.
 - HUD bars must never cover build spots: the build bar starts at `Hud.BUILD_BAR_Y` (336) and the
   bottom planters sit at y 320. Check a new spot or bar height against the `--test=qol` check.
 - Anything that throws progress away needs a second press: selling an upgraded / older tower,
