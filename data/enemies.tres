@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_bw6kr")
-notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged."
+notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged. 0.12 (jan picked from the mock-ups): Broodsack (bursts into Mites), Sapper (plants a powder keg by a tower; walk over it to stamp the fuse), Glimmer (flyer that fades out unless the runner is near)."
 data = {
 "elite": {
 "armor_add": 2.0,
@@ -15,6 +15,61 @@ data = {
 "speed_mult": 1.1
 },
 "enemies": {
+"broodsack": {
+"armor": 0.0,
+"core_dps": 4.0,
+"gold": 6,
+"hp": 420.0,
+"name": "Broodsack",
+"radius": 10.0,
+"role": "lane",
+"speed": 24.0,
+"split": 4,
+"split_elite": 6,
+"split_spread": 7.0,
+"split_type": "mite"
+},
+"glimmer": {
+"anchor_radius": 60.0,
+"armor": 0.0,
+"core_dps": 2.0,
+"flying": true,
+"gold": 5,
+"hp": 45.0,
+"name": "Glimmer",
+"phase_cycle": 4.0,
+"phase_time": 1.5,
+"radius": 7.0,
+"role": "phaser",
+"speed": 55.0
+},
+"mite": {
+"armor": 0.0,
+"core_dps": 1.0,
+"gold": 1,
+"hp": 24.0,
+"name": "Mite",
+"radius": 5.0,
+"role": "lane",
+"speed": 62.0
+},
+"sapper": {
+"armor": 0.0,
+"core_dps": 2.0,
+"fuse": 5.0,
+"gold": 6,
+"hp": 150.0,
+"jam_time": 6.0,
+"jam_time_elite": 9.0,
+"name": "Sapper",
+"plant_range": 64.0,
+"plant_time": 0.8,
+"radius": 7.0,
+"role": "sapper",
+"run_speed": 70.0,
+"speed": 45.0,
+"stamp_radius": 14.0
+},
 "breaker": {
 "armor": 4.0,
 "core_dps": 15.0,

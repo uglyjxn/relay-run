@@ -166,6 +166,12 @@ data = {
 "lane": 0,
 "t": 38.0,
 "type": "grunt"
+}, {
+"count": 1,
+"gap": 3.0,
+"lane": 0,
+"t": 16.0,
+"type": "broodsack"
 }],
 "hp_mult": 1.45,
 "name": "Iron Footsteps"
@@ -218,6 +224,12 @@ data = {
 "lane": 2,
 "t": 40.0,
 "type": "grunt"
+}, {
+"count": 2,
+"gap": 2.0,
+"lane": 0,
+"t": 22.0,
+"type": "glimmer"
 }],
 "hp_mult": 1.7,
 "name": "Bat Hours"
@@ -348,6 +360,12 @@ data = {
 "lane": 0,
 "t": 42.0,
 "type": "darter"
+}, {
+"count": 1,
+"gap": 3.0,
+"lane": 0,
+"t": 12.0,
+"type": "sapper"
 }],
 "hp_mult": 2.25,
 "name": "Long Shadows"
@@ -413,6 +431,12 @@ data = {
 "lane": 0,
 "t": 42.0,
 "type": "harrier"
+}, {
+"count": 3,
+"gap": 1.6,
+"lane": 0,
+"t": 20.0,
+"type": "glimmer"
 }],
 "hp_mult": 2.6,
 "name": "Black Feathers"
@@ -479,6 +503,18 @@ data = {
 "lane": 1,
 "t": 44.0,
 "type": "heavy"
+}, {
+"count": 2,
+"gap": 3.0,
+"lane": 0,
+"t": 20.0,
+"type": "broodsack"
+}, {
+"count": 1,
+"gap": 3.0,
+"lane": 0,
+"t": 30.0,
+"type": "sapper"
 }],
 "hp_mult": 2.95,
 "name": "Tithe of Iron"
@@ -551,6 +587,18 @@ data = {
 "lane": 0,
 "t": 40.0,
 "type": "harrier"
+}, {
+"count": 2,
+"gap": 2.5,
+"lane": 0,
+"t": 14.0,
+"type": "sapper"
+}, {
+"count": 3,
+"gap": 1.6,
+"lane": 0,
+"t": 34.0,
+"type": "glimmer"
 }],
 "hp_mult": 3.35,
 "name": "Pincer Storm"
@@ -629,6 +677,24 @@ data = {
 "lane": 2,
 "t": 46.0,
 "type": "grunt"
+}, {
+"count": 2,
+"gap": 3.0,
+"lane": 0,
+"t": 20.0,
+"type": "broodsack"
+}, {
+"count": 2,
+"gap": 2.5,
+"lane": 0,
+"t": 28.0,
+"type": "sapper"
+}, {
+"count": 3,
+"gap": 1.6,
+"lane": 0,
+"t": 36.0,
+"type": "glimmer"
 }],
 "hp_mult": 3.8,
 "name": "Last Relay"
@@ -719,6 +785,24 @@ data = {
 "lane": 2,
 "t": 80.0,
 "type": "grunt"
+}, {
+"count": 2,
+"gap": 2.5,
+"lane": 0,
+"t": 26.0,
+"type": "sapper"
+}, {
+"count": 2,
+"gap": 3.0,
+"lane": 0,
+"t": 44.0,
+"type": "broodsack"
+}, {
+"count": 4,
+"gap": 1.6,
+"lane": 0,
+"t": 64.0,
+"type": "glimmer"
 }],
 "hp_mult": 4.2,
 "name": "The Breaker"

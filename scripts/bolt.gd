@@ -45,7 +45,7 @@ func update(delta: float) -> void:
 		dead = true
 		return
 	for e: Enemy in game.enemies:
-		if e.dead or hit_ids.has(e.uid):
+		if e.dead or e.is_phased() or hit_ids.has(e.uid):
 			continue
 		var reach: float = e.radius + (4.0 if special else 2.0) + (4.0 if harpoon_pull > 0.0 else 0.0)
 		if position.distance_to(e.position) <= reach:

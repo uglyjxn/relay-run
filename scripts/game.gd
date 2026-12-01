@@ -44,6 +44,7 @@ var bolts: Array[Bolt] = []
 var shells: Array[Shell] = []
 var spawn_queue: Array[Dictionary] = []
 var ground: Array[Dictionary] = []      # burning ground and craters
+var kegs: Array[Dictionary] = []        # 0.12: Sapper powder kegs burning next to towers
 var timers: Array[Dictionary] = []      # delayed actions inside a wave (volley waves, carpet shells)
 var boss: Enemy = null
 
@@ -548,6 +549,7 @@ func start_wave() -> void:
 	last_special_t = -99.0
 	cloak_t = 0.0
 	ground.clear()
+	kegs.clear()
 	timers.clear()
 	aug.reset_wave()
 	player.reset_wave()
@@ -565,6 +567,7 @@ func _wave_cleared() -> void:
 	bolts_clear()
 	fx.clear()
 	ground.clear()
+	kegs.clear()
 	timers.clear()
 	cloak_t = 0.0
 	core_shield = 0.0
@@ -1319,6 +1322,7 @@ func _update_wave(dt: float) -> void:
 		if not e.dead:
 			e.update(dt)
 	_update_ground(dt)
+	_update_kegs(dt)
 	_update_cloak(dt)
 	for b: Bolt in bolts:
 		if not b.dead:
@@ -1385,6 +1389,62 @@ func spawn_on_lane(kind: String, lane: int, dist: float) -> Enemy:
 	var e: Enemy = _spawn(kind, lane)
 	e.place_on_lane(lane, dist)
 	return e
+
+
+# ================================================================ Sapper kegs (0.12)
+## The tower a Sapper goes for: the nearest one in reach that has no keg and no other Sapper on the way.
+func sapper_target(e: Enemy) -> Tower:
+	var best: Tower = null
+	var bd: float = float(e.def["plant_range"])
+	for t: Tower in towers:
+		var dd: float = t.position.distance_to(e.position)
+		if dd > bd:
+			continue
+		var taken: bool = false
+		for k: Dictionary in kegs:
+			if k["tower"] == t:
+				taken = true
+		for o: Enemy in enemies:
+			if o != e and not o.dead and o.plant_tower == t:
+				taken = true
+		if not taken:
+			bd = dd
+			best = t
+	return best
+
+
+func plant_keg(e: Enemy, t: Tower) -> void:
+	var fuse: float = float(e.def["fuse"])
+	kegs.append({"pos": e.position, "t": fuse, "fuse": fuse, "tower": t,
+		"jam": float(e.def["jam_time_elite"] if e.elite else e.def["jam_time"]), "r": float(e.def["stamp_radius"])})
+	fx.text(e.position + Vector2(0, -16), "KEG!", Color("ffb050"), 8, 1.0)
+	Sfx.play("place", 0.8, 0.1)
+
+
+func _update_kegs(dt: float) -> void:
+	for i in range(kegs.size() - 1, -1, -1):
+		var k: Dictionary = kegs[i]
+		var kp: Vector2 = k["pos"]
+		k["t"] = float(k["t"]) - dt
+		if player.is_active() and player.position.distance_to(kp) <= float(k["r"]) + player.radius:
+			kegs.remove_at(i)
+			stats["kegs_stamped"] = int(stats.get("kegs_stamped", 0)) + 1
+			fx.text(kp + Vector2(0, -12), "STAMPED", Color("9ff0ff"), 8, 1.0)
+			fx.spark(kp, Color("c8b89a"), 8, 60.0)
+			Sfx.play("thump", 1.2, 0.05)
+			continue
+		if float(k["t"]) > 0.0:
+			continue
+		kegs.remove_at(i)
+		stats["kegs_blown"] = int(stats.get("kegs_blown", 0)) + 1
+		fx.ring(kp, 4.0, 26.0, 0.35, Color("ffb050"), 2.0)
+		fx.spark(kp, Color("ff8a3a"), 14, 110.0)
+		add_shake(2.5)
+		Sfx.play("boom", 1.3, 0.05)
+		var t: Tower = k["tower"]
+		if is_instance_valid(t) and towers.has(t):
+			t.jam_t = maxf(t.jam_t, float(k["jam"]))
+			fx.text(t.position + Vector2(0, -26), "JAMMED", Color("ff9a5a"), 8, 1.2)
 
 
 # ================================================================ ground effects (Firebed, Skyfall craters)
@@ -1858,7 +1918,7 @@ func _chain_from(first: Enemy, jumps: int, chain_range: float) -> Array[Enemy]:
 		var nxt: Enemy = null
 		var best: float = chain_range
 		for e: Enemy in enemies:
-			if e.dead or hit.has(e):
+			if e.dead or e.is_phased() or hit.has(e):
 				continue
 			var dist: float = e.position.distance_to(cur.position)
 			if dist <= best:
@@ -1904,7 +1964,7 @@ func tower_basic_attack(t: Tower) -> bool:
 		"bell":
 			var any: bool = false
 			for e: Enemy in enemies:
-				if not e.dead and e.position.distance_to(t.position) <= float(d["pulse_radius"]):
+				if not e.dead and not e.is_phased() and e.position.distance_to(t.position) <= float(d["pulse_radius"]):
 					e.slow_amt = maxf(e.slow_amt, float(d["slow"]))
 					e.slow_t = maxf(e.slow_t, float(d["slow_time"]))
 					if t.lvl(0) >= 1 and (e.mark_t <= 0.0 or e.mark_mult <= t.tv(0, 1, "pulse_mark_mult")):
@@ -1924,7 +1984,7 @@ func tower_basic_attack(t: Tower) -> bool:
 			var best: Enemy = null
 			var best_n: int = 0
 			for e: Enemy in enemies:
-				if e.dead or (e.is_flying() and not flyers):
+				if e.dead or e.is_phased() or (e.is_flying() and not flyers):
 					continue
 				var dist: float = e.position.distance_to(t.position)
 				if dist > float(d["range"]) or dist < float(d["min_range"]):
@@ -1978,7 +2038,7 @@ func _nearest_enemy(p: Vector2, max_range: float, lane_only: bool, flyers_only: 
 	var best: Enemy = null
 	var bd: float = max_range
 	for e: Enemy in enemies:
-		if e.dead or (lane_only and not e.on_lane()) or (flyers_only and not e.is_flying()):
+		if e.dead or e.is_phased() or (lane_only and not e.on_lane()) or (flyers_only and not e.is_flying()):
 			continue
 		var dist: float = e.position.distance_to(p)
 		if dist <= bd:
@@ -2019,8 +2079,8 @@ func _lane_direction(p: Vector2) -> Vector2:
 
 # ================================================================ damage
 func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: String = "tower", tw: Tower = null, flags: int = 0) -> float:
-	if e.dead:
-		return 0.0
+	if e.dead or e.is_phased():
+		return 0.0   # 0.12: a faded Glimmer cannot be hit
 	var dmg: float = amount
 	var cashed: bool = false
 	var was_marked: bool = e.mark_t > 0.0
@@ -2102,6 +2162,8 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 	g *= Balance.econ("kill_gold_mult")
 	var gi: int = int(floor(g)) + (1 if rng.randf() < g - floor(g) else 0)
 	drop_gold(e.position, gi)
+	if e.def.has("split"):
+		_split_brood(e)
 	fx.spark(e.position, Color("ffffff"), 8, 80.0)
 	fx.ring(e.position, 2.0, e.radius + 8.0, 0.25, Color(1, 1, 1, 0.8), 1.0)
 	Sfx.play("kill", randf_range(0.9, 1.1), 0.05)
@@ -2145,6 +2207,17 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		for o: Enemy in enemies:
 			if not o.dead and o.position.distance_to(e.position) <= r + o.radius:
 				damage_enemy(o, aug.v("chain_reaction", "damage"), false, e.position, "tower", tw)
+
+
+## 0.12: a Broodsack bursts into Mites spread along the lane around it.
+func _split_brood(e: Enemy) -> void:
+	var n: int = int(e.def["split_elite"] if e.elite else e.def["split"])
+	var spread: float = float(e.def["split_spread"])
+	for i in n:
+		var m: Enemy = spawn_on_lane(String(e.def["split_type"]), e.lane, maxf(0.0, e.progress + (i - (n - 1) * 0.5) * spread))
+		m.stun_t = 0.25   # a beat to read the burst before they scatter
+	fx.ring(e.position, 4.0, e.radius + 14.0, 0.3, Color("f0b0cc"), 2.0)
+	fx.spark(e.position, Color("ff9ae0"), 12, 90.0)
 
 
 func explode_shell(s: Shell) -> void:

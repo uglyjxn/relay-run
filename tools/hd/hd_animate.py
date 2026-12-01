@@ -112,6 +112,9 @@ if __name__ == "__main__":
     jobs["grunt"] = grunt(load(src, "grunt")); jobs["mender"] = mender(load(src, "mender"))
     jobs["darter"] = darter(load(src, "darter")); jobs["harrier"] = harrier(load(src, "harrier"))
     jobs["player_dash"] = player_dash(load(src, "player"))
+    # alpha 0.12 foes
+    jobs["broodsack"] = grunt(load(src, "broodsack")); jobs["mite"] = grunt(load(src, "mite"))
+    jobs["sapper"] = walker(load(src, "sapper"), 12); jobs["glimmer"] = harrier(load(src, "glimmer"))
     total = 0
     for n, frames in jobs.items():
         big = n in ("heavy", "breaker")

@@ -1,10 +1,29 @@
-# chud-run (alpha 0.11)
+# chud-run (alpha 0.12)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Three new foes (0.12)
+
+jan picked three of the eight enemy mock-ups. All three push you to change your route mid-wave.
+
+- **Broodsack** (lane, from Alpha Map wave 4): slow and bloated, 420 HP. When it dies it bursts into
+  4 **Mites** (6 for an elite) that land on the lane where it burst: tiny, fast (62), 24 HP. Kill it
+  where splash or chains can clean up the Mites, not right in front of the core.
+- **Sapper** (lane, from wave 7): walks the lane until a tower is within 64 px, runs over to it, crouches
+  for 0.8 s and plants a **powder keg** beside it, then runs back to the lane and walks on (one keg each).
+  The keg burns for 5 s (a ring burns down, a dashed fuse line points at the tower) and then jams the
+  tower's basic attacks for 6 s (9 s from an elite). **Walk over the keg to stamp it out.**
+- **Glimmer** (flyer, from wave 5): flies the lane. For 1.5 s of every 4 s it fades out: see-through,
+  no health bar, towers cannot target or hit it. It flickers just before it fades. While the runner is
+  within 60 px it cannot fade (a teal ring shows you are holding it), so running alongside a Glimmer
+  keeps it solid for your towers.
+- They are in both maps' waves (Switchback from wave 4). All numbers are in data/enemies.tres
+  (`split`, `fuse`, `jam_time`, `plant_range`, `stamp_radius`, `phase_cycle`, `phase_time`,
+  `anchor_radius` ...). Sprites come from tools/hd/foes_012.py (part of `make_hd_art.sh`).
 
 ## Tougher lane foes and the Hunter logo (0.11)
 
@@ -149,6 +168,9 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Hunter | Chases you and lunges after a "!" warning |
 | Darter | Fast flyer that flies the lane and bursts on the core at its end (1 damage) |
 | Harrier | Fast flying bat that flies the lane, swoops through you when you come close, then returns to the lane |
+| Broodsack | Slow lane foe that bursts into 4 fast Mites when it dies (0.12) |
+| Sapper | Plants a powder keg beside a tower; after 5 s it jams the tower. Walk over the keg to stamp it out (0.12) |
+| Glimmer | Flyer that fades out (cannot be hit) 1.5 s of every 4 s, unless the runner is within 60 px (0.12) |
 | The Breaker | Wave 12 boss (see above) |
 
 Flyers: the Mortar cannot hit them until it has **Airburst**. The other towers can.
@@ -309,6 +331,7 @@ godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planter
                                                      #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
+godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
@@ -323,6 +346,14 @@ code 0 on success. The `menus` and `save` tests write and then delete `run_save.
 so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
+
+## Playtest notes (bot, alpha 0.12, with the three new foes)
+
+- **Alpha Map**, Core Ring: seed 2 won (core 150), seed 1 lost in wave 6 (an elite Heavy), seed 3 lost in
+  wave 4. 0.11 without the new foes: seed 1 won, seed 3 also lost in wave 4, so the 0.11 HP bump
+  is still the main difficulty step. Lane Split lost in wave 4, as in 0.11.
+- **Switchback**: C won without core damage; D lost in wave 12, as in 0.11.
+- The bot stamps kegs it can reach before the fuse runs out.
 
 ## Playtest notes (bot, alpha 0.11, after 3x HP / +25% speed)
 

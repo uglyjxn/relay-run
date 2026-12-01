@@ -206,6 +206,8 @@ BASES = {"ballista": (24, 24, ballista, "1f1511"), "bell": (24, 24, bell, "1f182
          "core": (27, 27, core, "102e3d")}
 CHARS = {"player": (16, 16, player, "141822"), "grunt": (16, 14, grunt, "1f1511"),
          "heavy": (24, 22, heavy, "221220"), "hunter": (16, 16, hunter, "191d10")}
+from foes_012 import FOES  # alpha 0.12: Broodsack, Mite, Sapper (+ keg), Glimmer
+CHARS.update(FOES)
 
 
 def draw_base(name, k, frame=None):

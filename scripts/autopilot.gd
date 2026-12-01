@@ -159,6 +159,7 @@ func _run_async(name: String) -> void:
 		"qol": await _test_qol()
 
 		"audio": await _test_audio()
+		"newfoes": await _test_new_foes()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -612,6 +613,13 @@ func _drive(delta: float) -> void:
 			best_c = c["pos"]
 	if best_c != Vector2.INF:
 		goal = best_c
+	# 0.12: stamp out a Sapper keg if it can be reached before the fuse runs out
+	var best_k: float = 9999.0
+	for kg: Dictionary in game.kegs:
+		var kd: float = (kg["pos"] as Vector2).distance_to(p.position)
+		if kd < best_k and kd / maxf(1.0, float(Balance.PLAYER["speed"])) < float(kg["t"]) + 0.3:
+			best_k = kd
+			goal = kg["pos"]
 	var dir: Vector2 = goal - p.position
 	var move: Vector2 = dir.normalized() if dir.length() > 3.0 else Vector2.ZERO
 	# dodge hunters and harriers
@@ -1104,6 +1112,140 @@ func _test_enemies() -> void:
 	var hv: Enemy = _frozen_at("heavy", bell.position + Vector2(30, 0), 999.0)
 	game.tower_basic_attack(bell)
 	check(hv.armor() == 0.0, "Shatter Pulse strips armour")
+
+
+## 0.12: Broodsack bursts into Mites, Sapper plants a keg (jams or gets stamped), Glimmer fades.
+func _test_new_foes() -> void:
+	game.place_tower("ballista", 7)
+	_empty_wave()
+	var tw: Tower = game.towers[0]
+	tw.attack_timer = 9999.0
+	game.player.position = Balance.CORE_POS + Vector2(0, 30)
+	# Broodsack -> Mites on the lane
+	var b: Enemy = game._spawn("broodsack", 0)
+	b.place_on_lane(0, 200.0)
+	var before: int = game.enemies.size()
+	game.damage_enemy(b, 1.0e6, false, b.position)
+	var mites: int = 0
+	var on_lane_ok: bool = true
+	for e: Enemy in game.enemies:
+		if not e.dead and e.kind == "mite":
+			mites += 1
+			on_lane_ok = on_lane_ok and Game.distance_to_lanes(e.position) < 1.0 and absf(e.progress - 200.0) < 20.0
+	check(b.dead and mites == int(Balance.ENEMIES["broodsack"]["split"]), "Broodsack bursts into %d Mites (%d)" % [int(Balance.ENEMIES["broodsack"]["split"]), mites])
+	check(on_lane_ok, "Mites land on the lane where it burst")
+	var eb: Enemy = game._spawn("broodsack", 0, true)
+	eb.place_on_lane(0, 300.0)
+	game.damage_enemy(eb, 1.0e7, false, eb.position)
+	var mites2: int = 0
+	for e: Enemy in game.enemies:
+		if not e.dead and e.kind == "mite":
+			mites2 += 1
+	check(mites2 - mites == int(Balance.ENEMIES["broodsack"]["split_elite"]), "Elite Broodsack bursts into %d" % (mites2 - mites))
+	for e: Enemy in game.enemies:
+		if e.kind == "mite":
+			e.dead = true
+	await _wait(0.1)
+	# Sapper: walks up to the tower, plants a keg, goes back to the lane; the keg jams the tower
+	var sp: Enemy = game._spawn("sapper", 0)
+	var info: Array = []
+	var best_d: float = 0.0
+	var best_dist: float = 1.0e9
+	var L: float = Game.lane_length(0)
+	var dd: float = 0.0
+	while dd < L:
+		var pt: Vector2 = Game.lane_point(0, dd)[0]
+		var dist: float = pt.distance_to(tw.position)
+		if dist < best_dist:
+			best_dist = dist
+			best_d = dd
+		dd += 4.0
+	sp.place_on_lane(0, maxf(0.0, best_d - 90.0))
+	var planted: bool = false
+	var max_off: float = 0.0
+	for i in 900:
+		await get_tree().process_frame
+		max_off = maxf(max_off, Game.distance_to_lanes(sp.position))
+		if not game.kegs.is_empty():
+			planted = true
+			break
+	check(planted and game.kegs[0]["tower"] == tw, "Sapper leaves the lane (%.0f px) and plants a keg by the tower" % max_off)
+	var back: bool = false
+	for i in 600:
+		await get_tree().process_frame
+		if sp.plant_state == 4:
+			back = true
+			break
+	check(back and Game.distance_to_lanes(sp.position) < 1.0, "Sapper returns to the lane and walks on")
+	check(game.sapper_target(sp) == null or sp.plant_state == 4, "Sapper plants only once")
+	await _wait(float(Balance.ENEMIES["sapper"]["fuse"]) + 0.2)
+	check(game.kegs.is_empty() and tw.jam_t > 0.0, "The keg goes off after its fuse and jams the tower (%.1f s)" % tw.jam_t)
+	sp.dead = true
+	tw.jam_t = 0.0
+	# a stamped keg does nothing
+	var sp2: Enemy = _frozen_at("sapper", tw.position + Vector2(20, 0), 100.0)
+	game.plant_keg(sp2, tw)
+	var kp: Vector2 = game.kegs[0]["pos"]
+	game.player.position = kp
+	await _wait(0.1)
+	check(game.kegs.is_empty() and int(game.stats.get("kegs_stamped", 0)) == 1, "Walking over the keg stamps it out")
+	await _wait(float(Balance.ENEMIES["sapper"]["fuse"]) + 0.2)
+	check(tw.jam_t <= 0.0, "A stamped keg never jams the tower")
+	sp2.dead = true
+	# Glimmer: fades out on its cycle, cannot be hit then; the runner keeps it solid
+	game.player.position = Vector2(600, 40)
+	var g: Enemy = game._spawn("glimmer", 0)
+	g.place_on_lane(0, 150.0)
+	var cyc: float = float(Balance.ENEMIES["glimmer"]["phase_cycle"])
+	g.phase_t = cyc - 0.5 * float(Balance.ENEMIES["glimmer"]["phase_time"])
+	check(g.is_flying() and g.is_phased(), "Glimmer fades out in its cycle")
+	var hp0: float = g.hp
+	game.damage_enemy(g, 10.0, false, g.position)
+	check(g.hp == hp0, "A faded Glimmer takes no damage")
+	check(game._nearest_enemy(g.position, 50.0, false) != g, "Towers do not target a faded Glimmer")
+	game.player.position = g.position + Vector2(0, 20)
+	check(not g.is_phased(), "The runner nearby keeps it solid")
+	game.damage_enemy(g, 10.0, false, g.position)
+	check(g.hp < hp0, "A held Glimmer can be hit")
+	g.phase_t = 0.0
+	game.player.position = Vector2(600, 40)
+	check(not g.is_phased(), "Out of its fade window it is solid")
+	g.dead = true
+	# new foes are in the waves of both maps
+	var seen: Dictionary = {}
+	for w: Dictionary in Balance.WAVES:
+		for gr: Dictionary in w["groups"]:
+			seen[String(gr["type"])] = true
+	check(seen.has("broodsack") and seen.has("sapper") and seen.has("glimmer"), "Alpha Map waves bring Broodsack, Sapper and Glimmer")
+	if shot_dir != "":
+		# staged picture: a keg burning by the Ballista, a Broodsack and Mites, one faded and one held Glimmer
+		game.place_tower("bell", 6)
+		var s3: Enemy = _frozen_at("sapper", tw.position + Vector2(-34, 6), 100.0)
+		s3.stun_t = 0.0
+		s3.plant_state = 2
+		s3.plant_t = 99.0
+		s3.plant_tower = tw
+		game.plant_keg(s3, tw)
+		game.kegs[0]["pos"] = tw.position + Vector2(-8, 16)
+		game.kegs[0]["t"] = 2.0
+		for k in 3:
+			var bs: Enemy = game._spawn("broodsack", 0)
+			bs.place_on_lane(0, 120.0 + k * 26.0)
+		var mm: Enemy = game._spawn("broodsack", 0)
+		mm.place_on_lane(0, 260.0)
+		game.damage_enemy(mm, 1.0e6, false, mm.position)
+		var g1: Enemy = game._spawn("glimmer", 0)
+		g1.place_on_lane(0, 370.0)
+		g1.phase_t = cyc - 1.2
+		var g2: Enemy = game._spawn("glimmer", 0)
+		g2.place_on_lane(0, 470.0)
+		g2.phase_t = cyc - 1.2
+		game.player.position = g2.position + Vector2(0, 26)
+		for e: Enemy in game.enemies:
+			e.stun_t = 0.0 if e.kind != "heavy" else e.stun_t
+		await _wait(0.4)
+		game.player.position = g2.position + Vector2(0, 26)
+		await _shot("newfoes")
 
 
 func _test_boss() -> void:

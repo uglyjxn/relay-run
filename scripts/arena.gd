@@ -154,6 +154,25 @@ func _draw_lane_and_ground() -> void:
 		else:
 			draw_circle(gp, gr, Color(0.25, 0.2, 0.2, 0.35 * k))
 			draw_arc(gp, gr, 0.0, TAU, 24, Color(0.75, 0.75, 1.0, 0.4 * k), 1.0)
+	# 0.12: Sapper kegs. A dashed fuse line to the tower it will jam, a burning-down ring, and a
+	# pulsing stamp circle that says "walk over me".
+	for kg: Dictionary in game.kegs:
+		var kp: Vector2 = kg["pos"]
+		var left: float = clampf(float(kg["t"]) / float(kg["fuse"]), 0.0, 1.0)
+		var tw: Tower = kg["tower"]
+		if is_instance_valid(tw):
+			var dl: Vector2 = tw.position - kp
+			var n: int = int(dl.length() / 5.0)
+			for j in n:
+				if j % 2 == 0:
+					draw_line(kp + dl * (float(j) / n), kp + dl * (float(j + 1) / n), Color(1.0, 0.6, 0.25, 0.7), 1.0)
+		var urgent: bool = left < 0.35
+		var pr: float = float(kg["r"]) + sin(anim * (14.0 if urgent else 7.0)) * 1.5
+		draw_arc(kp, pr, 0.0, TAU, 20, Color("9ff0ff", 0.55), 1.0)
+		draw_arc(kp, 8.0, -PI * 0.5, -PI * 0.5 + TAU * left, 20, Color("ff5a3a") if urgent else Color("ffb050"), 2.0)
+		Art.draw_sprite(self, "keg", kp)
+		if fmod(anim * 12.0, 2.0) > 1.0:
+			draw_rect(Rect2(kp + Vector2(1, -10), Vector2(2, 2)), Color("fff0a0"))
 
 
 func _draw_spots_and_core() -> void:

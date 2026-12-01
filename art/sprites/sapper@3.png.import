@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bltjevdj3srfi"
+path="res://.godot/imported/sapper@3.png-0390deb998696d74dec5345c0510f345.image"
+
+[deps]
+
+source_file="res://art/sprites/sapper@3.png"
+dest_files=["res://.godot/imported/sapper@3.png-0390deb998696d74dec5345c0510f345.image"]
+
+[params]
+

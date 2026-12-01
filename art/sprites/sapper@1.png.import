@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://crm1087s1vced"
+path="res://.godot/imported/sapper@1.png-f97a9ac5f35d7b6e959f6d39c82ab7f2.image"
+
+[deps]
+
+source_file="res://art/sprites/sapper@1.png"
+dest_files=["res://.godot/imported/sapper@1.png-f97a9ac5f35d7b6e959f6d39c82ab7f2.image"]
+
+[params]
+

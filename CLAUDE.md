@@ -45,8 +45,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - 14 fixed build spots (no free placement). Towers can be moved between waves.
 - Four towers (Ballista, Bell, Mortar, Coil), each with 2 upgrade paths of 3 tiers that change
   behaviour, not only numbers. One path can reach tier 3 while the other stays at tier 1.
-- Seven enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
-  flyers), The Breaker (boss). The Mortar cannot hit flyers without its Airburst upgrade.
+- Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
+  flyers), The Breaker (boss), and since 0.12 (jan's picks): Broodsack (bursts into Mites), Sapper
+  (plants a keg by a tower, the runner stamps it out), Glimmer (flyer that fades unless the runner is near). The Mortar cannot hit flyers without its Airburst upgrade.
 - Augments: 52, 1 of 3 at the start and after every wave, 3 rarities, 5 synergy sets (incl. Wager =
   risky high-reward). One reroll per card in every draft, reset each draft, no carry-over.
 - Towers (0.4): base damage +30% over 0.3, special cooldowns and special effects both x2. Wave

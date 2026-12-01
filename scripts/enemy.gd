@@ -8,6 +8,12 @@ extends Node2D
 ##             then returns to the lane; at the core it pecks at it
 ## Since the map selector update flyers follow the lane on every map (they used to fly freely).
 ##   boss    - The Breaker: lane boss that jams towers and switches lanes
+## Alpha 0.12 (jan's picks from the enemy mock-ups):
+##   lane    - Broodsack bursts into Mites when it dies (Game._kill)
+##   sapper  - walks the lane, runs to the first tower in reach, plants a powder keg next to it
+##             (Game.plant_keg), then returns to the lane. The runner stamps the keg out by walking over it.
+##   phaser  - Glimmer: flies the lane and fades out (cannot be hit) for a moment every few seconds,
+##             unless the runner is close to it
 ## Enemies are pooled: setup() must reset every field.
 
 var game: Game
@@ -54,6 +60,11 @@ var slam_t: float = 0.0       # Breaker
 var switch_i: int = 0
 var switch_t: float = 0.0     # > 0 while the Breaker winds up a lane switch
 var scale_k: float = 1.0
+var plant_state: int = 0      # Sapper: 0 lane, 1 to the tower, 2 planting, 3 back to the lane, 4 done
+var plant_tower: Tower = null
+var plant_t: float = 0.0
+var back_progress: float = 0.0
+var phase_t: float = 0.0      # Glimmer: time in its fade cycle
 
 static var _next_uid: int = 1
 
@@ -105,6 +116,11 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	switch_i = 0
 	switch_t = 0.0
 	scale_k = float(Balance.ELITE["scale"]) if elite else 1.0
+	plant_state = 0
+	plant_tower = null
+	plant_t = 0.0
+	back_progress = 0.0
+	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
 	else:
@@ -137,7 +153,26 @@ func is_boss() -> bool:
 
 
 func on_lane() -> bool:
-	return role == "lane" or role == "boss"
+	return role == "lane" or role == "boss" or role == "sapper"
+
+
+## Glimmer inside the fade part of its cycle (whether or not the runner holds it).
+func in_fade_window() -> bool:
+	if role != "phaser":
+		return false
+	var cyc: float = float(def["phase_cycle"])
+	return fmod(phase_t, cyc) >= cyc - float(def["phase_time"])
+
+
+## The runner keeps a Glimmer solid while close to it.
+func held_by_runner() -> bool:
+	var p: Player = game.player
+	return p != null and p.is_active() and p.position.distance_to(position) <= float(def.get("anchor_radius", 0.0))
+
+
+## Faded out: towers cannot target or hit it.
+func is_phased() -> bool:
+	return not dead and in_fade_window() and not held_by_runner()
 
 
 func is_marked() -> bool:
@@ -171,6 +206,12 @@ func place_on_lane(li: int, dist: float) -> void:
 func pull_back(dist: float) -> void:
 	if not on_lane() or path.is_empty():
 		return
+	if role == "sapper" and plant_state != 0 and plant_state != 4:
+		# knocked back mid-errand: back on the lane; it keeps its keg if it had not planted yet
+		place_on_lane(lane, back_progress - dist)
+		plant_state = 4 if plant_state == 3 else 0
+		plant_tower = null
+		return
 	place_on_lane(lane, progress - dist)
 
 
@@ -201,6 +242,8 @@ func update(delta: float) -> void:
 		"diver": _update_diver(delta, speed)
 		"swooper": _update_swooper(delta, speed)
 		"boss": _update_boss(delta, speed)
+		"sapper": _update_sapper(delta, speed)
+		"phaser": _update_phaser(delta, speed)
 		_:
 			_update_lane(delta, speed)
 			if kind == "mender":
@@ -283,6 +326,65 @@ func _fly_lane(delta: float, speed: float) -> void:
 	position = q
 	progress = float(info[1])
 	_advance(speed * delta, speed)
+
+
+func _update_sapper(delta: float, speed: float) -> void:
+	var run: float = speed * float(def["run_speed"]) / maxf(1.0, float(def["speed"]))
+	match plant_state:
+		0:
+			_update_lane(delta, speed)
+			if not at_core:
+				var t: Tower = game.sapper_target(self)
+				if t != null:
+					plant_tower = t
+					back_progress = progress
+					plant_state = 1
+		1:
+			if not is_instance_valid(plant_tower) or not game.towers.has(plant_tower):
+				plant_state = 3
+				return
+			var away: Vector2 = position - plant_tower.position
+			if away.length() < 0.5:
+				away = Vector2.DOWN
+			var spot: Vector2 = plant_tower.position + away.normalized() * (Balance.TOWER_RADIUS + 8.0)
+			if _move_to(spot, run, delta):
+				plant_state = 2
+				plant_t = float(def["plant_time"])
+				vel = Vector2.ZERO
+		2:
+			plant_t -= delta
+			if plant_t <= 0.0:
+				if is_instance_valid(plant_tower) and game.towers.has(plant_tower):
+					game.plant_keg(self, plant_tower)
+				plant_tower = null
+				plant_state = 3
+		3:
+			var back: Vector2 = Game.lane_point(lane, back_progress)[0]
+			if _move_to(back, run, delta):
+				place_on_lane(lane, back_progress)
+				plant_state = 4
+		_:
+			_update_lane(delta, speed)
+
+
+## Walk straight to `to`; true once there.
+func _move_to(to: Vector2, spd: float, delta: float) -> bool:
+	var d: Vector2 = to - position
+	var l: float = d.length()
+	if l <= spd * delta or l < 0.5:
+		position = to
+		return true
+	vel = d / l * spd
+	position += vel * delta
+	return false
+
+
+func _update_phaser(delta: float, speed: float) -> void:
+	phase_t += delta
+	if at_core:
+		_attack_core(delta)
+		return
+	_fly_lane(delta, speed)
 
 
 func _update_boss(delta: float, speed: float) -> void:
@@ -484,6 +586,17 @@ func _draw() -> void:
 		mod = Color(1.25, 0.9, 0.8)
 	if stun_t > 0.0:
 		mod = Color(1.3, 1.3, 0.6)
+	var phased: bool = is_phased()
+	if role == "phaser":
+		var cyc: float = float(def["phase_cycle"])
+		var to_fade: float = cyc - float(def["phase_time"]) - fmod(phase_t, cyc)
+		if phased:
+			mod.a = 0.28
+		elif in_fade_window():
+			# the runner holds it: a teal tether ring shows why it stays solid
+			draw_arc(Vector2(0, -lift), r + 5.0, 0.0, TAU, 20, Color("8af0e8", 0.8), 1.0)
+		elif to_fade < 0.4 and fmod(to_fade * 16.0, 2.0) > 1.0:
+			mod.a = 0.6   # flicker just before it fades
 	var flashing: bool = flash_t > 0.0
 	var h: float = Art.height(kind) * scale_k
 	if lunge_state == 1 or switch_t > 0.0:
@@ -498,6 +611,10 @@ func _draw() -> void:
 	var flip: bool = vel.x < -1.0
 	if role == "diver":
 		flip = vel.x < 0.0
+	if role == "sapper" and plant_state == 2:
+		off += Vector2(0, 1.5)   # crouched over the keg
+		if fmod(plant_t * 10.0, 2.0) > 1.0:
+			draw_rect(Rect2(Vector2(randf_range(-4, 4), -h * 0.5 - 2.0), Vector2(2, 2)), Color("ffd070"))
 	Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
 	if elite:
 		# crown pip
@@ -516,7 +633,7 @@ func _draw() -> void:
 	if bleed_t > 0.0 or burn_t > 0.0:
 		if fmod(anim * 10.0, 2.0) < 1.0:
 			draw_rect(Rect2(Vector2(randf_range(-r, r), randf_range(-r, 0) - lift), Vector2(1, 2)), Color("ff6a3a") if burn_t > 0.0 else Color("d04040"))
-	if hp < max_hp and not is_boss():
+	if hp < max_hp and not is_boss() and not phased:
 		var w: float = maxf(10.0, r * 2.0)
 		var y: float = -h * 0.5 - 6.0 - lift - (5.0 if elite else 0.0)
 		draw_rect(Rect2(-w * 0.5, y, w, 2), Color(0, 0, 0, 0.7))
