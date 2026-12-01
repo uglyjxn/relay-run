@@ -150,6 +150,7 @@ func _run_async(name: String) -> void:
 		"pool": await _test_pool()
 		"juice": await _test_juice()
 		"augments2": await _test_new_augments()
+		"augments3": await _test_augments3()
 		"looks": await _test_looks()
 		"coins": await _test_coins()
 		"speed": await _test_speed()
@@ -1754,7 +1755,7 @@ func _test_new_augments() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 52, "52 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 80, "80 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	check(Balance.SETS.has("wager"), "Wager set exists")
 	game.gold = 5000
 	# --- movement
@@ -2718,3 +2719,240 @@ func _test_charshots() -> void:
 		game.state = Game.State.BUILD
 		for tw: Tower in game.towers.duplicate():
 			game.remove_tower(tw)
+
+
+# ------------------------------------------------------------ 0.14: 28 new augments (16 jokes)
+func _test_augments3() -> void:
+	game.instant_coins = true
+	Balance.ECONOMY["kill_gold_mult"] = 1.0
+	var p: Player = game.player
+	check(Balance.AUGMENTS.size() == 80, "80 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	var jokes: int = 0
+	var rar: Dictionary = {}
+	for id: String in Balance.AUGMENTS.keys():
+		var a: Dictionary = Balance.AUGMENTS[id]
+		rar[String(a["rarity"])] = int(rar.get(String(a["rarity"]), 0)) + 1
+		if String(a.get("tag", "")) == "greentext":
+			jokes += 1
+			if not a.has("flavor"):
+				check(false, "%s has a greentext flavour line" % id)
+	check(jokes == 16 and Balance.SETS.has("greentext"), "16 joke augments in the Greentext set")
+	check(int(rar["standard"]) == 32 and int(rar["rare"]) == 29 and int(rar["mythic"]) == 19, "Rarities 32 / 29 / 19 %s" % str(rar))
+	game.gold = 9000
+	for i in 4:
+		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
+	var bal: Tower = game.towers[0]
+	var bell: Tower = game.towers[1]
+	var mor: Tower = game.towers[2]
+	var coil: Tower = game.towers[3]
+	# --- Greentext set bonuses
+	game.aug.add("based")
+	game.aug.add("cope")
+	check(game.aug.set_tier("greentext") == 1, "Two Greentext augments unlock Greentext 2")
+	var dummy: Enemy = _empty_wave()
+	var g0: int = game.gold
+	var e: Enemy = game._spawn("grunt", 0)
+	game.damage_enemy(e, 9999.0, false, e.position)
+	check(game.gold - g0 == int(Balance.ENEMIES["grunt"]["gold"]) + 1, "Greentext 2: kills pay +1 gold (%d)" % (game.gold - g0))
+	# Based: every 10th kill pays 10 extra
+	game.based_kills = 9
+	g0 = game.gold
+	e = game._spawn("grunt", 0)
+	game.damage_enemy(e, 9999.0, false, e.position)
+	check(game.gold - g0 == int(Balance.ENEMIES["grunt"]["gold"]) + 1 + 10, "Based: the 10th kill pays +10 (%d)" % (game.gold - g0))
+	# Cope: core damage speeds attacks up
+	var im0: float = game.attack_interval_mult(bal)
+	game.damage_core(1.0, "test")
+	check(is_equal_approx(game.attack_interval_mult(bal), im0 * 0.8), "Cope: core hit -> towers attack 25% faster")
+	await _wait(3.2)
+	check(is_equal_approx(game.attack_interval_mult(bal), im0), "Cope wears off after 3s")
+	_reset_augs()
+	# Seethe / Average Enjoyer / Mogged / Sigma
+	game.aug.add("seethe")
+	e = game._spawn("heavy", 0)
+	e.position = Balance.CORE_POS + Vector2(30, 0)
+	check(is_equal_approx(game.meme_tower_mult(e, bal), 1.3), "Seethe: +30% near the core")
+	e.position = Balance.CORE_POS + Vector2(200, 0)
+	check(is_equal_approx(game.meme_tower_mult(e, bal), 1.0), "Seethe: nothing far from the core")
+	_reset_augs()
+	var sp0: float = p.move_speed()
+	game.aug.add("average_enjoyer")
+	check(is_equal_approx(p.move_speed(), sp0 * 1.08) and is_equal_approx(game.meme_tower_mult(e, bal), 1.08), "Average Enjoyer: +8% speed and damage")
+	g0 = game.gold
+	game.earn(100)
+	check(game.gold - g0 == 108, "Average Enjoyer: +8%% gold (%d)" % (game.gold - g0))
+	_reset_augs()
+	game.aug.add("mogged")
+	e.elite = true
+	e.position = p.position + Vector2(20, 0)
+	check(is_equal_approx(game.foe_speed_mult(e), 0.7) and is_equal_approx(game.meme_tower_mult(e, bal), 1.3), "Mogged: elite near you is 30% slower, takes +30%")
+	e.position = p.position + Vector2(200, 0)
+	check(is_equal_approx(game.foe_speed_mult(e), 1.0), "Mogged: only near you")
+	_reset_augs()
+	game.aug.add("sigma_grindset")
+	game.aug.add("contractor")
+	game.aug.add("slingshot")
+	game.aug.add("double_dash")
+	# sigma (greentext 1), contractor (salvage 1), stride 2 -> two lone augments
+	check(game.aug.lone_count() == 2 and is_equal_approx(game.meme_tower_mult(e, bal), 1.14), "Sigma Grindset: +7%% per lone augment (%d lone)" % game.aug.lone_count())
+	_reset_augs()
+	# Skill Issue, Mald, Touch Grass
+	game.aug.add("skill_issue")
+	var mh: int = p.max_hp
+	game.on_player_ko()
+	check(p.max_hp == mh + 1 and game.skill_issue_hearts == 1, "Skill Issue: a knock-out gives +1 max heart")
+	game.skill_issue_hearts = 0
+	p.ko_t = 0.0
+	_reset_augs()
+	game.aug.add("mald")
+	game.on_player_hurt()
+	game.on_player_hurt()
+	check(game.mald_stacks == 2, "Mald: stacks per heart lost")
+	_reset_augs()
+	game.mald_stacks = 0
+	game.aug.add("touch_grass")
+	p.hp = p.max_hp - 1
+	p.position = Vector2(560, 110)
+	game.bot_move = Vector2.ZERO
+	var on_grass: bool = Game.distance_to_lanes(p.position) > 40.0 and not game.player_in_zone
+	await _wait(4.3)
+	check(on_grass and p.hp == p.max_hp and game.grass_used, "Touch Grass: 4s away from lane and zones heals a heart")
+	_reset_augs()
+	# Doomer
+	game.aug.add("doomer")
+	check(is_equal_approx(game.core_max(), Balance.CORE_HP - 20.0), "Doomer: core max HP -20")
+	g0 = game.gold
+	e = game._spawn("grunt", 0)
+	e._attack_core(0.01)
+	e._attack_core(0.01)
+	check(game.gold - g0 == 15, "Doomer: a foe reaching the core pays 15 once (%d)" % (game.gold - g0))
+	_reset_augs()
+	game.core_hp = minf(game.core_hp, game.core_max())
+	# Bump
+	game.aug.add("bump")
+	game._roll_augments(false)
+	check(str(game.slot_rerolls) == "[2, 2, 2]", "Bump: 2 rerolls per card %s" % str(game.slot_rerolls))
+	game.augment_options.clear()
+	_reset_augs()
+	# Greentext Saga
+	game.aug.add("greentext_saga")
+	game.saga_lines = 3
+	game.trigger_special(coil)
+	check(game.saga_lines == 4, "Greentext Saga: a special adds a line")
+	var k0: int = int(game.stats["specials"])
+	game.trigger_special(bal)
+	check(game.saga_lines == 5 and int(game.stats["specials"]) == k0 + 1, "Greentext Saga: 5th special fires the big one")
+	_reset_augs()
+	# Ratio
+	game.aug.add("ratio")
+	game.ratio_best = 0
+	bal.cooldown = 0.0
+	var sk: int = bal.special_kills
+	game.trigger_special(bal)
+	var cd_full: float = bal.cooldown
+	bal.special_kills = sk + 2
+	await _wait(1.6)
+	check(bal.cooldown < cd_full * 0.55, "Ratio: more special kills than last time refunds half the cooldown (%.1f of %.1f)" % [bal.cooldown, cd_full])
+	_reset_augs()
+	# Gigachad
+	var sp1: float = p.move_speed()
+	game.aug.add("gigachad")
+	check(is_equal_approx(p.move_speed(), sp1 * 0.85), "Gigachad: 15% slower")
+	e = game._spawn("grunt", 0)
+	e.max_hp = 500.0
+	e.hp = 500.0
+	e.stun_t = 5.0
+	e.position = p.position + Vector2(10, 0)
+	await _wait(0.1)
+	check(e.hp <= 490.0, "Gigachad: bulldozing a foe deals 10 (hp %.0f)" % e.hp)
+	_reset_augs()
+	# Two More Weeks
+	game.aug.add("two_more_weeks")
+	game.held_bonus = 0
+	# Copium Tank
+	game.aug.add("copium_tank")
+	var sp_before: int = int(game.stats["specials"])
+	game.core_hp = -5.0
+	await _wait(0.05)
+	check(game.state == Game.State.WAVE and is_equal_approx(game.core_hp, 1.0) and game.copium_used, "Copium Tank: the core holds at 1 HP once")
+	_reset_augs()
+	game.core_hp = game.core_max()
+	# --- normal augments
+	game.aug.add("pickpocket")
+	check(is_equal_approx(game.pickup_mult(), 1.6) and is_equal_approx(game.coin_life_mult(), 2.0), "Pickpocket: pickup radius x1.6, coins last x2")
+	_reset_augs()
+	game.aug.add("hourglass")
+	check(is_equal_approx(game.foe_speed_mult(e), 0.8), "Hourglass: foes 20% slower")
+	_reset_augs()
+	game.aug.add("midas_touch")
+	g0 = game.gold
+	e = game._spawn("grunt", 0)
+	game.damage_enemy(e, 9999.0, true, e.position, "tower", coil)
+	check(game.gold - g0 == int(Balance.ENEMIES["grunt"]["gold"]) * 2, "Midas Touch: special kills pay double (%d)" % (game.gold - g0))
+	_reset_augs()
+	game.aug.add("detour")
+	var sp2: float = p.move_speed()
+	game._on_zone_enter(mor)
+	game._on_zone_enter(coil)
+	check(game.detour_stacks == 2 and is_equal_approx(p.move_speed(), sp2 * 1.3), "Detour: +15% per new zone")
+	game._on_zone_enter(coil)
+	check(game.detour_stacks == 2, "Detour: the same zone does not stack again")
+	_reset_augs()
+	game.aug.add("second_volley")
+	coil.cooldown = 0.0
+	game.trigger_special(coil)
+	var nt: int = game.timers.size()
+	check(nt >= 1, "Second Volley: a repeat is queued")
+	_reset_augs()
+	game.aug.add("echo_chamber")
+	game.timers.clear()
+	bell.cooldown = 0.0
+	game.trigger_special(bell)
+	check(game.timers.size() >= 1, "Echo Chamber: the Bell rings again later")
+	_reset_augs()
+	game.aug.add("grand_tour")
+	game.tour_fired.clear()
+	game.tour_done = false
+	for t: Tower in game.towers:
+		t.cooldown = 0.0
+		game.trigger_special(t)
+	check(game.tour_done and game.tour_t > 0.0 and bal.cooldown == 0.0, "Grand Tour: every tower fired -> cooldowns reset, +50% damage")
+	check(is_equal_approx(game.meme_tower_mult(dummy, bal), 1.5), "Grand Tour: towers deal +50%")
+	_reset_augs()
+	game.tour_t = 0.0
+	game.aug.add("arc_lattice")
+	game.aug.add("hail_of_bolts")
+	game.aug.add("shell_shock")
+	var b0: int = game.bolts.size()
+	var e1: Enemy = game._spawn("grunt", 0)
+	var e2: Enemy = game._spawn("grunt", 0)
+	e1.position = bal.position + Vector2(40, 0)
+	e2.position = bal.position + Vector2(0, 50)
+	e1.stun_t = 5.0
+	e2.stun_t = 5.0
+	var live0: int = 0
+	for bb0: Bolt in game.bolts:
+		if not bb0.dead:
+			live0 += 1
+	var live: int = -live0
+	game.tower_basic_attack(bal)
+	for bb: Bolt in game.bolts:
+		if not bb.dead:
+			live += 1
+	check(live >= 2, "Hail of Bolts: a second bolt at another foe (%d bolts)" % live)
+	_reset_augs()
+	game.aug.add("crowned_core")
+	check(is_equal_approx(game.core_max(), Balance.CORE_HP + 40.0), "Crowned Core: +40 max HP")
+	game.aug.add("fresh_paint")
+	check(bal.fresh_paint and is_equal_approx(game.meme_tower_mult(dummy, bal), 1.3), "Fresh Paint: a tower placed this build phase deals +30%")
+	# save keeps the run-long joke state
+	game.skill_issue_hearts = 2
+	game.held_bonus = 77
+	game.copium_used = true
+	var snap: Dictionary = SaveGame.snapshot(game)
+	game.skill_issue_hearts = 0
+	game.held_bonus = 0
+	game.copium_used = false
+	SaveGame.apply(game, snap)
+	check(game.skill_issue_hearts == 2 and game.held_bonus == 77 and game.copium_used, "Save keeps Skill Issue hearts, held bonus and Copium use")
+	_reset_augs()

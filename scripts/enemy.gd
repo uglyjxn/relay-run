@@ -31,6 +31,8 @@ var at_core: bool = false
 var vel: Vector2 = Vector2.ZERO
 var slow_t: float = 0.0
 var slow_amt: float = 0.0
+var reached_core: bool = false     # 0.14 Doomer: paid once per foe
+var bump_t: float = 0.0            # 0.14 Gigachad: bulldoze cooldown on this foe
 var mark_t: float = 0.0
 var mark_mult: float = 1.0
 var stun_t: float = 0.0
@@ -72,6 +74,8 @@ static var _next_uid: int = 1
 
 func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false) -> void:
 	game = g
+	reached_core = false
+	bump_t = 0.0
 	kind = k
 	def = Balance.ENEMIES[k]
 	role = String(def["role"])
@@ -225,6 +229,7 @@ func update(delta: float) -> void:
 	fire_cd = maxf(0.0, fire_cd - delta)
 	mark_t = maxf(0.0, mark_t - delta)
 	spot_t = maxf(0.0, spot_t - delta)
+	bump_t = maxf(0.0, bump_t - delta)
 	attack_anim = maxf(0.0, attack_anim - delta)
 	armor_break_t = maxf(0.0, armor_break_t - delta)
 	_update_dots(delta)
@@ -239,7 +244,7 @@ func update(delta: float) -> void:
 		lunge_state = 0
 		queue_redraw()
 		return
-	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0)
+	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * game.foe_speed_mult(self)
 	match role:
 		"hunter": _update_hunter(delta, speed)
 		"diver": _update_diver(delta, speed)
@@ -551,6 +556,9 @@ func _push_out(center: Vector2, min_dist: float) -> void:
 
 
 func _attack_core(delta: float) -> void:
+	if not reached_core:
+		reached_core = true
+		game.on_foe_reached_core(self)
 	game.damage_core(float(def["core_dps"]) * (1.5 if elite else 1.0) * delta, kind)
 	if attack_anim <= 0.0:
 		attack_anim = 0.5

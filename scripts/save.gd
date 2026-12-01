@@ -34,6 +34,10 @@ static func snapshot(g: Game) -> Dictionary:
 		"draft": g.augment_options.duplicate() if g.state == Game.State.DRAFT else [],
 		"draft_rerolls": g.slot_rerolls.duplicate() if g.state == Game.State.DRAFT else [],
 		"last_wave_bonus": g.last_wave_bonus,
+		# 0.14 augments that keep state for the whole run
+		"skill_issue_hearts": g.skill_issue_hearts,
+		"copium_used": g.copium_used,
+		"held_bonus": g.held_bonus,
 	}
 
 
@@ -47,6 +51,9 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.gold = int(d.get("gold", 0))
 	g.run_time = float(d.get("run_time", 0.0))
 	g.selected_kind = String(d.get("selected_kind", "ballista"))
+	g.skill_issue_hearts = int(d.get("skill_issue_hearts", 0))
+	g.copium_used = bool(d.get("copium_used", false))
+	g.held_bonus = int(d.get("held_bonus", 0))
 	g.aug.owned.clear()
 	for id: Variant in d.get("augments", []):
 		g.aug.add(String(id))

@@ -4,9 +4,248 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.14: 80 augments, 16 joke ones in the Greentext set (flavor = green card line). Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
 data = {
 "augments": {
+"touch_grass": {
+"desc": "Spend 4s outside every zone and away from the lane: heal 1 heart (once per wave).",
+"flavor": ">went outside >it was fine actually",
+"hearts": 1,
+"lane_dist": 40.0,
+"name": "Touch Grass",
+"rarity": "standard",
+"tag": "greentext",
+"time": 4.0
+},
+"based": {
+"desc": "Every 10th kill is BASED: it pops up big and pays 10 gold.",
+"every": 10,
+"flavor": ">based on what? >on the gold",
+"gold": 10,
+"name": "Based",
+"rarity": "standard",
+"tag": "greentext"
+},
+"cope": {
+"desc": "Each time the core takes damage, towers attack 25% faster for 3s.",
+"flavor": ">core is fine >this is fine",
+"name": "Cope",
+"rarity": "standard",
+"rate_mult": 0.8,
+"tag": "greentext",
+"time": 3.0
+},
+"seethe": {
+"desc": "Foes within 70px of the core take +30% damage from towers.",
+"flavor": ">they're seething >and taking crits",
+"mult": 1.3,
+"name": "Seethe",
+"radius": 70.0,
+"rarity": "standard",
+"tag": "greentext"
+},
+"skill_issue": {
+"desc": "Each time you get knocked out, +1 max heart for the rest of the run (max +3).",
+"flavor": ">have you tried not getting hit",
+"max": 3,
+"name": "Skill Issue",
+"rarity": "standard",
+"tag": "greentext"
+},
+"average_enjoyer": {
+"desc": "+8% tower damage, move speed and gold. Perfectly average.",
+"flavor": ">likes towers >normal amount",
+"mult": 1.08,
+"name": "Average Enjoyer",
+"rarity": "standard",
+"tag": "greentext"
+},
+"bump": {
+"desc": "Every draft card gets +1 reroll.",
+"flavor": ">bump >bump >bump",
+"name": "Bump",
+"rarity": "standard",
+"rerolls": 1,
+"tag": "greentext"
+},
+"mald": {
+"desc": "Each heart you lose makes specials +20% stronger for the rest of the wave (max +80%).",
+"flavor": ">lose a heart >mald >crit",
+"max": 0.8,
+"name": "Mald",
+"per_heart": 0.2,
+"rarity": "rare",
+"tag": "greentext"
+},
+"greentext_saga": {
+"desc": "Every special in a wave adds a line to your story. The 5th special of a wave is +150% and prints the whole greentext.",
+"flavor": ">be tower >fire special >mfw",
+"lines": 5,
+"name": "Greentext Saga",
+"power": 1.5,
+"rarity": "rare",
+"tag": "greentext"
+},
+"ratio": {
+"desc": "A special that kills more foes than your previous special refunds half its cooldown.",
+"flavor": ">ratio >L >fell off",
+"name": "Ratio",
+"rarity": "rare",
+"refund": 0.5,
+"tag": "greentext",
+"window": 1.5
+},
+"mogged": {
+"desc": "Elites and the boss within 60px of you move 30% slower and take +30% damage.",
+"flavor": ">jawline check >elite failed",
+"mult": 1.3,
+"name": "Mogged",
+"radius": 60.0,
+"rarity": "rare",
+"slow": 0.3,
+"tag": "greentext"
+},
+"doomer": {
+"core_hp_loss": 20.0,
+"desc": "It's over: every foe that reaches the core pays 15 gold. RISK: the core loses 20 max HP.",
+"flavor": ">it's over >at least it pays",
+"gold": 15,
+"name": "Doomer",
+"rarity": "rare",
+"tag": "greentext"
+},
+"gigachad": {
+"damage": 10.0,
+"desc": "Your runner is 50% bigger and bulldozes foes it runs into (knockback + 10 damage). Specials +25%. RISK: 15% slower.",
+"flavor": ">yes",
+"hit_cd": 0.6,
+"knockback": 120.0,
+"name": "Gigachad",
+"power": 0.25,
+"rarity": "mythic",
+"scale": 1.5,
+"speed_mult": 0.85,
+"tag": "greentext"
+},
+"two_more_weeks": {
+"desc": "Wave bonuses are held back; every 2nd wave pays both at +60%.",
+"flavor": ">trust the plan",
+"mult": 1.6,
+"name": "Two More Weeks",
+"rarity": "mythic",
+"tag": "greentext"
+},
+"copium_tank": {
+"desc": "Once per run, when the core would fall it holds at 1 HP and every tower fires its special.",
+"flavor": ">just one more wave bro",
+"name": "Copium Tank",
+"rarity": "mythic",
+"tag": "greentext"
+},
+"sigma_grindset": {
+"desc": "Each augment you own with no set partner gives +7% tower damage.",
+"flavor": ">no synergy >only grind",
+"name": "Sigma Grindset",
+"per": 0.07,
+"rarity": "mythic",
+"tag": "greentext"
+},
+"fresh_paint": {
+"desc": "Towers placed or moved in a build phase deal +30% damage in the next wave.",
+"mult": 1.3,
+"name": "Fresh Paint",
+"rarity": "standard",
+"tag": "bastion"
+},
+"pickpocket": {
+"desc": "Coin pickup radius +60%, and dropped coins last twice as long.",
+"life_mult": 2.0,
+"name": "Pickpocket",
+"radius_mult": 1.6,
+"rarity": "standard",
+"tag": "salvage"
+},
+"detour": {
+"desc": "Entering a zone you have not entered this wave: +15% move speed for 4s (stacks 3x).",
+"max_stacks": 3,
+"name": "Detour",
+"per_stack": 0.15,
+"rarity": "standard",
+"tag": "stride",
+"time": 4.0
+},
+"echo_chamber": {
+"delay": 1.5,
+"desc": "Bell specials ring again 1.5s later at 50% power.",
+"name": "Echo Chamber",
+"power": 0.5,
+"rarity": "rare",
+"tag": "circuit",
+"tower": "bell"
+},
+"hail_of_bolts": {
+"desc": "Ballista basic attacks also fire a bolt at a second foe.",
+"name": "Hail of Bolts",
+"rarity": "rare",
+"tag": "bastion",
+"tower": "ballista"
+},
+"shell_shock": {
+"desc": "Mortar special shells slow foes by 50% for 2s.",
+"name": "Shell Shock",
+"rarity": "rare",
+"slow": 0.5,
+"tag": "circuit",
+"time": 2.0,
+"tower": "mortar"
+},
+"arc_lattice": {
+"desc": "Coil basic shocks chain to 1 extra foe.",
+"jumps": 1,
+"name": "Arc Lattice",
+"rarity": "rare",
+"tag": "circuit",
+"tower": "coil"
+},
+"crowned_core": {
+"core_hp": 40.0,
+"desc": "The core gains +40 max HP and heals 15 HP after every wave.",
+"heal": 15.0,
+"name": "Crowned Core",
+"rarity": "mythic",
+"tag": "bastion"
+},
+"second_volley": {
+"delay": 1.0,
+"desc": "Every special fires again 1s later at 40% power.",
+"name": "Second Volley",
+"power": 0.4,
+"rarity": "mythic",
+"tag": "circuit"
+},
+"grand_tour": {
+"desc": "Fire every tower's special in one wave (2+ towers): all cooldowns reset and towers deal +50% for 6s.",
+"mult": 1.5,
+"name": "Grand Tour",
+"rarity": "mythic",
+"tag": "stride",
+"time": 6.0
+},
+"midas_touch": {
+"desc": "Foes killed by specials drop double gold.",
+"mult": 2.0,
+"name": "Midas Touch",
+"rarity": "mythic",
+"tag": "salvage"
+},
+"hourglass": {
+"count_mult": 1.2,
+"desc": "Foes move 20% slower. RISK: every wave has 20% more foes.",
+"name": "Hourglass",
+"rarity": "mythic",
+"speed_mult": 0.8,
+"tag": "wager"
+},
 "slingshot": {
 "desc": "After a dash you run 30% faster for 1.5s.",
 "name": "Slingshot",
@@ -453,6 +692,19 @@ data = {
 },
 "rerolls_per_slot": 1,
 "sets": {
+"greentext": {
+"color": Color(0.470588, 0.8, 0.290196, 1),
+"name": "Greentext",
+"tiers": [{
+"count": 2,
+"desc": "Kills drop +1 gold",
+"kill_gold_add": 1.0
+}, {
+"count": 4,
+"desc": "Specials +15% power",
+"special_power": 0.15
+}]
+},
 "bastion": {
 "color": Color(0.54902, 0.941176, 0.419608, 1),
 "name": "Bastion",

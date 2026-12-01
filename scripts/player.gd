@@ -61,8 +61,9 @@ func refresh_stats() -> void:
 		want += int(game.aug.v("second_wind", "hearts"))
 	if game.aug.has("iron_shins"):
 		want += int(game.aug.v("iron_shins", "hearts"))
+	want += game.skill_issue_hearts
 	if game.aug.has("blood_pact"):
-		want = int(game.aug.v("blood_pact", "hearts"))
+		want = int(game.aug.v("blood_pact", "hearts")) + game.skill_issue_hearts
 	dash_charges = mini(maxi(dash_charges, 1), max_dash_charges())
 	if want != max_hp:
 		hp = clampi(hp + want - max_hp, 1, want)
@@ -75,6 +76,12 @@ func move_speed() -> float:
 		s *= game.aug.v("slingshot", "speed_mult")
 	if tailwind_t > 0.0 and tailwind_stacks > 0 and game.aug.has("tailwind"):
 		s *= 1.0 + game.aug.v("tailwind", "per_stack") * tailwind_stacks
+	if game.aug.has("average_enjoyer"):
+		s *= game.aug.v("average_enjoyer", "mult")
+	if game.aug.has("gigachad"):
+		s *= game.aug.v("gigachad", "speed_mult")
+	if game.aug.has("detour") and game.detour_stacks > 0:
+		s *= 1.0 + game.aug.v("detour", "per_stack") * game.detour_stacks
 	return s
 
 
@@ -281,4 +288,5 @@ func _draw() -> void:
 	var blink: bool = iframe_t > 0.0 and fmod(iframe_t * 16.0, 2.0) > 1.0
 	if blink:
 		return
-	Art.draw_sprite(self, pkey, Vector2(0, bob * 2.0 - 6.0), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD)
+	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
+	Art.draw_sprite(self, pkey, Vector2(0, (bob * 2.0 - 6.0) * chad), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD * chad)

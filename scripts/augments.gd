@@ -75,6 +75,16 @@ func tag_count(tag: String) -> int:
 	return n
 
 
+## 0.14 Sigma Grindset: owned augments whose set has no other owned member.
+func lone_count() -> int:
+	var n: int = 0
+	for id: String in owned:
+		var tag: String = String(Balance.AUGMENTS[id].get("tag", ""))
+		if tag == "" or tag_count(tag) == 1:
+			n += 1
+	return n
+
+
 ## How many tiers of a synergy set are unlocked (0 = none).
 func set_tier(tag: String) -> int:
 	if tag == "" or not Balance.SETS.has(tag):
@@ -115,6 +125,18 @@ func dps(now: float, window: float = 5.0) -> float:
 ## Short live-state chips for the HUD: [text, colour]
 func status_chips() -> Array:
 	var out: Array = []
+	if has("mald") and game.mald_stacks > 0:
+		out.append(["Mald +%d%%" % int(minf(v("mald", "max"), v("mald", "per_heart") * game.mald_stacks) * 100.0), Color("78cc4a")])
+	if has("greentext_saga") and game.state == Game.State.WAVE:
+		out.append([">saga %d/%d" % [mini(game.saga_lines, int(v("greentext_saga", "lines"))), int(v("greentext_saga", "lines"))], Color("78cc4a")])
+	if has("two_more_weeks") and game.held_bonus > 0:
+		out.append(["Held %dg" % game.held_bonus, Color("78cc4a")])
+	if has("cope") and game.cope_t > 0.0:
+		out.append(["Coping", Color("78cc4a")])
+	if has("grand_tour") and game.state == Game.State.WAVE and not game.tour_done:
+		out.append(["Tour %d/%d" % [game.tour_fired.size(), game.towers.size()], Color("9ff0ff")])
+	if has("copium_tank") and not game.copium_used:
+		out.append(["Copium", Color("78cc4a")])
 	if has("static_step"):
 		out.append(["Static %d/%d" % [charges, int(v("static_step", "max_charges"))], Color("9ff0ff")])
 	if has("shoulder_check"):

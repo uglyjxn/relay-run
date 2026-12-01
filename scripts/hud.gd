@@ -548,6 +548,14 @@ func _draw_augment_pick() -> void:
 		Ornate.shadow_text(self, r.position + Vector2(0, 36), String(a["name"]), 12, rc, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		Ornate.divider(self, r.position + Vector2(r.size.x / 2.0, 44), r.size.x - 40, rc)
 		_wrapped(r.position + Vector2(10, 58), String(a["desc"]), r.size.x - 20, 8, TXT)
+		if a.has("flavor"):
+			# 0.14 joke augments: a green greentext line near the bottom of the card
+			var fl: Array[String] = []
+			for part: String in String(a["flavor"]).split(">", false):
+				fl.append(">" + part.strip_edges())
+			var fy: float = r.position.y + r.size.y - 30.0 - 10.0 * fl.size()
+			for k in fl.size():
+				text(self, Vector2(r.position.x + 10, fy + 10.0 * k), fl[k], 7, Color("78cc4a"))
 		# what the next set tier would give
 		if not sd.is_empty():
 			var have2: int = game.aug.tag_count(tag) + 1

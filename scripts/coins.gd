@@ -32,7 +32,7 @@ func update(delta: float) -> void:
 	anim += delta
 	var p: Vector2 = game.player.position
 	var reach: float = Balance.econ("pickup_radius") * game.pickup_mult()
-	var life: float = Balance.econ("coin_life")
+	var life: float = Balance.econ("coin_life") * game.coin_life_mult()
 	for i in range(items.size() - 1, -1, -1):
 		var c: Dictionary = items[i]
 		c["t"] = float(c["t"]) + delta
@@ -80,7 +80,7 @@ func _collect(c: Dictionary, at: Vector2) -> void:
 
 
 func _draw() -> void:
-	var life: float = Balance.econ("coin_life")
+	var life: float = Balance.econ("coin_life") * game.coin_life_mult()
 	for c: Dictionary in items:
 		var t: float = float(c["t"])
 		if not bool(c["fly"]) and t > life - 5.0 and fmod(t * 6.0, 1.0) < 0.35:
