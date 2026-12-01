@@ -1,10 +1,18 @@
-# chud-run (alpha 0.10)
+# chud-run (alpha 0.11)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Tougher lane foes and the Hunter logo (0.11)
+
+- Lane foes have **3x HP and +25% speed** on both maps (jan's call): Grunt 102 HP / 37.5 speed,
+  Heavy 510 / 22.5, Mender 210 / 30 (before wave and elite multipliers). The Breaker, Hunters and the
+  flyers are unchanged. Values live in data/enemies.tres.
+- The title screen shows the **Hunter as the game's logo**, drawn big behind "CHUD-RUN". The tagline
+  under the title is gone.
 
 ## Maps and the rename (0.10)
 
@@ -135,7 +143,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 
 | Enemy | Role |
 | --- | --- |
-| Grunt | Walks a lane, attacks the core |
+| Grunt | Walks a lane, attacks the core (since 0.11: 3x HP, +25% speed, like Heavy and Mender) |
 | Heavy | Slow, armour 6: basic hits barely hurt it (grey numbers), specials do |
 | Mender | Walks a lane and heals foes around it every 2.2 s. Kill it first |
 | Hunter | Chases you and lunges after a "!" warning |
@@ -315,6 +323,13 @@ code 0 on success. The `menus` and `save` tests write and then delete `run_save.
 so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
+
+## Playtest notes (bot, alpha 0.11, after 3x HP / +25% speed)
+
+- **Alpha Map**: Core Ring won with seeds 1 and 2 (core 148-150 left). Lane Split lost in wave 4 with
+  both seeds: its three starting towers sit far apart and cannot stop the faster, tankier stream.
+- **Switchback**: towers round the core (C) won without core damage; towers along the zigzag (D) held
+  waves 1-11 cleanly and then lost the whole core in wave 12 (Grand Parade).
 
 ## Playtest notes (bot, alpha 0.10)
 

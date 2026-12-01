@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_bw6kr")
-notes = "Enemy stats, elite modifiers and the boss."
+notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged."
 data = {
 "elite": {
 "armor_add": 2.0,
@@ -50,11 +50,11 @@ data = {
 "armor": 0.0,
 "core_dps": 3.0,
 "gold": 3,
-"hp": 34.0,
+"hp": 102.0,
 "name": "Grunt",
 "radius": 7.0,
 "role": "lane",
-"speed": 30.0
+"speed": 37.5
 },
 "harrier": {
 "armor": 0.0,
@@ -77,11 +77,11 @@ data = {
 "armor": 6.0,
 "core_dps": 5.0,
 "gold": 12,
-"hp": 170.0,
+"hp": 510.0,
 "name": "Heavy",
 "radius": 12.0,
 "role": "lane",
-"speed": 18.0
+"speed": 22.5
 },
 "hunter": {
 "armor": 0.0,
@@ -106,11 +106,11 @@ data = {
 "heal": 8.0,
 "heal_interval": 2.2,
 "heal_radius": 60.0,
-"hp": 70.0,
+"hp": 210.0,
 "name": "Mender",
 "radius": 7.0,
 "role": "lane",
-"speed": 24.0
+"speed": 30.0
 }
 }
 }
