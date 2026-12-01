@@ -55,8 +55,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
   flyers), The Breaker (boss), and since 0.12 (jan's picks): Broodsack (bursts into Mites), Sapper
   (plants a keg by a tower, the runner stamps it out), Glimmer (flyer that fades unless the runner is near). The Mortar cannot hit flyers without its Airburst upgrade.
-- Augments: 52, 1 of 3 at the start and after every wave, 3 rarities, 5 synergy sets (incl. Wager =
-  risky high-reward). One reroll per card in every draft, reset each draft, no carry-over.
+- Augments: 80 (0.14), 1 of 3 at the start and after every wave, 3 rarities, 6 synergy sets (incl. Wager =
+  risky high-reward, Greentext = jan's joke augments: chud / imageboard meme humour, kept self-deprecating
+  and absurd, no slurs or jokes about real groups). One reroll per card in every draft, reset each draft,
+  no carry-over. Since 0.14 every draft rolls ONE rarity for all its cards (jan).
 - Towers (0.4): base damage +30% over 0.3, special cooldowns and special effects both x2. Wave
   difficulty unchanged.
   Towers must stay the main damage source (target: runner damage well under 10% of the total).
@@ -67,6 +69,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   levels, multiplayer/online.
 
 ## UI rules (0.7)
+- 0.14: the in-game UI is "Gilded" ornate (jan's pick): `scripts/ornate.gd` draws frames, bars, ribbons,
+  gems and buttons; draft card frames show rarity (bronze / silver / gold). The title screen is not
+  restyled yet: ask jan before changing it.
 - HUD bars must never cover build spots: the build bar starts at `Hud.BUILD_BAR_Y` (336) and the
   bottom planters sit at y 320. Check a new spot or bar height against the `--test=qol` check.
 - Anything that throws progress away needs a second press: selling an upgraded / older tower,

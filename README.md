@@ -1,10 +1,23 @@
-# chud-run (alpha 0.13)
+# chud-run (alpha 0.14)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Ornate UI, one-rarity drafts and joke augments (0.14)
+
+- **Every draft between waves is one rarity.** The draft rolls Standard, Rare or Mythic once and all cards
+  (and their rerolls) share it. The banner over the cards names it ("- MYTHIC DRAFT -"). If a rarity has
+  run dry late in a run, the draft drops to the next rarity down. The starting pick stays Standard.
+- **Ornate in-game UI** (jan picked look A, "Gilded"): wooden top and bottom bars with gold trim, ribbon
+  banners, framed panels with corner brackets and gems, bevelled buttons. Draft cards show their rarity in
+  the frame: Standard bronze, Rare silver with filigree and a gem crest, Mythic gold with a glow, wings, a
+  shimmer sweep and twinkles. The title screen keeps the old look for now. Drawing code: `scripts/ornate.gd`
+  (`--ui-style=arcane` shows the other mock-up look, B).
+- **28 new augments (80 in total)**, 16 of them joke augments in the new green **Greentext** set, each with
+  a `>greentext` line on its card. See the Augments section.
 
 ## Character select (0.13)
 
@@ -233,8 +246,9 @@ Combo: trigger the Bell, then run to the Ballista. The volley cashes every mark 
 
 ### Augments
 
-You pick **1 of 3** at the start of the run (Standard only) and after every wave. Later waves roll
-**Rare** and **Mythic** augments more often. Each augment carries one of five tags; owning 2 or 4 of
+You pick **1 of 3** at the start of the run (Standard only) and after every wave. Since 0.14 every
+card of a draft has the same rarity; later waves roll **Rare** and **Mythic** drafts more often. Each
+augment carries one of six tags; owning 2 or 4 of
 a tag unlocks its set bonus. **Rerolls:** every card in a draft has its own reroll, one per card, and they
 reset every draft (unused rerolls do not carry over).
 
@@ -245,8 +259,9 @@ reset every draft (unused rerolls do not carry over).
 | Salvage | Kill gold +25% | Wave bonus +50% |
 | Bastion | Tower basic damage +15% | Towers attack 15% faster |
 | Wager | All gold +20% | Towers deal +15% damage |
+| Greentext (0.14 jokes) | Kills drop +1 gold | Specials +15% power |
 
-52 augments in total (23 new in 0.4, marked *).
+80 augments in total (23 new in 0.4, marked *; the 28 new in 0.14 are listed after the old list).
 Standard: Dash Strike, Wake Trail, Shoulder Check, Ricochet Dash, Slipstream, Slingshot*, Iron Shins* (Stride);
 Tight Circuit, Long Echo* (Bell), Grounded* (Coil) (Circuit); Hot Pursuit, Lane Watch, Kindling, Skyhook,
 Splinter Bolts* (Ballista), Big Payload* (Mortar) (Bastion); Scrap Collector, Contractor, Salvage Rights,
@@ -257,6 +272,15 @@ Pinning Shot* (Ballista) (Bastion); Savings Vault, Gold Rush*, Toll for Gold* (B
 Glass Engine*, Double or Nothing* (Wager).
 Mythic: Live Wire, Blink Relay* (Stride); Return Trip, Chain Reaction, Momentum (Circuit); Golden Route,
 Dividend* (Salvage); Blood Pact*, Overdrive*, Bounty Hunter* (Wager).
+
+New in 0.14:
+Standard: Fresh Paint (Bastion), Pickpocket (Salvage), Detour (Stride); jokes: Touch Grass, Based, Cope,
+Seethe, Skill Issue, Average Enjoyer, Bump.
+Rare: Echo Chamber (Bell), Shell Shock (Mortar), Arc Lattice (Coil) (Circuit), Hail of Bolts (Ballista,
+Bastion); jokes: Mald, Greentext Saga, Ratio, Mogged, Doomer (risk: core -20 max HP).
+Mythic: Crowned Core (Bastion), Second Volley (Circuit), Grand Tour (Stride), Midas Touch (Salvage),
+Hourglass (Wager); jokes: Gigachad (bigger runner that bulldozes foes, risk: 15% slower), Two More Weeks,
+Copium Tank, Sigma Grindset.
 
 Wager augments are risky: each has a reward and a cost written on its card (for example Glass Engine:
 towers +40% damage, but the core loses 40 max HP; Bounty Hunter: 4 cards per draft, but 2 extra elites
@@ -346,6 +370,7 @@ godot --headless --fixed-fps 60 -- --test=defeat     # core dies -> defeat scree
 godot --headless --fixed-fps 60 -- --test=bombard    # Lane Bombardment hits 3 separate groups
 godot --headless --fixed-fps 60 -- --test=augments   # the 7 runner-movement augments deal their damage
 godot --headless --fixed-fps 60 -- --test=augments2  # the 23 augments added in 0.4 and the Wager set
+godot --headless --fixed-fps 60 -- --test=augments3  # 0.14: the 28 new augments, Greentext set, save keeps their run state
 godot --headless --fixed-fps 60 -- --test=economy    # start gold, soft cap, refusal, sell refunds, kill/elite/wave gold
 godot --headless --fixed-fps 60 -- --test=upgrades   # crosspath rules and 9 tier behaviours (twin, airburst, carpet, harpoon...)
 godot --headless --fixed-fps 60 -- --test=enemies    # darter, mender, harrier, elites, 12 waves with elites from 6
