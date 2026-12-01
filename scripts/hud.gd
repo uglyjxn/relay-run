@@ -20,8 +20,41 @@ const ACCENT := Color("3ec1d3")
 const GOLD := Color("ffd84a")
 
 
+# Font mock-up (jan, 0.14): --ui-font=jersey | pixelify swaps the in-game UI font (OFL fonts in art/fonts).
+static var _font: Font = null
+static var font_scale: float = 1.0
+static var font_live: bool = false   # true while drawing the in-game UI (not the title screen)
+
+
+static func load_font(choice: String) -> void:
+	var path: String = ""
+	match choice:
+		"jersey":
+			path = "res://art/fonts/Jersey20-Regular.ttf"
+			font_scale = 1.45
+		"pixelify":
+			path = "res://art/fonts/PixelifySans-Regular.ttf"
+			font_scale = 1.15
+	if path == "":
+		return
+	var f: FontFile = load(path)
+	# pixel fonts: no smoothing
+	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	f.hinting = TextServer.HINTING_NONE
+	_font = f
+
+
+static func ui_font() -> Font:
+	return _font if font_live and _font != null else ThemeDB.fallback_font
+
+
+static func fs(size: int) -> int:
+	return maxi(1, int(round(size * font_scale))) if font_live and _font != null else size
+
+
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = ui_font()
+	size = fs(size)
 	var w: float = width
 	var p: Vector2 = pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER and width < 0.0:
@@ -34,13 +67,15 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Color,
 
 
 static func text_width(s: String, size: int) -> float:
-	return ThemeDB.fallback_font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return ui_font().get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs(size)).x
 
 
 func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--ui-style="):
 			Ornate.style = a.get_slice("=", 1)
+		if a.begins_with("--ui-font="):
+			Hud.load_font(a.get_slice("=", 1))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
@@ -124,6 +159,7 @@ func _ornate() -> bool:
 
 
 func _draw() -> void:
+	Hud.font_live = game.state != Game.State.TITLE
 	match game.state:
 		Game.State.TITLE:
 			if game.menu_screen() == "title":
@@ -361,12 +397,13 @@ func _tooltip(anchor: Rect2, s: String) -> void:
 
 
 func _count_lines(s: String, width: float, size: int) -> int:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = ui_font()
+	var fsz: int = fs(size)
 	var n: int = 1
 	var line: String = ""
 	for wd: String in s.split(" "):
 		var trial: String = wd if line == "" else line + " " + wd
-		if line != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		if line != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x > width:
 			n += 1
 			line = wd
 		else:
@@ -589,7 +626,8 @@ func _draw_owned_line(y: float) -> void:
 
 
 func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_lines: int = 99, line_h: float = -1.0) -> void:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = ui_font()
+	var fsz: int = fs(size)
 	var words: PackedStringArray = s.split(" ")
 	var line: String = ""
 	var y: float = pos.y
@@ -597,12 +635,12 @@ func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_
 	var lines: int = 0
 	for wd: String in words:
 		var trial: String = wd if line == "" else line + " " + wd
-		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width and line != "":
+		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x > width and line != "":
 			lines += 1
 			if lines >= max_lines:
 				# out of room: cut the line and show that text is missing
 				var cut: String = line + "..."
-				while cut.length() > 4 and font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+				while cut.length() > 4 and font.get_string_size(cut, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x > width:
 					cut = cut.substr(0, cut.length() - 4) + "..."
 				text(self, Vector2(pos.x, y), cut, size, col)
 				return
