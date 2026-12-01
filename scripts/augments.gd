@@ -53,6 +53,22 @@ func add(id: String) -> void:
 		game.player.refresh_stats()
 
 
+## 0.15: runner-only augments change kit numbers. Returns `base` with every owned augment's
+## "kit" entry for `key` applied: {"add": x}, {"mult": x} or {"set": x}.
+func kit_value(key: String, base: float) -> float:
+	var val: float = base
+	for id: String in owned:
+		var k: Dictionary = Balance.AUGMENTS[id].get("kit", {})
+		if not k.has(key):
+			continue
+		var m: Dictionary = k[key]
+		if m.has("set"):
+			val = float(m["set"])
+		val += float(m.get("add", 0.0))
+		val *= float(m.get("mult", 1.0))
+	return val
+
+
 func v(id: String, key: String) -> float:
 	return float(Balance.AUGMENTS[id].get(key, 0.0))
 

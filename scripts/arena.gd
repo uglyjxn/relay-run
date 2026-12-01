@@ -198,14 +198,17 @@ func _draw_spots_and_core() -> void:
 			if not occupied:
 				draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), col)
 		if building:
-			# tag hints: C = near core (Close Quarters), L = lane side (Lane Watch)
-			var tag: String = ""
+			# 0.15: spot hints as small icons under the spot (hover names them):
+			# a core gem = near core (Close Quarters), a lane chevron = lane side (Lane Watch)
+			var icons: Array[String] = []
 			if p.distance_to(Balance.CORE_POS) <= Balance.NEAR_CORE_DIST:
-				tag += "C"
+				icons.append("core")
 			if Game.distance_to_lanes(p) <= Balance.LANE_SIDE_DIST:
-				tag += "L"
-			if tag != "":
-				Hud.text(self, p + Vector2(0, 20), tag, 7, Color("3a2a2a") if art and lamps < 0.5 else Color("d0b0a0"), HORIZONTAL_ALIGNMENT_CENTER)
+				icons.append("lane")
+			var ix: float = p.x - (icons.size() - 1) * 5.0
+			for ic: String in icons:
+				_spot_icon(Vector2(ix, p.y + 18.0), ic)
+				ix += 10.0
 	# core
 	var cp: Vector2 = Balance.CORE_POS
 	draw_circle(cp, Balance.CORE_RADIUS + 3.0, Color(0.2, 0.6, 0.9, 0.12 + 0.05 * sin(anim * 3.0)))
@@ -213,7 +216,10 @@ func _draw_spots_and_core() -> void:
 	draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.4))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var bob: float = sin(anim * 2.0) * 1.5
-	Art.draw_sprite(self, "core", cp + Vector2(0, -6 + bob), game.core_flash > 0.0, false, Color.WHITE, Art.WORLD)
+	var jolt: Vector2 = Vector2.ZERO
+	if game.core_jolt > 0.0:
+		jolt = Vector2(randf_range(-1.5, 1.5), randf_range(-1.0, 1.0)) * (game.core_jolt / 0.22) * 1.5   # 0.15
+	Art.draw_sprite(self, "core", cp + Vector2(0, -6 + bob) + jolt.round(), game.core_flash > 0.0, false, Color.WHITE, Art.WORLD)
 	var hpk: float = game.core_hp / game.core_max()
 	draw_rect(Rect2(cp + Vector2(-14, 14), Vector2(28, 3)), Color(0, 0, 0, 0.8))
 	draw_rect(Rect2(cp + Vector2(-14, 14), Vector2(28 * hpk, 3)), Color("5ad2ff") if hpk > 0.35 else Color("ff5a5a"))
@@ -228,3 +234,15 @@ func _point_on(pts: PackedVector2Array, dist: float) -> Array:
 			return [pts[i] + dir * d, dir]
 		d -= l
 	return [pts[pts.size() - 1], Vector2.RIGHT]
+
+
+## 0.15: tiny build-spot hint icons (dark backing so they read on stone and at night).
+func _spot_icon(c: Vector2, kind: String) -> void:
+	draw_circle(c, 4.5, Color(0.1, 0.07, 0.09, 0.75))
+	if kind == "core":
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -3), c + Vector2(2.5, 0), c + Vector2(0, 3), c + Vector2(-2.5, 0)]), Color("5ad2ff"))
+		draw_rect(Rect2(c + Vector2(-0.5, -2), Vector2(1, 1)), Color(1, 1, 1, 0.9))
+	else:
+		var col: Color = Color("e07a5a")
+		draw_polyline(PackedVector2Array([c + Vector2(-2, -2.5), c + Vector2(1, 0), c + Vector2(-2, 2.5)]), col, 1.5)
+		draw_polyline(PackedVector2Array([c + Vector2(1, -2.5), c + Vector2(4, 0), c + Vector2(1, 2.5)]), Color(col, 0.6), 1.0)

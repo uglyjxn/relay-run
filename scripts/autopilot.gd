@@ -163,6 +163,7 @@ func _run_async(name: String) -> void:
 		"newfoes": await _test_new_foes()
 		"characters": await _test_characters()
 		"charshots": await _test_charshots()
+		"polish": await _test_polish()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -1755,7 +1756,7 @@ func _test_new_augments() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 80, "80 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 102, "102 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	check(Balance.SETS.has("wager"), "Wager set exists")
 	game.gold = 5000
 	# --- movement
@@ -2228,6 +2229,7 @@ func _test_uishots() -> void:
 	await _shot("ui_pause")
 	await _press("pause")
 	game.player.hp = 0
+	game.player.ko_t = float(Balance.PLAYER["ko_time"])
 	game.on_player_ko()
 	await _wait(0.5)
 	await _shot("ui_ko")
@@ -2253,11 +2255,16 @@ func _test_uishots() -> void:
 	game.start_wave()
 	await _wait(25.0)
 	await _shot("ui_boss")
+	# 0.15: low core edge pulse
+	game.core_hp = game.core_max() * 0.15
+	await _wait(0.9)
+	await _shot("ui_lowcore")
 	game.core_hp = 0.0
 	await _wait(1.5)
 	await _shot("ui_defeat")
 	game.state = Game.State.VICTORY
-	await _wait(0.2)
+	game.end_t = 0.0
+	await _wait(3.0)
 	await _shot("ui_victory")
 	SaveGame.erase()
 
@@ -2726,7 +2733,7 @@ func _test_augments3() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 80, "80 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 102, "102 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	var jokes: int = 0
 	var rar: Dictionary = {}
 	for id: String in Balance.AUGMENTS.keys():
@@ -2735,7 +2742,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 16 and Balance.SETS.has("greentext"), "16 joke augments in the Greentext set")
-	check(int(rar["standard"]) == 32 and int(rar["rare"]) == 29 and int(rar["mythic"]) == 19, "Rarities 32 / 29 / 19 %s" % str(rar))
+	check(int(rar["standard"]) == 43 and int(rar["rare"]) == 35 and int(rar["mythic"]) == 24, "Rarities 43 / 35 / 24 (0.15: incl. 16 runner-only) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -2954,3 +2961,220 @@ func _test_augments3() -> void:
 	SaveGame.apply(game, snap)
 	check(game.skill_issue_hearts == 2 and game.held_bonus == 77 and game.copium_used, "Save keeps Skill Issue hearts, held bonus and Copium use")
 	_reset_augs()
+
+
+
+# ------------------------------------------------------------ 0.15 polish and the 22 new augments
+func _test_polish() -> void:
+	SaveGame.erase()
+	game.instant_coins = false
+	# ---- data: 102 augments, 16 runner-only (4 per runner), offered to that runner alone
+	check(Balance.AUGMENTS.size() == 102, "102 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	var per: Dictionary = {}
+	for id: String in Balance.AUGMENTS.keys():
+		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
+		if r != "":
+			per[r] = int(per.get(r, 0)) + 1
+	check(per.size() == 4 and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 runner-only augments for each runner %s" % str(per))
+	for cid: Variant in Balance.CHARACTER_ORDER:
+		game.set_character(String(cid))
+		var ok: bool = true
+		for id2: String in Balance.AUGMENTS.keys():
+			var r2: String = String(Balance.AUGMENTS[id2].get("runner", ""))
+			if r2 != "" and game.kit.allows_augment(id2) != (r2 == String(cid)):
+				ok = false
+		check(ok, "%s: only their own runner augments can be drafted" % String(cid))
+	# ---- sounds
+	for sn: String in ["zone_enter", "lantern_plant", "lantern_fire", "bash", "static_full", "thunder_run", "chalk_split",
+			"brood_pop", "sapper_fuse", "glimmer", "card_deal", "reroll", "reveal_rare", "reveal_mythic", "set_bonus",
+			"heartbeat", "sting_elite", "sting_final"]:
+		check(Sfx.has_sound(sn), "Sound %s loads" % sn)
+
+	# ---- Chuddy kit augments
+	game.set_character("chuddy")
+	var life0: float = game.kit.n("chalk_life")
+	game.aug.add("thick_chalk")
+	check(is_equal_approx(game.kit.n("chalk_life"), life0 + 3.0) and is_equal_approx(game.kit.n("chalk_width", 3.5), 5.25), "Thick Chalk: chalk lasts +3s and is 50% wider")
+	game.aug.add("anchor_leg")
+	check(int(game.kit.n("relay_every")) == 4, "Anchor Leg: Grand Relay every 4th special")
+	game.aug.add("baton_pass")
+	check(is_equal_approx(game.kit.n("handoff_ready_frac"), 0.5), "Baton Pass: Hot Hand-off from 50% recharge")
+	game.gold = 5000
+	var b1: Tower = game._create_tower("ballista", 2)
+	var dummy: Enemy = _empty_wave()
+	await _wait(0.2)
+	# chalk dust slows foes on the chalk
+	game.aug.add("chalk_dust")
+	var g1: Enemy = _frozen_at("grunt", Vector2(400, 200), 999.0)
+	game.kit.chalk.clear()
+	game.kit.chalk_age.clear()
+	game.kit.chalk.append(Vector2(400, 200))
+	game.kit.chalk_age.append(0.0)
+	game.player.position = Vector2(560, 300)
+	await _wait(0.4)
+	check(g1.slow_amt >= 0.2, "Chalk Dust: a foe on the chalk is slowed (%.2f)" % g1.slow_amt)
+	g1.dead = true
+	# baton pass: hand-off at 60% recharge fires, with +25%
+	b1.cooldown_total = 20.0
+	b1.cooldown = 8.0
+	var s0: int = int(game.stats["specials"])
+	await _enter_zone(b1, true)
+	check(int(game.stats["specials"]) == s0 + 1, "Baton Pass: dashing into a zone at 60% recharge fires it")
+	# anchor leg gives the dash back on a relay
+	game.player.dash_charges = 0
+	game.player.dash_cd = 3.0
+	game.kit.relay_count = int(game.kit.n("relay_every")) - 1
+	b1.cooldown = 0.0
+	game.trigger_special(b1)
+	check(game.player.dash_charges == game.player.max_dash_charges(), "Anchor Leg: Grand Relay refunds the dash")
+	_reset_augs()
+
+	# ---- corpses, merged damage numbers, coins flying to the purse, core jolt
+	Settings.damage_numbers = true
+	var e1: Enemy = _frozen_at("grunt", Vector2(300, 300), 100.0)
+	var n0: int = game.fx.texts.size()
+	game.damage_enemy(e1, 10.0, false, e1.position, "tower", b1)
+	game.damage_enemy(e1, 12.0, false, e1.position, "tower", b1)
+	check(game.fx.texts.size() == n0 + 1 and String(game.fx.texts[game.fx.texts.size() - 1]["s"]) == "22", "Quick hits on one foe merge into one number (22)")
+	var c0: int = game.fx.corpses.size()
+	game.damage_enemy(e1, 500.0, false, e1.position, "tower", b1)
+	check(game.fx.corpses.size() == c0 + 1, "A defeated foe leaves a falling corpse")
+	game.player.dash_t = 0.0
+	game.player.vel = Vector2.ZERO
+	game.bot_move = Vector2.ZERO
+	game.player.position = Vector2(420, 300)
+	await get_tree().process_frame
+	game.coins.clear()
+	var gold0: int = game.gold
+	game.coins.drop(game.player.position, 5)
+	await _wait(0.2)
+	check(game.gold >= gold0 + 5 and game.hud.shown_gold() < game.gold, "Picked-up gold flies to the purse before it shows (%d shown / %d)" % [game.hud.shown_gold(), game.gold])
+	await _wait(0.7)
+	check(game.hud.shown_gold() == game.gold, "...then the purse shows it")
+	var hp0: float = game.core_hp
+	game.damage_core(1.0)
+	check(game.core_jolt > 0.0 and game.core_hp < hp0, "The core shakes when hit")
+	# warnings for flyers and elites
+	game.warnings.clear()
+	game.warned_t.clear()
+	var fl: Enemy = game._spawn("darter", 0)
+	check(game.warnings.size() == 1 and bool(game.warnings[0]["fly"]), "A flyer coming in shows an edge warning")
+	fl.dead = true
+	game._spawn("grunt", 0, true).dead = true
+	check(game.warnings.size() == 2 and bool(game.warnings[1]["elite"]), "An elite coming in shows an edge warning")
+	# refused buy shakes the price
+	game.hud.deny_t = 0.0
+	var gsave: int = game.gold
+	game.gold = 0
+	game.spend(999, "card:ballista")
+	check(game.hud.deny_t > 0.0 and game.hud.deny_key == "card:ballista", "A refused buy shakes that price")
+	game.gold = gsave
+
+	# ---- general augments
+	game.aug.add("loose_change")
+	check(is_equal_approx(game.pickup_mult(), 1.3) and is_equal_approx(game.coin_life_mult(), 1.5), "Loose Change: pickup +30%, coins last +50%")
+	game.aug.add("hard_hat")
+	check(is_equal_approx(game.jam_mult(), 0.5), "Hard Hat: jams last half as long")
+	game.aug.add("all_in")
+	var e2: Enemy = _frozen_at("grunt", Vector2(320, 260), 9999.0)
+	var d1: float = game.damage_enemy(e2, 50.0, false, e2.position, "tower", b1)
+	check(is_equal_approx(d1, 70.0), "All In: towers deal +40%% (%.0f)" % d1)
+	e2.dead = true
+	game.aug.add("encore")
+	game.encore_used = false
+	b1.cooldown = 0.0
+	var sp0: int = b1.specials_fired
+	game.trigger_special(b1)
+	check(game.encore_used, "Encore: the first special of the wave is marked for a repeat")
+	game.aug.add("last_stand")
+	game.last_stand_used = false
+	b1.cooldown = 10.0
+	game.core_hp = game.core_max() * 0.31
+	game.damage_core(game.core_max() * 0.05)
+	check(game.last_stand_used and b1.cooldown == 0.0, "Last Stand: the core below 30% makes every zone ready")
+	game.core_hp = game.core_max()
+	game.aug.add("rest_stop")
+	b1.cooldown_total = 20.0
+	b1.cooldown = 10.0
+	b1.rested = false
+	b1.rest_t = 0.0
+	game.player.position = b1.position + Vector2(0, 6)
+	game.player.vel = Vector2.ZERO
+	game.bot_move = Vector2.ZERO
+	await _wait(1.3)
+	check(b1.rested and b1.cooldown < 10.0 - 1.0, "Rest Stop: standing still in a recharging zone cuts 1s (%.1f left)" % b1.cooldown)
+	_reset_augs()
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+
+	# ---- Kestrel
+	game.set_character("kestrel")
+	game.aug.add("ground_wire")
+	check(is_equal_approx(game.kit.n("static_drain_time"), Balance.character("kestrel")["static_drain_time"] * 2.0), "Ground Wire: static drains half as fast")
+	game.aug.add("supercell")
+	check(int(game.kit.n("thunder_fills")) == 2 and is_equal_approx(game.kit.n("thunder_time"), 8.0), "Supercell: Thunder Run after 2 fills, lasts 8s")
+	game.aug.add("capacitor")
+	var coil: Tower = game._create_tower("coil", 2)
+	_empty_wave()
+	await _wait(0.1)
+	var sp_a: float = game.player.move_speed()
+	game.kit.static_k = 1.0
+	check(is_equal_approx(game.player.move_speed(), sp_a * 1.1), "Capacitor: +10% speed with a full bar")
+	game.aug.add("ball_lightning")
+	game.kit.static_k = 1.0
+	var e3: Enemy = _frozen_at("grunt", coil.position + Vector2(20, 0), 9999.0)
+	await _enter_zone(coil, true)
+	check(game.kit.orbs.size() == 1, "Ball Lightning: Arc Dash leaves a spark orb")
+	var hp3: float = e3.hp
+	await _wait(1.0)
+	check(e3.hp < hp3, "Ball Lightning: the orb shocks a nearby foe")
+	_reset_augs()
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw2: Tower in game.towers.duplicate():
+		game.remove_tower(tw2)
+
+	# ---- Lamplighter
+	game.set_character("lamplighter")
+	game.aug.add("spare_wick")
+	game.aug.add("long_wick")
+	game.aug.add("lantern_parade")
+	check(int(game.kit.n("lantern_max")) == 4 and is_equal_approx(game.kit.n("lantern_radius"), 65.0) and int(game.kit.n("festival_every")) == 3,
+		"Spare Wick 4 lanterns, Long Wick radius 65, Lantern Parade every 3rd")
+	game.aug.add("beacon")
+	var bell: Tower = game._create_tower("bell", 2)
+	_empty_wave()
+	await _wait(0.1)
+	check(is_equal_approx(game.cooldown_rate(bell), 1.0), "Beacon: no lantern, normal recharge")
+	game.kit.lanterns.append({"pos": bell.position + Vector2(10, 10), "age": 0.0})
+	check(is_equal_approx(game.cooldown_rate(bell), 1.25), "Beacon: a lantern in the zone, 25% faster recharge")
+	game.kit.lanterns.clear()
+	_reset_augs()
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw3: Tower in game.towers.duplicate():
+		game.remove_tower(tw3)
+
+	# ---- Warden
+	game.set_character("warden")
+	game.aug.add("iron_rim")
+	game.aug.add("shove_off")
+	game.aug.add("siege_master")
+	check(is_equal_approx(game.player.dash_cooldown(), 1.8 * game.aug.set_value("stride", "dash_cd_mult", 1.0)) and int(game.kit.n("siege_every")) == 2 and is_equal_approx(game.kit.n("bash_knockback"), 64.0),
+		"Iron Rim 1.8s bash, Shove Off knockback 64, Siege Master every 2nd")
+	game.aug.add("field_glasses")
+	game._create_tower("mortar", 2)
+	_empty_wave()
+	await _wait(0.1)
+	game.player.position = Vector2(320, 300)
+	var e4: Enemy = _frozen_at("grunt", Vector2(370, 300), 9999.0)
+	game.kit.bash_start()
+	check(e4.spot_t > 0.0, "Field Glasses: Shield Bash spots a foe 50 px away")
+	_reset_augs()
+	await _clear_field()
+	SaveGame.erase()

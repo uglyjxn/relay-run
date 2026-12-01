@@ -1,10 +1,43 @@
-# chud-run (alpha 0.14)
+# chud-run (alpha 0.15)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Polish pass and 22 new augments (0.15)
+
+jan picked every item from the 0.15 polish plan except screen fades (the title flow stays as it is).
+
+- **Game feel.** Foes squash, tip over and fade when they die. Towers recoil when they fire (a bigger kick and
+  a dust ring on a special) and bounce when bought or upgraded. A ready zone breathes and glows with three
+  orbiting sparkles instead of a READY label, and throws a sparkle ring the moment it recharges. Stepping into
+  a zone that fires gives a burst ring in the tower's colour. Footstep dust, dash dust.
+- **Knocked out:** the runner lies where they fell, the world goes grey-blue, a countdown ring shows at the
+  respawn spot by the core, and a small "KNOCKED OUT - back in" line sits under the top bar.
+- **Damage numbers** have a dark outline, take the tower's colour, and quick hits on one foe merge into one
+  number that pops as it grows.
+- **Gold:** picked-up coins fly to the purse in the top bar, which counts them in as they land. The wave bonus
+  counts into the purse during the draft.
+- **Core:** shakes and throws shards when hit. Below 30% the screen edge pulses red with a heartbeat.
+- **Readability:** build spots show small icons (core gem = near core, lane chevron = lane side) instead of
+  C / L letters; hover names the augment that uses them. Set badges in the top bar show pips up to the top
+  tier; hover lists each tier. Flyers and elites entering get a blinking edge arrow with their icon, and the
+  wave preview tags waves with flyers.
+- **Draft:** cards deal in one by one, flip over on a reroll, lift when focused, carry an emblem in the set's
+  (or runner's) colour, and Rare / Mythic cards get a light sweep. Rare and Mythic drafts play a reveal.
+- **End screen:** stats come in one by one and count up, augments show as coloured chips, and there are two
+  clickable buttons (Run again, Title).
+- **UI feedback:** wave and message ribbons sweep in; a refused buy or upgrade shakes its price red; the new
+  tier pip flashes; drawn buttons press down 1 px, tick on hover and click on press.
+- **Small fix:** floating text no longer hides under the tutorial or sell banner.
+- **Sound:** 18 new original sounds made by `tools/audio/sfx.py` (zone entry, lantern plant and fire, Shield
+  Bash, static bar full, Thunder Run, chalk split, Broodsack pop, Sapper fuse, Glimmer fade, card deal,
+  reroll, Rare / Mythic reveal, set bonus, low-core heartbeat, elite-wave and last-wave stingers).
+  `python3 tools/audio/sfx.py audio/sfx name ...` rebuilds only the named sounds.
+- **22 new augments (102 in total):** 4 runner-only augments per runner (only offered to that runner; the
+  card names the runner) and 6 for everyone. See the Augments section.
 
 ## Ornate UI, one-rarity drafts and joke augments (0.14)
 
@@ -263,7 +296,7 @@ reset every draft (unused rerolls do not carry over).
 | Wager | All gold +20% | Towers deal +15% damage |
 | Greentext (0.14 jokes) | Kills drop +1 gold | Specials +15% power |
 
-80 augments in total (23 new in 0.4, marked *; the 28 new in 0.14 are listed after the old list).
+102 augments in total since 0.15 (80 in 0.14; 23 new in 0.4, marked *; the 28 new in 0.14 are listed after the old list).
 Standard: Dash Strike, Wake Trail, Shoulder Check, Ricochet Dash, Slipstream, Slingshot*, Iron Shins* (Stride);
 Tight Circuit, Long Echo* (Bell), Grounded* (Coil) (Circuit); Hot Pursuit, Lane Watch, Kindling, Skyhook,
 Splinter Bolts* (Ballista), Big Payload* (Mortar) (Bastion); Scrap Collector, Contractor, Salvage Rights,
@@ -283,6 +316,21 @@ Bastion); jokes: Mald, Greentext Saga, Ratio, Mogged, Doomer (risk: core -20 max
 Mythic: Crowned Core (Bastion), Second Volley (Circuit), Grand Tour (Stride), Midas Touch (Salvage),
 Hourglass (Wager); jokes: Gigachad (bigger runner that bulldozes foes, risk: 15% slower), Two More Weeks,
 Copium Tank, Sigma Grindset.
+
+New in 0.15 (runner-only, offered to that runner alone):
+Chuddy: Thick Chalk (Standard, chalk +3s and 50% wider), Chalk Dust (Standard, foes on chalk -20% speed),
+Baton Pass (Rare, Hot Hand-off from 50% recharge and +25%), Anchor Leg (Mythic, Grand Relay every 4th special
+and it refunds the dash).
+Kestrel: Ground Wire (Standard, static drains half as fast), Capacitor (Standard, +10% speed with a full bar),
+Ball Lightning (Rare, Arc Dash leaves a spark orb that shocks foes for 3s), Supercell (Mythic, Thunder Run
+after 2 fills, lasts 8s).
+Lamplighter: Spare Wick (Standard, 4 lanterns), Long Wick (Standard, lantern radius +25%), Lantern Parade
+(Rare, Festival every 3rd lantern shot), Beacon (Mythic, a tower with a lantern in its zone recharges 25% faster).
+Warden: Iron Rim (Standard, bash every 1.8s), Shove Off (Standard, knockback +60%, stun +0.3s), Field Glasses
+(Rare, the bash spots every foe within 60 px), Siege Master (Mythic, Siege Order every 2nd Mortar special).
+For everyone: Rest Stop (Standard, Stride), Loose Change (Standard, Salvage), Hard Hat (Standard, Bastion),
+Encore (Rare, Circuit), Last Stand (Rare, Bastion), All In (Mythic, Wager: towers +40%, but 1 reroll per draft
+in total). Runner augments change kit numbers through a `kit` entry in `data/augments.tres` (add / mult / set).
 
 Wager augments are risky: each has a reward and a cost written on its card (for example Glass Engine:
 towers +40% damage, but the core loses 40 max HP; Bounty Hunter: 4 cards per draft, but 2 extra elites
@@ -393,6 +441,7 @@ godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screensho
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
 godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
+godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, runner-only drafts, new sounds, merged numbers, corpses, coins to purse, warnings
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
@@ -464,8 +513,12 @@ waiting for a tower, on the way when a coin is within 70 px):
 - The older 24 px art tools (tools/sprites.py, shade.py, animate.py, tower_stages.py) still describe the
   0.3-0.6 art; tools/hd/ is what builds the current art.
 - At the 1280x720 fallback window and at 1080p fullscreen the HD pixels are not an exact multiple.
-- The in-game UI uses Jersey 20; the title screen and the floating combat numbers still use Godot's default font.
+- The in-game UI uses Jersey 20 (since 0.15 the floating combat numbers too, with an outline); the title screen still uses Godot's default font.
 - Buying several upgrades on one tower in quick succession stacks their name pop-ups on top of each other.
+- 0.15 polish (dust, recoil, corpses, coin flights, stingers) was tuned from screenshots and headless runs;
+  tell Claude if anything feels too busy or too quiet in play. "Desaturate" on a knock-out is a grey-blue wash,
+  not a true colour filter.
+- With many sets owned, the top-bar set badges fall back to 3-letter names to fit.
 - With a controller, A both dashes and places a tower (standing on an empty spot in the build phase).
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.
 - Save and quit during a wave restarts that wave on Continue.

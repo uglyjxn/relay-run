@@ -24,6 +24,9 @@ var tailwind_t: float = 0.0       # Tailwind: speed boost after specials
 var tailwind_stacks: int = 0
 var blink_ready: bool = false     # Blink Relay: the next dash goes further
 var _was_dashing: bool = false
+var ko_pos: Vector2 = Vector2.ZERO   # 0.15: where the runner went down
+var dust_t: float = 0.0               # 0.15: footstep dust timer
+const RESPAWN_OFFSET := Vector2(0, 34)
 var sprite_key: String = "player"   # 0.13: the picked runner's sprite (kestrel, lamplighter, warden)
 
 var radius: float:
@@ -82,6 +85,8 @@ func move_speed() -> float:
 		s *= game.aug.v("gigachad", "speed_mult")
 	if game.aug.has("detour") and game.detour_stacks > 0:
 		s *= 1.0 + game.aug.v("detour", "per_stack") * game.detour_stacks
+	if game.aug.has("capacitor") and game.kit.static_full():
+		s *= game.aug.v("capacitor", "speed_mult")   # 0.15
 	return s
 
 
@@ -149,7 +154,7 @@ func update(delta: float) -> void:
 	if ko_t > 0.0:
 		ko_t -= delta
 		if ko_t <= 0.0:
-			position = Balance.CORE_POS + Vector2(0, 34)
+			position = Balance.CORE_POS + RESPAWN_OFFSET
 			vel = Vector2.ZERO
 			hp = max_hp
 			iframe_t = 1.5
@@ -181,6 +186,7 @@ func update(delta: float) -> void:
 		bounced = false
 		Sfx.play("dash", randf_range(0.9, 1.1))
 		game.fx.puff(position, Color(1, 1, 1, 0.6))
+		game.fx.dust(position + Vector2(0, 5), 5, 4.0)   # 0.15: dash kicks up dust
 		game.aug.on_dash_start(position)
 
 	var old_pos: Vector2 = position
@@ -211,6 +217,11 @@ func update(delta: float) -> void:
 	moving = vel.length() > 10.0
 	if moving:
 		step_anim += delta * 12.0
+		# 0.15: footstep puffs, a little more often while dashing
+		dust_t -= delta
+		if dust_t <= 0.0:
+			dust_t = 0.06 if dash_t > 0.0 else 0.2
+			game.fx.dust(position + Vector2(randf_range(-2, 2), 5), 1, 1.5, Color(0.86, 0.8, 0.7, 0.4 if dash_t <= 0.0 else 0.55), 2.0)
 	queue_redraw()
 
 
@@ -269,7 +280,7 @@ func hurt(amount: int, from: Vector2) -> void:
 
 func _draw() -> void:
 	if ko_t > 0.0:
-		# ghost marker at the core showing the respawn countdown
+		_draw_knocked_out()
 		return
 	for i in trail.size():
 		var a: float = float(i + 1) / float(trail.size() + 1) * 0.4
@@ -290,3 +301,25 @@ func _draw() -> void:
 		return
 	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
 	Art.draw_sprite(self, pkey, Vector2(0, (bob * 2.0 - 6.0) * chad), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD * chad)
+
+
+## 0.15: the runner lies where they fell (tipped over, greyed, small stars), and a countdown
+## ring at the respawn spot by the core shows when they are back.
+func _draw_knocked_out() -> void:
+	var total: float = maxf(0.01, float(Balance.PLAYER["ko_time"]))
+	var k: float = clampf(1.0 - ko_t / total, 0.0, 1.0)
+	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
+	draw_circle(Vector2.ZERO, 8.0, Color(0, 0, 0, 0.3))
+	draw_set_transform(Vector2(0, 2), PI * 0.5 * (-1.0 if facing.x < 0.0 else 1.0), Vector2.ONE)
+	Art.draw_sprite(self, sprite_key, Vector2(0, -2), false, facing.x < -0.1, Color(0.62, 0.6, 0.68, 0.85), Art.WORLD)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var anim: float = float(Time.get_ticks_msec()) / 1000.0
+	for i in 3:
+		var a: float = anim * 4.0 + i * TAU / 3.0
+		draw_rect(Rect2(Vector2(cos(a) * 7.0, -10.0 + sin(a) * 2.0) - Vector2(1, 1), Vector2(2, 2)), Color("ffe066"))
+	# respawn ring
+	var rp: Vector2 = Balance.CORE_POS + RESPAWN_OFFSET - position
+	draw_circle(rp, 10.0, Color(0.05, 0.03, 0.06, 0.55))
+	draw_arc(rp, 10.0, 0.0, TAU, 32, Color(0.24, 0.76, 0.83, 0.35), 2.0)
+	draw_arc(rp, 10.0, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color("3ec1d3"), 2.0)
+	Fx.outlined(self, rp + Vector2(0, 4), "%d" % ceili(ko_t), 9, Color("9ff0ff"), 1.0)

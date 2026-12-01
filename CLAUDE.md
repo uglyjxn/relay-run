@@ -36,6 +36,12 @@ Persistent rules for anyone (human or Claude) working in this folder.
   stream waves, no boss). Maps are listed in `data/maps.tres`; each has its own arena + waves table.
 - Flyers follow the lanes on every map (jan: free flyers did not fit in).
 
+## Polish (0.15, jan 2026-12-01)
+- jan approved the 0.15 polish plan except screen fades between title / select / game (title flow unchanged).
+  Juice lives in `scripts/fx.gd` (corpses, dust, merged outlined numbers), HUD feedback in `scripts/hud.gd`
+  (coin flights to the purse, low-core edge, edge warnings, draft deal / flip, end screen count-up).
+  Ready zones show no READY label in the world any more (the glow and the bottom bar say it).
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
@@ -55,7 +61,7 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
   flyers), The Breaker (boss), and since 0.12 (jan's picks): Broodsack (bursts into Mites), Sapper
   (plants a keg by a tower, the runner stamps it out), Glimmer (flyer that fades unless the runner is near). The Mortar cannot hit flyers without its Airburst upgrade.
-- Augments: 80 (0.14), 1 of 3 at the start and after every wave, 3 rarities, 6 synergy sets (incl. Wager =
+- Augments: 102 (0.15; 16 of them runner-only, 4 per runner, field `runner` in augments.tres, kit numbers changed via `kit`), 1 of 3 at the start and after every wave, 3 rarities, 6 synergy sets (incl. Wager =
   risky high-reward, Greentext = jan's joke augments: chud / imageboard meme humour, kept self-deprecating
   and absurd, no slurs or jokes about real groups). One reroll per card in every draft, reset each draft,
   no carry-over. Since 0.14 every draft rolls ONE rarity for all its cards (jan).

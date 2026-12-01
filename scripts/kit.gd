@@ -26,6 +26,9 @@ var lantern_cd: float = 0.0
 var lantern_shots: int = 0
 var pulse_t: float = 0.0
 var origin_override: Vector2 = Vector2.INF   # a lantern fires: Coil chains start at the lantern
+var handoff_now: bool = false     # 0.15 Baton Pass: this special came from a Hot Hand-off
+var chalk_dust_t: float = 0.0
+var orbs: Array[Dictionary] = []   # 0.15 Ball Lightning {pos, t, tick, tw}
 # Warden
 var bash_hits: Array[int] = []
 var block_t: float = 0.0
@@ -43,7 +46,10 @@ func setup(g: Game, char_id: String) -> void:
 
 
 func n(key: String, fallback: float = 0.0) -> float:
-	return float(def.get(key, fallback))
+	var base: float = float(def.get(key, fallback))
+	if game != null and game.aug != null and not game.aug.owned.is_empty():
+		return game.aug.kit_value(key, base)   # 0.15: runner-only augments
+	return base
 
 
 func is_char(c: String) -> bool:
@@ -63,6 +69,8 @@ func zone_mult() -> float:
 
 
 func reset_wave() -> void:
+	orbs.clear()
+	handoff_now = false
 	chalk.clear()
 	chalk_age.clear()
 	static_k = 0.0
@@ -81,6 +89,9 @@ func reset_wave() -> void:
 
 ## Augments that do nothing for this runner are left out of drafts.
 func allows_augment(aug_id: String) -> bool:
+	var r: String = String(Balance.AUGMENTS.get(aug_id, {}).get("runner", ""))
+	if r != "" and r != id:
+		return false   # 0.15: runner-only augments are offered to that runner alone
 	return not (def.get("no_augments", []) as Array).has(aug_id)
 
 
@@ -98,20 +109,36 @@ func update(dt: float) -> void:
 			if p.is_active() and (chalk.is_empty() or chalk.back().distance_to(p.position) >= n("chalk_spacing")):
 				chalk.append(p.position)
 				chalk_age.append(0.0)
+			# 0.15 Chalk Dust: foes on the chalk are slowed
+			if game.aug.has("chalk_dust") and not chalk.is_empty():
+				chalk_dust_t -= dt
+				if chalk_dust_t <= 0.0:
+					chalk_dust_t = 0.25
+					var w: float = n("chalk_width", 3.5) + 3.0
+					for e: Enemy in game.enemies:
+						if e.dead or e.is_flying():
+							continue
+						for c: Vector2 in chalk:
+							if c.distance_to(e.position) <= w + e.radius:
+								e.slow_amt = maxf(e.slow_amt, game.aug.v("chalk_dust", "slow"))
+								e.slow_t = maxf(e.slow_t, 0.35)
+								break
 		"kestrel":
 			thunder_t = maxf(0.0, thunder_t - dt)
+			_update_orbs(dt)
 			if p.is_active() and p.vel.length() > 40.0:
 				var before: float = static_k
 				static_k = minf(1.0, static_k + dt / n("static_fill_time"))
 				if before < 1.0 and static_k >= 1.0:
 					fills += 1
 					game.fx.ring(p.position, 4.0, 24.0, 0.35, Color("ffb060"), 2.0)
-					Sfx.play("ready", 1.4, 0.1)
+					Sfx.play("static_full", 1.0, 0.1)
 					if fills >= int(n("thunder_fills")):
 						fills = 0
 						thunder_t = n("thunder_time")
 						game.fx.text(p.position + Vector2(0, -16), "THUNDER RUN", Color("ffe066"), 9, 1.2)
 						game.banner("THUNDER RUN: every zone fires", 1.5)
+						Sfx.play("thunder_run")
 			else:
 				static_k = maxf(0.0, static_k - dt / n("static_drain_time"))
 		"lamplighter":
@@ -133,6 +160,7 @@ func zone_override(t: Tower) -> bool:
 		"chuddy":
 			if p.is_dashing() and t.cooldown <= t.cooldown_total * (1.0 - n("handoff_ready_frac")):
 				game.fx.text(t.position + Vector2(0, -34), "HOT HAND-OFF", Color("76e4cc"), 7, 1.0)
+				handoff_now = true
 				return true
 		"kestrel":
 			if thunder_t > 0.0:
@@ -143,6 +171,11 @@ func zone_override(t: Tower) -> bool:
 ## Extra special power for the special the runner is firing (Kestrel's Arc Dash spends the bar).
 func special_power(t: Tower, tags: Array[String]) -> float:
 	arc_bonus = 0.0
+	if handoff_now:
+		handoff_now = false
+		if game.aug.has("baton_pass"):
+			tags.append("BATON PASS")
+			return game.aug.v("baton_pass", "power")
 	if id == "kestrel" and game.player.is_dashing() and origin_override == Vector2.INF:
 		arc_bonus = static_k
 		static_k = 0.0
@@ -150,6 +183,8 @@ func special_power(t: Tower, tags: Array[String]) -> float:
 		p.dash_charges = mini(p.dash_charges + 1, p.max_dash_charges())
 		if arc_bonus > 0.05:
 			tags.append("ARC DASH +%d%%" % int(arc_bonus * n("arc_power") * 100.0))
+		if game.aug.has("ball_lightning"):
+			orbs.append({"pos": t.position + Vector2(0, -6), "t": game.aug.v("ball_lightning", "time"), "tick": 0.0, "tw": t})
 		return arc_bonus * n("arc_power")
 	return 0.0
 
@@ -178,6 +213,10 @@ func after_special(t: Tower, power: float, from_lantern: bool) -> void:
 						b.special_flash = 0.25
 						any = true
 				game.fx.text(t.position + Vector2(0, -34), "GRAND RELAY" if any else "RELAY (no Ballistas)", Color("76e4cc"), 8, 1.2)
+				if game.aug.has("anchor_leg"):
+					# 0.15 Anchor Leg: the relay hands your dash back
+					game.player.dash_charges = game.player.max_dash_charges()
+					game.player.dash_cd = 0.0
 		"lamplighter":
 			if from_lantern:
 				lantern_shots += 1
@@ -203,7 +242,7 @@ func chalk_crossed(a: Vector2, b: Vector2) -> bool:
 	if id != "chuddy" or chalk.is_empty():
 		return false
 	for c: Vector2 in chalk:
-		if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= 3.5:
+		if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= n("chalk_width", 3.5):
 			return true
 	return false
 
@@ -225,6 +264,7 @@ func split_bolt(b: Bolt) -> void:
 		nb.bleed_time = b.bleed_time
 		nb.chalked = true
 	game.fx.spark(b.position, Color("f4fff8"), 3, 40.0)
+	Sfx.play("chalk_split", randf_range(0.95, 1.1), 0.06)
 
 
 # ================================================================ Kestrel: lightning rod
@@ -257,7 +297,36 @@ func try_plant() -> void:
 	lanterns.append({"pos": p.position, "age": 0.0})
 	lantern_cd = n("lantern_cd")
 	game.fx.ring(p.position, 3.0, 18.0, 0.3, Color("f4c840"), 2.0)
-	Sfx.play("pick", 0.8)
+	Sfx.play("lantern_plant", randf_range(0.95, 1.05))
+
+
+## 0.15 Beacon: is a lantern standing in this tower's zone?
+func lantern_in_zone(t: Tower) -> bool:
+	for l: Dictionary in lanterns:
+		if (l["pos"] as Vector2).distance_to(t.position) <= game.zone_radius():
+			return true
+	return false
+
+
+## 0.15 Ball Lightning: spark orbs left by Arc Dash shock foes near them for a few seconds.
+func _update_orbs(dt: float) -> void:
+	for i in range(orbs.size() - 1, -1, -1):
+		var o: Dictionary = orbs[i]
+		o["t"] = float(o["t"]) - dt
+		if float(o["t"]) <= 0.0:
+			orbs.remove_at(i)
+			continue
+		o["tick"] = float(o["tick"]) - dt
+		if float(o["tick"]) > 0.0:
+			continue
+		o["tick"] = game.aug.v("ball_lightning", "interval")
+		var pos: Vector2 = o["pos"]
+		var e: Enemy = game._nearest_enemy(pos, game.aug.v("ball_lightning", "radius"), false)
+		if e == null:
+			continue
+		var tw: Tower = o["tw"] if is_instance_valid(o["tw"]) else null
+		game.fx.lightning([pos, e.position] as Array[Vector2], Color("ffe066"), 0.12)
+		game.damage_enemy(e, game.aug.v("ball_lightning", "damage"), false, e.position, "tower", tw)
 
 
 func lantern_charge() -> float:
@@ -299,6 +368,7 @@ func _update_lanterns(dt: float) -> void:
 
 func _fire_from(t: Tower, pos: Vector2) -> void:
 	origin_override = pos
+	Sfx.play("lantern_fire", 1.0, 0.08)
 	game.fx.lightning([pos + Vector2(0, -6), t.position + Vector2(0, -10)] as Array[Vector2], Color("f4c840"), 0.3)
 	game.trigger_special(t, true)
 	origin_override = Vector2.INF
@@ -340,6 +410,14 @@ func bell_echo(radius: float, mark_time: float, mult: float, d: Dictionary) -> v
 # ================================================================ Warden: wall, bash, spotting
 func bash_start() -> void:
 	bash_hits.clear()
+	if game.aug.has("field_glasses"):
+		# 0.15 Field Glasses: the bash spots every foe close by, hit or not
+		var fr: float = game.aug.v("field_glasses", "radius")
+		for e: Enemy in game.enemies:
+			if not e.dead and not e.is_phased() and e.position.distance_to(game.player.position) <= fr:
+				e.spot_t = maxf(e.spot_t, n("spot_time"))
+		game.fx.ring(game.player.position, 6.0, fr, 0.35, Color("a8c8f0"), 1.0)
+	Sfx.play("bash", randf_range(0.95, 1.05))
 
 
 func _update_warden(dt: float) -> void:
@@ -442,6 +520,12 @@ func _draw() -> void:
 				var a: float = clampf(1.0 - chalk_age[i] / life, 0.0, 1.0)
 				draw_line(chalk[i - 1], chalk[i], Color(0.95, 1.0, 0.97, 0.55 * a), 2.0)
 		"kestrel":
+			for o: Dictionary in orbs:
+				var op: Vector2 = o["pos"]
+				var fl: float = 0.7 + 0.3 * sin(anim * 20.0 + op.x)
+				draw_circle(op, 6.0, Color(1.0, 0.88, 0.4, 0.25 * fl))
+				draw_circle(op, 3.0, Color(1.0, 0.95, 0.7, fl))
+				draw_arc(op, game.aug.v("ball_lightning", "radius"), 0.0, TAU, 32, Color(1.0, 0.88, 0.4, 0.15), 1.0)
 			if static_full():
 				var p: Vector2 = game.player.position
 				for k in 3:

@@ -74,7 +74,10 @@ func clear() -> void:
 
 
 func _collect(c: Dictionary, at: Vector2) -> void:
-	game.earn(int(c["value"]), at)
+	# 0.15: the coin flies on to the purse in the top bar (the HUD counts it in when it lands)
+	var got: int = game.earn(int(c["value"]), at, false)
+	if game.hud != null:
+		game.hud.coin_fly(c["pos"], got)
 	game.stats["coins"] = int(game.stats.get("coins", 0)) + 1
 	Sfx.play("coin", randf_range(0.95, 1.1), 0.04)
 

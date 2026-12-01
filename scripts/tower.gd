@@ -24,6 +24,10 @@ var fire_flash: float = 0.0
 var special_flash: float = 0.0
 var denied_flash: float = 0.0
 var ready_pop: float = 0.0
+var rest_t: float = 0.0           # 0.15 Rest Stop: time stood still in this zone
+var rested: bool = false          # 0.15 Rest Stop: used this wave
+var pop_t: float = 0.0            # 0.15: bought or upgraded: the sprite bounces
+const POP_TIME := 0.35
 var specials_fired: int = 0
 var shock_count: int = 0          # Coil Overload counter
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
@@ -122,14 +126,20 @@ func update(delta: float) -> void:
 	special_flash = maxf(0.0, special_flash - delta)
 	denied_flash = maxf(0.0, denied_flash - delta)
 	ready_pop = maxf(0.0, ready_pop - delta)
+	pop_t = maxf(0.0, pop_t - delta)
 	jam_t = maxf(0.0, jam_t - delta)
 	if cooldown <= 0.0 and game.state == Game.State.WAVE:
 		ready_wait += delta
 	if cooldown > 0.0:
-		cooldown -= delta
+		cooldown -= delta * game.cooldown_rate(self)
 		if cooldown <= 0.0:
 			cooldown = 0.0
 			ready_pop = 0.5
+			# 0.15: a little sparkle burst on the zone edge when it becomes ready
+			for i in 10:
+				var sa: float = i * TAU / 10.0
+				game.fx.sparks.append({"pos": position + Vector2.from_angle(sa) * game.zone_radius(), "vel": Vector2.from_angle(sa) * 30.0,
+					"t": 0.0, "dur": 0.45, "col": color().lightened(0.5)})
 			Sfx.play("ready", 1.0 + 0.1 * Balance.TOWER_ORDER.find(kind), 0.1)
 	attack_timer -= delta
 	if attack_timer <= 0.0 and jam_t <= 0.0:
@@ -156,9 +166,17 @@ func _draw() -> void:
 				draw_circle(Vector2.ZERO, zr, Color(c, 0.06))
 				_dashed_circle(zr, Color(c, 0.5 + 0.4 * pulse), 18)
 			else:
-				draw_circle(Vector2.ZERO, zr, Color(c, 0.14 + 0.08 * pulse))
-				draw_arc(Vector2.ZERO, zr, 0.0, TAU, 40, Color(c, 0.9), 2.0)
-				draw_arc(Vector2.ZERO, zr + 2.0 + 2.0 * pulse, 0.0, TAU, 40, Color(c, 0.35), 1.0)
+				# 0.15: a ready zone breathes and glows (no READY label over the sprite any more)
+				var breath: float = 0.5 + 0.5 * sin(anim * 3.2)
+				draw_circle(Vector2.ZERO, zr, Color(c, 0.12 + 0.1 * breath))
+				draw_circle(Vector2.ZERO, zr * (0.55 + 0.1 * breath), Color(c.lightened(0.3), 0.06 + 0.05 * breath))
+				draw_arc(Vector2.ZERO, zr, 0.0, TAU, 48, Color(c.lightened(0.25 * breath), 0.95), 2.0)
+				draw_arc(Vector2.ZERO, zr + 2.0 + 3.0 * breath, 0.0, TAU, 48, Color(c, 0.25 + 0.2 * (1.0 - breath)), 1.0)
+				for i in 3:
+					var sa2: float = anim * 1.4 + i * TAU / 3.0
+					var sp: Vector2 = Vector2.from_angle(sa2) * zr
+					draw_rect(Rect2(sp - Vector2(1.5, 1.5), Vector2(3, 3)), Color(1, 1, 1, 0.85))
+					draw_rect(Rect2(sp - Vector2(0.5, 2.5), Vector2(1, 5)), Color(c.lightened(0.5), 0.8))
 			if ready_pop > 0.0:
 				draw_arc(Vector2.ZERO, zr + (0.5 - ready_pop) * 30.0, 0.0, TAU, 40, Color(1, 1, 1, ready_pop * 2.0), 2.0)
 		else:
@@ -194,8 +212,19 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 12.0, Color(0.04, 0.02, 0.08, 0.38))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var key: String = look_key()
+	# 0.15: recoil. Firing squashes the sprite on its base and kicks it back from its aim;
+	# a special kicks harder. Buying or upgrading makes it bounce (pop_t).
+	var kick: float = clampf(fire_flash / 0.12, 0.0, 1.0) * 0.6 + clampf(special_flash / 0.25, 0.0, 1.0)
+	var sq: Vector2 = Vector2(1.0 + 0.07 * kick, 1.0 - 0.09 * kick)
+	if pop_t > 0.0:
+		var pk: float = 1.0 - pop_t / POP_TIME
+		var b: float = sin(pk * PI * 2.0) * (1.0 - pk) * 0.25
+		sq = Vector2(1.0 - b * 0.6, 1.0 + b)
+	var back: Vector2 = -aim.normalized() * 1.5 * kick if kind == "ballista" else Vector2.ZERO
 	# sprites sit on their base: bottom edge 4 px below the tower centre
-	Art.draw_sprite(self, key, Vector2(0, 4.0 - Art.height(key) * 0.5), special_flash > 0.12 or fire_flash > 0.08, flip, mod, Art.WORLD)
+	draw_set_transform(Vector2(0, 4.0) + back.round(), 0.0, sq)
+	Art.draw_sprite(self, key, Vector2(0, -Art.height(key) * 0.5), special_flash > 0.12 or fire_flash > 0.08, flip, mod, Art.WORLD)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# ---- upgrade pips: left column path 1, right column path 2
 	for p in 2:
 		var pc2: Color = Balance.path_color(kind, p)
@@ -209,9 +238,7 @@ func _draw() -> void:
 	elif in_wave and not is_ready():
 		Hud.text(self, Vector2(0, -26), str(ceili(cooldown)), 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and is_ready() and player_inside:
-		Hud.text(self, Vector2(0, -26), "STEP OUT", 7, Color(c, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
-	elif in_wave and is_ready():
-		Hud.text(self, Vector2(0, -26), "READY", 7, c, HORIZONTAL_ALIGNMENT_CENTER)
+		Fx.outlined(self, Vector2(0, -28), "STEP OUT", 7, c.lightened(0.3), 0.95)
 
 
 func _dashed_circle(r: float, col: Color, segments: int) -> void:

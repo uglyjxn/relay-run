@@ -391,7 +391,10 @@ func _move_to(to: Vector2, spd: float, delta: float) -> bool:
 
 
 func _update_phaser(delta: float, speed: float) -> void:
+	var was_fading: bool = in_fade_window()
 	phase_t += delta
+	if not was_fading and in_fade_window() and not held_by_runner():
+		Sfx.play("glimmer", randf_range(0.95, 1.08), 0.25)   # 0.15: it shimmers away
 	if at_core:
 		_attack_core(delta)
 		return
@@ -562,6 +565,16 @@ func _attack_core(delta: float) -> void:
 	game.damage_core(float(def["core_dps"]) * (1.5 if elite else 1.0) * delta, kind)
 	if attack_anim <= 0.0:
 		attack_anim = 0.5
+
+
+## 0.15: hand the last frame this foe showed to Fx, which squashes, tips and fades it.
+func leave_corpse(fx: Fx) -> void:
+	var fly: bool = is_flying()
+	var fps: float = 12.0 if fly else 8.0
+	var key: String = Art.frame(kind, anim * fps)
+	var h: float = Art.height(key) * scale_k
+	var lift: float = (7.0 + sin(anim * 5.0) * 1.5) if fly else 0.0
+	fx.corpse(key, position + Vector2(0, -3.0 + h * 0.5), lift, vel.x < -1.0, scale_k, -1.0 if vel.x < 0.0 else 1.0)
 
 
 func _draw() -> void:

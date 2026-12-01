@@ -10,6 +10,24 @@ var _last_gold: int = -1
 var gold_pulse: float = 0.0        # 0.7: the purse flashes when coins come in
 var gold_gain: int = 0             # gold gained in the last moment, shown as "+N" beside the purse
 var gold_gain_t: float = 0.0
+# 0.15 polish
+const LOW_CORE := 0.3              # core share below which the screen edge pulses and the heart beats
+const FLY_TIME := 0.5              # seconds a picked-up coin takes to reach the purse
+var flyers: Array[Dictionary] = [] # coins flying to the purse {from, t, value, delay}
+var tick_left: float = 0.0         # wave bonus still counting into the purse
+var tick_rate: float = 0.0
+var purse_pos: Vector2 = Vector2(260, 11)
+var deny_key: String = ""          # "card:<kind>" or "up:<path>": that price shakes red
+var deny_t: float = 0.0
+var pip_path: int = -1             # the tier pip just bought flashes
+var pip_t: float = 0.0
+var flip_t: Array[float] = [0.0, 0.0, 0.0, 0.0]   # draft card flip after a reroll
+var draft_t: float = 0.0           # time since the current draft opened (cards deal in)
+var _draft_open: bool = false
+var set_flash_tag: String = ""
+var set_flash_t: float = 0.0
+var _hover_id: String = ""         # for the soft hover tick on drawn buttons
+var _end_counted: int = -1
 
 const BG := Color(0.11, 0.09, 0.11, 0.92)
 const PANEL := Color("2a2128")
@@ -88,15 +106,156 @@ func _process(delta: float) -> void:
 	anim += delta
 	gold_pulse = maxf(0.0, gold_pulse - delta * 3.0)
 	gold_gain_t = maxf(0.0, gold_gain_t - delta)
+	deny_t = maxf(0.0, deny_t - delta)
+	pip_t = maxf(0.0, pip_t - delta)
+	set_flash_t = maxf(0.0, set_flash_t - delta)
+	for i in flip_t.size():
+		flip_t[i] = maxf(0.0, flip_t[i] - delta)
 	if gold_gain_t <= 0.0:
 		gold_gain = 0
+	for i in range(flyers.size() - 1, -1, -1):
+		flyers[i]["t"] = float(flyers[i]["t"]) + delta
+		if float(flyers[i]["t"]) >= FLY_TIME + float(flyers[i]["delay"]):
+			flyers.remove_at(i)
+	if tick_left > 0.0:
+		tick_left = maxf(0.0, tick_left - tick_rate * delta)
 	if game != null:
-		if _last_gold >= 0 and game.gold > _last_gold and game.state == Game.State.WAVE:
-			gold_gain += game.gold - _last_gold
+		var shown: int = shown_gold()
+		if _last_gold >= 0 and shown > _last_gold and (game.state == Game.State.WAVE or game.state == Game.State.DRAFT):
+			gold_gain += shown - _last_gold
 			gold_gain_t = 1.2
 			gold_pulse = 1.0
-		_last_gold = game.gold
+		_last_gold = shown
+		_track_draft(delta)
+		_hover_tick()
 	queue_redraw()
+
+
+# ------------------------------------------------------------ 0.15 polish hooks
+## Gold shown in the purse: coins still in flight and the bonus still counting are not in it yet.
+func shown_gold() -> int:
+	var inflight: int = 0
+	for f: Dictionary in flyers:
+		inflight += int(f["value"])
+	return game.gold - inflight - int(ceil(tick_left))
+
+
+## A picked-up coin flies from its world spot to the purse.
+func coin_fly(at: Vector2, value: int) -> void:
+	if value <= 0:
+		return
+	flyers.append({"from": at, "t": 0.0, "value": value, "delay": randf_range(0.0, 0.08)})
+
+
+## The wave bonus counts into the purse over about a second.
+func tick_gold(amount: int) -> void:
+	tick_left += float(amount)
+	tick_rate = maxf(tick_left / 0.9, 1.0)
+
+
+func deny(key: String) -> void:
+	deny_key = key
+	deny_t = 0.35
+
+
+func pip_flash(path: int) -> void:
+	pip_path = path
+	pip_t = 0.6
+
+
+func card_flip(i: int) -> void:
+	if i >= 0 and i < flip_t.size():
+		flip_t[i] = 0.28
+
+
+func set_flash(tag: String) -> void:
+	set_flash_tag = tag
+	set_flash_t = 1.6
+
+
+## Horizontal shake for a refused price.
+func _deny_off(key: String) -> float:
+	return sin(deny_t * 70.0) * 2.5 * (deny_t / 0.35) if deny_t > 0.0 and deny_key == key else 0.0
+
+
+## Draft opened: cards deal in one by one; a Rare or Mythic draft plays its reveal.
+func _track_draft(delta: float) -> void:
+	var open: bool = game.state == Game.State.DRAFT or game.state == Game.State.AUGMENT
+	if open and not _draft_open:
+		draft_t = 0.0
+		if game.draft_rarity == "mythic":
+			Sfx.play("reveal_mythic")
+		elif game.draft_rarity == "rare":
+			Sfx.play("reveal_rare")
+	if open:
+		var before: float = draft_t
+		draft_t += delta
+		for i in game.augment_options.size():
+			var at: float = 0.12 + i * 0.12
+			if before < at and draft_t >= at:
+				Sfx.play("card_deal", 1.0 + 0.06 * i, 0.0)
+	_draft_open = open
+
+
+## Soft tick when the mouse moves onto a drawn button, crisp click when one is pressed.
+func _hover_tick() -> void:
+	var id: String = _button_under_mouse()
+	if id != "" and id != _hover_id:
+		Sfx.play("ui_hover", 1.0, 0.05)
+	_hover_id = id
+
+
+func _button_under_mouse() -> String:
+	var mp: Vector2 = get_local_mouse_position()
+	match game.state:
+		Game.State.DRAFT, Game.State.AUGMENT:
+			if not game.menu_stack.is_empty():
+				return ""
+			for i in game.augment_options.size():
+				if draft_card_rect(i).has_point(mp):
+					return "card%d" % i
+				if reroll_rect(i).has_point(mp):
+					return "reroll%d" % i
+		Game.State.BUILD:
+			if not game.menu_stack.is_empty():
+				return ""
+			var ft: Tower = game.focus_tower()
+			if ft != null:
+				for p in 2:
+					if upgrade_rect(p).has_point(mp):
+						return "up%d" % p
+				if sell_rect().has_point(mp):
+					return "sell"
+			else:
+				for i in Balance.TOWER_ORDER.size():
+					if build_card_rect(i).has_point(mp):
+						return "build%d" % i
+			if speed_rect().has_point(mp):
+				return "speed"
+		Game.State.WAVE:
+			if speed_rect().has_point(mp) and game.menu_stack.is_empty():
+				return "speed"
+		Game.State.VICTORY, Game.State.DEFEAT:
+			if end_button_rect(0).has_point(mp):
+				return "end0"
+			if end_button_rect(1).has_point(mp):
+				return "end1"
+	return ""
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if game != null and _button_under_mouse() != "":
+			Sfx.play("ui_click", 1.0, 0.02)
+
+
+## 0.15: press feedback: a drawn button under a held mouse button sits 1 px lower.
+func _pressed(r: Rect2) -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and r.has_point(get_local_mouse_position())
+
+
+func _press_off(r: Rect2) -> Vector2:
+	return Vector2(0, 1) if _pressed(r) else Vector2.ZERO
 
 
 # ------------------------------------------------------------ layout helpers
@@ -179,6 +338,11 @@ func _draw() -> void:
 			_draw_top_bar()
 			_draw_end()
 			return
+	if game.player.ko_t > 0.0 and game.state == Game.State.WAVE:
+		# 0.15: knocked out: the world goes grey-blue (the runner lies where they fell, see Player)
+		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.32, 0.34, 0.42, 0.28))
+	_draw_low_core()
+	_draw_warnings()
 	_draw_top_bar()
 	_draw_speed_button()
 	_draw_boss_bar()
@@ -188,12 +352,14 @@ func _draw() -> void:
 		_draw_wave_bar()
 	_draw_banner()
 	if game.player.ko_t > 0.0 and game.state == Game.State.WAVE:
-		draw_rect(Rect2(200, 134, 240, 38), Color(0.05, 0.03, 0.05, 0.75))
-		text(self, Vector2(320, 150), "KNOCKED OUT", 16, Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
-		text(self, Vector2(320, 166), "back in %.1fs  (core took damage)" % game.player.ko_t, 8, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var kr: Rect2 = Rect2(220, 27, 200, 15)
+		draw_rect(kr, Color(0.08, 0.04, 0.06, 0.85))
+		draw_rect(kr, Color("ff5a5a"), false, 1.0)
+		text(self, Vector2(320, 38), "KNOCKED OUT  -  back in %.1fs" % game.player.ko_t, 8, Color("ffb0a8"), HORIZONTAL_ALIGNMENT_CENTER)
 	if game.player.hurt_flash > 0.0:
 		var a: float = game.player.hurt_flash * 1.2
 		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(1, 0, 0, a * 0.25))
+	_draw_flyers()
 	if Settings.debug_overlay:
 		_draw_debug()
 	if game.state == Game.State.DRAFT or game.state == Game.State.AUGMENT:
@@ -211,6 +377,7 @@ func speed_rect() -> Rect2:
 
 func _draw_speed_button() -> void:
 	var r: Rect2 = speed_rect()
+	r.position += _press_off(r)
 	var fast: bool = game.game_speed > 1
 	var hover: bool = r.has_point(get_local_mouse_position())
 	draw_rect(r, Color(GOLD, 0.3) if fast else Color(0, 0, 0, 0.6))
@@ -261,34 +428,40 @@ func _draw_top_bar() -> void:
 	draw_rect(Rect2(hx + aw, 9, 18 * clampf(dk, 0.0, 1.0), 5), ACCENT if dk >= 1.0 else DIM)
 	hx += aw + 23
 	# gold (pulses and shows "+N" while coins come in)
+	purse_pos = Vector2(hx + 4, 11)
 	_coin(Vector2(hx + 4, 11 - roundf(gold_pulse * 1.5)))
-	text(self, Vector2(hx + 10, 15), str(game.gold), 9, GOLD.lerp(Color.WHITE, gold_pulse * 0.8))
-	hx += 14 + text_width(str(game.gold), 9) + 6
+	var gs0: String = str(shown_gold())
+	text(self, Vector2(hx + 10, 15), gs0, 9, GOLD.lerp(Color.WHITE, gold_pulse * 0.8))
+	hx += 14 + text_width(gs0, 9) + 6
 	if gold_gain > 0:
 		var gs: String = "+%d" % gold_gain
 		text(self, Vector2(hx - 2, 15), gs, 7, Color(GOLD, clampf(gold_gain_t * 2.0, 0.0, 1.0)))
 		hx += text_width(gs, 7) + 4
 	# synergy sets, then live augment states
 	var x: float = hx
+	# 0.15: set badges show the set's name and pips up to its top tier (hover: what each tier gives).
+	# With many sets the names shrink back to three letters so everything still fits.
+	var owned_sets: Array[String] = []
 	for tag: String in Balance.SETS.keys():
-		var n: int = game.aug.tag_count(tag)
-		if n == 0:
-			continue
-		var sd: Dictionary = Balance.SETS[tag]
-		var tier: int = game.aug.set_tier(tag)
-		var label: String = "%s %d" % [String(sd["name"]).substr(0, 3).to_upper(), n]
-		var col: Color = sd["color"]
-		var tw: float = text_width(label, 7)
-		if x + tw + 6 > speed_rect().position.x - 3:
+		if game.aug.tag_count(tag) > 0:
+			owned_sets.append(tag)
+	var long_w: float = 0.0
+	for tag: String in owned_sets:
+		long_w += _set_badge_width(tag, false) + 3.0
+	var short: bool = x + long_w > speed_rect().position.x - 60.0
+	var hover_badge: String = ""
+	var hover_rect: Rect2 = Rect2()
+	for tag: String in owned_sets:
+		var bw: float = _set_badge_width(tag, short)
+		if x + bw > speed_rect().position.x - 3:
 			break
-		if _ornate():
-			Ornate.button(self, Rect2(x, 5, tw + 6, 12), col, false, tier > 0)
-		else:
-			draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.28 if tier > 0 else 0.1))
-			if tier > 0:
-				draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.8), false, 1.0)
-		text(self, Vector2(x + 3, 14), label, 7, col if tier > 0 else DIM)
-		x += tw + 9
+		var br: Rect2 = Rect2(x, 5, bw, 12)
+		_draw_set_badge(tag, br, short)
+		if br.has_point(get_local_mouse_position()):
+			hover_badge = tag
+			hover_rect = br
+		x += bw + 3
+	x += 3
 	for chip: Array in game.kit.chips() + game.aug.status_chips():
 		var s: String = chip[0]
 		var tw2: float = text_width(s, 7)
@@ -297,6 +470,131 @@ func _draw_top_bar() -> void:
 		draw_rect(Rect2(x, 5, tw2 + 6, 12), Color(0.2, 0.16, 0.3, 0.8))
 		text(self, Vector2(x + 3, 14), s, 7, chip[1])
 		x += tw2 + 9
+	if hover_badge != "":
+		var sd2: Dictionary = Balance.SETS[hover_badge]
+		var parts2: Array[String] = []
+		for td2: Dictionary in sd2["tiers"]:
+			parts2.append("%d: %s" % [int(td2["count"]), String(td2["desc"])])
+		_tooltip_below(hover_rect, "%s (%d owned).  %s" % [sd2["name"], game.aug.tag_count(hover_badge), "   ".join(parts2)])
+
+
+func _set_badge_width(tag: String, short: bool) -> float:
+	var sd: Dictionary = Balance.SETS[tag]
+	var nm: String = String(sd["name"]).substr(0, 3).to_upper() if short else String(sd["name"])
+	return text_width(nm, 7) + 6.0 + _set_top(tag) * 4.0 + 3.0
+
+
+func _set_top(tag: String) -> int:
+	var top: int = 1
+	for td: Dictionary in Balance.SETS[tag]["tiers"]:
+		top = maxi(top, int(td["count"]))
+	return top
+
+
+## One set badge: name, then one pip per augment up to the top tier; tier steps are taller.
+func _draw_set_badge(tag: String, r: Rect2, short: bool) -> void:
+	var sd: Dictionary = Balance.SETS[tag]
+	var col: Color = sd["color"]
+	var n: int = game.aug.tag_count(tag)
+	var tier: int = game.aug.set_tier(tag)
+	var flash: float = set_flash_t if set_flash_tag == tag else 0.0
+	if _ornate():
+		Ornate.button(self, r, col, flash > 0.0, tier > 0)
+	else:
+		draw_rect(r, Color(col, 0.28 if tier > 0 else 0.1))
+	if flash > 0.0:
+		draw_rect(r.grow(1.0 + flash * 2.0), Color(col, flash * 0.5), false, 1.0)
+	var nm: String = String(sd["name"]).substr(0, 3).to_upper() if short else String(sd["name"])
+	text(self, Vector2(r.position.x + 3, 14), nm, 7, col if tier > 0 else DIM.lerp(col, 0.35))
+	var px: float = r.position.x + 5.0 + text_width(nm, 7)
+	var steps: Array[int] = []
+	for td: Dictionary in sd["tiers"]:
+		steps.append(int(td["count"]))
+	for i in _set_top(tag):
+		var step: bool = steps.has(i + 1)
+		var pr: Rect2 = Rect2(px + i * 4.0, 8.0 if step else 9.0, 3.0, 6.0 if step else 4.0)
+		draw_rect(pr, Color(0, 0, 0, 0.6))
+		if i < n:
+			draw_rect(pr.grow(-0.5), col.lightened(0.2) if step else col)
+
+
+## A small text box hanging below `anchor` (top bar hovers).
+func _tooltip_below(anchor: Rect2, s: String) -> void:
+	var w: float = minf(320.0, text_width(s, 7) + 16.0)
+	var lines: int = _count_lines(s, w - 10.0, 7)
+	var h: float = 6.0 + lines * 10.0
+	var x: float = clampf(anchor.position.x, 4.0, 636.0 - w)
+	var r: Rect2 = Rect2(x, anchor.end.y + 6.0, w, h)
+	if _ornate():
+		Ornate.frame(self, r, Color(0, 0, 0, 0), 0, anim)
+	else:
+		draw_rect(r, Color(0.08, 0.06, 0.08, 0.94))
+		draw_rect(r, EDGE, false, 1.0)
+	_wrapped(r.position + Vector2(5, 10), s, w - 10.0, 7, TXT, 99, 10)
+
+
+## Coins on their way to the purse: an arc from where they were picked up.
+func _draw_flyers() -> void:
+	for f: Dictionary in flyers:
+		var k: float = (float(f["t"]) - float(f["delay"])) / FLY_TIME
+		if k < 0.0:
+			continue
+		var a: Vector2 = f["from"]
+		var b: Vector2 = purse_pos
+		var c: Vector2 = (a + b) * 0.5 + Vector2(0, -50)
+		var e: float = k * k * (3.0 - 2.0 * k)
+		var p: Vector2 = a.lerp(c, e).lerp(c.lerp(b, e), e)
+		_coin(p.round())
+
+
+## Low core: the screen edge pulses red in time with the heartbeat.
+func _draw_low_core() -> void:
+	if game.state != Game.State.WAVE or game.core_hp <= 0.0:
+		return
+	var share: float = game.core_hp / game.core_max()
+	if share >= LOW_CORE:
+		return
+	var beat: float = clampf((game.heartbeat_t - 0.75) / 0.4, 0.0, 1.0)
+	var base: float = 0.10 + 0.25 * (1.0 - share / LOW_CORE)
+	var a: float = base * (0.55 + 0.45 * beat)
+	var W: float = Balance.ARENA.x
+	var H: float = Balance.ARENA.y
+	for i in 7:
+		var t: float = 3.0
+		var o: float = i * t
+		var ca: Color = Color(0.9, 0.08, 0.1, a * (1.0 - i / 7.0))
+		draw_rect(Rect2(o, o, W - o * 2.0, t), ca)
+		draw_rect(Rect2(o, H - o - t, W - o * 2.0, t), ca)
+		draw_rect(Rect2(o, o + t, t, H - o * 2.0 - t * 2.0), ca)
+		draw_rect(Rect2(W - o - t, o + t, t, H - o * 2.0 - t * 2.0), ca)
+
+
+## Flyers and elites coming in: a blinking arrow and icon where they enter.
+func _draw_warnings() -> void:
+	if game.state != Game.State.WAVE:
+		return
+	var box: Rect2 = Rect2(14, 34, 612, 290)
+	for w: Dictionary in game.warnings:
+		var t: float = float(w["t"])
+		var a: float = 1.0 if t < 1.6 else 1.0 - (t - 1.6) / 0.6
+		if fmod(t * 4.0, 1.0) > 0.7 and t < 1.2:
+			a *= 0.35
+		var src: Vector2 = w["pos"]
+		var p: Vector2 = src.clamp(box.position, box.end)
+		var inward: Vector2 = (Balance.CORE_POS - p).normalized() if p.distance_to(src) < 1.0 else (p - src).normalized()
+		var col: Color = GOLD if bool(w["elite"]) else Color("c8b8ff")
+		var tip: Vector2 = p + inward * 9.0
+		var side: Vector2 = inward.orthogonal() * 6.0
+		draw_colored_polygon(PackedVector2Array([tip, p - side, p + side]), Color(col, a * 0.9))
+		draw_polyline(PackedVector2Array([tip, p - side, p + side, tip]), Color(0, 0, 0, a * 0.7), 1.0)
+		var icon_at: Vector2 = p + inward * 22.0
+		draw_circle(icon_at, 9.0, Color(0.06, 0.04, 0.06, a * 0.75))
+		draw_arc(icon_at, 9.0, 0.0, TAU, 20, Color(col, a), 1.0)
+		Art.draw_sprite(self, String(w["kind"]), icon_at, false, false, Color(1, 1, 1, a), 0.55 if w["kind"] == "breaker" else 0.7)
+		var lbl: String = ("ELITE " if bool(w["elite"]) else "") + ("FLYER" if bool(w["fly"]) else "")
+		lbl = lbl.strip_edges()
+		var lp: Vector2 = icon_at + Vector2(0, 19)
+		Fx.outlined(self, lp, lbl, 7, col, a)
 
 
 func _coin(c: Vector2) -> void:
@@ -335,6 +633,7 @@ func _draw_build_bar() -> void:
 			var kind: String = Balance.TOWER_ORDER[i]
 			var d: Dictionary = Balance.TOWERS[kind]
 			var r: Rect2 = build_card_rect(i)
+			r.position += _press_off(r)
 			var sel: bool = game.selected_kind == kind
 			var cost: int = game.tower_cost(kind)
 			var afford: bool = cost <= game.gold
@@ -345,8 +644,9 @@ func _draw_build_bar() -> void:
 				draw_rect(r.grow(-1), Color(d["color"], 0.12))
 			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford else Color(0.6, 0.6, 0.6), 0.6)
 			text(self, r.position + Vector2(19, 9), "%d %s" % [i + 1, d["name"]], 7, d["color"])
-			_coin(r.position + Vector2(r.size.x - 26, 6))
-			text(self, r.position + Vector2(r.size.x - 20, 9), str(cost), 7, GOLD if afford else Color("ff7a6a"))
+			var dx: float = _deny_off("card:" + kind)
+			_coin(r.position + Vector2(r.size.x - 26 + dx, 6))
+			text(self, r.position + Vector2(r.size.x - 20 + dx, 9), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
 			text(self, r.position + Vector2(19, 18), String(d["short"]), 7, DIM)
 		if hovered >= 0:
 			var hk: String = Balance.TOWER_ORDER[hovered]
@@ -361,9 +661,9 @@ func _draw_build_bar() -> void:
 		var p: Vector2 = Balance.BUILD_SPOTS[game.hover_spot]
 		var tags: Array[String] = []
 		if p.distance_to(Balance.CORE_POS) <= Balance.NEAR_CORE_DIST:
-			tags.append("near core")
+			tags.append("near core (Close Quarters)")
 		if Game.distance_to_lanes(p) <= Balance.LANE_SIDE_DIST:
-			tags.append("lane side")
+			tags.append("lane side (Lane Watch)")
 		if game.tower_at_spot(game.hover_spot) == null:
 			tags.append("%s %dg" % [Balance.TOWERS[game.selected_kind]["name"], game.tower_cost(game.selected_kind)])
 		var label: String = ", ".join(tags)
@@ -444,6 +744,12 @@ func _draw_wave_preview() -> void:
 		x += 17.0
 	if elites > 0:
 		text(self, Vector2(x + 2, r.position.y + 28), "+%d ELITE" % elites, 7, GOLD)
+		x += text_width("+%d ELITE" % elites, 7) + 6.0
+	# 0.15: flyers get a tag too (the Mortar cannot hit them without Airburst)
+	for kd2: String in kinds:
+		if bool(Balance.ENEMIES[kd2].get("flying", false)):
+			text(self, Vector2(x + 2, r.position.y + 28), "FLYERS", 7, Color("c8b8ff"))
+			break
 
 
 func _draw_tower_panel(t: Tower) -> void:
@@ -452,6 +758,7 @@ func _draw_tower_panel(t: Tower) -> void:
 	text(self, nr.position + Vector2(4, 9), String(t.def["name"]), 7, t.color())
 	text(self, nr.position + Vector2(4, 18), "%d-%d  %dg" % [t.lvl(0), t.lvl(1), t.invested], 7, DIM)
 	var sr: Rect2 = sell_rect()
+	sr.position += _press_off(sr)
 	var hov: bool = sr.has_point(get_global_mouse_position())
 	var armed: bool = game.sell_armed == t and game.sell_armed_t > 0.0
 	if _ornate():
@@ -464,6 +771,7 @@ func _draw_tower_panel(t: Tower) -> void:
 	text(self, sr.position + Vector2(0, 15), "+%dg" % game.sell_value(t), 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 	for p in 2:
 		var r: Rect2 = upgrade_rect(p)
+		r.position += _press_off(r)
 		var pc: Color = Balance.path_color(t.kind, p)
 		var next: int = t.lvl(p) + 1
 		var block: String = game.upgrade_block_reason(t, p)
@@ -473,6 +781,10 @@ func _draw_tower_panel(t: Tower) -> void:
 		for i in 3:
 			var pr: Rect2 = Rect2(r.position + Vector2(r.size.x - 26 + i * 8, 3), Vector2(6, 4))
 			draw_rect(pr, pc if i < t.lvl(p) else Color(0, 0, 0, 0.6))
+			if pip_t > 0.0 and pip_path == p and i == t.lvl(p) - 1:
+				# 0.15: the pip just bought flashes white and glows
+				draw_rect(pr, Color(1, 1, 1, pip_t / 0.6))
+				draw_rect(pr.grow(1.0 + (0.6 - pip_t) * 4.0), Color(pc, pip_t / 0.6 * 0.8), false, 1.0)
 		var key: String = Settings.key_hint("upgrade_1" if p == 0 else "upgrade_2")
 		if block == "MAX":
 			text(self, r.position + Vector2(4, 9), "%s  %s" % [key, Balance.path_name(t.kind, p)], 7, pc)
@@ -487,8 +799,9 @@ func _draw_tower_panel(t: Tower) -> void:
 		else:
 			_wrapped(r.position + Vector2(4, 18), String(td["desc"]), r.size.x - 44, 7, TXT, 1)
 			var afford: bool = cost <= game.gold
-			_coin(r.position + Vector2(r.size.x - 36, 15))
-			text(self, r.position + Vector2(r.size.x - 30, 18), str(cost), 7, GOLD if afford else Color("ff7a6a"))
+			var dx: float = _deny_off("up:%d" % p)
+			_coin(r.position + Vector2(r.size.x - 36 + dx, 15))
+			text(self, r.position + Vector2(r.size.x - 30 + dx, 18), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
 			if hover and _count_lines(String(td["desc"]), r.size.x - 44, 7) > 1:
 				_tooltip(r, String(td["desc"]))
 
@@ -542,9 +855,18 @@ func _draw_banner() -> void:
 		return
 	var a: float = clampf(game.banner_t, 0.0, 1.0)
 	if _ornate():
+		# 0.15: the ribbon sweeps in from the left and settles with a small overshoot
+		var since: float = game.banner_dur - game.banner_t
+		var k: float = clampf(since / 0.3, 0.0, 1.0)
+		var ez: float = 1.0 + 2.2 * pow(k - 1.0, 3.0) + 1.2 * pow(k - 1.0, 2.0)
+		var dx: float = (1.0 - ez) * -360.0
 		var bw: float = clampf(text_width(game.banner_text, 13) + 60.0, 220.0, 600.0)
-		Ornate.ribbon(self, Vector2(320, 89), bw, 24, ACCENT, a)
-		Ornate.shadow_text(self, Vector2(320, 94), game.banner_text, 13, Color(Ornate.pal()["title"], a), HORIZONTAL_ALIGNMENT_CENTER)
+		Ornate.ribbon(self, Vector2(320 + dx, 89), bw, 24, ACCENT, a)
+		Ornate.shadow_text(self, Vector2(320 + dx, 94), game.banner_text, 13, Color(Ornate.pal()["title"], a), HORIZONTAL_ALIGNMENT_CENTER)
+		if since < 0.45:
+			# a light glint runs along the ribbon as it lands
+			var gx: float = 320.0 - bw * 0.5 + bw * clampf((since - 0.15) / 0.3, 0.0, 1.0)
+			draw_line(Vector2(gx - 4, 80), Vector2(gx + 4, 98), Color(1, 1, 1, 0.45 * a), 3.0)
 		return
 	draw_rect(Rect2(0, 76, 640, 26), Color(0, 0, 0, 0.55 * a))
 	text(self, Vector2(320, 94), game.banner_text, 13, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
@@ -556,24 +878,39 @@ func _draw_augment_pick() -> void:
 	var first: bool = game.state == Game.State.AUGMENT
 	var dr: Dictionary = Balance.RARITIES.get(game.draft_rarity, Balance.RARITIES["standard"])
 	Ornate.ribbon(self, Vector2(320, 57), 470, 22, dr["color"])
-	Ornate.shadow_text(self, Vector2(320, 62), "CHOOSE A STARTING AUGMENT" if first else "WAVE %d CLEARED (+%d gold)  -  CHOOSE AN AUGMENT" % [game.wave_index, game.last_wave_bonus], 14, Color("9ff0ff") if first else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	Ornate.shadow_text(self, Vector2(320, 62), "CHOOSE A STARTING AUGMENT" if first else "WAVE %d CLEARED (+%d gold)  -  CHOOSE AN AUGMENT" % [game.wave_index, game.last_wave_bonus - int(ceil(tick_left))], 14, Color("9ff0ff") if first else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	if not first:
 		Ornate.shadow_text(self, Vector2(320, 43), "- %s DRAFT -" % String(dr["name"]).to_upper(), 8, dr["color"], HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 80), "Augments last the whole run. Collect matching tags for set bonuses.  (number keys, arrows + Enter, or click.  Esc: menu)", 7, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	card_focus = clampi(card_focus, 0, maxi(0, game.augment_options.size() - 1))
 	for i in game.augment_options.size():
+		# 0.15: cards deal in one by one (slide up), flip over on a reroll and lift when focused
+		var deal: float = clampf((draft_t - 0.12 - i * 0.12) / 0.25, 0.0, 1.0)
+		if deal <= 0.0:
+			continue
 		var id: String = game.augment_options[i]
 		var a: Dictionary = Balance.AUGMENTS[id]
 		var rar: Dictionary = Balance.RARITIES[String(a["rarity"])]
 		var rc: Color = rar["color"]
 		var tag: String = String(a.get("tag", ""))
 		var sd: Dictionary = Balance.SETS.get(tag, {})
-		var r: Rect2 = draft_card_rect(i)
-		var hover: bool = r.has_point(get_global_mouse_position()) or i == card_focus
+		var r0: Rect2 = draft_card_rect(i)
+		var hover: bool = r0.has_point(get_global_mouse_position()) or i == card_focus
 		var rid: String = String(a["rarity"])
 		var lvl: int = {"standard": 1, "rare": 2, "mythic": 3}.get(rid, 1)
+		var slide: float = (1.0 - (1.0 - pow(1.0 - deal, 3.0))) * 48.0
+		var lift: float = -3.0 if hover else 0.0
+		if _pressed(r0):
+			lift = -1.0
+		var sx: float = 1.0
+		if flip_t[mini(i, flip_t.size() - 1)] > 0.0:
+			sx = maxf(0.06, absf(cos((1.0 - flip_t[i] / 0.28) * PI)))
+		var centre: Vector2 = r0.get_center() + Vector2(0, slide + lift)
 		if hover:
-			r = r.grow(2)   # the focused card lifts a little
+			# soft shadow under the lifted card
+			draw_rect(Rect2(r0.position + Vector2(3, 5), r0.size), Color(0, 0, 0, 0.3))
+		draw_set_transform(centre, 0.0, Vector2(sx, 1.0))
+		var r: Rect2 = Rect2(-r0.size * 0.5, r0.size)
 		Ornate.frame(self, r, rc, lvl, anim + i * 0.7, Ornate.rarity_metal(rid))
 		Ornate.header(self, Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, 12)), rc, Ornate.rarity_metal(rid))
 		if not hover:
@@ -581,6 +918,8 @@ func _draw_augment_pick() -> void:
 		var head: String = "%d  %s" % [i + 1, String(rar["name"]).to_upper()]
 		if a.has("tower"):
 			head += "  " + String(Balance.TOWERS[String(a["tower"])]["name"]).to_upper()
+		if a.has("runner"):
+			head += "  " + String(Balance.character(String(a["runner"])).get("name", "")).to_upper()
 		text(self, r.position + Vector2(12, 12), head, 7, rc)
 		if not sd.is_empty():
 			var have: int = game.aug.tag_count(tag)
@@ -589,6 +928,16 @@ func _draw_augment_pick() -> void:
 		Ornate.shadow_text(self, r.position + Vector2(0, 36), String(a["name"]), 12, rc, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		Ornate.divider(self, r.position + Vector2(r.size.x / 2.0, 44), r.size.x - 40, rc)
 		_wrapped(r.position + Vector2(10, 58), String(a["desc"]), r.size.x - 20, 8, TXT)
+		# 0.15: an emblem fills the empty middle: the set's colour (or the runner's), rarity gems around it
+		if _count_lines(String(a["desc"]), r.size.x - 20, 8) <= 4:
+			var ec: Color = sd.get("color", rc) if not a.has("runner") else Balance.character(String(a["runner"])).get("color", rc)
+			var ep: Vector2 = Vector2(r.get_center().x, r.end.y - 40)
+			draw_circle(ep, 11.0, Color(ec, 0.12))
+			draw_arc(ep, 11.0, 0.0, TAU, 24, Color(ec, 0.45), 1.0)
+			Ornate.gem(self, ep, Color(ec, 0.85), 5.0)
+			for g in lvl:
+				var ga: float = -PI / 2.0 + (g - (lvl - 1) * 0.5) * 0.5
+				Ornate.gem(self, ep + Vector2.from_angle(ga + PI) * 16.0, Color(rc, 0.7), 1.5)
 		# what the next set tier would give
 		if not sd.is_empty():
 			var have2: int = game.aug.tag_count(tag) + 1
@@ -597,10 +946,25 @@ func _draw_augment_pick() -> void:
 					var col: Color = sd["color"] if int(td["count"]) == have2 else DIM
 					_wrapped(r.position + Vector2(10, r.size.y - 22), "%s %d: %s" % [String(sd["name"]), int(td["count"]), String(td["desc"])], r.size.x - 20, 7, col)
 					break
+		# 0.15: Rare and Mythic cards get a light sweep across them now and then
+		if lvl >= 2:
+			var period: float = 2.6 if lvl == 2 else 1.8
+			var ph: float = fmod(anim + i * 0.4, period) / period
+			var bx: float = r.position.x - 40.0 + (r.size.x + 80.0) * ph
+			for w in 3:
+				var x0: float = bx + w * 4.0
+				var top: Vector2 = Vector2(x0, r.position.y + 3.0)
+				var bot: Vector2 = Vector2(x0 - 30.0, r.end.y - 3.0)
+				if top.x < r.end.x - 3.0 and bot.x > r.position.x + 3.0 and top.x > r.position.x + 3.0 and bot.x < r.end.x - 3.0:
+					draw_line(top, bot, Color(1, 1, 1, (0.16 if lvl == 3 else 0.1) * (1.0 - w * 0.3)), 2.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in game.augment_options.size():
+		if draft_t < 0.3 + i * 0.12:
+			continue
 		var rr: Rect2 = reroll_rect(i)
 		var can: bool = game.rerolls_on(i) > 0
 		var hot: bool = can and (rr.has_point(get_global_mouse_position()) or i == card_focus)
+		rr.position += _press_off(rr)
 		Ornate.button(self, rr, Balance.RARITIES[String(Balance.AUGMENTS[game.augment_options[i]]["rarity"])]["color"], hot)
 		var lbl: String = ("Reroll" if can else "Rerolled")
 		if can and i == card_focus:
@@ -823,33 +1187,85 @@ func _draw_menu() -> void:
 
 
 # ------------------------------------------------------------ end screen
+## 0.15: the two end-screen buttons (run again, title).
+func end_button_rect(i: int) -> Rect2:
+	return Rect2(196 + i * 134, 286, 114, 18)
+
+
+## 0.15: the run summary. Stats come in one by one and count up, augments show as chips in
+## their set colours, and two buttons (also R / Enter and Esc).
 func _draw_end() -> void:
 	var won: bool = game.state == Game.State.VICTORY
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72))
-	_panel(Rect2(100, 120, 440, 150), EDGE, 2)
-	Ornate.ribbon(self, Vector2(320, 80), 260, 34, Color("8cf06b") if won else Color("ff5a5a"))
-	Ornate.shadow_text(self, Vector2(320, 92), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
+	var t: float = game.end_t
+	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72 * clampf(t / 0.3, 0.0, 1.0)))
+	var drop: float = (1.0 - (1.0 - pow(1.0 - clampf(t / 0.35, 0.0, 1.0), 3.0))) * -60.0
+	_panel(Rect2(100, 120, 440, 156), EDGE, 2)
+	Ornate.ribbon(self, Vector2(320, 80 + drop), 260, 34, Color("8cf06b") if won else Color("ff5a5a"))
+	Ornate.shadow_text(self, Vector2(320, 92 + drop), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 110), "The core held through all %d waves." % Balance.WAVES.size() if won else "The core has fallen in wave %d." % (game.wave_index + 1), 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	var s: Dictionary = game.stats
-	var mins: int = int(game.run_time) / 60
-	var secs: int = int(game.run_time) % 60
-	var lines: Array[String] = [
-		"Run time  %d:%02d" % [mins, secs],
-		"Core left  %d / %d" % [ceili(maxf(0.0, game.core_hp)), int(game.core_max())],
-		"Foes defeated  %d    elites  %d" % [int(s["kills"]), int(s["elites"])],
-		"Specials fired  %d    marks cashed  %d" % [int(s["specials"]), int(s["marks_cashed"])],
-		"Gold earned  %d    upgrades bought  %d" % [int(s["gold_earned"]), int(s["upgrades_bought"])],
-		"Times knocked out  %d" % int(s["ko"]),
+	# label, value, max (for the count-up), suffix
+	var rows: Array[Array] = [
+		["Run time", int(game.run_time), "time"],
+		["Core left", ceili(maxf(0.0, game.core_hp)), "/ %d" % int(game.core_max())],
+		["Foes defeated", int(s["kills"]), "elites %d" % int(s["elites"])],
+		["Specials fired", int(s["specials"]), "marks cashed %d" % int(s["marks_cashed"])],
+		["Gold earned", int(s["gold_earned"]), "upgrades bought %d" % int(s["upgrades_bought"])],
+		["Times knocked out", int(s["ko"]), ""],
 	]
-	var names: Array[String] = []
-	for id: String in game.aug.owned:
-		names.append(String(Balance.AUGMENTS[id]["name"]))
-	for i in lines.size():
-		text(self, Vector2(320, 136 + i * 14), lines[i], 9, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	_wrapped(Vector2(110, 136 + lines.size() * 14 + 4), "Augments: " + (", ".join(names) if not names.is_empty() else "none"), 420, 8, DIM, 3)
-	if game.end_t > 0.8:
-		var blink: float = 0.55 + 0.45 * sin(anim * 4.0)
-		text(self, Vector2(320, 296), "R or Enter: run again     Esc: title", 11, Color(1, 1, 1, blink), HORIZONTAL_ALIGNMENT_CENTER)
+	var shown_rows: int = 0
+	for i in rows.size():
+		var start: float = 0.35 + i * 0.16
+		if t < start:
+			break
+		shown_rows += 1
+		var k: float = clampf((t - start) / 0.45, 0.0, 1.0)
+		var v: int = int(round(float(rows[i][1]) * (1.0 - pow(1.0 - k, 2.0))))
+		var vs: String = "%d:%02d" % [v / 60, v % 60] if String(rows[i][2]) == "time" else str(v)
+		var extra: String = "" if String(rows[i][2]) == "time" else String(rows[i][2])
+		var y: float = 136 + i * 14
+		text(self, Vector2(316, y), String(rows[i][0]), 9, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+		text(self, Vector2(324, y), vs, 9, TXT if k < 1.0 else GOLD.lerp(TXT, 0.4))
+		if extra != "":
+			text(self, Vector2(330 + text_width(vs, 9), y), extra, 8, DIM)
+	if shown_rows > _end_counted:
+		if _end_counted >= 0:
+			Sfx.play("ui_click", 1.0 + shown_rows * 0.05, 0.0)
+		_end_counted = shown_rows
+	if t < 0.1:
+		_end_counted = 0
+	# augments as chips, coloured by set
+	if t > 0.35 + rows.size() * 0.16:
+		var x: float = 110.0
+		var y2: float = 136.0 + rows.size() * 14.0 - 2.0
+		var shown: int = 0
+		for id: String in game.aug.owned:
+			var a: Dictionary = Balance.AUGMENTS[id]
+			var col: Color = Balance.SETS.get(String(a.get("tag", "")), {}).get("color", Balance.RARITIES[String(a["rarity"])]["color"])
+			var nm: String = String(a["name"])
+			var cw: float = text_width(nm, 7) + 8.0
+			if x + cw > 530.0:
+				x = 110.0
+				y2 += 13.0
+			if y2 > 262.0:
+				text(self, Vector2(x, y2 + 9), "+%d more" % (game.aug.owned.size() - shown), 7, DIM)
+				break
+			var cr: Rect2 = Rect2(x, y2, cw, 11)
+			draw_rect(cr, Color(col, 0.16))
+			draw_rect(cr, Color(col, 0.75), false, 1.0)
+			text(self, Vector2(x + 4, y2 + 9), nm, 7, col.lerp(TXT, 0.35))
+			x += cw + 3.0
+			shown += 1
+		if game.aug.owned.is_empty():
+			text(self, Vector2(320, y2 + 9), "No augments", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if t > 0.8:
+		var labels: Array[String] = ["Run again  (R)", "Title  (Esc)"]
+		for i in 2:
+			var br: Rect2 = end_button_rect(i)
+			var hot: bool = br.has_point(get_local_mouse_position())
+			br.position += _press_off(br)
+			Ornate.button(self, br, ACCENT if i == 0 else GOLD, hot, i == 0)
+			text(self, br.position + Vector2(0, 13), labels[i], 9, Color.WHITE if hot or i == 0 else TXT, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 
 
 # ------------------------------------------------------------ debug overlay (F3)
