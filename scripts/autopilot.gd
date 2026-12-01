@@ -2235,6 +2235,16 @@ func _test_uishots() -> void:
 		e.dead = true
 	await _wait(1.0)
 	await _shot("ui_draft")
+	for rar: String in ["standard", "rare", "mythic"]:
+		game.draft_rarity = rar
+		game.augment_options.clear()
+		for k2 in 3:
+			var id2: String = game._roll_one(false)
+			if id2 != "":
+				game.augment_options.append(id2)
+		game.hud.card_focus = 1
+		await _wait(1.2)
+		await _shot("ui_draft_" + rar)
 	game.pick_augment(0)
 	await _wait(0.5)
 	await _shot("ui_build2")

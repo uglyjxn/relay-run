@@ -38,6 +38,9 @@ static func text_width(s: String, size: int) -> float:
 
 
 func _ready() -> void:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--ui-style="):
+			Ornate.style = a.get_slice("=", 1)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
@@ -107,9 +110,17 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 	return Rect2(220, 120 + i * 18, 200, 16)
 
 
-func _panel(r: Rect2, edge: Color = EDGE) -> void:
-	draw_rect(r, PANEL)
-	draw_rect(r, edge, false, 1.0)
+func _panel(r: Rect2, edge: Color = EDGE, level: int = 0) -> void:
+	if not _ornate():
+		draw_rect(r, PANEL)
+		draw_rect(r, edge, false, 1.0)
+		return
+	Ornate.frame(self, r, Color(edge, 0.0) if edge == EDGE else edge, level, anim)
+
+
+## 0.14: the ornate look covers the whole in-game UI, not the title screen yet (jan).
+func _ornate() -> bool:
+	return game.state != Game.State.TITLE
 
 
 func _draw() -> void:
@@ -173,14 +184,19 @@ func _draw_speed_button() -> void:
 
 
 func _draw_top_bar() -> void:
-	draw_rect(Rect2(0, 0, 640, 22), BG)
-	draw_line(Vector2(0, 22), Vector2(640, 22), EDGE)
+	if _ornate():
+		Ornate.bar(self, Rect2(0, 0, 640, 23), true)
+	else:
+		draw_rect(Rect2(0, 0, 640, 22), BG)
+		draw_line(Vector2(0, 22), Vector2(640, 22), EDGE)
 	var w: int = mini(game.wave_index + 1, Balance.WAVES.size())
 	text(self, Vector2(5, 15), "WAVE %d/%d" % [w, Balance.WAVES.size()], 9, TXT)
 	# core hp (+ shield)
 	text(self, Vector2(74, 15), "CORE", 7, DIM)
 	var k: float = clampf(game.core_hp / game.core_max(), 0.0, 1.0)
 	draw_rect(Rect2(98, 7, 80, 9), Color(0, 0, 0, 0.8))
+	if _ornate():
+		draw_rect(Rect2(97, 6, 82, 11), Ornate.pal()["metal"], false, 1.0)
 	var cc: Color = ACCENT if k > 0.35 else Color("ff5a5a")
 	if game.core_flash > 0.0:
 		cc = Color.WHITE
@@ -225,9 +241,12 @@ func _draw_top_bar() -> void:
 		var tw: float = text_width(label, 7)
 		if x + tw + 6 > speed_rect().position.x - 3:
 			break
-		draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.28 if tier > 0 else 0.1))
-		if tier > 0:
-			draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.8), false, 1.0)
+		if _ornate():
+			Ornate.button(self, Rect2(x, 5, tw + 6, 12), col, false, tier > 0)
+		else:
+			draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.28 if tier > 0 else 0.1))
+			if tier > 0:
+				draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.8), false, 1.0)
 		text(self, Vector2(x + 3, 14), label, 7, col if tier > 0 else DIM)
 		x += tw + 9
 	for chip: Array in game.kit.chips() + game.aug.status_chips():
@@ -262,8 +281,11 @@ func _draw_boss_bar() -> void:
 # ------------------------------------------------------------ build phase
 func _draw_build_bar() -> void:
 	var by: float = BUILD_BAR_Y
-	draw_rect(Rect2(0, by, 640, 360 - by), BG)
-	draw_line(Vector2(0, by), Vector2(640, by), EDGE)
+	if _ornate():
+		Ornate.bar(self, Rect2(0, by, 640, 360 - by), false)
+	else:
+		draw_rect(Rect2(0, by, 640, 360 - by), BG)
+		draw_line(Vector2(0, by), Vector2(640, by), EDGE)
 	var ft: Tower = game.focus_tower()
 	if ft != null:
 		_draw_tower_panel(ft)
@@ -330,8 +352,11 @@ func _tooltip(anchor: Rect2, s: String) -> void:
 	var h: float = 6.0 + lines * 10.0
 	var x: float = clampf(anchor.position.x, 4.0, 636.0 - w)
 	var r: Rect2 = Rect2(x, anchor.position.y - h - 4.0, w, h)
-	draw_rect(r, Color(0.08, 0.06, 0.08, 0.94))
-	draw_rect(r, EDGE, false, 1.0)
+	if _ornate():
+		Ornate.frame(self, r, Color(0, 0, 0, 0), 0, anim)
+	else:
+		draw_rect(r, Color(0.08, 0.06, 0.08, 0.94))
+		draw_rect(r, EDGE, false, 1.0)
 	_wrapped(r.position + Vector2(5, 10), s, w - 10.0, 7, TXT, 99, 10)
 
 
@@ -352,12 +377,15 @@ func _count_lines(s: String, width: float, size: int) -> int:
 ## Top-right card: how to start the next wave and which foes it brings (flyers, elites, boss).
 func _draw_wave_preview() -> void:
 	var w: Dictionary = Balance.WAVES[game.wave_index]
-	var r: Rect2 = Rect2(446, 26, 190, 36)
-	draw_rect(r, Color(BG, 0.85))
-	draw_rect(r, EDGE, false, 1.0)
+	var r: Rect2 = Rect2(446, 27, 190, 36)
+	if _ornate():
+		Ornate.frame(self, r, Color(0, 0, 0, 0), 1, anim, [], 0.88)
+	else:
+		draw_rect(r, Color(BG, 0.85))
+		draw_rect(r, EDGE, false, 1.0)
 	var blink: float = 0.6 + 0.4 * sin(anim * 4.0)
 	var start_col: Color = Color(ACCENT, blink) if not game.towers.is_empty() else DIM
-	text(self, r.position + Vector2(5, 10), "%s: start wave %d  %s" % [Settings.key_hint("start"), game.wave_index + 1, w["name"]], 7, start_col)
+	text(self, r.position + Vector2(9, 11), "%s: start wave %d  %s" % [Settings.key_hint("start"), game.wave_index + 1, w["name"]], 7, start_col)
 	var kinds: Array[String] = []
 	var elites: int = 0
 	var total: int = 0
@@ -385,9 +413,12 @@ func _draw_tower_panel(t: Tower) -> void:
 	var sr: Rect2 = sell_rect()
 	var hov: bool = sr.has_point(get_global_mouse_position())
 	var armed: bool = game.sell_armed == t and game.sell_armed_t > 0.0
-	draw_rect(sr, Color(0.6, 0.2, 0.12, 0.95) if armed else Color(0.35, 0.25, 0.12, 0.9 if hov else 0.6))
-	if armed:
-		draw_rect(sr, Color("ff9a5a"), false, 1.0)
+	if _ornate():
+		Ornate.button(self, sr, Color("ff9a5a") if armed else GOLD, hov, armed)
+	else:
+		draw_rect(sr, Color(0.6, 0.2, 0.12, 0.95) if armed else Color(0.35, 0.25, 0.12, 0.9 if hov else 0.6))
+		if armed:
+			draw_rect(sr, Color("ff9a5a"), false, 1.0)
 	text(self, sr.position + Vector2(0, 7), ("again?" if armed else "%s sell" % Settings.key_hint("sell")), 7, Color.WHITE if armed else GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 	text(self, sr.position + Vector2(0, 15), "+%dg" % game.sell_value(t), 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 	for p in 2:
@@ -422,8 +453,11 @@ func _draw_tower_panel(t: Tower) -> void:
 
 
 func _draw_wave_bar() -> void:
-	draw_rect(Rect2(0, 340, 640, 20), BG)
-	draw_line(Vector2(0, 340), Vector2(640, 340), EDGE)
+	if _ornate():
+		Ornate.bar(self, Rect2(0, 339, 640, 21), false)
+	else:
+		draw_rect(Rect2(0, 340, 640, 20), BG)
+		draw_line(Vector2(0, 340), Vector2(640, 340), EDGE)
 	var n: int = game.towers.size()
 	var cw: float = minf(120.0, (530.0 - 6.0) / maxf(1.0, n) - 4.0)
 	var x: float = 6.0
@@ -445,6 +479,10 @@ func _draw_wave_bar() -> void:
 			draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(c, 0.3))
 			text(self, r.position + Vector2(3, 10), "%s %.0f" % [nm, ceilf(t.cooldown)], 7, DIM)
 		draw_rect(r, Color(c, 0.8), false, 1.0)
+		if _ornate():
+			draw_rect(r.grow(1), Ornate.DARK, false, 1.0)
+			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(1, 1, 1, 0.18))
+			Ornate.gem(self, Vector2(r.end.x - 5, r.get_center().y), c if t.is_ready() else Color(c, 0.35), 2.0)
 		x += cw + 4.0
 	var remaining: int = game.enemies.size() + game.spawn_queue.size()
 	var loose: int = game.coins.value_on_field()
@@ -462,6 +500,11 @@ func _draw_banner() -> void:
 	if game.banner_t <= 0.0:
 		return
 	var a: float = clampf(game.banner_t, 0.0, 1.0)
+	if _ornate():
+		var bw: float = clampf(text_width(game.banner_text, 13) + 60.0, 220.0, 600.0)
+		Ornate.ribbon(self, Vector2(320, 89), bw, 24, ACCENT, a)
+		Ornate.shadow_text(self, Vector2(320, 94), game.banner_text, 13, Color(Ornate.pal()["title"], a), HORIZONTAL_ALIGNMENT_CENTER)
+		return
 	draw_rect(Rect2(0, 76, 640, 26), Color(0, 0, 0, 0.55 * a))
 	text(self, Vector2(320, 94), game.banner_text, 13, Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -470,7 +513,11 @@ func _draw_banner() -> void:
 func _draw_augment_pick() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72))
 	var first: bool = game.state == Game.State.AUGMENT
-	text(self, Vector2(320, 62), "CHOOSE A STARTING AUGMENT" if first else "WAVE %d CLEARED (+%d gold)  -  CHOOSE AN AUGMENT" % [game.wave_index, game.last_wave_bonus], 14, Color("9ff0ff") if first else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	var dr: Dictionary = Balance.RARITIES.get(game.draft_rarity, Balance.RARITIES["standard"])
+	Ornate.ribbon(self, Vector2(320, 57), 470, 22, dr["color"])
+	Ornate.shadow_text(self, Vector2(320, 62), "CHOOSE A STARTING AUGMENT" if first else "WAVE %d CLEARED (+%d gold)  -  CHOOSE AN AUGMENT" % [game.wave_index, game.last_wave_bonus], 14, Color("9ff0ff") if first else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	if not first:
+		Ornate.shadow_text(self, Vector2(320, 43), "- %s DRAFT -" % String(dr["name"]).to_upper(), 8, dr["color"], HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 80), "Augments last the whole run. Collect matching tags for set bonuses.  (number keys, arrows + Enter, or click.  Esc: menu)", 7, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	card_focus = clampi(card_focus, 0, maxi(0, game.augment_options.size() - 1))
 	for i in game.augment_options.size():
@@ -482,17 +529,24 @@ func _draw_augment_pick() -> void:
 		var sd: Dictionary = Balance.SETS.get(tag, {})
 		var r: Rect2 = draft_card_rect(i)
 		var hover: bool = r.has_point(get_global_mouse_position()) or i == card_focus
-		_panel(r, rc if hover else Color(rc, 0.45))
-		draw_rect(Rect2(r.position, Vector2(r.size.x, 14)), Color(rc, 0.25))
+		var rid: String = String(a["rarity"])
+		var lvl: int = {"standard": 1, "rare": 2, "mythic": 3}.get(rid, 1)
+		if hover:
+			r = r.grow(2)   # the focused card lifts a little
+		Ornate.frame(self, r, rc, lvl, anim + i * 0.7, Ornate.rarity_metal(rid))
+		Ornate.header(self, Rect2(r.position + Vector2(3, 3), Vector2(r.size.x - 6, 12)), rc, Ornate.rarity_metal(rid))
+		if not hover:
+			draw_colored_polygon(PackedVector2Array([r.position + Vector2(3, 0), Vector2(r.end.x - 3, r.position.y), Vector2(r.end.x, r.position.y + 3), Vector2(r.end.x, r.end.y - 3), Vector2(r.end.x - 3, r.end.y), Vector2(r.position.x + 3, r.end.y), Vector2(r.position.x, r.end.y - 3), Vector2(r.position.x, r.position.y + 3)]), Color(0, 0, 0, 0.18))
 		var head: String = "%d  %s" % [i + 1, String(rar["name"]).to_upper()]
 		if a.has("tower"):
 			head += "  " + String(Balance.TOWERS[String(a["tower"])]["name"]).to_upper()
-		text(self, r.position + Vector2(6, 10), head, 7, rc)
+		text(self, r.position + Vector2(12, 12), head, 7, rc)
 		if not sd.is_empty():
 			var have: int = game.aug.tag_count(tag)
 			var lbl: String = "%s %d>%d" % [String(sd["name"]), have, have + 1]
-			text(self, r.position + Vector2(r.size.x - 6 - text_width(lbl, 7), 10), lbl, 7, sd["color"])
-		text(self, r.position + Vector2(0, 36), String(a["name"]), 12, rc, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			text(self, r.position + Vector2(r.size.x - 12 - text_width(lbl, 7), 12), lbl, 7, sd["color"])
+		Ornate.shadow_text(self, r.position + Vector2(0, 36), String(a["name"]), 12, rc, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		Ornate.divider(self, r.position + Vector2(r.size.x / 2.0, 44), r.size.x - 40, rc)
 		_wrapped(r.position + Vector2(10, 58), String(a["desc"]), r.size.x - 20, 8, TXT)
 		# what the next set tier would give
 		if not sd.is_empty():
@@ -506,7 +560,7 @@ func _draw_augment_pick() -> void:
 		var rr: Rect2 = reroll_rect(i)
 		var can: bool = game.rerolls_on(i) > 0
 		var hot: bool = can and (rr.has_point(get_global_mouse_position()) or i == card_focus)
-		draw_rect(rr, Color(0.25, 0.2, 0.3, 0.9 if hot else 0.6))
+		Ornate.button(self, rr, Balance.RARITIES[String(Balance.AUGMENTS[game.augment_options[i]]["rarity"])]["color"], hot)
 		var lbl: String = ("Reroll" if can else "Rerolled")
 		if can and i == card_focus:
 			lbl = "%s: reroll" % Settings.key_hint("reroll")
@@ -655,13 +709,16 @@ func _draw_pause_backdrop() -> void:
 		return
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.78))
 	if scr == "pause":
-		text(self, Vector2(154, 86), "PAUSED", 18, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+		Ornate.ribbon(self, Vector2(154, 80), 170, 26, ACCENT)
+		Ornate.shadow_text(self, Vector2(154, 87), "PAUSED", 18, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)
+		Ornate.frame(self, Rect2(28, 96, 252, 106), Color(0, 0, 0, 0), 1, anim, [], 0.7)
 		_draw_run_info(Rect2(300, 60, 320, 270))
 
 
 func _draw_run_info(r: Rect2) -> void:
-	_panel(r)
-	text(self, r.position + Vector2(8, 14), "THIS RUN", 9, ACCENT)
+	_panel(r, EDGE, 2)
+	Ornate.shadow_text(self, r.position + Vector2(8, 14), "THIS RUN", 9, ACCENT)
+	Ornate.divider(self, Vector2(r.get_center().x, r.position.y + 20), r.size.x - 30)
 	text(self, r.position + Vector2(r.size.x - 8, 14), "wave %d   %dg   core %d" % [game.wave_index + 1, game.gold, ceili(game.core_hp)], 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
 	var y: float = r.position.y + 30.0
 	for tag: String in Balance.SETS.keys():
@@ -691,7 +748,11 @@ func _draw_menu() -> void:
 	if scr == "":
 		return
 	var items: Array[Dictionary] = game.menu_items()
-	if scr == "settings":
+	if scr == "settings" and _ornate():
+		Ornate.frame(self, Rect2(148, 70, 344, items.size() * 19 + 16), Color(0, 0, 0, 0), 2, anim, [], 0.85)
+		Ornate.ribbon(self, Vector2(320, 56), 160, 22, ACCENT)
+		Ornate.shadow_text(self, Vector2(320, 62), "SETTINGS", 16, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)
+	elif scr == "settings":
 		text(self, Vector2(320, 62), "SETTINGS", 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	elif scr == "controls":
 		text(self, Vector2(320, 40), "CONTROLS  -  Enter: rebind (then press a key, Esc cancels).  Controller buttons are fixed.", 8, TXT, HORIZONTAL_ALIGNMENT_CENTER)
@@ -699,7 +760,9 @@ func _draw_menu() -> void:
 		var r: Rect2 = menu_item_rect(i, items.size())
 		var sel: bool = i == game.menu_index
 		var it: Dictionary = items[i]
-		if sel:
+		if sel and _ornate():
+			Ornate.button(self, r, ACCENT, true)
+		elif sel:
 			draw_rect(r, Color(ACCENT, 0.22))
 			draw_rect(r, Color(ACCENT, 0.8), false, 1.0)
 		var size: int = 7 if scr == "controls" else 9
@@ -721,8 +784,9 @@ func _draw_menu() -> void:
 func _draw_end() -> void:
 	var won: bool = game.state == Game.State.VICTORY
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72))
-	_panel(Rect2(100, 120, 440, 150))
-	text(self, Vector2(320, 90), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
+	_panel(Rect2(100, 120, 440, 150), EDGE, 2)
+	Ornate.ribbon(self, Vector2(320, 80), 260, 34, Color("8cf06b") if won else Color("ff5a5a"))
+	Ornate.shadow_text(self, Vector2(320, 92), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 110), "The core held through all %d waves." % Balance.WAVES.size() if won else "The core has fallen in wave %d." % (game.wave_index + 1), 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	var s: Dictionary = game.stats
 	var mins: int = int(game.run_time) / 60
