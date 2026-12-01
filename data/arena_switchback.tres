@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_swbk1"]
+
+[resource]
+script = ExtResource("1_swbk1")
+notes = "Switchback (map 2): plain ground (floor \"\" = no background art yet), one entrance top-left, a zigzag lane that ends at the core in the lower middle. Same keys as arena.tres. day_night only drives the music here (no floor art to tint). flyer_spawns is unused since flyers follow the lane."
+data = {
+"arena": Vector2(640, 360),
+"build_spots": [Vector2(200, 120), Vector2(320, 120), Vector2(440, 120), Vector2(60, 120), Vector2(560, 120), Vector2(570, 205), Vector2(70, 205), Vector2(220, 205), Vector2(330, 205), Vector2(440, 205), Vector2(180, 300), Vector2(300, 305), Vector2(420, 290), Vector2(540, 280)],
+"core_hp": 150.0,
+"core_pos": Vector2(320, 250),
+"core_radius": 17.0,
+"day_night": {
+"fade_time": 2.0,
+"steps": [{
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Noon",
+"tint": Color(1, 1, 1, 1)
+}, {
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Golden hour",
+"tint": Color(1, 0.84, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Dusk",
+"tint": Color(0.67, 0.59, 0.77, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Night",
+"tint": Color(0.43, 0.455, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Night market",
+"tint": Color(0.41, 0.43, 0.64, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Deepest night",
+"tint": Color(0.31, 0.32, 0.52, 1)
+}],
+"waves_per_step": 2
+},
+"floor": "",
+"flyer_spawns": [],
+"hunter_spawns": [Vector2(320, 14), Vector2(652, 300), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-16, 80), Vector2(500, 80), Vector2(500, 160), Vector2(140, 160), Vector2(140, 250), Vector2(300, 250)]],
+"lane_names": ["ENTRANCE"],
+"lanes_two_entrances": [],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"accel": 1500.0,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0
+}

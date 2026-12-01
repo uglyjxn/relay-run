@@ -1,6 +1,6 @@
 class_name Game
 extends Node2D
-## Relay Run main controller: run state machine, economy, waves, combat resolution,
+## chud-run main controller: run state machine, economy, waves, combat resolution,
 ## tower specials, upgrade paths, menus and saving. Numbers come from Balance (data/*.tres).
 
 enum State { TITLE, AUGMENT, BUILD, WAVE, DRAFT, VICTORY, DEFEAT }
@@ -54,7 +54,6 @@ var pool_reused: Dictionary = {"enemy": 0, "bolt": 0, "shell": 0}
 
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var hunter_spawn_i: int = 0
-var flyer_spawn_i: int = 0
 
 var selected_kind: String = "ballista"
 var selected_tower: Tower = null
@@ -107,6 +106,16 @@ var _cam: Camera2D
 
 func _ready() -> void:
 	rng.randomize()
+	# map: --map=<id> for tests and bots (else the default map), the title selector's pick otherwise
+	var map_id: String = Settings.map
+	var user_args: PackedStringArray = OS.get_cmdline_user_args()
+	for a0: String in user_args:
+		if a0.begins_with("--autopilot") or a0.begins_with("--test"):
+			map_id = Balance.default_map()
+	for a0: String in user_args:
+		if a0.begins_with("--map="):
+			map_id = a0.split("=")[1]
+	Balance.select_map(map_id)
 	core_hp = Balance.CORE_HP
 	world = Node2D.new()
 	add_child(world)
@@ -620,12 +629,34 @@ func quit_to_title(save: bool) -> void:
 	get_tree().reload_current_scene()
 
 
+## Title map selector: load a map and make it the one new runs (and restarts) use.
+func set_map(id: String) -> void:
+	Settings.map = id
+	Settings.save_settings()
+	Balance.select_map(id)
+	core_hp = Balance.CORE_HP
+	arena.load_floor()
+	player.position = Balance.CORE_POS + Vector2(0, 34)
+	player.vel = Vector2.ZERO
+
+
+func cycle_map(dir: int) -> void:
+	if Balance.MAPS.is_empty():
+		return
+	var i: int = posmod(Balance.map_index(Balance.MAP_ID) + (dir if dir != 0 else 1), Balance.MAPS.size())
+	set_map(String(Balance.MAPS[i]["id"]))
+
+
 func continue_run() -> void:
 	var data: Dictionary = SaveGame.read()
 	if data.is_empty():
 		Sfx.play("denied")
 		return
 	menu_stack.clear()
+	# the saved run's map (saves from before the map selector are on the Alpha Map)
+	var sid: String = String(data.get("map", Balance.default_map()))
+	if sid != Balance.MAP_ID or Settings.map != sid:
+		set_map(sid)
 	SaveGame.apply(self, data)
 	var offered: Array = data.get("draft", [])
 	if not offered.is_empty():
@@ -985,6 +1016,8 @@ func _build_input(event: InputEvent) -> void:
 func open_menu(screen: String) -> void:
 	menu_stack.append(screen)
 	menu_index = 0   # the title lists Continue first when a save exists
+	if screen == "title" and not SaveGame.exists():
+		_select_menu_item("new")
 	paused = state == State.BUILD or state == State.WAVE
 	Sfx.play("pick", 1.6)
 
@@ -1012,12 +1045,17 @@ func _on_off(b: bool) -> String:
 
 ## Items of the current menu screen: {id, label, value}
 func menu_items() -> Array[Dictionary]:
+	return menu_items_for(menu_screen())
+
+
+func menu_items_for(screen: String) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
-	match menu_screen():
+	match screen:
 		"title":
 			var sv: Dictionary = SaveGame.peek()
 			if not sv.is_empty():
-				items.append({"id": "continue", "label": "Continue run", "value": "wave %d, %d gold" % [int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
+				items.append({"id": "continue", "label": "Continue run", "value": "%s, wave %d, %d gold" % [Balance.map_name(String(sv.get("map", Balance.default_map()))), int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
+			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
@@ -1101,6 +1139,8 @@ func menu_activate(id: String, dir: int) -> void:
 		"continue":
 			if dir == 0:
 				continue_run()
+		"map":
+			cycle_map(dir)
 		"new":
 			if dir == 0:
 				if SaveGame.exists() and not _confirmed("new"):
@@ -1322,9 +1362,6 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 	if role == "hunter":
 		sp = Balance.HUNTER_SPAWNS[hunter_spawn_i % Balance.HUNTER_SPAWNS.size()]
 		hunter_spawn_i += 1
-	elif role == "diver" or role == "swooper":
-		sp = Balance.FLYER_SPAWNS[flyer_spawn_i % Balance.FLYER_SPAWNS.size()]
-		flyer_spawn_i += 1
 	e.setup(self, kind, lane, sp, elite)
 	if state == State.WAVE and wave_index < Balance.WAVES.size():
 		e.max_hp *= float(Balance.WAVES[wave_index].get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE

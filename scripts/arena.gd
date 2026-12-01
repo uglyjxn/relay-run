@@ -21,10 +21,24 @@ var _blend: float = 1.0
 
 func _ready() -> void:
 	z_index = -10
+	load_floor()
+
+
+## (Re)load the floor layers of the current map (also when the title's map selector changes).
+func load_floor() -> void:
+	floor_tex = null
+	lamps_tex = null
+	lanterns_tex = null
+	step = -1
+	_from = {}
+	tint = Color.WHITE
+	lamps = 0.0
+	lanterns = 0.0
 	if Balance.FLOOR != "":
 		floor_tex = _tex("%s_base" % Balance.FLOOR)
 		lamps_tex = _tex("%s_lamps" % Balance.FLOOR)
 		lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
+	queue_redraw()
 
 
 func _tex(key: String) -> Texture2D:
@@ -94,19 +108,9 @@ func _draw_art_floor() -> void:
 		draw_texture_rect(lanterns_tex, Rect2(Vector2.ZERO, lanterns_tex.get_size() * Art.HD_TEXEL), false, Color(1, 1, 1, lanterns))
 
 
+## Maps without floor art (Switchback, for now): one plain colour, no background.
 func _draw_tile_floor() -> void:
-	# floor tiles
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color("2e262c"))
-	for x in range(0, int(Balance.ARENA.x), 16):
-		for y in range(int(Balance.PLAY_TOP), int(Balance.PLAY_BOTTOM), 16):
-			if (x / 16 + y / 16) % 2 == 0:
-				draw_rect(Rect2(x, y, 16, 16), Color("322a30"))
-	# a few pebbles so the floor is not flat
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in 90:
-		var p: Vector2 = Vector2(rng.randf_range(0, Balance.ARENA.x), rng.randf_range(Balance.PLAY_TOP, Balance.PLAY_BOTTOM))
-		draw_rect(Rect2(p.floor(), Vector2(1, 1)), Color("40363a"))
 
 
 func _draw_lane_and_ground() -> void:
@@ -133,8 +137,9 @@ func _draw_lane_and_ground() -> void:
 			draw_line(pos - dir * 3.0 + n * 3.0, pos, chev, 1.0)
 			draw_line(pos - dir * 3.0 - n * 3.0, pos, chev, 1.0)
 			d += 24.0
-		# lane entrance marker
-		var start: Vector2 = pts[1]
+		# lane entrance marker, just inside the arena where the lane comes in
+		var in_dir: Vector2 = (pts[1] - pts[0]).normalized()
+		var start: Vector2 = pts[0].clamp(Vector2.ZERO, Balance.ARENA) + in_dir * 26.0
 		Hud.text(self, start + Vector2(0, -14), Game.lane_name(li), 7, Color("f4e0c0") if art else Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
 	# burning ground (Firebed) and craters (Skyfall)
 	for g: Dictionary in game.ground:

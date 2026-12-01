@@ -1,9 +1,35 @@
-# Relay Run (alpha 0.9)
+# chud-run (alpha 0.10)
 
-An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
+An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
+until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Maps and the rename (0.10)
+
+- **Title is now chud-run**: window title, title screen, exe (`builds/windows/chud-run.exe`) and the
+  Windows file info. Godot stores settings and the saved run in a folder named after the game, so on the
+  first start chud-run copies `settings.cfg` and `run_save.json` over from the old "Relay Run" folder.
+- **Map selector** on the title screen: the *Map* row (arrows, click, right-click to go back) switches
+  between the maps and shows a small picture of the lane, build spots and core next to the menu.
+  The pick is remembered in settings.cfg. A saved run remembers its map, and *Continue* loads it
+  (saves from before 0.10 are Alpha Map runs).
+- **Alpha Map** is the map from 0.9 (Old Town Square, day to night, The Breaker on wave 12), unchanged.
+- **Switchback** (new): plain ground (no background art yet), one entrance at the top left and a long
+  zigzag lane (right, back left, down, right into the core in the lower middle). 14 build spots sit
+  between the rows, so the routes you run go up and down between the lane's switchbacks.
+  Its 12 waves are modelled on the early rounds of the big lane-TD games: one long, steady stream of a
+  single foe type at first (20 Grunts, then 35 Grunts, then 25 Grunts with 5 Darters at the end), and
+  only slowly mixing in Hunters, Heavies, Menders and Harriers. Elites from wave 6, no boss.
+  It plays as the easier map: the long lane gives towers a lot of time (see Playtest notes).
+- **Flyers follow the lanes** on every map. Darters fly the lane fast and burst on the core at its end.
+  Harriers fly the lane too, swoop through you when you come within about 68 px, then fly back onto the
+  lane and carry on; at the end of the lane they peck at the core. They still fly (the Mortar needs
+  Airburst, they cross towers and ignore lane-only effects like the Harpoon pull).
+- Data: `data/maps.tres` lists the maps; each names its arena table (`arena.tres`,
+  `arena_switchback.tres`) and wave table (`waves.tres`, `waves_switchback.tres`). Towers, enemies and
+  augments are shared. A new map is one entry there plus its two tables.
 
 ## HD art (0.9)
 
@@ -18,7 +44,7 @@ Regenerate the art with `sh tools/hd/make_hd_art.sh` (Python 3 + Pillow).
 
 ## Launch
 
-- **Windows build:** run `builds/windows/RelayRun.exe`. It is a single file with the game data embedded.
+- **Windows build:** run `builds/windows/chud-run.exe` (up to 0.9 it was `RelayRun.exe`). It is a single file with the game data embedded.
   Windows SmartScreen may warn because the exe is unsigned: choose *More info → Run anyway*.
 - **From source:** open this folder in Godot 4.4 or newer (the standard build, not .NET), then press F5.
 - **Re-export:** in Godot use *Project → Export → Windows Desktop*. The preset already writes to
@@ -45,6 +71,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (1 reroll per card, every draft) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
+| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
 | M | | Mute (sound and music) |
@@ -86,7 +113,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
   the runner has a 2-frame dash lean. Frames are art/sprites/<name>@<frame>.png, built by tools/animate.py.
 - **Twelve waves** defend a central core (150 HP). Lane enemies come through a single ENTRANCE on the
   west side and walk one long lane (left side, along the bottom, up the east side) into the core.
-  The 0.3 two-entrance layout is kept in `data/arena.tres` (`lanes_two_entrances`) for later levels. Flyers ignore the lanes. If you run out of hearts you are knocked out for 3 s,
+  The 0.3 two-entrance layout is kept in `data/arena.tres` (`lanes_two_entrances`) for later levels. Since 0.10 flyers follow the lane too. If you run out of hearts you are knocked out for 3 s,
   respawn at the core, and the core loses 12 HP. Hearts refill after each wave. The run is lost only when the core falls.
 - **Gold.** You start with 330 gold, enough for about three towers. Every kill drops a gold coin where the
   foe died (elites ×5): walk within 56 px of it and it flies to you. Coins blink and fade after 25 s; coins
@@ -112,8 +139,8 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Heavy | Slow, armour 6: basic hits barely hurt it (grey numbers), specials do |
 | Mender | Walks a lane and heals foes around it every 2.2 s. Kill it first |
 | Hunter | Chases you and lunges after a "!" warning |
-| Darter | Fast flyer that dives straight at the core and bursts on it (5 damage) |
-| Harrier | Fast flying bat that circles you and swoops through you |
+| Darter | Fast flyer that flies the lane and bursts on the core at its end (1 damage) |
+| Harrier | Fast flying bat that flies the lane, swoops through you when you come close, then returns to the lane |
 | The Breaker | Wave 12 boss (see above) |
 
 Flyers: the Mortar cannot hit them until it has **Airburst**. The other towers can.
@@ -201,6 +228,8 @@ All sound and music is original and made procedurally by the scripts in `tools/a
 Every number lives in the `.tres` tables in `data/`. Open one in the Godot inspector (the `data`
 dictionary) or in a text editor:
 
+- `maps.tres`: the maps on the title's map selector (name, description, arena table, wave table)
+- `arena_switchback.tres`, `waves_switchback.tres`: the Switchback map (same keys as below)
 - `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats and gold, elite multipliers, the boss
@@ -272,15 +301,29 @@ godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planter
                                                      #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
+godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
+godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
+godot --headless --fixed-fps 60 -- --autopilot=D --seed=1 --map=switchback   # bot on Switchback, towers along the zigzag
 ```
+
+Tests and bots always start on the Alpha Map unless you add `--map=<id>` (ids in data/maps.tres).
 
 Add `--augment=<id>` to start a bot run with that augment. Each prints PASS/FAIL lines and exits with
 code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings,
 so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
+
+## Playtest notes (bot, alpha 0.10)
+
+- **Alpha Map** with flyers on the lane: Core Ring and Lane Split won with seeds 1 and 2, core 138-150 left.
+  Flyers on the lane are easier to shoot than free-flying ones were.
+- **Switchback**: both layouts won with seeds 1 and 2 without the core taking damage, about 1,040 kills
+  per run (Alpha Map: about 1,780). Waves 5-12 were already made bigger and tougher twice; the long lane
+  still gives towers so much time that it plays as the easy map. Knobs: `hp_mult` and counts per wave in
+  data/waves_switchback.tres, or a shorter lane in data/arena_switchback.tres.
 
 ## Playtest notes (bot, alpha 0.6)
 
@@ -307,6 +350,7 @@ waiting for a tower, on the way when a coin is within 70 px):
 - With a controller, A both dashes and places a tower (standing on an empty spot in the build phase).
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.
 - Save and quit during a wave restarts that wave on Continue.
+- Switchback has no floor art yet (plain colour on purpose) and is easy for the bot.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.
 - The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
 - Audio (0.8) was checked in headless tests only (files load, buses, music switching). Mix levels were

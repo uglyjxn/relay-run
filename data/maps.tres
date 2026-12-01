@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_maps1"]
+
+[resource]
+script = ExtResource("1_maps1")
+notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector."
+data = {
+"default": "alpha",
+"maps": [{
+"arena": "res://data/arena.tres",
+"desc": "Old Town Square. Twelve waves. Elites from wave 6. Something big on wave 12.",
+"id": "alpha",
+"name": "Alpha Map",
+"waves": "res://data/waves.tres"
+}, {
+"arena": "res://data/arena_switchback.tres",
+"desc": "Plain ground, a long zigzag lane. Twelve waves of steady streams that ramp up gently. No boss.",
+"id": "switchback",
+"name": "Switchback",
+"waves": "res://data/waves_switchback.tres"
+}]
+}

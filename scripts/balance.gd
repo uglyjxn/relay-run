@@ -1,9 +1,10 @@
 extends Node
-## Relay Run balance sheet (autoload "Balance").
+## chud-run balance sheet (autoload "Balance").
 ## Every tunable number lives in the .tres tables in res://data/ (open them in the Godot
 ## inspector or a text editor). This script only loads them and exposes the values,
 ## so tuning never requires touching game logic.
 
+const MAPS_TABLE := "res://data/maps.tres"
 const TABLES := {
 	"arena": "res://data/arena.tres",
 	"towers": "res://data/towers.tres",
@@ -12,7 +13,11 @@ const TABLES := {
 	"augments": "res://data/augments.tres",
 }
 
-# ---------------------------------------------------------------- arena (data/arena.tres)
+# ---------------------------------------------------------------- maps (data/maps.tres)
+var MAPS: Array = []               # [{id, name, desc, arena, waves}] in title-screen order
+var MAP_ID: String = ""            # the map whose arena and waves are loaded
+
+# ---------------------------------------------------------------- arena (data/arena.tres or the map's table)
 var ARENA: Vector2 = Vector2(640, 360)
 var PLAY_TOP: float = 24.0
 var PLAY_BOTTOM: float = 340.0
@@ -56,7 +61,61 @@ var WAVE_HP_SCALE: float = 1.0
 
 
 func _init() -> void:
-	var a: Dictionary = _table("arena")
+	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
+	if m != null:
+		MAPS = m.data.get("maps", [])
+	var t: Dictionary = _table("towers")
+	TOWER_ORDER = t["order"]
+	TOWERS = t["towers"]
+	ECONOMY = t["economy"]
+	var e: Dictionary = _table("enemies")
+	ENEMIES = e["enemies"]
+	ELITE = e["elite"]
+	var g: Dictionary = _table("augments")
+	AUGMENTS = g["augments"]
+	AUGMENT_CHOICES = int(g["choices"])
+	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
+	RARITIES = g["rarities"]
+	SETS = g["sets"]
+	select_map(default_map())
+
+
+func default_map() -> String:
+	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
+	var id: String = String(m.data.get("default", "")) if m != null else ""
+	if id == "" and not MAPS.is_empty():
+		id = String(MAPS[0]["id"])
+	return id
+
+
+func has_map(id: String) -> bool:
+	return map_index(id) >= 0
+
+
+func map_index(id: String) -> int:
+	for i in MAPS.size():
+		if String(MAPS[i]["id"]) == id:
+			return i
+	return -1
+
+
+func map_info(id: String = "") -> Dictionary:
+	var i: int = map_index(MAP_ID if id == "" else id)
+	return MAPS[i] if i >= 0 else {}
+
+
+func map_name(id: String = "") -> String:
+	return String(map_info(id).get("name", "?"))
+
+
+## Load a map's arena and wave tables (title-screen map selector, saves, --map=).
+## Unknown ids fall back to the default map. Everything reads these values live.
+func select_map(id: String) -> void:
+	if not has_map(id):
+		id = default_map()
+	MAP_ID = id
+	var info: Dictionary = map_info(id)
+	var a: Dictionary = _load(String(info.get("arena", TABLES["arena"])))
 	ARENA = a["arena"]
 	PLAY_TOP = float(a["play_top"])
 	PLAY_BOTTOM = float(a["play_bottom"])
@@ -66,7 +125,7 @@ func _init() -> void:
 	LANES = a["lanes"]
 	LANE_NAMES = a.get("lane_names", [])
 	HUNTER_SPAWNS = a["hunter_spawns"]
-	FLYER_SPAWNS = a["flyer_spawns"]
+	FLYER_SPAWNS = a.get("flyer_spawns", [])
 	BUILD_SPOTS = a["build_spots"]
 	NEAR_CORE_DIST = float(a["near_core_dist"])
 	LANE_SIDE_DIST = float(a["lane_side_dist"])
@@ -77,30 +136,21 @@ func _init() -> void:
 	JUICE = a["juice"]
 	FLOOR = String(a.get("floor", ""))
 	DAY_NIGHT = a.get("day_night", {})
-	var t: Dictionary = _table("towers")
-	TOWER_ORDER = t["order"]
-	TOWERS = t["towers"]
-	ECONOMY = t["economy"]
-	var e: Dictionary = _table("enemies")
-	ENEMIES = e["enemies"]
-	ELITE = e["elite"]
-	var wv: Dictionary = _table("waves")
+	var wv: Dictionary = _load(String(info.get("waves", TABLES["waves"])))
 	WAVES = wv["waves"]
 	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
 	WAVE_GAP_MULT = float(wv.get("gap_mult", 1.0))
 	WAVE_HP_SCALE = float(wv.get("hp_scale", 1.0))
-	var g: Dictionary = _table("augments")
-	AUGMENTS = g["augments"]
-	AUGMENT_CHOICES = int(g["choices"])
-	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
-	RARITIES = g["rarities"]
-	SETS = g["sets"]
 
 
 func _table(id: String) -> Dictionary:
-	var res: BalanceTable = load(TABLES[id]) as BalanceTable
+	return _load(TABLES[id])
+
+
+func _load(path: String) -> Dictionary:
+	var res: BalanceTable = load(path) as BalanceTable
 	if res == null:
-		push_error("missing balance table " + id)
+		push_error("missing balance table " + path)
 		return {}
 	return res.data
 

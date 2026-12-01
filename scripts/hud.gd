@@ -547,15 +547,35 @@ func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_
 # ------------------------------------------------------------ title, menus, pause
 func _draw_title() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.82))
-	text(self, Vector2(320, 58), "RELAY RUN", 32, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 58), "CHUD-RUN", 32, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 76), "Buy towers, plan a route, run it under pressure.", 9, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "hunter", "darter", "harrier", "mender"]
 	for i in title_art.size():
 		var key: String = title_art[i]
 		Art.draw_sprite(self, key, Vector2(128 + i * 48, 112), false, key in ["hunter", "harrier", "mender"], Color.WHITE, 2.0)
-	text(self, Vector2(320, 300), "Twelve waves. Elites from wave 6. Something big on wave 12.", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	if game.menu_screen() == "title":
+		_draw_map_preview(Rect2(440, 150, 160, 90))
+	text(self, Vector2(320, 300), String(Balance.map_info().get("desc", "")), 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 314), "Arrows / mouse / controller to choose, Enter to confirm", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(636, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## Small picture of the selected map on the title: lane, entrance, build spots and core.
+func _draw_map_preview(r: Rect2) -> void:
+	_panel(r)
+	var k: float = minf((r.size.x - 8.0) / Balance.ARENA.x, (r.size.y - 8.0) / Balance.ARENA.y)
+	var o: Vector2 = r.position + (r.size - Balance.ARENA * k) * 0.5
+	draw_rect(Rect2(o, Balance.ARENA * k), Color(0, 0, 0, 0.35))
+	for lane: Array in Balance.LANES:
+		var pts: PackedVector2Array = PackedVector2Array()
+		for p: Vector2 in lane:
+			pts.append(o + p.clamp(Vector2.ZERO, Balance.ARENA) * k)
+		draw_polyline(pts, Color("8a6c50"), 3.0)
+		draw_circle(pts[0], 2.5, Color("ff5a5a"))
+	for p: Vector2 in Balance.BUILD_SPOTS:
+		draw_rect(Rect2(o + p * k - Vector2(1.5, 1.5), Vector2(3, 3)), Color("d0b0a0"))
+	draw_circle(o + Balance.CORE_POS * k, 3.5, Color("5ad2ff"))
+	text(self, Vector2(r.get_center().x, r.end.y + 10), Balance.map_name(), 8, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _draw_pause_backdrop() -> void:

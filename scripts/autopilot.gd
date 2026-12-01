@@ -36,6 +36,9 @@ const LAYOUTS := {
 	"A": [["ballista", 2], ["coil", 3], ["mortar", 7]],
 	# Lane Split: towers sit in the lane pockets, long runs across the arena.
 	"B": [["ballista", 0], ["mortar", 4], ["bell", 6]],
+	# Switchback map (run with --map=switchback): C = towers around the core, D = spread along the zigzag.
+	"C": [["ballista", 8], ["coil", 11], ["mortar", 7]],
+	"D": [["ballista", 0], ["mortar", 9], ["bell", 6]],
 }
 ## Purchases between waves, in order: ["buy", kind, spot] or ["up", tower index, path].
 ## The bot saves up for the next entry instead of skipping it.
@@ -48,6 +51,14 @@ const PLANS := {
 		["up", 1, 0], ["up", 3, 1], ["buy", "ballista", 9], ["up", 2, 0], ["up", 0, 0], ["up", 1, 0], ["up", 4, 1],
 		["up", 3, 1], ["up", 2, 0], ["up", 4, 1], ["up", 3, 1], ["up", 4, 1], ["up", 3, 0], ["up", 2, 1],
 		["buy", "mortar", 11], ["up", 5, 1], ["up", 5, 0], ["up", 5, 0], ["up", 5, 0]],
+	"C": [["up", 2, 1], ["up", 0, 1], ["up", 1, 0], ["buy", "bell", 9], ["up", 0, 1], ["up", 2, 1], ["up", 1, 0],
+		["up", 3, 1], ["buy", "ballista", 1], ["up", 4, 1], ["up", 0, 1], ["up", 1, 0], ["up", 2, 1], ["up", 4, 1],
+		["up", 3, 1], ["up", 0, 0], ["up", 4, 0], ["up", 3, 1], ["up", 4, 1], ["up", 1, 1], ["up", 2, 0], ["up", 3, 0],
+		["buy", "mortar", 10], ["up", 5, 1], ["up", 5, 1], ["up", 5, 0], ["up", 5, 1]],
+	"D": [["up", 1, 1], ["up", 0, 1], ["buy", "coil", 2], ["up", 2, 0], ["up", 0, 0], ["up", 0, 0], ["up", 1, 0],
+		["up", 1, 0], ["up", 3, 1], ["buy", "ballista", 12], ["up", 2, 0], ["up", 0, 0], ["up", 1, 0], ["up", 4, 1],
+		["up", 3, 1], ["up", 2, 0], ["up", 4, 1], ["up", 3, 1], ["up", 4, 1], ["up", 3, 0], ["up", 2, 1],
+		["buy", "mortar", 13], ["up", 5, 1], ["up", 5, 0], ["up", 5, 0], ["up", 5, 0]],
 }
 const PREFS := {
 	"A": ["battery_pack", "dividend", "close_quarters", "long_echo", "tight_circuit", "return_trip", "momentum", "chain_reaction", "hot_pursuit", "giant_slayer",
@@ -74,7 +85,7 @@ func _ready() -> void:
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
 		plan = PLANS[param]
-		var p: Array = PREFS[param]
+		var p: Array = PREFS[{"C": "A", "D": "B"}.get(param, param)]
 		for s: String in p:
 			prefs.append(s)
 	print("[autopilot] mode=%s param=%s stage=%s" % [mode, param, stage])
@@ -134,6 +145,7 @@ func _run_async(name: String) -> void:
 		"boss": await _test_boss()
 		"sets": await _test_sets()
 		"save": await _test_save()
+		"maps": await _test_maps()
 		"menus": await _test_menus()
 		"pool": await _test_pool()
 		"juice": await _test_juice()
@@ -1021,16 +1033,19 @@ func _test_enemies() -> void:
 	game.place_tower("bell", 7)
 	_empty_wave()
 	game.towers[0].attack_timer = 9999.0
-	# Darter dives at the core
+	# Darter flies the lane (since the map update flyers follow lanes) and bursts on the core
 	var core0: float = game.core_hp
 	var d: Enemy = game._spawn("darter", 0)
-	d.position = Balance.CORE_POS + Vector2(-150, -60)
+	check(d.position.distance_to(Balance.LANES[0][0]) < 1.0, "Darter starts at the lane entrance")
 	var reached: bool = false
-	for i in 300:
+	var off_lane: float = 0.0
+	for i in 1500:
 		await get_tree().process_frame
 		if d.dead:
 			reached = true
 			break
+		off_lane = maxf(off_lane, Game.distance_to_lanes(d.position))
+	check(off_lane < 1.0, "Darter stays on the lane all the way (max %.1f px off)" % off_lane)
 	check(reached and absf((core0 - game.core_hp) - float(Balance.ENEMIES["darter"]["core_hit"])) < 0.5, "Darter flies to the core and bursts for %.0f (%.1f)" % [float(Balance.ENEMIES["darter"]["core_hit"]), core0 - game.core_hp])
 	check(d.is_flying() and not d.on_lane(), "Darter counts as a flyer")
 	# Mender heals nearby foes
@@ -1044,19 +1059,24 @@ func _test_enemies() -> void:
 	check(hurt.hp > 40.0, "Mender heals foes around it (+%.0f)" % (hurt.hp - 40.0))
 	hurt.dead = true
 	m.dead = true
-	# Harrier circles the runner and swoops
-	game.player.position = Vector2(320, 260)
+	# Harrier flies the lane, swoops at a runner who comes close, then returns to the lane
 	var h: Enemy = game._spawn("harrier", 0)
-	h.position = Vector2(320, 190)
+	check(h.position.distance_to(Balance.LANES[0][0]) < 1.0, "Harrier starts at the lane entrance")
+	h.place_on_lane(0, 260.0)
 	h.lunge_cd = 0.0
+	var near: Vector2 = h.position + Vector2(0, 40)
 	var swooped: bool = false
 	for i in 240:
 		await get_tree().process_frame
-		game.player.position = Vector2(320, 260)
+		game.player.position = near
 		if h.lunge_state == 2:
 			swooped = true
 			break
 	check(swooped, "Harrier winds up and swoops at the runner")
+	game.player.position = Balance.CORE_POS + Vector2(0, 34)
+	var p0: float = h.progress
+	await _wait(2.0)
+	check(Game.distance_to_lanes(h.position) < 1.0 and h.progress > p0, "Harrier returns to the lane and flies on (%.1f px off)" % Game.distance_to_lanes(h.position))
 	h.dead = true
 	# Elites
 	var el: Enemy = game._spawn("heavy", 0, true)
@@ -1233,6 +1253,82 @@ func _test_save() -> void:
 	check(not SaveGame.exists(), "Save can be deleted")
 
 
+# ------------------------------------------------------------ maps (map selector, Switchback)
+func _test_maps() -> void:
+	var map0: String = Settings.map
+	SaveGame.erase()
+	var ids: Array = Balance.MAPS.map(func(m: Dictionary) -> String: return String(m["id"]))
+	check(ids.size() >= 2 and ids[0] == "alpha" and "switchback" in ids, "Maps listed in data/maps.tres %s" % str(ids))
+	check(Balance.map_name("alpha") == "Alpha Map", "The existing map is called Alpha Map")
+	check(Balance.MAP_ID == "alpha", "Tests and bots start on the default map")
+	var alpha_lanes: Array = Balance.LANES.duplicate(true)
+	for id: String in ids:
+		Balance.select_map(id)
+		check(Balance.LANES.size() == 1 and Balance.WAVES.size() == 12 and Balance.BUILD_SPOTS.size() == 14, "%s: one entrance, 12 waves, 14 build spots" % id)
+		var lane: Array = Balance.LANES[0]
+		check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)
+		var spots_ok: bool = true
+		for i in Balance.BUILD_SPOTS.size():
+			var sp: Vector2 = Balance.BUILD_SPOTS[i]
+			if Game.distance_to_lanes(sp) < 24.0 or sp.y > 320.0 or sp.distance_to(Balance.CORE_POS) < 45.0:
+				spots_ok = false
+				_log("  %s: spot %d at %s is too close to the lane/core or under the build bar" % [id, i, str(sp)])
+			for j in range(i + 1, Balance.BUILD_SPOTS.size()):
+				if sp.distance_to(Balance.BUILD_SPOTS[j]) < 40.0:
+					spots_ok = false
+					_log("  %s: spots %d and %d overlap" % [id, i, j])
+		check(spots_ok, "%s: build spots clear of the lane, the core, the build bar and each other" % id)
+	Balance.select_map("alpha")
+	# title selector: cycle to Switchback and back
+	game.menu_activate("map", 1)
+	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Map selector switches to Switchback and remembers it")
+	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "" and game.arena.floor_tex == null, "Switchback has its own lane and no background art")
+	check(game.player.position.distance_to(Balance.CORE_POS + Vector2(0, 34)) < 1.0, "The runner moves to the new core")
+	var item: Dictionary = {}
+	for it: Dictionary in game.menu_items_for("title"):
+		if it["id"] == "map":
+			item = it
+	check(String(item.get("value", "")).contains("Switchback"), "Title shows the selected map (%s)" % String(item.get("value", "")))
+	# flyers follow Switchback's lane too
+	game.gold = 5000
+	game.place_tower("bell", 3)
+	_empty_wave()
+	game.towers[0].attack_timer = 9999.0
+	var d: Enemy = game._spawn("darter", 0)
+	var h: Enemy = game._spawn("harrier", 0)
+	game.player.position = Vector2(600, 330)
+	var off: float = 0.0
+	var core0: float = game.core_hp
+	for i in 2400:
+		await get_tree().process_frame
+		game.player.position = Vector2(600, 330)
+		if d.dead and h.at_core:
+			break
+		if not d.dead:
+			off = maxf(off, Game.distance_to_lanes(d.position))
+		off = maxf(off, Game.distance_to_lanes(h.position) if not h.at_core else 0.0)
+	check(off < 1.0 and d.dead and h.at_core and game.core_hp < core0, "Switchback: Darter and Harrier fly the lane to the core (max %.1f px off, darter done %s, harrier at core %s, core %.1f -> %.1f)" % [off, str(d.dead), str(h.at_core), core0, game.core_hp])
+	h.dead = true
+	# saves remember their map; Continue loads it
+	game.state = Game.State.BUILD
+	game.enemies.clear()
+	var snap: Dictionary = SaveGame.snapshot(game)
+	check(String(snap.get("map", "")) == "switchback", "The save stores the map")
+	SaveGame.write(snap)
+	game.cycle_map(-1)
+	check(Balance.MAP_ID == "alpha" and game.arena.floor_tex != null, "Back on the Alpha Map with its floor")
+	game.continue_run()
+	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Continue loads the saved run's map")
+	# a save from before the map selector (no "map" key) is an Alpha Map run
+	snap.erase("map")
+	SaveGame.write(snap)
+	game.continue_run()
+	check(Balance.MAP_ID == "alpha", "Old saves without a map continue on the Alpha Map")
+	SaveGame.erase()
+	Settings.map = map0
+	Settings.save_settings()
+
+
 # ------------------------------------------------------------ menus, settings, rebinding, continue
 func _press(action: String) -> void:
 	var ev: InputEventAction = InputEventAction.new()
@@ -1265,7 +1361,7 @@ func _test_menus() -> void:
 	carried["settings"] = saved_settings
 	check(game.state == Game.State.TITLE and game.menu_screen() == "title", "Game opens on the title menu")
 	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
-	check(ids == ["new", "settings", "quit"], "No save: title offers New run, Settings, Quit %s" % str(ids))
+	check(ids == ["map", "new", "settings", "quit"], "No save: title offers Map, New run, Settings, Quit %s" % str(ids))
 	_select("settings")
 	await _press("ui_accept")
 	check(game.menu_screen() == "settings", "Settings opens from the title")
@@ -2040,7 +2136,7 @@ func _qol_after_reload() -> void:
 	fails = int(carried.get("fails", 0))
 	stage = ""
 	check(game.state == Game.State.TITLE and String(game.menu_items()[0]["id"]) == "continue", "Title offers Continue after quitting in a draft")
-	check(String(game.menu_items()[0]["value"]).begins_with("wave 2"), "Continue names the next wave (%s)" % String(game.menu_items()[0]["value"]))
+	check(String(game.menu_items()[0]["value"]).contains("wave 2"), "Continue names the next wave (%s)" % String(game.menu_items()[0]["value"]))
 	_select("new")
 	game.menu_activate("new", 0)
 	check(game.state == Game.State.TITLE and SaveGame.exists(), "New run asks for a second press when a save exists")

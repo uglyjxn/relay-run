@@ -1,0 +1,332 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_swbw1"]
+
+[resource]
+script = ExtResource("1_swbw1")
+notes = "Switchback waves: long, steady streams that ramp up gently (one or two foe types at a time, then mixed), no boss. Counts and gaps are used as written (count_mult/gap_mult 1). t = start time (s), lane 0 = the only lane, gap = seconds between spawns, elite = crowned version."
+data = {
+"count_mult": 1.0,
+"gap_mult": 1.0,
+"hp_scale": 0.6,
+"waves": [{
+"groups": [{
+"count": 20,
+"gap": 1.0,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}],
+"hp_mult": 1.0,
+"name": "Opening Trickle"
+}, {
+"groups": [{
+"count": 35,
+"gap": 0.7,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}],
+"hp_mult": 1.05,
+"name": "Steady Stream"
+}, {
+"groups": [{
+"count": 25,
+"gap": 0.8,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 5,
+"gap": 1.0,
+"lane": 0,
+"t": 21.0,
+"type": "darter"
+}],
+"hp_mult": 1.1,
+"name": "Quick Feet"
+}, {
+"groups": [{
+"count": 30,
+"gap": 0.7,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 10,
+"gap": 1.2,
+"lane": 0,
+"t": 6.0,
+"type": "darter"
+}],
+"hp_mult": 1.2,
+"name": "Two Paces"
+}, {
+"groups": [{
+"count": 39,
+"gap": 0.53,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 16,
+"gap": 0.79,
+"lane": 0,
+"t": 8.0,
+"type": "darter"
+}, {
+"count": 3,
+"gap": 5.26,
+"lane": 0,
+"t": 14.0,
+"type": "hunter"
+}],
+"hp_mult": 1.45,
+"name": "First Hunt"
+}, {
+"groups": [{
+"count": 56,
+"gap": 0.42,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 3,
+"gap": 6.76,
+"lane": 0,
+"t": 10.0,
+"type": "heavy"
+}, {
+"count": 11,
+"gap": 0.68,
+"lane": 0,
+"t": 18.0,
+"type": "darter"
+}, {
+"count": 1,
+"elite": true,
+"gap": 1.0,
+"lane": 0,
+"t": 24.0,
+"type": "grunt"
+}],
+"hp_mult": 1.75,
+"name": "Iron Step"
+}, {
+"groups": [{
+"count": 30,
+"gap": 0.41,
+"lane": 0,
+"t": 0.0,
+"type": "darter"
+}, {
+"count": 45,
+"gap": 0.49,
+"lane": 0,
+"t": 4.0,
+"type": "grunt"
+}, {
+"count": 4,
+"gap": 3.27,
+"lane": 0,
+"t": 6.0,
+"type": "harrier"
+}, {
+"count": 4,
+"gap": 4.08,
+"lane": 0,
+"t": 14.0,
+"type": "heavy"
+}, {
+"count": 1,
+"elite": true,
+"gap": 1.0,
+"lane": 0,
+"t": 20.0,
+"type": "darter"
+}],
+"hp_mult": 2.2,
+"name": "Wingbeat"
+}, {
+"groups": [{
+"count": 64,
+"gap": 0.4,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 6,
+"gap": 3.16,
+"lane": 0,
+"t": 6.0,
+"type": "heavy"
+}, {
+"count": 3,
+"gap": 6.32,
+"lane": 0,
+"t": 10.0,
+"type": "mender"
+}, {
+"count": 19,
+"gap": 0.55,
+"lane": 0,
+"t": 16.0,
+"type": "darter"
+}, {
+"count": 1,
+"elite": true,
+"gap": 1.0,
+"lane": 0,
+"t": 24.0,
+"type": "heavy"
+}],
+"hp_mult": 2.7,
+"name": "Field Medics"
+}, {
+"groups": [{
+"count": 85,
+"gap": 0.31,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 7,
+"gap": 3.83,
+"lane": 0,
+"t": 6.0,
+"type": "hunter"
+}, {
+"count": 8,
+"gap": 2.3,
+"lane": 0,
+"t": 10.0,
+"type": "harrier"
+}, {
+"count": 2,
+"elite": true,
+"gap": 4.0,
+"lane": 0,
+"t": 12.0,
+"type": "grunt"
+}, {
+"count": 7,
+"gap": 2.3,
+"lane": 0,
+"t": 18.0,
+"type": "heavy"
+}],
+"hp_mult": 3.3,
+"name": "Long March"
+}, {
+"groups": [{
+"count": 14,
+"gap": 1.86,
+"lane": 0,
+"t": 0.0,
+"type": "heavy"
+}, {
+"count": 72,
+"gap": 0.34,
+"lane": 0,
+"t": 2.0,
+"type": "grunt"
+}, {
+"count": 5,
+"gap": 4.47,
+"lane": 0,
+"t": 4.0,
+"type": "mender"
+}, {
+"count": 27,
+"gap": 0.45,
+"lane": 0,
+"t": 20.0,
+"type": "darter"
+}, {
+"count": 1,
+"elite": true,
+"gap": 1.0,
+"lane": 0,
+"t": 26.0,
+"type": "heavy"
+}],
+"hp_mult": 4.0,
+"name": "Shield Wall"
+}, {
+"groups": [{
+"count": 76,
+"gap": 0.25,
+"lane": 0,
+"t": 0.0,
+"type": "darter"
+}, {
+"count": 15,
+"gap": 1.45,
+"lane": 0,
+"t": 4.0,
+"type": "harrier"
+}, {
+"count": 57,
+"gap": 0.36,
+"lane": 0,
+"t": 10.0,
+"type": "grunt"
+}, {
+"count": 8,
+"gap": 2.9,
+"lane": 0,
+"t": 14.0,
+"type": "heavy"
+}, {
+"count": 2,
+"elite": true,
+"gap": 5.0,
+"lane": 0,
+"t": 16.0,
+"type": "harrier"
+}],
+"hp_mult": 4.8,
+"name": "Sky Rush"
+}, {
+"groups": [{
+"count": 140,
+"gap": 0.25,
+"lane": 0,
+"t": 0.0,
+"type": "grunt"
+}, {
+"count": 20,
+"gap": 1.56,
+"lane": 0,
+"t": 4.0,
+"type": "heavy"
+}, {
+"count": 6,
+"gap": 4.95,
+"lane": 0,
+"t": 8.0,
+"type": "mender"
+}, {
+"count": 40,
+"gap": 0.35,
+"lane": 0,
+"t": 16.0,
+"type": "darter"
+}, {
+"count": 12,
+"gap": 2.12,
+"lane": 0,
+"t": 20.0,
+"type": "harrier"
+}, {
+"count": 2,
+"elite": true,
+"gap": 6.0,
+"lane": 0,
+"t": 26.0,
+"type": "heavy"
+}],
+"hp_mult": 5.6,
+"name": "Grand Parade"
+}]
+}

@@ -18,6 +18,7 @@ static func snapshot(g: Game) -> Dictionary:
 		towers.append({"kind": t.kind, "spot": t.spot, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
 	return {
 		"version": VERSION,
+		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
 		"wave_index": g.wave_index,
 		"core_hp": g.core_hp,
 		"gold": g.gold,

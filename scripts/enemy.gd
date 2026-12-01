@@ -3,8 +3,10 @@ extends Node2D
 ## All foes. Roles (from data/enemies.tres):
 ##   lane    - Grunt, Heavy, Mender: walk a fixed lane and attack the core
 ##   hunter  - chases the runner and lunges after a "!" warning
-##   diver   - Darter: flies straight at the core and bursts on it
-##   swooper - Harrier: flies around the runner and swoops through them
+##   diver   - Darter: flies fast along the lane and bursts on the core
+##   swooper - Harrier: flies along the lane, swoops through the runner when they come close,
+##             then returns to the lane; at the core it pecks at it
+## Since the map selector update flyers follow the lane on every map (they used to fly freely).
 ##   boss    - The Breaker: lane boss that jams towers and switches lanes
 ## Enemies are pooled: setup() must reset every field.
 
@@ -103,9 +105,10 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	switch_i = 0
 	switch_t = 0.0
 	scale_k = float(Balance.ELITE["scale"]) if elite else 1.0
-	if role == "hunter" or role == "diver" or role == "swooper":
+	if role == "hunter":
 		position = spawn_pos
 	else:
+		# lane walkers, the boss and (since the map update) flyers all start at the lane entrance
 		path = Balance.LANES[lane]
 		position = path[0]
 		path_i = 1
@@ -228,7 +231,11 @@ func _update_lane(delta: float, speed: float) -> void:
 	if at_core:
 		_attack_core(delta)
 		return
-	var step: float = speed * delta
+	_advance(speed * delta, speed)
+
+
+## Move `step` along the lane, corner by corner. Sets at_core at the lane's end.
+func _advance(step: float, speed: float) -> void:
 	while step > 0.0 and path_i < path.size():
 		var target: Vector2 = path[path_i]
 		var to: Vector2 = target - position
@@ -245,6 +252,37 @@ func _update_lane(delta: float, speed: float) -> void:
 			step = 0.0
 	if path_i >= path.size():
 		at_core = true
+
+
+## Closest point on the lane segment the flyer is on, and the lane distance there: [point, dist].
+func _lane_anchor() -> Array:
+	var i: int = clampi(path_i, 1, path.size() - 1)
+	var a: Vector2 = path[i - 1]
+	var b: Vector2 = path[i]
+	var q: Vector2 = Geometry2D.get_closest_point_to_segment(position, a, b)
+	var d: float = 0.0
+	for k in i - 1:
+		d += (path[k] as Vector2).distance_to(path[k + 1])
+	return [q, d + a.distance_to(q)]
+
+
+## Flyers off the lane (after a swoop or a push) fly back to it, then follow it again.
+func _fly_lane(delta: float, speed: float) -> void:
+	if at_core:
+		return
+	var info: Array = _lane_anchor()
+	var q: Vector2 = info[0]
+	if position.distance_to(q) > 3.0:
+		var i: int = clampi(path_i, 1, path.size() - 1)
+		var ahead: Vector2 = q + ((path[i] as Vector2) - q).limit_length(10.0)
+		var desired: Vector2 = (ahead - position).normalized() * speed
+		vel = vel.move_toward(desired, 600.0 * delta)
+		position += vel * delta
+		progress = float(info[1])
+		return
+	position = q
+	progress = float(info[1])
+	_advance(speed * delta, speed)
 
 
 func _update_boss(delta: float, speed: float) -> void:
@@ -270,29 +308,26 @@ func _update_boss(delta: float, speed: float) -> void:
 
 
 func _update_diver(delta: float, speed: float) -> void:
+	# fly the lane, then dive into the core from the lane's end
+	if not at_core:
+		_advance(speed * delta, speed)
+		if not at_core:
+			return
 	var to: Vector2 = Balance.CORE_POS - position
 	var dist: float = to.length()
-	if dist < Balance.CORE_RADIUS + radius:
+	if dist < Balance.CORE_RADIUS + radius + 2.0:
 		game.diver_hit(self)
 		return
-	var dir: Vector2 = to / maxf(dist, 0.01)
-	var wob: float = sin(anim * 6.0) * float(def["wobble"]) * clampf(dist / 120.0, 0.0, 1.0)
-	vel = dir * speed + dir.orthogonal() * wob * 4.0
+	vel = to / maxf(dist, 0.01) * speed
 	position += vel * delta
 
 
 func _update_swooper(delta: float, speed: float) -> void:
 	var p: Player = game.player
-	if not p.is_active():
-		# runner is down: harass the core instead
-		var tc: Vector2 = Balance.CORE_POS - position
-		if tc.length() < Balance.CORE_RADIUS + radius + 4.0:
-			_attack_core(delta)
-			vel = Vector2.ZERO
-			return
-		vel = vel.move_toward(tc.normalized() * speed, 400.0 * delta)
-		position += vel * delta
-		return
+	if at_core:
+		# end of the lane: peck at the core (still swoops if the runner comes close)
+		_attack_core(delta)
+		vel = vel.move_toward(Vector2.ZERO, 400.0 * delta)
 	lunge_cd = maxf(0.0, lunge_cd - delta)
 	var to: Vector2 = p.position - position
 	var dist: float = to.length()
@@ -315,20 +350,18 @@ func _update_swooper(delta: float, speed: float) -> void:
 			lunge_state = 0
 			lunge_cd = float(def["swoop_cd"])
 			vel *= 0.4
+			if at_core and position.distance_to(path[path.size() - 1]) > 4.0:
+				at_core = false   # knocked off the lane's end: fly back to it first
+				path_i = path.size() - 1
+		position.x = clampf(position.x, -20.0, Balance.ARENA.x + 20.0)
+		position.y = clampf(position.y, 0.0, Balance.ARENA.y + 10.0)
 		return
-	if lunge_cd <= 0.0 and dist < float(def["orbit"]) + 22.0:
+	# the runner comes close to the lane: wind up a swoop through them
+	if p.is_active() and lunge_cd <= 0.0 and dist < float(def["orbit"]) + 22.0:
 		lunge_state = 1
 		lunge_t = float(def["swoop_windup"])
 		return
-	# circle the runner at orbit distance
-	orbit_a += delta * 1.8
-	var want: Vector2 = p.position + Vector2.from_angle(orbit_a) * float(def["orbit"])
-	var d2: Vector2 = want - position
-	var desired: Vector2 = d2.normalized() * speed if d2.length() > 2.0 else Vector2.ZERO
-	vel = vel.move_toward(desired, 500.0 * delta)
-	position += vel * delta
-	position.x = clampf(position.x, -20.0, Balance.ARENA.x + 20.0)
-	position.y = clampf(position.y, 0.0, Balance.ARENA.y + 10.0)
+	_fly_lane(delta, speed)
 
 
 func _update_hunter(delta: float, speed: float) -> void:

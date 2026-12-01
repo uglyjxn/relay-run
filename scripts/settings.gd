@@ -13,6 +13,7 @@ var damage_numbers: bool = true
 var hit_stop: bool = true
 var debug_overlay: bool = false
 var game_speed: int = 1           # 0.7: x1 / x2 is remembered between runs
+var map: String = ""              # last map picked on the title screen ("" = the default map)
 var rebind_note: String = ""      # 0.7: shown on the Controls screen after a key moved between actions
 
 ## Rebindable actions, in the order the Controls screen lists them.
@@ -49,6 +50,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	ensure_buses()
 	reset_bindings()
+	_migrate_old_user_dir()
 	load_settings()
 	apply()
 
@@ -202,11 +204,26 @@ func load_settings() -> void:
 	hit_stop = bool(cf.get_value("juice", "hit_stop", hit_stop))
 	debug_overlay = bool(cf.get_value("debug", "overlay", debug_overlay))
 	game_speed = clampi(int(cf.get_value("play", "game_speed", game_speed)), 1, 2)
+	map = String(cf.get_value("play", "map", map))
 	for a: Dictionary in ACTIONS:
 		var id: String = a["id"]
 		if cf.has_section_key("keys", id):
 			var arr: Array = cf.get_value("keys", id, [])
 			bindings[id] = arr   # may be empty when its key was given to another action
+
+
+## The game was called "Relay Run" until the rename to chud-run, and Godot keeps user data in a
+## folder named after the game. Copy the old settings and saved run over once so nothing is lost.
+func _migrate_old_user_dir() -> void:
+	var here: String = OS.get_user_data_dir()
+	var old: String = here.get_base_dir().path_join("Relay Run")
+	if here.get_file() == "Relay Run" or not DirAccess.dir_exists_absolute(old):
+		return
+	for f: String in ["settings.cfg", "run_save.json"]:
+		var dst: String = here.path_join(f)
+		if not FileAccess.file_exists(dst) and FileAccess.file_exists(old.path_join(f)):
+			DirAccess.make_dir_recursive_absolute(here)
+			DirAccess.copy_absolute(old.path_join(f), dst)
 
 
 func save_settings() -> void:
@@ -220,6 +237,7 @@ func save_settings() -> void:
 	cf.set_value("juice", "hit_stop", hit_stop)
 	cf.set_value("debug", "overlay", debug_overlay)
 	cf.set_value("play", "game_speed", game_speed)
+	cf.set_value("play", "map", map)
 	for id: String in bindings.keys():
 		cf.set_value("keys", id, bindings[id])
 	cf.save(PATH)
