@@ -37,6 +37,7 @@ var augment_options: Array[String] = []
 var coupon_used: bool = false       # Coupon: first upgrade of the build phase was bought
 var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
 var slot_rerolls: Array[int] = []   # rerolls left on each draft card (reset every draft)
+var draft_rarity: String = "standard"  # 0.14: every card of a draft (and its rerolls) shares this rarity
 var forced_augment: String = "-"   # tests: "-" = normal pick, "" = none, or an augment id
 var player_in_zone: bool = false
 var world: Node2D
@@ -415,6 +416,8 @@ func _roll_rarity() -> String:
 func _roll_augments(start: bool) -> void:
 	augment_options.clear()
 	slot_rerolls.clear()
+	# 0.14 (jan): one rarity per draft, so all cards (and their rerolls) share it
+	draft_rarity = _draft_rarity("standard" if start else _roll_rarity())
 	var tries: int = 0
 	while augment_options.size() < draft_size() and tries < 40:
 		tries += 1
@@ -431,19 +434,43 @@ func draft_size() -> int:
 	return Balance.AUGMENT_CHOICES + (int(aug.v("bounty_hunter", "extra_choices")) if aug.has("bounty_hunter") else 0)
 
 
-## One random augment the player does not own and is not on offer.
-func _roll_one(start: bool) -> String:
-	var rarity: String = "standard" if start else _roll_rarity()
+## Augments of one rarity that could still be offered (not owned, allowed by the kit).
+func _rarity_pool(rarity: String) -> Array[String]:
 	var pool: Array[String] = []
 	for id: String in Balance.AUGMENTS.keys():
 		if aug.has(id) or augment_options.has(id) or not kit.allows_augment(id):
 			continue
 		if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
 			pool.append(id)
-	if pool.is_empty():
-		for id2: String in Balance.AUGMENTS.keys():
-			if not aug.has(id2) and not augment_options.has(id2) and kit.allows_augment(id2):
-				pool.append(id2)
+	return pool
+
+
+## The rolled rarity if it can fill a whole draft, otherwise the nearest one that can
+## (rolled one first, then lower rarities, then higher). Late runs can empty a rarity.
+func _draft_rarity(rolled: String) -> String:
+	var order: Array[String] = ["standard", "rare", "mythic"]
+	var i: int = maxi(0, order.find(rolled))
+	var tries: Array[String] = [rolled]
+	for k in range(i - 1, -1, -1):
+		tries.append(order[k])
+	for k2 in range(i + 1, order.size()):
+		tries.append(order[k2])
+	var best: String = rolled
+	var best_n: int = -1
+	for r: String in tries:
+		var n: int = _rarity_pool(r).size()
+		if n >= draft_size():
+			return r
+		if n > best_n:
+			best = r
+			best_n = n
+	return best
+
+
+## One random augment of the draft's rarity the player does not own and is not on offer
+## ("" when that rarity has run dry: cards never mix rarities).
+func _roll_one(_start: bool) -> String:
+	var pool: Array[String] = _rarity_pool(draft_rarity)
 	if pool.is_empty():
 		return ""
 	pool.sort()
@@ -708,6 +735,7 @@ func continue_run() -> void:
 				augment_options.append(String(offered[i]))
 				slot_rerolls.append(int(rr[i]) if i < rr.size() else Balance.REROLLS_PER_SLOT)
 		if not augment_options.is_empty():
+			draft_rarity = String(Balance.AUGMENTS[augment_options[0]]["rarity"])
 			last_wave_bonus = int(data.get("last_wave_bonus", 0))
 			state = State.DRAFT
 			return

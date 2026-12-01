@@ -1372,6 +1372,17 @@ func _test_sets() -> void:
 			seen[String(Balance.AUGMENTS[id3]["rarity"])] = true
 		if uniq.size() != 3:
 			check(false, "Draft offers 3 different augments")
+		var rset: Dictionary = {}
+		for id4: String in game.augment_options:
+			rset[String(Balance.AUGMENTS[id4]["rarity"])] = true
+		if rset.size() != 1:
+			check(false, "0.14: every card of a draft shares one rarity %s" % str(game.augment_options))
+		game.state = Game.State.DRAFT
+		game.reroll_slot(0)
+		if String(Balance.AUGMENTS[game.augment_options[0]]["rarity"]) != game.draft_rarity:
+			check(false, "0.14: a reroll keeps the draft's rarity")
+		game.slot_rerolls.clear()
+	check(true, "0.14: 60 late drafts, each one a single rarity (rerolls too)")
 	check(seen.has("mythic") and seen.has("rare"), "Late drafts can roll Rare and Mythic %s" % str(seen.keys()))
 	game.wave_index = 0
 	var dash0: float = game.player.dash_cooldown()
