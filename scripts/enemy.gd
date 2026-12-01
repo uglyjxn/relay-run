@@ -65,6 +65,7 @@ var plant_tower: Tower = null
 var plant_t: float = 0.0
 var back_progress: float = 0.0
 var phase_t: float = 0.0      # Glimmer: time in its fade cycle
+var spot_t: float = 0.0       # 0.13: spotted by the Warden's Shield Bash
 
 static var _next_uid: int = 1
 
@@ -120,6 +121,7 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	plant_tower = null
 	plant_t = 0.0
 	back_progress = 0.0
+	spot_t = 0.0
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
@@ -222,6 +224,7 @@ func update(delta: float) -> void:
 	line_cd = maxf(0.0, line_cd - delta)
 	fire_cd = maxf(0.0, fire_cd - delta)
 	mark_t = maxf(0.0, mark_t - delta)
+	spot_t = maxf(0.0, spot_t - delta)
 	attack_anim = maxf(0.0, attack_anim - delta)
 	armor_break_t = maxf(0.0, armor_break_t - delta)
 	_update_dots(delta)
@@ -273,6 +276,9 @@ func _update_dots(delta: float) -> void:
 func _update_lane(delta: float, speed: float) -> void:
 	if at_core:
 		_attack_core(delta)
+		return
+	if game.kit.blocks(self):
+		vel = Vector2.ZERO   # 0.13 Warden: Living Wall
 		return
 	_advance(speed * delta, speed)
 

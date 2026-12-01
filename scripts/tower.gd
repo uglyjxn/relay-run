@@ -142,7 +142,7 @@ func update(delta: float) -> void:
 
 
 func _draw() -> void:
-	var zr: float = Balance.ZONE_RADIUS
+	var zr: float = game.zone_radius()
 	var c: Color = color()
 	var in_wave: bool = game.state == Game.State.WAVE
 	# ---- activation zone

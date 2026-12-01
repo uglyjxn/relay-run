@@ -31,6 +31,8 @@ var coins: Coins
 var instant_coins: bool = false     # tests only: kill gold goes straight to the purse
 var game_speed: int = 1             # x1 / x2 (alpha 0.6), toggled with G or the top-bar button
 var aug: Augments
+var kit: Kit                        # 0.13: the runner's character kit
+var character: String = ""          # 0.13: id in data/characters.tres ("" = no kit, older tests)
 var augment_options: Array[String] = []
 var coupon_used: bool = false       # Coupon: first upgrade of the build phase was bought
 var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
@@ -123,11 +125,15 @@ func _ready() -> void:
 	arena = Arena.new()
 	arena.game = self
 	world.add_child(arena)
+	character = _pick_character()
+	kit = Kit.new()
+	kit.setup(self, character)
+	world.add_child(kit)
+	aug = Augments.new()
+	aug.game = self
 	player = Player.new()
 	player.setup(self)
 	world.add_child(player)
-	aug = Augments.new()
-	aug.game = self
 	world.add_child(aug)
 	fx = Fx.new()
 	world.add_child(fx)
@@ -162,6 +168,32 @@ func _ready() -> void:
 		_start_run()
 	else:
 		open_menu("title")
+
+
+## 0.13: the runner for this run. Bots: --char=<id> (autopilot default Chuddy, tests no kit).
+func _pick_character() -> String:
+	var id: String = Settings.character if Balance.CHARACTERS.has(Settings.character) else Balance.DEFAULT_CHARACTER
+	for a0: String in OS.get_cmdline_user_args():
+		if a0.begins_with("--test"):
+			id = ""
+		elif a0.begins_with("--autopilot"):
+			id = Balance.DEFAULT_CHARACTER
+	for a1: String in OS.get_cmdline_user_args():
+		if a1.begins_with("--char="):
+			id = a1.split("=")[1]
+	return id
+
+
+## Switch the runner (character select, saves, tests).
+func set_character(id: String) -> void:
+	character = id if Balance.CHARACTERS.has(id) else ""
+	kit.setup(self, character)
+	player.apply_character()
+
+
+## Activation zone radius for this runner (Chuddy's zones are bigger).
+func zone_radius() -> float:
+	return Balance.ZONE_RADIUS * kit.zone_mult()
 
 
 # ================================================================ helpers
@@ -404,13 +436,13 @@ func _roll_one(start: bool) -> String:
 	var rarity: String = "standard" if start else _roll_rarity()
 	var pool: Array[String] = []
 	for id: String in Balance.AUGMENTS.keys():
-		if aug.has(id) or augment_options.has(id):
+		if aug.has(id) or augment_options.has(id) or not kit.allows_augment(id):
 			continue
 		if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
 			pool.append(id)
 	if pool.is_empty():
 		for id2: String in Balance.AUGMENTS.keys():
-			if not aug.has(id2) and not augment_options.has(id2):
+			if not aug.has(id2) and not augment_options.has(id2) and kit.allows_augment(id2):
 				pool.append(id2)
 	if pool.is_empty():
 		return ""
@@ -541,7 +573,7 @@ func start_wave() -> void:
 		t.attack_timer = 0.5
 		t.jam_t = 0.0
 		t.fresh_spent = 0
-		t.player_inside = player.position.distance_to(t.position) <= Balance.ZONE_RADIUS
+		t.player_inside = player.position.distance_to(t.position) <= zone_radius()
 	trip_anchor = null
 	trip_others.clear()
 	overclock_used = false
@@ -552,6 +584,7 @@ func start_wave() -> void:
 	kegs.clear()
 	timers.clear()
 	aug.reset_wave()
+	kit.reset_wave()
 	player.reset_wave()
 	outside_time = 0.0
 	haul_dist = 0.0
@@ -572,6 +605,7 @@ func _wave_cleared() -> void:
 	cloak_t = 0.0
 	core_shield = 0.0
 	boss = null
+	kit.reset_wave()
 	for t: Tower in towers:
 		t.fire_flash = 0.0
 		t.special_flash = 0.0
@@ -661,6 +695,8 @@ func continue_run() -> void:
 	if sid != Balance.MAP_ID or Settings.map != sid:
 		set_map(sid)
 	SaveGame.apply(self, data)
+	Settings.character = character
+	Settings.save_settings()
 	var offered: Array = data.get("draft", [])
 	if not offered.is_empty():
 		# saved during an augment draft: offer the same cards again
@@ -1025,6 +1061,24 @@ func open_menu(screen: String) -> void:
 	Sfx.play("pick", 1.6)
 
 
+## 0.13: New run opens the character select; the last pick is pre-selected.
+func open_character_select() -> void:
+	open_menu("character")
+	menu_index = maxi(0, Balance.CHARACTER_ORDER.find(Settings.character if Balance.CHARACTERS.has(Settings.character) else Balance.DEFAULT_CHARACTER))
+
+
+func pick_character(id: String) -> void:
+	if not Balance.CHARACTERS.has(id):
+		return
+	Settings.character = id
+	Settings.save_settings()
+	set_character(id)
+	SaveGame.erase()
+	menu_stack.clear()
+	Sfx.play("pick", 1.6)
+	_start_run()
+
+
 func close_menu() -> void:
 	if menu_stack.is_empty():
 		return
@@ -1057,11 +1111,16 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 		"title":
 			var sv: Dictionary = SaveGame.peek()
 			if not sv.is_empty():
-				items.append({"id": "continue", "label": "Continue run", "value": "%s, wave %d, %d gold" % [Balance.map_name(String(sv.get("map", Balance.default_map()))), int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
+				var cname: String = String(Balance.character(String(sv.get("character", ""))).get("name", ""))
+				items.append({"id": "continue", "label": "Continue run", "value": "%s%s, wave %d, %d gold" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map()))), int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
 			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
+		"character":
+			for cid: Variant in Balance.CHARACTER_ORDER:
+				var cd: Dictionary = Balance.character(String(cid))
+				items.append({"id": "char:" + String(cid), "label": String(cd["name"]), "value": String(cd["role"])})
 		"pause":
 			items.append({"id": "resume", "label": "Resume", "value": ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
@@ -1133,6 +1192,14 @@ func _menu_input(event: InputEvent) -> void:
 
 
 func menu_activate(id: String, dir: int) -> void:
+	if id.begins_with("char:"):
+		var items_c: Array[Dictionary] = menu_items()
+		if dir != 0:
+			menu_index = posmod(menu_index + dir, items_c.size())
+			Sfx.play("ui_hover", 1.0, 0.01)
+			return
+		pick_character(id.trim_prefix("char:"))
+		return
 	if id.begins_with("bind:"):
 		if dir == 0:
 			rebinding = id.trim_prefix("bind:")
@@ -1148,9 +1215,7 @@ func menu_activate(id: String, dir: int) -> void:
 			if dir == 0:
 				if SaveGame.exists() and not _confirmed("new"):
 					return
-				SaveGame.erase()
-				menu_stack.clear()
-				_start_run()
+				open_character_select()
 		"settings":
 			if dir == 0:
 				open_menu("settings")
@@ -1314,6 +1379,7 @@ func _update_wave(dt: float) -> void:
 			timers.remove_at(i)
 			f.call()
 	player.update(dt)
+	kit.update(dt)
 	_update_zones(dt)
 	aug.update(dt, player_in_zone)
 	for t: Tower in towers:
@@ -1499,7 +1565,7 @@ func _update_cloak(dt: float) -> void:
 func _update_zones(dt: float) -> void:
 	var any_inside: bool = false
 	for t: Tower in towers:
-		var inside: bool = player.is_active() and player.position.distance_to(t.position) <= Balance.ZONE_RADIUS
+		var inside: bool = player.is_active() and player.position.distance_to(t.position) <= zone_radius()
 		if inside:
 			any_inside = true
 		if inside and not t.player_inside:
@@ -1521,7 +1587,7 @@ func _update_zones(dt: float) -> void:
 
 
 func _on_zone_enter(t: Tower) -> void:
-	if t.is_ready():
+	if t.is_ready() or kit.zone_override(t):
 		trigger_special(t)
 	else:
 		t.denied_flash = 0.4
@@ -1559,9 +1625,10 @@ func basic_damage_mult(t: Tower) -> float:
 	return m
 
 
-func trigger_special(t: Tower) -> void:
+func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	var power: float = 1.0 + aug.set_value("circuit", "special_power", 0.0)
 	var tags: Array[String] = []
+	power += kit.special_power(t, tags)
 	if has_upgrade("blood_pact"):
 		power += aug.v("blood_pact", "power")
 	var dashed: bool = player.is_dashing()
@@ -1613,12 +1680,13 @@ func trigger_special(t: Tower) -> void:
 	stats["specials"] = int(stats["specials"]) + 1
 	add_shake(juice("shake_special"))
 	hitstop(juice("hitstop_special"))
-	fx.ring(t.position, Balance.ZONE_RADIUS, Balance.ZONE_RADIUS + 14.0, 0.35, t.color(), 2.0)
+	fx.ring(t.position, zone_radius(), zone_radius() + 14.0, 0.35, t.color(), 2.0)
 	for i in tags.size():
 		fx.text(t.position + Vector2(0, -26 - i * 9), tags[i], Color("c8b8ff"), 7, 1.1, 14.0)
 	if has_upgrade("golden_route"):
 		earn(int(aug.v("golden_route", "gold")), t.position + Vector2(0, -8))
 	_return_trip(t)
+	kit.after_special(t, power, from_lantern)
 	# Coil Capacitor tier 3 (Relay Coil): any other special also fires a ready coil from the runner
 	if t.kind != "coil" and not _relaying:
 		for c: Tower in towers:
@@ -1749,6 +1817,7 @@ func _special_bell(t: Tower, power: float) -> void:
 		if t.lvl(0) >= 3:
 			e.stun(t.tv(0, 3, "stun"))
 		marked += 1
+	kit.bell_echo(radius, mark_time, mult, d)
 	fx.ring(t.position, 10.0, radius, 0.6, Color("ff4fd8"), 3.0)
 	fx.ring(t.position, 6.0, radius * 0.7, 0.45, Color("f4d24a"), 2.0)
 	fx.text(t.position + Vector2(0, -18), "MARKED x%d" % marked if marked > 0 else "no targets", Color("ff4fd8"), 8, 1.0)
@@ -1776,10 +1845,47 @@ func _special_bombard(t: Tower, power: float) -> void:
 	var flyers: bool = t.lvl(1) >= 1
 	if has_upgrade("danger_close"):
 		_danger_close(t, power, aoe, flyers)
+	# 0.13 Warden: Siege Order shells every spotted foe; spotted foes are bombarded first
+	var spotted: Array[Enemy] = kit.spotted()
+	if kit.siege_order(t):
+		if spotted.is_empty():
+			fx.text(t.position + Vector2(0, -30), "SIEGE ORDER (nothing spotted)", Color("a8c8f0"), 7, 1.0)
+		else:
+			for e: Enemy in spotted:
+				if e.is_flying() and not flyers:
+					continue
+				var ss: Shell = new_shell()
+				ss.setup(self, t, t.position, e.position, float(d["bombard_fall"]), float(d["bombard_damage"]) * power, aoe * 0.8, true)
+				ss.drop = true
+				e.stun(kit.n("siege_stun"))
+			fx.text(t.position + Vector2(0, -30), "SIEGE ORDER x%d" % spotted.size(), Color("a8c8f0"), 9, 1.2)
+			banner("SIEGE ORDER", 1.0)
+			Sfx.play("special_mortar", 0.7)
+			add_shake(4.0)
+			return
 	if t.lvl(0) >= 3:
 		_carpet_bomb(t, power, aoe)
 		return
-	var centers: Array[Vector2] = bombard_targets(int(d["bombard_shells"]), float(d["bombard_aoe"]), flyers)
+	var centers: Array[Vector2] = []
+	for e: Enemy in spotted:
+		if centers.size() >= int(d["bombard_shells"]) or (e.is_flying() and not flyers):
+			continue
+		var far: bool = true
+		for c0: Vector2 in centers:
+			if c0.distance_to(e.position) < aoe:
+				far = false
+		if far:
+			centers.append(e.position + (e.vel * 0.2 if not e.at_core else Vector2.ZERO))
+	if centers.size() < int(d["bombard_shells"]):
+		for c1: Vector2 in bombard_targets(int(d["bombard_shells"]), float(d["bombard_aoe"]), flyers):
+			if centers.size() >= int(d["bombard_shells"]):
+				break
+			var far1: bool = true
+			for c0: Vector2 in centers:
+				if c0.distance_to(c1) < aoe:
+					far1 = false
+			if far1:
+				centers.append(c1)
 	if centers.is_empty():
 		fx.text(t.position + Vector2(0, -18), "no targets", Color("e8665a"), 8, 1.0)
 	for c: Vector2 in centers:
@@ -1881,9 +1987,11 @@ func _special_coil(t: Tower, power: float) -> void:
 	if t.lvl(1) >= 1:
 		start_range *= t.tv(1, 1, "start_range_mult")
 		jumps += int(t.tv(1, 1, "jumps_add"))
+	jumps += kit.coil_extra_jumps()
 	var dmg: float = float(d["chain_damage"]) * power
-	var first: Enemy = _nearest_enemy(player.position, start_range, false)
-	var pts: Array[Vector2] = [t.position, player.position]
+	var origin: Vector2 = kit.special_origin()
+	var first: Enemy = _nearest_enemy(origin, start_range, false)
+	var pts: Array[Vector2] = [t.position, origin]
 	if t.lvl(0) >= 3:
 		cloak_t = t.tv(0, 3, "cloak_time")
 		cloak_tick = 0.0
@@ -1896,9 +2004,9 @@ func _special_coil(t: Tower, power: float) -> void:
 				if tower_basic_attack(o):
 					o.fire_flash = 0.12
 	if first == null:
-		fx.ring(player.position, 6.0, start_range, 0.4, Color("5ad2ff"), 1.0)
+		fx.ring(origin, 6.0, start_range, 0.4, Color("5ad2ff"), 1.0)
 		fx.lightning(pts, Color("5ad2ff"))
-		fx.text(player.position + Vector2(0, -14), "no targets", Color("5ad2ff"), 7)
+		fx.text(origin + Vector2(0, -14), "no targets", Color("5ad2ff"), 7)
 		Sfx.play("zap", 0.7)
 		return
 	var hit: Array[Enemy] = _chain_from(first, jumps, float(d["chain_range"]))
@@ -2029,6 +2137,7 @@ func tower_basic_attack(t: Tower) -> bool:
 				if has_upgrade("grounded") and not e.dead:
 					e.stun(aug.v("grounded", "stun_flyer") if e.is_flying() else aug.v("grounded", "stun"))
 			fx.lightning(pts, Color("5ad2ff"), 0.12)
+			kit.rod_arc(t, cdmg)
 			Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
 			return true
 	return false
@@ -2099,6 +2208,7 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		dmg *= aug.v("giant_slayer", "mult")
 	if source == "tower":
 		dmg *= aug.set_value("wager", "tower_damage_mult", 1.0)
+		dmg *= kit.spotted_mult(e, tw)
 		if has_upgrade("glass_engine"):
 			dmg *= aug.v("glass_engine", "mult")
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()

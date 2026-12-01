@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dfkipencjm32t"
+path="res://.godot/imported/warden_dash@0.png-2498a360fd217f5f4c10a485fd33d27e.image"
+
+[deps]
+
+source_file="res://art/sprites/warden_dash@0.png"
+dest_files=["res://.godot/imported/warden_dash@0.png-2498a360fd217f5f4c10a485fd33d27e.image"]
+
+[params]
+

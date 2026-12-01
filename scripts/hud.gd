@@ -102,6 +102,8 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 			return Rect2(160, 78 + i * 19, 320, 16)
 		"controls":
 			return Rect2(110, 48 + i * 14.0, 420, 13)
+		"character":
+			return Rect2(8 + i * 158, 46, 150, 274)
 	return Rect2(220, 120 + i * 18, 200, 16)
 
 
@@ -117,6 +119,9 @@ func _draw() -> void:
 				_draw_title()
 			else:
 				draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.96))
+			if game.menu_screen() == "character":
+				_draw_character_select()
+				return
 			_draw_menu()
 			return
 		Game.State.VICTORY, Game.State.DEFEAT:
@@ -189,12 +194,16 @@ func _draw_top_bar() -> void:
 	for i in game.player.max_hp:
 		Art.draw_sprite(self, "heart" if i < game.player.hp else "heart_empty", Vector2(hx + i * 8, 11))
 	hx += game.player.max_hp * 8 + 4
-	# dash
+	# dash (0.13: or the runner's own action: lantern, bash)
 	var dk: float = 1.0 - game.player.dash_cd / maxf(0.01, game.player.dash_cooldown())
-	text(self, Vector2(hx, 15), "DASH", 7, TXT if dk >= 1.0 else DIM)
-	draw_rect(Rect2(hx + 21, 9, 18, 5), Color(0, 0, 0, 0.8))
-	draw_rect(Rect2(hx + 21, 9, 18 * clampf(dk, 0.0, 1.0), 5), ACCENT if dk >= 1.0 else DIM)
-	hx += 44
+	if game.kit.action() == "lantern":
+		dk = game.kit.lantern_charge()
+	var al: String = game.kit.action_label()
+	text(self, Vector2(hx, 15), al, 7, TXT if dk >= 1.0 else DIM)
+	var aw: float = text_width(al, 7) + 3.0
+	draw_rect(Rect2(hx + aw, 9, 18, 5), Color(0, 0, 0, 0.8))
+	draw_rect(Rect2(hx + aw, 9, 18 * clampf(dk, 0.0, 1.0), 5), ACCENT if dk >= 1.0 else DIM)
+	hx += aw + 23
 	# gold (pulses and shows "+N" while coins come in)
 	_coin(Vector2(hx + 4, 11 - roundf(gold_pulse * 1.5)))
 	text(self, Vector2(hx + 10, 15), str(game.gold), 9, GOLD.lerp(Color.WHITE, gold_pulse * 0.8))
@@ -221,7 +230,7 @@ func _draw_top_bar() -> void:
 			draw_rect(Rect2(x, 5, tw + 6, 12), Color(col, 0.8), false, 1.0)
 		text(self, Vector2(x + 3, 14), label, 7, col if tier > 0 else DIM)
 		x += tw + 9
-	for chip: Array in game.aug.status_chips():
+	for chip: Array in game.kit.chips() + game.aug.status_chips():
 		var s: String = chip[0]
 		var tw2: float = text_width(s, 7)
 		if x + tw2 + 6 > speed_rect().position.x - 3:
@@ -560,6 +569,65 @@ func _draw_title() -> void:
 	text(self, Vector2(320, 300), String(Balance.map_info().get("desc", "")), 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 314), "Arrows / mouse / controller to choose, Enter to confirm", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(636, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## 0.13: character select. Four cards: runner, tower they pair with, hearts, speed and kit.
+func _draw_character_select() -> void:
+	text(self, Vector2(320, 26), "CHOOSE YOUR RUNNER", 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	text(self, Vector2(320, 39), Balance.map_name() + "  -  each runner pairs with one tower", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var items: Array[Dictionary] = game.menu_items()
+	for i in items.size():
+		var cid: String = String(items[i]["id"]).trim_prefix("char:")
+		var cd: Dictionary = Balance.character(cid)
+		var r: Rect2 = menu_item_rect(i, items.size())
+		var sel: bool = i == game.menu_index
+		var col: Color = cd["color"]
+		draw_rect(r, PANEL if not sel else PANEL.lerp(col, 0.12))
+		draw_rect(r, Color(col, 1.0 if sel else 0.45), false, 2.0 if sel else 1.0)
+		var pic: Rect2 = Rect2(r.position + Vector2(6, 6), Vector2(r.size.x - 12, 64))
+		draw_rect(pic, Color("5a6a50"))
+		var key: String = String(cd.get("sprite", "player"))
+		var fk: String = Art.frame(key, anim * 8.0) if sel else key
+		Art.draw_sprite(self, fk, pic.get_center() + Vector2(-10, 2), false, false, Color.WHITE, 3.0)
+		var tk: String = String(cd["tower"])
+		Art.draw_sprite(self, tk, pic.position + Vector2(pic.size.x - 18, pic.size.y - 18), false, false, Color.WHITE, 1.0)
+		var y: float = pic.end.y + 13.0
+		text(self, Vector2(r.position.x + 8, y), String(cd["name"]), 12, col)
+		y += 11.0
+		text(self, Vector2(r.position.x + 8, y), "%s  -  %s" % [cd["role"], Balance.TOWERS[tk]["name"]], 7, TXT)
+		y += 11.0
+		var spd: float = float(cd["speed_mult"])
+		var sp: String = "normal speed" if is_equal_approx(spd, 1.0) else "%+d%% speed" % roundi((spd - 1.0) * 100.0)
+		for h in int(cd["hp"]):
+			Art.draw_sprite(self, "heart", Vector2(r.position.x + 11 + h * 8, y - 3))
+		text(self, Vector2(r.end.x - 6, y), sp, 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+		y += 8.0
+		for line: Variant in cd["lines"]:
+			var ls: String = String(line)
+			var cut: int = ls.find(": ")
+			if cut > 0:
+				y += 13.0
+				text(self, Vector2(r.position.x + 8, y), ls.substr(0, cut), 8, col if sel else Color(col, 0.75))
+				ls = ls.substr(cut + 2)
+			y = _wrapped_lines(Vector2(r.position.x + 8, y + 2.0), ls, r.size.x - 14, 7, TXT if sel else DIM.lerp(TXT, 0.3))
+	text(self, Vector2(320, 334), "Left / right or mouse to choose, Enter or click to start.  Esc: back", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## Word-wrapped text; returns the baseline y after the last line.
+func _wrapped_lines(pos: Vector2, s: String, width: float, size: int, col: Color) -> float:
+	var y: float = pos.y + size
+	var line: String = ""
+	for wd: String in s.split(" "):
+		var trial: String = wd if line == "" else line + " " + wd
+		if line != "" and text_width(trial, size) > width:
+			text(self, Vector2(pos.x, y), line, size, col)
+			y += size + 2.0
+			line = wd
+		else:
+			line = trial
+	if line != "":
+		text(self, Vector2(pos.x, y), line, size, col)
+	return y
 
 
 ## Small picture of the selected map on the title: lane, entrance, build spots and core.

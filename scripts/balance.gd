@@ -11,6 +11,7 @@ const TABLES := {
 	"enemies": "res://data/enemies.tres",
 	"waves": "res://data/waves.tres",
 	"augments": "res://data/augments.tres",
+	"characters": "res://data/characters.tres",
 }
 
 # ---------------------------------------------------------------- maps (data/maps.tres)
@@ -59,6 +60,11 @@ var WAVE_COUNT_MULT: float = 1.0
 var WAVE_GAP_MULT: float = 1.0
 var WAVE_HP_SCALE: float = 1.0
 
+# ---------------------------------------------------------------- runners (data/characters.tres, 0.13)
+var CHARACTER_ORDER: Array = []
+var CHARACTERS: Dictionary = {}
+var DEFAULT_CHARACTER: String = "chuddy"
+
 
 func _init() -> void:
 	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
@@ -77,6 +83,10 @@ func _init() -> void:
 	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
 	RARITIES = g["rarities"]
 	SETS = g["sets"]
+	var ch: Dictionary = _table("characters")
+	CHARACTER_ORDER = ch["order"]
+	CHARACTERS = ch["characters"]
+	DEFAULT_CHARACTER = String(ch.get("default", "chuddy"))
 	select_map(default_map())
 
 
@@ -176,3 +186,8 @@ func path_color(kind: String, path: int) -> Color:
 
 func econ(key: String) -> float:
 	return float(ECONOMY[key])
+
+
+## A runner's kit table ({} for "" = no kit, used by the older headless tests).
+func character(id: String) -> Dictionary:
+	return CHARACTERS.get(id, {})

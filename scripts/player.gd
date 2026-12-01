@@ -24,6 +24,7 @@ var tailwind_t: float = 0.0       # Tailwind: speed boost after specials
 var tailwind_stacks: int = 0
 var blink_ready: bool = false     # Blink Relay: the next dash goes further
 var _was_dashing: bool = false
+var sprite_key: String = "player"   # 0.13: the picked runner's sprite (kestrel, lamplighter, warden)
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])
@@ -31,16 +32,31 @@ var radius: float:
 
 func setup(g: Game) -> void:
 	game = g
-	max_hp = int(Balance.PLAYER["hp"])
+	apply_character()
 	hp = max_hp
-	dash_charges = 1
+	dash_charges = max_dash_charges()
 	position = Balance.CORE_POS + Vector2(0, 34)
 	z_index = 3
 
 
+## 0.13: the runner's hearts, dash charges and look from data/characters.tres.
+func apply_character() -> void:
+	sprite_key = String(game.kit.def.get("sprite", "player"))
+	if not Art.tex.has(sprite_key):
+		sprite_key = "player"
+	max_hp = base_hp()
+	refresh_stats()
+	hp = max_hp
+	dash_charges = max_dash_charges()
+
+
+func base_hp() -> int:
+	return int(game.kit.def.get("hp", Balance.PLAYER["hp"]))
+
+
 ## Re-read stats that augments change (extra hearts).
 func refresh_stats() -> void:
-	var want: int = int(Balance.PLAYER["hp"])
+	var want: int = base_hp()
 	if game.aug.has("second_wind"):
 		want += int(game.aug.v("second_wind", "hearts"))
 	if game.aug.has("iron_shins"):
@@ -54,7 +70,7 @@ func refresh_stats() -> void:
 
 
 func move_speed() -> float:
-	var s: float = float(Balance.PLAYER["speed"]) * game.aug.set_value("stride", "speed_mult", 1.0)
+	var s: float = float(Balance.PLAYER["speed"]) * game.kit.n("speed_mult", 1.0) * game.aug.set_value("stride", "speed_mult", 1.0)
 	if slingshot_t > 0.0 and game.aug.has("slingshot"):
 		s *= game.aug.v("slingshot", "speed_mult")
 	if tailwind_t > 0.0 and tailwind_stacks > 0 and game.aug.has("tailwind"):
@@ -63,11 +79,18 @@ func move_speed() -> float:
 
 
 func dash_cooldown() -> float:
-	return float(Balance.PLAYER["dash_cooldown"]) * game.aug.set_value("stride", "dash_cd_mult", 1.0)
+	var base: float = float(Balance.PLAYER["dash_cooldown"])
+	match game.kit.action():
+		"bash": base = game.kit.n("bash_cooldown")
+		"lantern": return game.kit.n("lantern_cd") * game.aug.set_value("stride", "dash_cd_mult", 1.0)
+	return base * game.aug.set_value("stride", "dash_cd_mult", 1.0)
 
 
 func max_dash_charges() -> int:
-	return int(game.aug.v("double_dash", "charges")) if game.aug.has("double_dash") else 1
+	var c: int = int(game.kit.n("dash_charges", 1.0))
+	if game.aug.has("double_dash"):
+		c = maxi(c, int(game.aug.v("double_dash", "charges")))
+	return c
 
 
 ## Tailwind: a special was fired.
@@ -133,9 +156,15 @@ func update(delta: float) -> void:
 	if input.length() > 0.1:
 		facing = input.normalized()
 
-	if game.wants_dash() and dash_charges > 0 and dash_t <= 0.0:
+	var act: String = game.kit.action()
+	if act == "lantern":
+		if game.wants_dash():
+			game.kit.try_plant()   # 0.13 Lamplighter: the dash button plants a lantern
+	elif game.wants_dash() and dash_charges > 0 and dash_t <= 0.0:
 		dash_dir = facing if input.length() < 0.1 else input.normalized()
-		dash_t = float(p["dash_time"])
+		dash_t = dash_time()
+		if act == "bash":
+			game.kit.bash_start()
 		if blink_ready:
 			dash_t *= game.aug.v("blink_relay", "dash_mult")
 			blink_ready = false
@@ -150,7 +179,7 @@ func update(delta: float) -> void:
 	var old_pos: Vector2 = position
 	if dash_t > 0.0:
 		dash_t -= delta
-		vel = dash_dir * float(p["dash_speed"])
+		vel = dash_dir * dash_speed()
 		trail.append(position)
 		if trail.size() > 6:
 			trail.pop_front()
@@ -179,6 +208,14 @@ func update(delta: float) -> void:
 
 
 ## Pushes the player out of towers, the core and the arena edge. Returns true if anything blocked.
+func dash_time() -> float:
+	return game.kit.n("bash_time") if game.kit.action() == "bash" else float(Balance.PLAYER["dash_time"])
+
+
+func dash_speed() -> float:
+	return game.kit.n("bash_speed") if game.kit.action() == "bash" else float(Balance.PLAYER["dash_speed"])
+
+
 func _resolve_collisions() -> bool:
 	var r: float = radius
 	var blocked: bool = false
@@ -236,11 +273,11 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var bob: float = 0.0
 	# 0.6: run cycle while moving, dash lean while dashing, still frame when standing
-	var pkey: String = "player"
+	var pkey: String = sprite_key
 	if dash_t > 0.0:
-		pkey = Art.frame("player_dash", (1.0 - dash_t / maxf(0.01, float(Balance.PLAYER["dash_time"]))) * 2.0)
+		pkey = Art.frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0)
 	elif moving:
-		pkey = Art.frame("player", step_anim * 0.85)
+		pkey = Art.frame(sprite_key, step_anim * 0.85)
 	var blink: bool = iframe_t > 0.0 and fmod(iframe_t * 16.0, 2.0) > 1.0
 	if blink:
 		return

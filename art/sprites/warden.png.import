@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dobpdvwybet80"
+path="res://.godot/imported/warden.png-6d2c8f25b11d661d0484a0204e0a3fba.image"
+
+[deps]
+
+source_file="res://art/sprites/warden.png"
+dest_files=["res://.godot/imported/warden.png-6d2c8f25b11d661d0484a0204e0a3fba.image"]
+
+[params]
+

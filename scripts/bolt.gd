@@ -16,6 +16,7 @@ var bleed_dps: float = 0.0
 var bleed_time: float = 0.0
 var harpoon_pull: float = 0.0
 var splinter: bool = false   # Splinter Bolts: this bolt is a splinter and cannot split again
+var chalked: bool = false    # 0.13 Chuddy: already split by the chalk trail
 
 
 func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: float, dmg: float, is_special: bool, range_px: float, shared_hits: Array[int] = []) -> void:
@@ -35,12 +36,16 @@ func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: floa
 	bleed_time = 0.0
 	harpoon_pull = 0.0
 	splinter = false
+	chalked = false
 	queue_redraw()
 
 
 func update(delta: float) -> void:
 	life -= delta
+	var before: Vector2 = position
 	position += vel * delta
+	if not chalked and harpoon_pull <= 0.0 and game.kit.chalk_crossed(before, position):
+		game.kit.split_bolt(self)
 	if life <= 0.0 or not Rect2(Vector2(-30, -30), Balance.ARENA + Vector2(60, 60)).has_point(position):
 		dead = true
 		return

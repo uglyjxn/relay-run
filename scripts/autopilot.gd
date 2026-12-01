@@ -160,6 +160,8 @@ func _run_async(name: String) -> void:
 
 		"audio": await _test_audio()
 		"newfoes": await _test_new_foes()
+		"characters": await _test_characters()
+		"charshots": await _test_charshots()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -492,7 +494,7 @@ func _autopilot(delta: float) -> void:
 					param, "VICTORY" if won else "DEFEAT", game.run_time, game.wave_index + (0 if won else 1), game.core_hp, game.stats["kills"], game.stats["elites"],
 					game.stats["specials"], game.stats["marks_cashed"], game.stats["relays"], game.stats["hits_taken"], game.stats["ko"],
 					game.stats["gold_earned"], game.stats["upgrades_bought"]])
-				_log("    augments %s" % str(game.aug.owned))
+				_log("    runner %s, augments %s" % [game.character, str(game.aug.owned)])
 				var pd: float = float(game.stats["player_damage"])
 				var td: float = float(game.stats["tower_damage"])
 				_log("    player damage %.0f vs towers %.0f (%.1f%% of all damage)" % [pd, td, 100.0 * pd / maxf(1.0, pd + td)])
@@ -620,6 +622,17 @@ func _drive(delta: float) -> void:
 		if kd < best_k and kd / maxf(1.0, float(Balance.PLAYER["speed"])) < float(kg["t"]) + 0.3:
 			best_k = kd
 			goal = kg["pos"]
+	# 0.13: between specials the Warden holds the lane in front of the core (Living Wall),
+	# the Lamplighter waits inside the next zone so a lantern goes down there
+	if target_t == null and best_c == Vector2.INF and game.kegs.is_empty():
+		if game.kit.is_char("warden"):
+			goal = _wall_spot()
+		elif game.kit.is_char("lamplighter"):
+			var soon2: Tower = game.towers[0]
+			for tw2: Tower in game.towers:
+				if tw2.cooldown < soon2.cooldown:
+					soon2 = tw2
+			goal = soon2.position + (Balance.CORE_POS - soon2.position).normalized() * 12.0
 	var dir: Vector2 = goal - p.position
 	var move: Vector2 = dir.normalized() if dir.length() > 3.0 else Vector2.ZERO
 	# dodge hunters and harriers
@@ -654,9 +667,58 @@ func _drive(delta: float) -> void:
 			game.bot_move = d2.orthogonal().normalized() * (1.0 if randf() < 0.5 else -1.0)
 			game.bot_dash = true
 			break
+	_kit_moves(target_t)
 	if int(game.stats["specials"]) != last_specials:
 		last_specials = int(game.stats["specials"])
 		route_i = (route_i + 1) % maxi(1, n)
+
+
+## Warden: a point on the lane a little before the core, where lane foes bunch up.
+func _wall_spot() -> Vector2:
+	var li: int = 0
+	return Game.lane_point(li, maxf(0.0, Game.lane_length(li) - 70.0))[0]
+
+
+## 0.13: use the runner's own action the way a player would.
+func _kit_moves(target_t: Tower) -> void:
+	var p: Player = game.player
+	var kit: Kit = game.kit
+	match kit.action():
+		"lantern":
+			game.bot_dash = false   # no dash to dodge with: the button plants lanterns
+			if kit.lantern_cd > 0.0:
+				return
+			for tw: Tower in game.towers:
+				if p.position.distance_to(tw.position) > game.zone_radius():
+					continue
+				var has_l: bool = false
+				for l: Dictionary in kit.lanterns:
+					if (l["pos"] as Vector2).distance_to(tw.position) <= game.zone_radius():
+						has_l = true
+				if not has_l:
+					game.bot_dash = true
+					return
+		"bash":
+			if p.dash_cd > 0.0 or p.is_dashing():
+				return
+			for e: Enemy in game.enemies:
+				if e.dead or not e.on_lane() or e.position.distance_to(p.position) > 30.0:
+					continue
+				if _count_near(e.position, 40.0, false) >= 2 and randf() < 0.35:
+					p.facing = (e.position - p.position).normalized()
+					game.bot_move = p.facing
+					game.bot_dash = true
+					return
+		"dash":
+			# Hot Hand-off / Arc Dash: dash the last stretch into the zone
+			if target_t == null or p.dash_charges <= 0 or p.is_dashing():
+				return
+			var dist: float = p.position.distance_to(target_t.position) - game.zone_radius()
+			if dist > 4.0 and dist < 45.0:
+				var to: Vector2 = (target_t.position - p.position).normalized()
+				p.facing = to
+				game.bot_move = to
+				game.bot_dash = true
 
 
 # ------------------------------------------------------------ Lane Bombardment
@@ -1549,7 +1611,9 @@ func _test_menus() -> void:
 	check(game.menu_screen() == "title", "Back returns to the title")
 	_select("new")
 	await _press("ui_accept")
-	check(game.state == Game.State.BUILD and game.menu_stack.is_empty(), "New run starts")
+	check(game.menu_screen() == "character", "New run opens the character select")
+	await _press("ui_accept")
+	check(game.state == Game.State.BUILD and game.menu_stack.is_empty(), "Enter on a runner starts the run")
 	game.place_tower("coil", 2)
 	game.place_tower("ballista", 6)
 	await _press("pause")
@@ -2200,7 +2264,9 @@ func _test_qol() -> void:
 	carried["speed"] = saved_speed
 	_select("new")
 	game.menu_activate("new", 0)
-	check(game.state == Game.State.BUILD, "No save: New run starts at once")
+	check(game.menu_screen() == "character", "No save: New run goes straight to the character select")
+	game.menu_activate("char:chuddy", 0)
+	check(game.state == Game.State.BUILD, "Picking a runner starts the run")
 	game.gold = 3000
 	# the build bar no longer covers the two bottom planters
 	for i in [10, 11]:
@@ -2390,3 +2456,244 @@ func _test_audio() -> void:
 	Settings.apply()
 	Settings.save_settings()
 	game.close_menu()
+
+
+# ------------------------------------------------------------ 0.13 character select and kits
+func _enter_zone(tw: Tower, dashing: bool = false) -> void:
+	var p: Player = game.player
+	p.position = tw.position + Vector2(0, game.zone_radius() + 30.0)
+	p.vel = Vector2.ZERO
+	await _wait(0.1)
+	p.position = tw.position + Vector2(0, 4)
+	if dashing:
+		p.dash_t = 0.1
+		p.dash_dir = Vector2.UP
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _clear_field() -> void:
+	for e: Enemy in game.enemies:
+		e.dead = true
+	await get_tree().process_frame
+
+
+func _test_characters() -> void:
+	SaveGame.erase()
+	# ---- data and looks
+	check(Balance.CHARACTER_ORDER == ["chuddy", "kestrel", "lamplighter", "warden"], "Four runners in data/characters.tres %s" % str(Balance.CHARACTER_ORDER))
+	for cid: Variant in Balance.CHARACTER_ORDER:
+		game.set_character(String(cid))
+		var cd: Dictionary = Balance.character(String(cid))
+		check(game.player.max_hp == int(cd["hp"]) and Art.tex.has(game.player.sprite_key) and Art.tex.has(Art.frame(game.player.sprite_key, 1.0)),
+			"%s: %d hearts, sprite %s with run frames" % [cd["name"], game.player.max_hp, game.player.sprite_key])
+	game.set_character("kestrel")
+	check(is_equal_approx(game.player.move_speed(), float(Balance.PLAYER["speed"]) * 1.2) and game.player.max_dash_charges() == 2, "Kestrel: +20% speed and 2 dash charges")
+
+	# ---- Chuddy
+	game.set_character("chuddy")
+	check(is_equal_approx(game.zone_radius(), Balance.ZONE_RADIUS * 1.2), "Chuddy: zones 20%% bigger (%.1f)" % game.zone_radius())
+	var b1: Tower = game._create_tower("ballista", 2)
+	var b2: Tower = game._create_tower("ballista", 8)
+	var dummy: Enemy = _empty_wave()
+	await _wait(0.2)
+	game.kit.chalk.clear()
+	game.kit.chalk_age.clear()
+	for i in 12:
+		game.kit.chalk.append(Vector2(200, 100 + i * 5))
+		game.kit.chalk_age.append(0.0)
+	var nb0: int = game.bolts.size()
+	var bolt: Bolt = game.new_bolt()
+	bolt.setup(game, b1, Vector2(180, 125), Vector2.RIGHT, 300.0, 10.0, false, 200.0)
+	await _wait(0.15)
+	check(game.bolts.size() - nb0 >= 3 and bolt.chalked and is_equal_approx(bolt.damage, 15.0), "Chalk Line: a bolt crossing the chalk splits into 3 with +50%% (%d bolts, %.0f dmg)" % [game.bolts.size() - nb0, bolt.damage])
+	b1.cooldown = b1.cooldown_total * 0.25
+	b1.cooldown_total = 18.0
+	b1.cooldown = 4.0
+	var s0: int = int(game.stats["specials"])
+	await _enter_zone(b1, false)
+	check(int(game.stats["specials"]) == s0, "Walking into a cooling zone does not fire it")
+	await _enter_zone(b1, true)
+	check(int(game.stats["specials"]) == s0 + 1, "Hot Hand-off: dashing into a zone at 78% recharge fires it")
+	game.kit.relay_count = int(game.kit.n("relay_every")) - 1
+	b2.special_flash = 0.0
+	b1.cooldown = 0.0
+	game.trigger_special(b1)
+	check(b2.special_flash > 0.0 and game.kit.relay_count == 0, "Grand Relay: the 5th special fires every other Ballista")
+
+	# ---- Kestrel
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+	check(game.towers.is_empty(), "(towers cleared between kit checks)")
+	game.set_character("kestrel")
+	var coil: Tower = game._create_tower("coil", 2)
+	dummy = _empty_wave()
+	game.bot_move = Vector2.RIGHT
+	game.player.position = Vector2(120, 60)
+	await _wait(game.kit.n("static_fill_time") + 0.3)
+	game.bot_move = Vector2.ZERO
+	check(game.kit.static_k >= 1.0 and game.kit.fills == 1, "Static: running %.0fs fills the bar (%.2f)" % [game.kit.n("static_fill_time"), game.kit.static_k])
+	var far: Enemy = _frozen_at("grunt", game.player.position + Vector2(30, 0), 5000.0)
+	var near: Enemy = _frozen_at("grunt", coil.position + Vector2(20, 0), 5000.0)
+	coil.attack_timer = 0.0
+	await _wait(0.1)
+	check(far.hp < far.max_hp, "Lightning rod: with a full bar a Coil shock also arcs off Kestrel (%.0f dmg)" % (far.max_hp - far.hp))
+	game.kit.static_k = 1.0
+	game.player.dash_charges = 0
+	coil.cooldown = 0.0
+	var hp_far: float = far.hp
+	await _enter_zone(coil, true)
+	check(game.kit.static_k == 0.0 and game.player.dash_charges >= 1 and coil.cooldown > 0.0, "Arc Dash: dashing into the zone fires it, spends the bar and gives the dash back")
+	coil.cooldown = 10.0
+	game.kit.thunder_t = 3.0
+	var s1: int = int(game.stats["specials"])
+	await _enter_zone(coil, false)
+	check(int(game.stats["specials"]) >= s1 + 1, "Thunder Run: a cooling zone fires anyway")
+	game.kit.thunder_t = 0.0
+	far.dead = true
+	near.dead = true
+
+	# ---- Lamplighter
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+	check(game.towers.is_empty(), "(towers cleared between kit checks)")
+	game.set_character("lamplighter")
+	var bell: Tower = game._create_tower("bell", 2)
+	var lb: Tower = game._create_tower("ballista", 8)
+	dummy = _empty_wave()
+	await _wait(0.1)
+	game.player.position = Vector2(100, 300)
+	await _wait(0.1)
+	var d0: Vector2 = game.player.position
+	game.bot_dash = true
+	await _wait(0.1)
+	check(game.kit.lanterns.size() == 1 and not game.player.is_dashing(), "Lamplighter: the dash button plants a lantern (no dash)")
+	var foe: Enemy = _frozen_at("grunt", d0 + Vector2(20, 0), 3000.0)
+	await _wait(0.6)
+	check(foe.is_marked() and foe.slow_amt >= 0.29, "Little Bells: a lantern slows and marks a foe next to it")
+	foe.dead = true
+	game.kit.lanterns.clear()
+	var s2: int = int(game.stats["specials"])
+	bell.cooldown = 1.0
+	game.kit.lanterns.append({"pos": bell.position + Vector2(10, 0), "age": 0.0})
+	await _wait(0.4)
+	check(int(game.stats["specials"]) == s2 and game.kit.lanterns.size() == 1, "A lantern waits while its tower cools down")
+	await _wait(1.0)
+	check(int(game.stats["specials"]) == s2 + 1 and game.kit.lanterns.is_empty(), "...then fires the special when it is ready and burns out")
+	lb.cooldown = 15.0
+	game.kit.lanterns.append({"pos": lb.position + Vector2(5, 0), "age": 0.0})
+	game.kit.lantern_shots = int(game.kit.n("festival_every")) - 1
+	bell.cooldown = 0.0
+	game.kit.lanterns.append({"pos": bell.position + Vector2(-5, 0), "age": 0.0})
+	var s3: int = int(game.stats["specials"])
+	await _wait(0.5)
+	check(int(game.stats["specials"]) >= s3 + 2 and lb.cooldown > 15.0 - 0.5 + 1.0, "Festival: the 4th lantern shot fires the cooling Ballista too (%d specials)" % (int(game.stats["specials"]) - s3))
+	var dashy: bool = false
+	for i in 40:
+		game.augment_options.clear()
+		game._roll_augments(false)
+		for a: String in game.augment_options:
+			if a in ["double_dash", "dash_strike", "ricochet_dash", "slipstream", "afterimage", "static_step", "live_wire"]:
+				dashy = true
+	game.augment_options.clear()
+	check(not dashy, "Dash augments never show up in the Lamplighter's drafts")
+
+	# ---- Warden
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+	check(game.towers.is_empty(), "(towers cleared between kit checks)")
+	game.set_character("warden")
+	var mortar: Tower = game._create_tower("mortar", 2)
+	dummy = _empty_wave()
+	var walker: Enemy = game.spawn_on_lane("grunt", 0, 160.0)
+	walker.max_hp = 1.0e6
+	walker.hp = 1.0e6
+	var ahead: Array = Game.lane_point(0, 175.0)
+	game.player.position = ahead[0]
+	await _wait(1.0)
+	var prog0: float = walker.progress
+	await _wait(1.0)
+	check(absf(walker.progress - prog0) < 1.0, "Living Wall: a lane foe touching the Warden stops (%.1f px in 1s)" % (walker.progress - prog0))
+	game.player.position = walker.position + Vector2(-16, 0)
+	game.player.facing = (walker.position - game.player.position).normalized()
+	game.player.dash_cd = 0.0
+	game.bot_dash = true
+	await _wait(0.3)
+	check(walker.spot_t > 0.0 and walker.progress < prog0 - 10.0, "Shield Bash: shoves the foe back down the lane and spots it")
+	walker.stun_t = 999.0
+	var hp0: float = walker.hp
+	game.damage_enemy(walker, 100.0, false, walker.position, "tower", null)
+	var plain: float = hp0 - walker.hp
+	hp0 = walker.hp
+	game.damage_enemy(walker, 100.0, false, walker.position, "tower", mortar)
+	check(is_equal_approx(plain, 150.0) and is_equal_approx(hp0 - walker.hp, 200.0), "Spotted: +50%% from towers (%.0f), x2 from the Mortar (%.0f)" % [plain, hp0 - walker.hp])
+	var w2: Enemy = _frozen_at("grunt", Vector2(500, 300), 1.0e6)
+	var w3: Enemy = _frozen_at("grunt", Vector2(150, 80), 1.0e6)
+	w2.spot_t = 10.0
+	w3.spot_t = 10.0
+	game.kit.siege_count = int(game.kit.n("siege_every")) - 1
+	var sh0: int = game.shells.size()
+	game.player.position = Vector2(320, 300)
+	game.trigger_special(mortar)
+	check(game.shells.size() - sh0 >= 3 and w2.stun_t > 1.0, "Siege Order: shells land on every spotted foe and stun them (%d shells)" % (game.shells.size() - sh0))
+	await _wait(1.5)
+
+	# ---- save keeps the runner, select screen picks it
+	SaveGame.write(SaveGame.snapshot(game))
+	game.set_character("chuddy")
+	SaveGame.apply(game, SaveGame.read())
+	check(game.character == "warden" and game.kit.id == "warden", "Save and continue keep the runner")
+	SaveGame.erase()
+	Settings.character = "chuddy"
+	game.state = Game.State.TITLE
+	game.menu_stack.clear()
+	game.open_menu("title")
+	_select("new")
+	await _press("ui_accept")
+	check(game.menu_screen() == "character" and game.menu_index == 0, "New run opens the character select on the last pick")
+	await _shot("character_select")
+	await _press("ui_right")
+	await _press("ui_accept")
+	check(game.state != Game.State.TITLE and game.character == "kestrel" and Settings.character == "kestrel" and game.player.max_hp == int(Balance.character("kestrel")["hp"]), "Right + Enter starts the run as Kestrel")
+	Settings.character = ""
+	Settings.save_settings()
+
+
+## Screenshots of each runner mid-wave (needs a window: xvfb-run ... --test=charshots --shots=DIR).
+func _test_charshots() -> void:
+	for cid: Variant in Balance.CHARACTER_ORDER:
+		game.state = Game.State.BUILD
+		game.set_character(String(cid))
+		game.gold = 3000
+		for i in 4:
+			game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
+		game.start_wave()
+		game.game_speed = 1
+		var p: Player = game.player
+		p.position = Game.lane_point(0, Game.lane_length(0) - 90.0)[0]
+		var k: float = 0.0
+		while game.wave_time < 16.0:
+			k += 1.0 / 60.0
+			game.bot_move = Vector2.from_angle(k * 1.3)
+			if String(cid) == "lamplighter" and int(k * 60.0) % 150 == 0:
+				game.bot_dash = true
+			if String(cid) == "warden" and int(k * 60.0) % 90 == 0:
+				game.bot_dash = true
+			await get_tree().process_frame
+		await _shot("wave_" + String(cid))
+		for e: Enemy in game.enemies:
+			e.dead = true
+		game.spawn_queue.clear()
+		await _wait(0.5)
+		game.state = Game.State.BUILD
+		for tw: Tower in game.towers.duplicate():
+			game.remove_tower(tw)

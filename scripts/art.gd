@@ -189,13 +189,14 @@ const SPRITES := {
 }
 
 const PNG_SPRITES: Array[String] = ["ballista", "bell", "mortar", "coil", "core", "player", "grunt", "hunter", "heavy", "darter", "harrier", "mender", "breaker",
-	"broodsack", "mite", "sapper", "glimmer", "keg"]
+	"broodsack", "mite", "sapper", "glimmer", "keg", "kestrel", "lamplighter", "warden"]
 ## Upgrade-stage looks: <tower>_<path>_<stage>, stage 1 = tiers 1-2, stage 2 = tier 3 (28 px canvas).
 const TOWER_KINDS: Array[String] = ["ballista", "bell", "mortar", "coil"]
 ## Frame animations (alpha 0.6): <key>@<frame>.png, 4 frames each (player_dash has 2).
 const ANIMATED: Dictionary = {"player": 4, "player_dash": 2, "grunt": 4, "hunter": 4, "heavy": 4,
 	"breaker": 4, "mender": 4, "darter": 4, "harrier": 4,
-	"broodsack": 4, "mite": 4, "sapper": 4, "glimmer": 4}
+	"broodsack": 4, "mite": 4, "sapper": 4, "glimmer": 4,
+	"kestrel": 4, "kestrel_dash": 2, "lamplighter": 4, "warden": 4, "warden_dash": 2}
 
 var tex := {}
 var flash := {}

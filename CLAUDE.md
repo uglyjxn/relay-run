@@ -36,6 +36,13 @@ Persistent rules for anyone (human or Claude) working in this folder.
   stream waves, no boss). Maps are listed in `data/maps.tres`; each has its own arena + waves table.
 - Flyers follow the lanes on every map (jan: free flyers did not fit in).
 
+## Runners (0.13, jan 2026-12-01)
+- *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
+  (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
+  logic in scripts/kit.gd. jan wants bold kits that boost towers, not small % tweaks.
+- A kit effect fired from a tower zone must not be centred on the runner or the tower (the runner is
+  always at the tower when it fires): jan rejected those ideas twice.
+
 ## Scope (alpha 0.4, agreed with jan on 2026-11-30)
 - One arena with a single entrance and one long lane, a central core, 12 waves. The two-entrance
   layout is kept in data for later levels only (jan's call), not used in this run. Elites in every wave from 6, boss

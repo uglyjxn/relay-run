@@ -1,10 +1,40 @@
-# chud-run (alpha 0.12)
+# chud-run (alpha 0.13)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Character select (0.13)
+
+*New run* now opens **CHOOSE YOUR RUNNER**: four runners, each with their own kit and a tower they pair
+with (left / right or mouse, Enter or click to start, Esc goes back). The last pick is remembered,
+*Restart run* keeps the runner and the saved run stores it. All numbers are in `data/characters.tres`.
+
+- **Chuddy** (the hooded runner, pairs with the Ballista), 5 hearts, normal speed, dash.
+  *Chalk Line*: you leave a chalk trail that stays 6 s. Every Ballista bolt (shots and volleys) that
+  crosses it splits into 3 and deals +50%. Zones are 20% bigger for Chuddy.
+  *Hot Hand-off*: dashing into a zone fires it once it is 70% recharged.
+  *Grand Relay*: every 5th special also fires the volley of every other Ballista.
+- **Kestrel** (Coil), 4 hearts, +20% speed, 2 dash charges.
+  *Static*: running fills a bar, standing still drains it. With a full bar every Coil shock also
+  arcs off Kestrel to the foe nearest her. *Arc Dash*: dashing into a zone fires it, gives the dash back
+  and spends the bar for up to +60% power (Coil chains start from her with up to +3 jumps).
+  *Thunder Run*: after filling the bar 3 times, every zone she enters for 5 s fires, cooldown or not.
+- **Lamplighter** (Bell), 5 hearts, normal speed, **no dash**: the dash button plants a lantern
+  (up to 3, one every 2 s, the oldest goes out). A lantern inside a tower's zone fires that special
+  as soon as it is ready, then burns out. *Little Bells*: lanterns slow foes near them by 35% and
+  mark them (x1.5 special damage); Bell specials also ring from every lantern. *Festival*: every 4th
+  lantern shot flares every lantern and fires each tower that has one in its zone, cooldown or not.
+  Dash-only augments are left out of the Lamplighter's drafts.
+- **Warden** (Mortar), 8 hearts, -10% speed. *Living Wall*: lane foes touching the Warden stop
+  walking and hit him instead (1 heart every 1.5 s; the Breaker pushes through). *Shield Bash*
+  (dash button, 2.5 s): a short lunge that shoves foes back and spots them for 12 s (orange marker):
+  spotted foes take +50% from every tower and x2 from the Mortar, and Mortar specials aim at them
+  first. *Siege Order*: every 3rd Mortar special drops a shell on every spotted foe and stuns them 1.5 s.
+- The top bar shows the runner's action (DASH, LAMP n/3, BASH) and their counter (Relay, Static,
+  Festival, Siege). Sprites come from `tools/hd/characters.py` (`python3 characters.py ../../art/sprites 1.3333 game`).
 
 ## Three new foes (0.12)
 
@@ -84,7 +114,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Keyboard / mouse | Controller | Action |
 | --- | --- | --- |
 | WASD / arrow keys | Left stick / d-pad | Move |
-| Space / Shift | A / right trigger | Dash (short, invulnerable) |
+| Space / Shift | A / right trigger | Dash (short, invulnerable). Lamplighter: plant a lantern. Warden: Shield Bash |
 | Walk into a zone | Walk into a zone | Fire that tower's special (only when it shows READY) |
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
 | Build: left-click an empty spot | Stand on a spot + A | Buy the selected tower type there |
@@ -99,6 +129,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (1 reroll per card, every draft) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
 | Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
+| New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
 | M | | Mute (sound and music) |
@@ -265,6 +296,7 @@ dictionary) or in a text editor:
 - `enemies.tres`: enemy stats and gold, elite multipliers, the boss
 - `waves.tres`: the 12 wave scripts (time, type, lane, count, gap, elite, hp_mult)
 - `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls per card
+- `characters.tres`: the four runners (hearts, speed, action, kit numbers, card text, augments left out)
 
 Game logic reads them through `scripts/balance.gd` and holds no balance numbers.
 
@@ -278,6 +310,7 @@ scripts/settings.gd    settings, key bindings and the input map (autoload Settin
 scripts/save.gd        save and continue
 scripts/game.gd        run state machine, economy, waves, combat, specials, upgrades, menus
 scripts/player.gd      movement, dash, hurt / knock-out
+scripts/kit.gd         the runner's character kit (chalk, static, lanterns, wall / bash / spotting)
 scripts/enemy.gd       lane foes, hunters, flyers, elites, the boss (pooled)
 scripts/tower.gd       towers, upgrade tiers, activation zones, cooldown display
 scripts/augments.gd    augments, rarities, synergy sets, runner-movement effects
@@ -332,6 +365,7 @@ godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planter
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
+godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
@@ -340,6 +374,8 @@ godot --headless --fixed-fps 60 -- --autopilot=D --seed=1 --map=switchback   # b
 ```
 
 Tests and bots always start on the Alpha Map unless you add `--map=<id>` (ids in data/maps.tres).
+Bots play Chuddy unless you add `--char=<id>` (chuddy, kestrel, lamplighter, warden); the older
+`--test=` suites run without a kit so their numbers stay the same.
 
 Add `--augment=<id>` to start a bot run with that augment. Each prints PASS/FAIL lines and exits with
 code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings,

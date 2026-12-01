@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b1xyr5bhbvyir"
+path="res://.godot/imported/kestrel_dash@1.png-41aa8edee7bf012f1e9d92dc8ada47d9.image"
+
+[deps]
+
+source_file="res://art/sprites/kestrel_dash@1.png"
+dest_files=["res://.godot/imported/kestrel_dash@1.png-41aa8edee7bf012f1e9d92dc8ada47d9.image"]
+
+[params]
+

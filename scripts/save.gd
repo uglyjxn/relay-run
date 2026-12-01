@@ -19,6 +19,7 @@ static func snapshot(g: Game) -> Dictionary:
 	return {
 		"version": VERSION,
 		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
+		"character": g.character,   # 0.13 character select
 		"wave_index": g.wave_index,
 		"core_hp": g.core_hp,
 		"gold": g.gold,
@@ -40,6 +41,7 @@ static func apply(g: Game, d: Dictionary) -> void:
 	for t: Tower in g.towers:
 		t.queue_free()
 	g.towers.clear()
+	g.set_character(String(d.get("character", Balance.DEFAULT_CHARACTER)))
 	g.wave_index = int(d.get("wave_index", 0))
 	g.core_hp = float(d.get("core_hp", Balance.CORE_HP))
 	g.gold = int(d.get("gold", 0))
