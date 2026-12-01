@@ -86,12 +86,12 @@ func _draw() -> void:
 
 
 func _draw_art_floor() -> void:
-	draw_texture(floor_tex, Vector2.ZERO, tint)
+	draw_texture_rect(floor_tex, Rect2(Vector2.ZERO, floor_tex.get_size() * Art.HD_TEXEL), false, tint)
 	if lamps > 0.01 and lamps_tex != null:
 		var flicker: float = 0.96 + 0.04 * sin(anim * 7.0) * sin(anim * 2.3)
-		draw_texture(lamps_tex, Vector2.ZERO, Color(1, 1, 1, lamps * flicker))
+		draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * Art.HD_TEXEL), false, Color(1, 1, 1, lamps * flicker))
 	if lanterns > 0.01 and lanterns_tex != null:
-		draw_texture(lanterns_tex, Vector2.ZERO, Color(1, 1, 1, lanterns))
+		draw_texture_rect(lanterns_tex, Rect2(Vector2.ZERO, lanterns_tex.get_size() * Art.HD_TEXEL), false, Color(1, 1, 1, lanterns))
 
 
 func _draw_tile_floor() -> void:

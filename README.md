@@ -1,9 +1,20 @@
-# Relay Run (alpha 0.8)
+# Relay Run (alpha 0.9)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript.
 Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## HD art (0.9)
+
+All sprites are redrawn at 32 px (towers 32 px, stage looks 37 px, boss 43 px, small foes ~21 px), plus a
+new HD Old Town Square floor (853x480), with a readability pass (flat colours, 3 light steps, no texture).
+The game still plays in a 640x360 world: HD sprites are drawn at 0.75 world units per pixel
+(`Art.HD_TEXEL`, `Art.tex_scale`), so sizes and hit areas are unchanged.
+The default window is now **1708x960**: there every art pixel is exactly 2x2 screen pixels. On screens
+smaller than that the window opens at 1280x720 (pixels are then 1.5x and slightly uneven). Fullscreen on a
+1440p screen is exactly 3x; on 1080p it is 2.25x.
+Regenerate the art with `sh tools/hd/make_hd_art.sh` (Python 3 + Pillow).
 
 ## Launch
 
@@ -218,7 +229,8 @@ scripts/sfx.gd         sound bank (autoload Sfx): variants, random pitch, coin p
 scripts/music.gd       music director (autoload Music): day-step loops, boss theme, muffled build phase
 audio/sfx/*.wav        38 sound effects (+ variants), audio/music/*.ogg 8 seamless loops (0.8)
 tools/audio/           synth.py, sfx.py, music.py regenerate all audio from scratch (Python + numpy + scipy)
-art/sprites/*.png      "Warm & Soft" pixel art with the 0.4 depth shading (towers and big foes have raised bases)
+art/sprites/*.png      "Warm & Soft" pixel art, 32 px HD since 0.9 (built by tools/hd/, see "HD art (0.9)")
+tools/hd/              0.9 HD art generators: hd_sprites.py, hd_animate.py, hd_floor.py, make_hd_art.sh
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
 tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
 tools/animate.py       builds the 0.6 animation frames from tools/sprites-0.3-flat/
@@ -287,6 +299,9 @@ waiting for a tower, on the way when a coin is within 70 px):
 - Balance comes from bot runs. The bot follows a fixed shopping list and keeps unspent gold late in
   the run, so a human who spends everything should find the later waves easier than the numbers suggest.
 - Towers have no firing animation frames yet (they flash when they fire).
+- The older 24 px art tools (tools/sprites.py, shade.py, animate.py, tower_stages.py) still describe the
+  0.3-0.6 art; tools/hd/ is what builds the current art.
+- At the 1280x720 fallback window and at 1080p fullscreen the HD pixels are not an exact multiple.
 - Text uses Godot's default font.
 - Buying several upgrades on one tower in quick succession stacks their name pop-ups on top of each other.
 - With a controller, A both dashes and places a tower (standing on an empty spot in the build phase).

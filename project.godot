@@ -5,7 +5,7 @@ config_version=5
 
 config/name="Relay Run"
 config/description="Top-down tower-defense roguelite alpha."
-config/version="0.8"
+config/version="0.9"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
@@ -21,8 +21,8 @@ Music="*res://scripts/music.gd"
 
 window/size/viewport_width=640
 window/size/viewport_height=360
-window/size/window_width_override=1280
-window/size/window_height_override=720
+window/size/window_width_override=1708
+window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 

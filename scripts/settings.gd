@@ -112,8 +112,18 @@ func rebind(id: String, keycode: int) -> void:
 	save_settings()
 
 
+var _window_checked := false
+
+
 func apply() -> void:
 	apply_input_map()
+	if not _window_checked and DisplayServer.get_name() != "headless":
+		_window_checked = true
+		# 0.9: the default window is 1708x960 (HD art = exact 2x2 pixels). Smaller screens get 1280x720.
+		var usable: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		if usable.size.x < 1728 or usable.size.y < 1000:
+			DisplayServer.window_set_size(Vector2i(1280, 720))
+			DisplayServer.window_set_position(usable.position + (usable.size - Vector2i(1280, 720)) / 2)
 	ensure_buses()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(0, volume <= 0.001)

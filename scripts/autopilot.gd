@@ -1713,7 +1713,7 @@ func _test_looks() -> void:
 	check(b.look_key() == "coil_0_1", "Higher path takes over the look")
 	b.set_level(1, 3)
 	check(b.look_key() == "coil_1_2", "Path 2 tier 3: stage II look")
-	check(Art.height("coil_1_2") == 28.0, "Stage sprites use the 28 px canvas")
+	check(Art.height("coil_1_2") > 27.0 and Art.height("coil_1_2") < 31.0, "Stage sprites keep their 28-unit footprint (HD art at 0.75, + raised-base rows)")
 	t.queue_redraw()
 	await _wait(0.1)
 	check(true, "Towers with stage looks draw without errors")

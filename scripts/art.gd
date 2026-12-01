@@ -197,6 +197,10 @@ const ANIMATED: Dictionary = {"player": 4, "player_dash": 2, "grunt": 4, "hunter
 
 var tex := {}
 var flash := {}
+## 0.8 HD art: PNG sprites are drawn at 32 px per 24 world units, so one texel = 0.75 world units.
+## Text-grid sprites (hearts) stay at 1. Callers keep passing their old scale; size is multiplied here.
+const HD_TEXEL := 0.75
+var tex_scale := {}
 
 
 func _ready() -> void:
@@ -244,6 +248,7 @@ func _ready() -> void:
 					white.set_pixel(x, y, Color(1, 1, 1, 1))
 		tex[key] = ImageTexture.create_from_image(src)
 		flash[key] = ImageTexture.create_from_image(white)
+		tex_scale[key] = HD_TEXEL
 
 
 ## Key of animation frame `t` (in frames, any float) for `key`, or the still sprite.
@@ -257,20 +262,23 @@ func frame(key: String, t: float) -> String:
 	return key if tex.has(key) else key.get_slice("_", 0)
 
 
-## World actors are drawn at 1x: the PNG sprites are already at world size.
+## World actors are drawn at 1x world scale; HD PNGs get HD_TEXEL on top (see tex_scale).
 const WORLD := 1.0
 
 
 func height(key: String) -> float:
-	return (tex[key] as Texture2D).get_size().y * WORLD
+	return (tex[key] as Texture2D).get_size().y * WORLD * float(tex_scale.get(key, 1.0))
 
 
 ## Draw a sprite centred on pos (feet slightly below centre reads better top-down).
 func draw_sprite(ci: CanvasItem, key: String, pos: Vector2, flashing := false, flip := false, mod := Color.WHITE, scale: float = 1.0) -> void:
 	var t: Texture2D = flash[key] if flashing else tex[key]
-	var size := t.get_size() * scale
+	var ts: float = float(tex_scale.get(key, 1.0))
+	var size := t.get_size() * scale * ts
 	var r := Rect2(pos - size * 0.5, size)
-	r.position = r.position.round()
+	# snap to the texel grid (0.75 world units for HD sprites) so pixels stay even
+	var snap: float = ts * scale if ts < 1.0 else 1.0
+	r.position = (r.position / snap).round() * snap
 	if flip:
 		r.size.x = -r.size.x   # Godot mirrors in place when the width is negative
 	ci.draw_texture_rect(t, r, false, mod)
