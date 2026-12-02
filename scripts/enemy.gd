@@ -68,6 +68,12 @@ var plant_t: float = 0.0
 var back_progress: float = 0.0
 var phase_t: float = 0.0      # Glimmer: time in its fade cycle
 var spot_t: float = 0.0       # 0.13: spotted by the Warden's Shield Bash
+var lure_state: int = 0       # 0.17 Lure: 0 none, 1 walking to the runner, 2 back to the lane
+var lure_t: float = 0.0
+var lure_back: float = 0.0    # lane distance to return to
+var held_t: float = 0.0       # 0.17 C.D.S.: held in place by a net or wire (works on the boss too)
+var held_mult: float = 1.0    # tower damage taken while held
+var snared: Array = []        # 0.17 C.D.S.: traps / wires that already hit this foe
 
 static var _next_uid: int = 1
 
@@ -126,6 +132,12 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	plant_t = 0.0
 	back_progress = 0.0
 	spot_t = 0.0
+	lure_state = 0
+	lure_t = 0.0
+	lure_back = 0.0
+	held_t = 0.0
+	held_mult = 1.0
+	snared = []
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
@@ -244,12 +256,22 @@ func update(delta: float) -> void:
 		slow_t -= delta
 	else:
 		slow_amt = 0.0
+	if held_t > 0.0:
+		held_t -= delta   # 0.17 C.D.S. nets and wires hold any foe, the boss included
+		vel = Vector2.ZERO
+		lunge_state = 0
+		queue_redraw()
+		return
 	if stun_t > 0.0:
 		stun_t -= delta
 		lunge_state = 0
 		queue_redraw()
 		return
 	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * game.foe_speed_mult(self)
+	if lure_state != 0:
+		_update_lure(delta, speed)
+		queue_redraw()
+		return
 	match role:
 		"hunter": _update_hunter(delta, speed)
 		"diver": _update_diver(delta, speed)
@@ -381,6 +403,37 @@ func _update_sapper(delta: float, speed: float) -> void:
 				plant_state = 4
 		_:
 			_update_lane(delta, speed)
+
+
+## 0.17 Lure: lane foes near a still runner step off the lane toward them, then walk back.
+func lure(time: float) -> void:
+	if role != "lane" or at_core or lure_state != 0:
+		return
+	lure_state = 1
+	lure_t = time
+	lure_back = progress
+
+
+func _update_lure(delta: float, speed: float) -> void:
+	if lure_state == 1:
+		lure_t -= delta
+		var p: Player = game.player
+		if lure_t <= 0.0 or p == null or not p.is_active():
+			lure_state = 2
+		elif position.distance_to(p.position) > radius + 8.0:
+			_move_to(p.position, speed, delta)
+		return
+	var back: Vector2 = Game.lane_point(lane, lure_back)[0]
+	if _move_to(back, speed, delta):
+		place_on_lane(lane, lure_back)
+		lure_state = 0
+
+
+## Hold in place for `t` seconds (0.17 C.D.S.); towers deal `mult` x damage meanwhile.
+func hold(t: float, mult: float = 1.0) -> void:
+	if t >= held_t:
+		held_mult = mult
+	held_t = maxf(held_t, t)
 
 
 ## Walk straight to `to`; true once there.

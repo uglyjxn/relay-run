@@ -167,6 +167,7 @@ func _run_async(name: String) -> void:
 		"characters": await _test_characters()
 		"charshots": await _test_charshots()
 		"polish": await _test_polish()
+		"augments4": await _test_augments4()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -1397,7 +1398,7 @@ func _test_sets() -> void:
 	check(game.aug.set_tier("stride") == 1 and game.aug.last_unlock == "stride", "Two Stride augments unlock Stride 2")
 	check(is_equal_approx(game.player.dash_cooldown(), dash0 * 0.75), "Stride 2: dash cooldown -25%% (%.2f)" % game.player.dash_cooldown())
 	game.aug.add("second_wind")
-	check(game.player.max_hp == int(Balance.PLAYER["hp"]) + 2, "Second Wind adds 2 hearts (%d)" % game.player.max_hp)
+	check(game.player.max_hp == int(Balance.PLAYER["hp"]), "0.17 Second Wind no longer adds hearts (%d)" % game.player.max_hp)
 	game.aug.add("contractor")
 	check(game.tower_cost("ballista") == int(round(float(Balance.TOWERS["ballista"]["cost"]) * 0.85)), "Contractor: towers cost 15%% less (%d)" % game.tower_cost("ballista"))
 	# reroll
@@ -1830,7 +1831,7 @@ func _test_new_augments() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 102, "102 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	check(Balance.SETS.has("wager"), "Wager set exists")
 	game.gold = 5000
 	# --- movement
@@ -1873,7 +1874,7 @@ func _test_new_augments() -> void:
 	p.on_special()
 	p.on_special()
 	p.on_special()
-	check(p.tailwind_stacks == 2 and is_equal_approx(p.move_speed(), base_speed * 1.4), "Tailwind: stacks twice to +40%% (%.0f)" % p.move_speed())
+	check(p.tailwind_stacks == 3 and is_equal_approx(p.move_speed(), base_speed * 1.6), "0.17 Tailwind: no stack cap, 3 specials = +60%% (%.0f)" % p.move_speed())
 	check(p.dash_charges == 1 and p.blink_ready, "Blink Relay: a special resets the dash")
 	var from: Vector2 = p.position
 	p.position = Vector2(300, 330)
@@ -1897,11 +1898,15 @@ func _test_new_augments() -> void:
 	var tw0: Tower = game.tower_at_spot(2)
 	game.aug.add("coupon")
 	var full: int = int(round(float(Balance.tier("ballista", 0, 1)["cost"])))
-	check(game.upgrade_cost(tw0, 0) == int(round(full * 0.6)), "Coupon: first upgrade 40%% off (%d of %d)" % [game.upgrade_cost(tw0, 0), full])
+	game.coupon_count = 0
+	check(game.upgrade_cost(tw0, 0) == full, "0.17 Coupon: 1st upgrade full price (%d of %d)" % [game.upgrade_cost(tw0, 0), full])
 	game.try_upgrade(tw0, 0)
-	check(game.upgrade_cost(tw0, 0) == int(round(float(Balance.tier("ballista", 0, 2)["cost"]))), "Coupon: only the first upgrade of the phase")
-	game._enter_build("test")
-	check(game.upgrade_cost(tw0, 0) < int(round(float(Balance.tier("ballista", 0, 2)["cost"]))), "Coupon: resets every build phase")
+	check(game.upgrade_cost(tw0, 0) == int(round(float(Balance.tier("ballista", 0, 2)["cost"]))), "0.17 Coupon: 2nd upgrade full price")
+	game.try_upgrade(tw0, 0)
+	check(game.upgrade_cost(tw0, 0) == 0, "0.17 Coupon: every 3rd upgrade is free")
+	var g3: int = game.gold
+	game.try_upgrade(tw0, 0)
+	check(game.gold == g3 and tw0.lvl(0) == 3 and game.upgrade_cost(tw0, 1) > 0, "0.17 Coupon: the free upgrade costs nothing, the next one costs again")
 	_reset_augs()
 	game.aug.add("scrapyard")
 	var c_before: int = game.tower_cost("coil")
@@ -2927,7 +2932,7 @@ func _test_augments3() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 102, "102 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	var jokes: int = 0
 	var rar: Dictionary = {}
 	for id: String in Balance.AUGMENTS.keys():
@@ -2936,7 +2941,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 16 and Balance.SETS.has("greentext"), "16 joke augments in the Greentext set")
-	check(int(rar["standard"]) == 43 and int(rar["rare"]) == 35 and int(rar["mythic"]) == 24, "Rarities 43 / 35 / 24 (0.15: incl. 16 runner-only) %s" % str(rar))
+	check(int(rar["standard"]) == 50 and int(rar["rare"]) == 43 and int(rar["mythic"]) == 27, "Rarities 50 / 43 / 27 (0.17: incl. 16 runner-only) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -3078,7 +3083,7 @@ func _test_augments3() -> void:
 	game.core_hp = game.core_max()
 	# --- normal augments
 	game.aug.add("pickpocket")
-	check(is_equal_approx(game.pickup_mult(), 1.6) and is_equal_approx(game.coin_life_mult(), 2.0), "Pickpocket: pickup radius x1.6, coins last x2")
+	check(is_equal_approx(game.pickup_mult(), 1.0), "0.17 Magnet Dash: no passive pickup radius any more")
 	_reset_augs()
 	game.aug.add("hourglass")
 	check(is_equal_approx(game.foe_speed_mult(e), 0.8), "Hourglass: foes 20% slower")
@@ -3163,7 +3168,7 @@ func _test_polish() -> void:
 	SaveGame.erase()
 	game.instant_coins = false
 	# ---- data: 102 augments, 16 runner-only (4 per runner), offered to that runner alone
-	check(Balance.AUGMENTS.size() == 102, "102 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	var per: Dictionary = {}
 	for id: String in Balance.AUGMENTS.keys():
 		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
@@ -3272,7 +3277,7 @@ func _test_polish() -> void:
 	game.aug.add("all_in")
 	var e2: Enemy = _frozen_at("grunt", Vector2(320, 260), 9999.0)
 	var d1: float = game.damage_enemy(e2, 50.0, false, e2.position, "tower", b1)
-	check(is_equal_approx(d1, 70.0), "All In: towers deal +40%% (%.0f)" % d1)
+	check(is_equal_approx(d1, 50.0) and game.draft_size() == 2, "0.17 All In: no basic damage bonus, drafts show 2 cards (%.0f, %d)" % [d1, game.draft_size()])
 	e2.dead = true
 	game.aug.add("encore")
 	game.encore_used = false
@@ -3372,3 +3377,268 @@ func _test_polish() -> void:
 	_reset_augs()
 	await _clear_field()
 	SaveGame.erase()
+
+
+# ------------------------------------------------------------ 0.17: 18 new augments, reworks, fresh drafts
+## First buildable point at least `min_gap` px from every tower, scanning from `from`.
+func _free_point(from: Vector2, min_gap: float = 0.0) -> Vector2:
+	for r in range(0, 400, 6):
+		for k in 24:
+			var q: Vector2 = from + Vector2.from_angle(TAU * k / 24.0) * r
+			if game.placement_block(q) != "":
+				continue
+			var ok: bool = true
+			for o: Tower in game.towers:
+				ok = ok and o.position.distance_to(q) >= min_gap
+			if ok:
+				return q
+	return Vector2.INF
+
+
+func _test_augments4() -> void:
+	SaveGame.erase()
+	game.instant_coins = true
+	Balance.ECONOMY["kill_gold_mult"] = 1.0
+	var p: Player = game.player
+	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	for id: String in ["hot_spot", "lure", "hit_and_run", "ghost_runner", "far_flung", "hermit", "twin_towers", "rent_control",
+			"lightning_rod", "bank_shot", "hoarder", "layaway", "speedrun", "sharpened_heads", "brass_tongue", "heavy_charge",
+			"copper_coil", "lucky_coin"]:
+		check(Balance.AUGMENTS.has(id), "New augment %s is in the pool" % id)
+	var capped: Array[String] = []
+	for id2: String in Balance.AUGMENTS.keys():
+		var a: Dictionary = Balance.AUGMENTS[id2]
+		if a.has("max") or a.has("max_stacks") or a.has("max_charges") or String(a["desc"]).contains("(max"):
+			capped.append(id2)
+	check(capped.is_empty(), "No augment keeps a max cap %s" % str(capped))
+
+	# ---- F2 fresh cards first: a rarity's cards all show once before any repeats
+	game.aug.owned.clear()
+	game.seen_augments.clear()
+	game.wave_index = 0
+	var pool_n: int = game._rarity_pool("standard").size()
+	var shown: Array[String] = []
+	var repeat: bool = false
+	while shown.size() + game.draft_size() <= pool_n:
+		game._roll_augments(true)
+		for id3: String in game.augment_options:
+			repeat = repeat or shown.has(id3)
+			shown.append(id3)
+	check(not repeat and shown.size() >= pool_n - game.draft_size(), "Fresh cards first: %d standard cards shown without a repeat" % shown.size())
+	game._roll_augments(true)
+	check(game.augment_options.size() == game.draft_size(), "Fresh cards first: drafts still fill once every card was seen")
+	var opt0: String = game.augment_options[0]
+	game.state = Game.State.AUGMENT
+	game.slot_rerolls[0] = 1
+	game.reroll_slot(0)
+	check(game.seen_augments.has(game.augment_options[0]), "Fresh cards first: a rerolled card counts as seen (%s -> %s)" % [opt0, game.augment_options[0]])
+	game.augment_options.clear()
+	game.state = Game.State.BUILD
+	game._enter_build("test")
+
+	# ---- economy cards (build phase)
+	game.gold = 500
+	var base_cost: int = game.tower_cost("ballista")
+	game.aug.add("hoarder")
+	check(game.tower_cost("ballista") == int(round(base_cost * 1.2)), "Hoarder: towers cost 20%% more (%d -> %d)" % [base_cost, game.tower_cost("ballista")])
+	check(is_equal_approx(game.hoarder_mult(), 1.5), "Hoarder: 500 gold = +50%% tower damage (%.2f)" % game.hoarder_mult())
+	game.gold = 1500
+	check(is_equal_approx(game.hoarder_mult(), 2.5), "Hoarder: no cap (1500 gold = +150%%)")
+	_reset_augs()
+	game.aug.add("layaway")
+	game.gold = 10
+	var q0: Vector2 = _free_point(Vector2(220, 180))
+	var cost0: int = game.tower_cost("ballista")
+	check(game.place_tower_at("ballista", q0) and game.gold == 0 and game.layaway_debt == cost0 - 10, "Layaway: a tower without the gold leaves a debt (%d)" % game.layaway_debt)
+	var debt: int = game.layaway_debt
+	game.earn(debt + 7)
+	check(game.layaway_debt == 0 and game.gold == 7, "Layaway: earned gold pays the debt first (%d left)" % game.gold)
+	_reset_augs()
+	game.gold = 10
+	check(not game.place_tower_at("bell", _free_point(Vector2(420, 180), 30.0)), "Without Layaway a tower still needs the gold")
+	game.gold = 5000
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+
+	# ---- placement cards
+	var core: Vector2 = Balance.CORE_POS
+	game.aug.add("far_flung")
+	check(is_equal_approx(game.far_flung_bonus(core + Vector2(100, 0)), 0.12) and is_equal_approx(game.far_flung_bonus(core + Vector2(500, 0)), 0.6), "Far Flung: +6% per 50 px from the core, no cap")
+	_reset_augs()
+	game.aug.add("hermit")
+	var h1: Tower = game._create_tower("ballista", _free_point(Vector2(120, 120)))
+	var r_lone: float = h1.attack_range()
+	check(is_equal_approx(game.range_mult(h1), 1.3) and is_equal_approx(game.basic_damage_mult(h1) / game.aug.set_value("bastion", "basic_damage_mult", 1.0), 1.15), "Hermit: a lone tower gets +30% range, +15% damage")
+	var h2: Tower = game._create_tower("bell", _free_point(h1.position, Balance.TOWER_SPACING))
+	check(is_equal_approx(game.range_mult(h1), 1.0) and h1.attack_range() < r_lone, "Hermit: a tower within 120 px takes it away")
+	game.remove_tower(h2)
+	_reset_augs()
+	game.aug.add("copper_coil")
+	game.aug.add("brass_tongue")
+	game.aug.add("sharpened_heads")
+	var c1: Tower = game._create_tower("coil", _free_point(Vector2(500, 120), 60.0))
+	var bl1: Tower = game._create_tower("bell", _free_point(Vector2(500, 260), 60.0))
+	check(is_equal_approx(game.range_mult(c1), 1.25), "Copper Coil: Coil range +25%")
+	check(is_equal_approx(game.bell_radius(bl1), float(Balance.TOWERS["bell"]["pulse_radius"]) * 1.25) and is_equal_approx(game.bell_slow(), float(Balance.TOWERS["bell"]["slow"]) + 0.1), "Brass Tongue: pulse 25% wider, slows 10% more")
+	check(is_equal_approx(game.basic_damage_mult(h1) / game.aug.set_value("bastion", "basic_damage_mult", 1.0), 1.2), "Sharpened Heads: Ballista basic damage +20%")
+	_reset_augs()
+	for tw2: Tower in game.towers.duplicate():
+		game.remove_tower(tw2)
+
+	# ---- wave cards
+	game.aug.add("twin_towers")
+	game.aug.add("hot_spot")
+	var a1: Tower = game._create_tower("ballista", _free_point(Vector2(160, 120)))
+	var a2: Tower = game._create_tower("ballista", _free_point(a1.position + Vector2(40, 0), 30.0))
+	var lone: Tower = game._create_tower("mortar", _free_point(Vector2(520, 120), 90.0))
+	var dummy: Enemy = _empty_wave()
+	await _wait(0.1)
+	check(game.hot_tower != null and game.towers.has(game.hot_tower), "Hot Spot: one tower is picked at wave start")
+	check(game.twin_of(a1) == a2 and game.twin_of(lone) == null, "Twin Towers: same type within 80 px pair up (%.0f px)" % a1.position.distance_to(a2.position))
+	var s1: int = a1.specials_fired
+	var s2: int = a2.specials_fired
+	game.hot_tower = a1
+	var gh: int = game.gold
+	game.trigger_special(a1)
+	check(a1.specials_fired == s1 + 1 and a2.specials_fired == s2 + 1 and not a2.is_ready(), "Twin Towers: entering one fires both")
+	check(game.gold >= gh + 10, "Hot Spot: its specials pay 10 gold (%d)" % (game.gold - gh))
+	_reset_augs()
+	# Underdog (id overclock)
+	game.aug.add("overclock")
+	check(game.is_underdog(lone) and not game.is_underdog(a1) and is_equal_approx(game.cooldown_rate(lone), 1.5), "Underdog: towers that fired fewer specials than the busiest recharge 50% faster")
+	_reset_augs()
+	# Ghost Runner: a ready zone crossed 3 s ago fires at 50%
+	game.aug.add("ghost_runner")
+	lone.cooldown = 99.0
+	p.position = lone.position + Vector2(0, 18)
+	await _wait(0.3)
+	p.position = Vector2(320, 330)
+	lone.cooldown = 0.0
+	var sl: int = lone.specials_fired
+	await _wait(0.5)
+	check(lone.specials_fired == sl, "Ghost Runner: nothing before the ghost arrives")
+	await _wait(3.0)
+	check(lone.specials_fired == sl + 1, "Ghost Runner: the ghost fires the zone it walks into (%d)" % (lone.specials_fired - sl))
+	_reset_augs()
+	# Lure
+	game.aug.add("lure")
+	var g1: Enemy = game._spawn("grunt", 0)
+	var spot: Vector2 = Vector2.INF
+	var lane_d: float = 0.0
+	for ld in range(60, 900, 20):
+		var lp: Vector2 = Game.lane_point(0, float(ld))[0]
+		for k in 8:
+			var q: Vector2 = lp + Vector2.from_angle(TAU * k / 8.0) * 45.0
+			var ok: bool = Game.distance_to_lanes(q) > 20.0 and q.distance_to(Balance.CORE_POS) > 40.0 and q.y > Balance.PLAY_TOP + 10 and q.y < Balance.PLAY_BOTTOM - 10 and q.x > 10 and q.x < 630
+			for tz: Tower in game.towers:
+				ok = ok and tz.position.distance_to(q) > game.zone_radius() + 6.0 and tz.position.distance_to(q) > 20.0
+			if ok:
+				spot = q
+				lane_d = float(ld)
+				break
+		if spot != Vector2.INF:
+			break
+	g1.place_on_lane(0, lane_d)
+	g1.max_hp = 9999.0
+	g1.hp = 9999.0
+	g1.stun_t = 1.6   # stands still until the lure fires
+	p.position = spot
+	var nearest_zone: float = 999.0
+	for tz2: Tower in game.towers:
+		nearest_zone = minf(nearest_zone, tz2.position.distance_to(p.position))
+	p.vel = Vector2.ZERO
+	await _wait(1.8)
+	check(nearest_zone > game.zone_radius() and g1.lure_state != 0, "Lure: standing still outside zones pulls a lane foe off the lane (state %d)" % g1.lure_state)
+	game.aug.owned.erase("lure")
+	await _wait(3.5)
+	check(g1.lure_state == 0 and g1.on_lane(), "Lure: the foe walks back to the lane afterwards")
+	g1.dead = true
+	_reset_augs()
+	# Hit and Run
+	game.aug.add("hit_and_run")
+	var gc: int = game.gold
+	p.dash_t = 0.2
+	game.coins._collect({"pos": p.position, "value": 10}, p.position)
+	check(game.gold - gc == 20, "Hit and Run: coins picked up mid-dash count double (%d)" % (game.gold - gc))
+	p.dash_t = 0.0
+	gc = game.gold
+	game.coins._collect({"pos": p.position, "value": 10}, p.position)
+	check(game.gold - gc == 10, "Hit and Run: normal pickups stay single")
+	_reset_augs()
+	# Magnet Dash (id pickpocket)
+	game.aug.add("pickpocket")
+	game.coins.clear()
+	game.coins.items.append({"pos": p.position + Vector2(100, 0), "value": 3, "t": 0.0, "fly": false, "vel": Vector2.ZERO})
+	game.coins.items.append({"pos": p.position + Vector2(200, 0), "value": 3, "t": 0.0, "fly": false, "vel": Vector2.ZERO})
+	game.aug.on_dash_start(p.position)
+	check(bool(game.coins.items[0]["fly"]) and not bool(game.coins.items[1]["fly"]), "Magnet Dash: a dash pulls coins within 120 px")
+	game.coins.clear()
+	_reset_augs()
+	# Lucky Coin
+	game.aug.add("lucky_coin")
+	Balance.AUGMENTS["lucky_coin"]["chance"] = 1.0
+	var e3: Enemy = _frozen_at("grunt", Vector2(300, 60), 1.0)
+	var gk: int = game.gold
+	game.damage_enemy(e3, 50.0, false, e3.position, "tower")
+	var base_g: float = float(Balance.ENEMIES["grunt"]["gold"])
+	check(game.gold - gk == int(round(base_g * 3.0)), "Lucky Coin: a lucky kill pays triple (%d)" % (game.gold - gk))
+	Balance.AUGMENTS["lucky_coin"]["chance"] = 0.08
+	_reset_augs()
+	# Heavy Charge, Hoarder damage, held foes
+	game.aug.add("heavy_charge")
+	var e4: Enemy = _frozen_at("grunt", Vector2(300, 60), 9999.0)
+	var dm: float = game.damage_enemy(e4, 50.0, false, e4.position, "tower", lone)
+	check(is_equal_approx(dm, 60.0 - e4.armor()), "Heavy Charge: Mortar hits +20%% (%.0f)" % dm)
+	_reset_augs()
+	e4.hold(2.0, 1.5)
+	dm = game.damage_enemy(e4, 50.0, false, e4.position, "tower", a1)
+	check(is_equal_approx(dm, 75.0 - e4.armor()), "Held foes take the hold multiplier (%.0f)" % dm)
+	e4.dead = true
+	# Lightning Rod
+	game.aug.add("lightning_rod")
+	var e5: Enemy = _frozen_at("grunt", a2.position + Vector2(0, 20), 9999.0)
+	var rod: Array = game._rod_chain(lone, e5, 1, float(Balance.TOWERS["coil"]["chain_range"]))
+	check(float(rod[1]) > 1.05, "Lightning Rod: a tower next to the chain adds damage (x%.2f)" % float(rod[1]))
+	e5.dead = true
+	_reset_augs()
+	# Bank Shot
+	game.aug.add("bank_shot")
+	var e6: Enemy = _frozen_at("grunt", a2.position + Vector2(0, -60), 9999.0)
+	var b: Bolt = game.new_bolt()
+	b.setup(game, a1, a2.position + Vector2(-6, 0), Vector2.RIGHT, 300.0, 5.0, false, 200.0)
+	b.age = 0.1
+	b.update(0.01)
+	check(b.banked and b.vel.normalized().dot((e6.position - b.position).normalized()) > 0.9, "Bank Shot: a bolt passing a tower turns toward a foe")
+	e6.dead = true
+	_reset_augs()
+	# Speedrun
+	game.aug.add("speedrun")
+	check(is_equal_approx(game.foe_speed_mult(e4), 1.1), "Speedrun: foes move 10% faster")
+	_reset_augs()
+	# Second Wind
+	game.aug.add("second_wind")
+	p.dash_charges = 0
+	p.hurt(99, p.position + Vector2(5, 0))
+	await _wait(float(Balance.PLAYER["ko_time"]) + 0.3)
+	check(p.is_active() and p.dash_charges == p.max_dash_charges() and p.wind_t > 0.0, "Second Wind: getting back up refills the dash and gives speed")
+	_reset_augs()
+	# Rent Control
+	game.aug.add("rent_control")
+	dummy.dead = true
+	game.enemies.clear()
+	for tw3: Tower in game.towers:
+		tw3.unmoved_waves = 2
+	var wb: int = game.wave_bonus()
+	var gr: int = game.gold
+	game._wave_cleared()
+	var paid: int = game.gold - gr
+	check(paid == wb + 15 * game.towers.size(), "Rent Control: towers unmoved for 3 waves pay 15 each (%d of %d)" % [paid, wb + 15 * game.towers.size()])
+	# save keeps the run-long 0.17 state
+	game.coupon_count = 2
+	game.layaway_debt = 33
+	var snap: Dictionary = SaveGame.snapshot(game)
+	game.coupon_count = 0
+	game.layaway_debt = 0
+	game.seen_augments.clear()
+	SaveGame.apply(game, snap)
+	check(game.coupon_count == 2 and game.layaway_debt == 33 and not game.seen_augments.is_empty() and game.towers[0].unmoved_waves == 3, "Save keeps Coupon count, Layaway debt, seen cards and unmoved waves")

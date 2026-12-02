@@ -34,7 +34,17 @@ var aug: Augments
 var kit: Kit                        # 0.13: the runner's character kit
 var character: String = ""          # 0.13: id in data/characters.tres ("" = no kit, older tests)
 var augment_options: Array[String] = []
-var coupon_used: bool = false       # Coupon: first upgrade of the build phase was bought
+var hot_tower: Tower = null           # 0.17 Hot Spot: this wave's golden zone
+var lure_still: float = 0.0           # 0.17 Lure: time the runner stood still outside zones
+var lure_cd: float = 0.0
+var ghost_trail: Array[Vector2] = []  # 0.17 Ghost Runner: runner positions, one per frame
+var ghost_times: Array[float] = []
+var ghost_pos: Vector2 = Vector2.INF  # where the ghost is now (INF: not out yet)
+var last_spawn_t: float = 0.0         # 0.17 Speedrun: wave time of the last spawn
+var _twinning: bool = false
+var seen_augments: Array[String] = []   # 0.17 Fresh cards first: every card shown this run
+var layaway_debt: int = 0          # 0.17 Layaway: gold still owed for towers bought on credit
+var coupon_count: int = 0          # 0.17 Coupon: upgrades bought since taking it (every 3rd is free)
 var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
 var slot_rerolls: Array[int] = []   # rerolls left on each draft card (reset every draft)
 var draft_rarity: String = "standard"  # 0.14: every card of a draft (and its rerolls) shares this rarity
@@ -118,7 +128,6 @@ var tour_t: float = 0.0
 var haul_dist: float = 0.0
 var trip_anchor: Tower = null
 var trip_others: Array[Tower] = []
-var overclock_used: bool = false
 var encore_used: bool = false        # 0.15 Encore: the first special of the wave fired twice
 var last_stand_used: bool = false    # 0.15 Last Stand: used this wave
 var momentum_links: int = 0
@@ -347,7 +356,7 @@ func juice(key: String) -> float:
 func long_haul_bonus() -> float:
 	if not has_upgrade("long_haul"):
 		return 0.0
-	return minf(aug.v("long_haul", "max"), aug.v("long_haul", "per_100px") * haul_dist / 100.0)
+	return aug.v("long_haul", "per_100px") * haul_dist / 100.0
 
 
 ## Core max HP (Glass Engine lowers it).
@@ -373,7 +382,8 @@ func tower_cost(kind: String) -> int:
 	var base: float = float(Balance.TOWERS[kind]["cost"])
 	var extra: int = maxi(0, towers.size() - (int(Balance.econ("free_towers")) - 1))
 	var scrap: float = 1.0 - (aug.v("scrapyard", "discount") if scrap_discount and has_upgrade("scrapyard") else 0.0)
-	return int(round(base * (1.0 + Balance.econ("extra_tower_tax") * extra) * discount_mult() * scrap))
+	var hoard: float = aug.v("hoarder", "cost_mult") if has_upgrade("hoarder") else 1.0
+	return int(round(base * (1.0 + Balance.econ("extra_tower_tax") * extra) * discount_mult() * scrap * hoard))
 
 
 ## Gold needed for the next tier on `path`, or -1 when it cannot be bought.
@@ -381,8 +391,14 @@ func upgrade_cost(t: Tower, path: int) -> int:
 	if upgrade_block_reason(t, path) != "":
 		return -1
 	var td: Dictionary = Balance.tier(t.kind, path, t.lvl(path) + 1)
-	var coupon: float = 1.0 - (aug.v("coupon", "discount") if has_upgrade("coupon") and not coupon_used else 0.0)
-	return int(round(float(td["cost"]) * discount_mult() * coupon))
+	if coupon_free_next():
+		return 0   # 0.17 Coupon: every 3rd upgrade is free
+	return int(round(float(td["cost"]) * discount_mult()))
+
+
+## 0.17 Coupon: the next upgrade bought is the free one.
+func coupon_free_next() -> bool:
+	return has_upgrade("coupon") and (coupon_count + 1) % int(aug.v("coupon", "every")) == 0
 
 
 func upgrade_block_reason(t: Tower, path: int) -> String:
@@ -407,8 +423,15 @@ func earn(amount: int, at: Vector2 = Vector2.INF, show: bool = true) -> int:
 	if amount <= 0:
 		return 0
 	amount = int(round(amount * aug.set_value("wager", "gold_mult", 1.0) * (aug.v("average_enjoyer", "mult") if has_upgrade("average_enjoyer") else 1.0)))
-	gold += amount
 	stats["gold_earned"] = int(stats["gold_earned"]) + amount
+	if layaway_debt > 0:
+		# 0.17 Layaway: gold pays the debt first
+		var pay: int = mini(layaway_debt, amount)
+		layaway_debt -= pay
+		amount -= pay
+		if layaway_debt == 0:
+			banner("Layaway paid off", 1.5)
+	gold += amount
 	if show and at != Vector2.INF:
 		fx.text(at + Vector2(0, -14), "+%d" % amount, Color("ffd84a"), 6, 0.6, 12.0)
 	return amount
@@ -424,23 +447,34 @@ func drop_gold(at: Vector2, amount: int) -> void:
 	coins.drop(at, amount)
 
 
-## Pickup radius multiplier (Pickpocket, Loose Change).
+## Pickup radius multiplier (Loose Change).
 func pickup_mult() -> float:
-	var m: float = aug.v("pickpocket", "radius_mult") if has_upgrade("pickpocket") else 1.0
-	return m * (aug.v("loose_change", "radius_mult") if has_upgrade("loose_change") else 1.0)
+	return aug.v("loose_change", "radius_mult") if has_upgrade("loose_change") else 1.0
 
 
-## Coin lifetime multiplier (Pickpocket, Loose Change).
+## Coin lifetime multiplier (Loose Change).
 func coin_life_mult() -> float:
-	var m: float = aug.v("pickpocket", "life_mult") if has_upgrade("pickpocket") else 1.0
-	return m * (aug.v("loose_change", "life_mult") if has_upgrade("loose_change") else 1.0)
+	return aug.v("loose_change", "life_mult") if has_upgrade("loose_change") else 1.0
 
 
 ## 0.15: how fast a tower's special recharges (Beacon: a lantern in its zone).
 func cooldown_rate(t: Tower) -> float:
+	var r: float = 1.0
 	if has_upgrade("beacon") and kit.lantern_in_zone(t):
-		return aug.v("beacon", "rate")
-	return 1.0
+		r *= aug.v("beacon", "rate")
+	if is_underdog(t):
+		r *= aug.v("overclock", "rate")
+	return r
+
+
+## 0.17 Underdog (id overclock): this tower fired fewer specials this wave than the busiest one.
+func is_underdog(t: Tower) -> bool:
+	if not has_upgrade("overclock") or state != State.WAVE:
+		return false
+	var best: int = 0
+	for o: Tower in towers:
+		best = maxi(best, o.wave_specials)
+	return t.wave_specials < best
 
 
 ## 0.15 Hard Hat: jams last shorter.
@@ -451,6 +485,8 @@ func jam_mult() -> float:
 ## 0.14: speed multiplier for a foe (Hourglass, Mogged).
 func foe_speed_mult(e: Enemy) -> float:
 	var m: float = aug.v("hourglass", "speed_mult") if has_upgrade("hourglass") else 1.0
+	if has_upgrade("speedrun"):
+		m *= aug.v("speedrun", "speed_mult")   # 0.17 Speedrun RISK
 	if _mogging(e):
 		m *= 1.0 - aug.v("mogged", "slow")
 	return m
@@ -555,6 +591,7 @@ func _roll_augments(start: bool) -> void:
 		if id == "":
 			break
 		augment_options.append(id)
+		_mark_seen(id)
 	var rr: int = Balance.REROLLS_PER_SLOT + (int(aug.v("bump", "rerolls")) if has_upgrade("bump") else 0)
 	for i in augment_options.size():
 		slot_rerolls.append(rr)
@@ -562,7 +599,10 @@ func _roll_augments(start: bool) -> void:
 
 ## Number of cards in a draft (Bounty Hunter adds one).
 func draft_size() -> int:
-	return Balance.AUGMENT_CHOICES + (int(aug.v("bounty_hunter", "extra_choices")) if aug.has("bounty_hunter") else 0)
+	var n: int = Balance.AUGMENT_CHOICES
+	if aug.has("all_in"):
+		n = int(aug.v("all_in", "draft_size"))   # 0.17 All In: RISK, drafts show fewer cards
+	return n + (int(aug.v("bounty_hunter", "extra_choices")) if aug.has("bounty_hunter") else 0)
 
 
 ## Augments of one rarity that could still be offered (not owned, allowed by the kit).
@@ -605,7 +645,19 @@ func _roll_one(_start: bool) -> String:
 	if pool.is_empty():
 		return ""
 	pool.sort()
+	# 0.17 Fresh cards first: prefer cards not shown yet this run, fall back when they run dry
+	var fresh: Array[String] = []
+	for id: String in pool:
+		if not seen_augments.has(id):
+			fresh.append(id)
+	if not fresh.is_empty():
+		pool = fresh
 	return pool[rng.randi_range(0, pool.size() - 1)]
+
+
+func _mark_seen(id: String) -> void:
+	if not seen_augments.has(id):
+		seen_augments.append(id)
 
 
 ## Rerolls one card of the draft. Every card has its own rerolls (reset every draft).
@@ -620,10 +672,8 @@ func reroll_slot(i: int) -> void:
 		Sfx.play("denied")
 		return
 	augment_options[i] = id
+	_mark_seen(id)
 	slot_rerolls[i] -= 1
-	if has_upgrade("all_in"):
-		for k in slot_rerolls.size():
-			slot_rerolls[k] = 0   # 0.15 All In: one reroll per draft in total
 	if old == id:
 		push_warning("reroll returned the same augment")
 	Sfx.play("reroll")
@@ -671,7 +721,6 @@ func pick_upgrade(i: int) -> void:
 func _enter_build(msg: String) -> void:
 	state = State.BUILD
 	selected_tower = null
-	coupon_used = false
 	core_hp = minf(core_hp, core_max())
 	for t: Tower in towers:
 		t.fresh_spent = 0
@@ -743,7 +792,19 @@ func start_wave() -> void:
 		t.player_inside = player.position.distance_to(t.position) <= zone_radius()
 	trip_anchor = null
 	trip_others.clear()
-	overclock_used = false
+	for t5: Tower in towers:
+		t5.wave_specials = 0
+		t5.ghost_inside = false
+	hot_tower = null
+	if has_upgrade("hot_spot") and not towers.is_empty():
+		hot_tower = towers[rng.randi_range(0, towers.size() - 1)]
+		fx.text(hot_tower.position + Vector2(0, -34), "HOT SPOT", Color("ffd84a"), 8, 2.0)
+	lure_still = 0.0
+	lure_cd = 0.0
+	ghost_trail.clear()
+	ghost_times.clear()
+	ghost_pos = Vector2.INF
+	last_spawn_t = 0.0
 	encore_used = false
 	last_stand_used = false
 	for t4: Tower in towers:
@@ -820,7 +881,15 @@ func _wave_cleared() -> void:
 		for t: Tower in towers:
 			bonus += int(aug.v("dividend", "per_tier")) * (t.lvl(0) + t.lvl(1))
 	if has_upgrade("savings_vault"):
-		bonus += mini(int(aug.v("savings_vault", "max")), int(floor(gold * aug.v("savings_vault", "rate"))))
+		bonus += int(floor(gold * aug.v("savings_vault", "rate")))
+	if has_upgrade("speedrun") and wave_time - last_spawn_t <= aug.v("speedrun", "window"):
+		bonus = int(round(bonus * aug.v("speedrun", "bonus_mult")))
+		banner("SPEEDRUN! %.1fs after the last spawn" % (wave_time - last_spawn_t), 2.0)
+	for tr: Tower in towers:
+		tr.unmoved_waves += 1
+		if has_upgrade("rent_control") and tr.unmoved_waves >= int(aug.v("rent_control", "waves")):
+			bonus += int(aug.v("rent_control", "gold"))
+			fx.text(tr.position + Vector2(0, -30), "RENT +%d" % int(aug.v("rent_control", "gold")), Color("ffd84a"), 7, 1.2)
 	if has_upgrade("two_more_weeks"):
 		if wave_index % 2 == 0 and wave_index + 1 < Balance.WAVES.size():
 			held_bonus += bonus
@@ -987,7 +1056,12 @@ func place_tower_at(kind: String, p: Vector2) -> bool:
 	if placement_block(p) != "":
 		return false
 	var cost: int = tower_cost(kind)
-	if not spend(cost, "card:" + kind):
+	if cost > gold and has_upgrade("layaway"):
+		layaway_debt += cost - gold   # 0.17 Layaway: buy now, pay from later gold
+		stats["gold_spent"] = int(stats["gold_spent"]) + gold
+		fx.text(p + Vector2(0, -30), "ON LAYAWAY: %dg owed" % layaway_debt, Color("ff9a8a"), 7, 1.4)
+		gold = 0
+	elif not spend(cost, "card:" + kind):
 		return false
 	var t: Tower = _create_tower(kind, p)
 	t.pop_t = Tower.POP_TIME   # 0.15: the new tower pops in with a sparkle
@@ -1019,9 +1093,10 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	t.pop_t = Tower.POP_TIME   # 0.15: pop + sparkle, and the new tier pip flashes in the panel
 	fx.spark(t.position + Vector2(0, -10), Balance.path_color(t.kind, path).lightened(0.3), 14, 80.0)
 	hud.pip_flash(path)
-	if has_upgrade("coupon") and not coupon_used:
-		coupon_used = true
-		fx.text(t.position + Vector2(0, -36), "COUPON", Color("ffd84a"), 7, 1.0)
+	if has_upgrade("coupon"):
+		if cost == 0:
+			fx.text(t.position + Vector2(0, -36), "COUPON: FREE", Color("ffd84a"), 7, 1.0)
+		coupon_count += 1
 	t.invested += cost
 	t.fresh_spent += cost
 	stats["upgrades_bought"] = int(stats["upgrades_bought"]) + 1
@@ -1090,6 +1165,7 @@ func move_tower_to(t: Tower, p: Vector2) -> bool:
 		t.move_to(other.home)
 		other.move_to(from)
 		other.fresh_paint = true
+		other.unmoved_waves = 0
 	else:
 		var why: String = placement_block(p, t)
 		if why != "":
@@ -1098,6 +1174,7 @@ func move_tower_to(t: Tower, p: Vector2) -> bool:
 			return false
 		t.move_to(p)
 	t.fresh_paint = true
+	t.unmoved_waves = 0
 	Sfx.play("place")
 	_unstick_player()
 	return true
@@ -1653,6 +1730,7 @@ func _update_wave(dt: float) -> void:
 	while not spawn_queue.is_empty() and float(spawn_queue[0]["t"]) <= wave_time:
 		var e: Dictionary = spawn_queue.pop_front()
 		_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)))
+		last_spawn_t = wave_time
 	for i in range(timers.size() - 1, -1, -1):
 		timers[i]["t"] = float(timers[i]["t"]) - dt
 		if float(timers[i]["t"]) <= 0.0:
@@ -1664,6 +1742,7 @@ func _update_wave(dt: float) -> void:
 	_update_zones(dt)
 	aug.update(dt, player_in_zone)
 	_update_memes(dt)
+	_update_017(dt)
 	for t: Tower in towers:
 		t.update(dt)
 	for e: Enemy in enemies:
@@ -1896,7 +1975,7 @@ func _update_zones(dt: float) -> void:
 func _on_zone_enter(t: Tower) -> void:
 	if has_upgrade("detour") and not detour_seen.has(t):
 		detour_seen.append(t)
-		detour_stacks = mini(detour_stacks + 1, int(aug.v("detour", "max_stacks")))
+		detour_stacks += 1
 		detour_t = aug.v("detour", "time")
 		fx.text(player.position + Vector2(0, -14), "DETOUR x%d" % detour_stacks, Color("9ff0ff"), 7, 0.7)
 	if t.is_ready() or kit.zone_override(t):
@@ -1938,12 +2017,16 @@ func attack_interval_mult(t: Tower) -> float:
 
 func basic_damage_mult(t: Tower) -> float:
 	var m: float = aug.set_value("bastion", "basic_damage_mult", 1.0)
+	if is_hermit(t):
+		m *= aug.v("hermit", "damage_mult")
+	if t.kind == "ballista" and has_upgrade("sharpened_heads"):
+		m *= aug.v("sharpened_heads", "mult")
 	if has_upgrade("lane_watch") and t.lane_side:
 		m *= aug.v("lane_watch", "dmg_mult")
 	return m
 
 
-func trigger_special(t: Tower, from_lantern: bool = false) -> void:
+func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) -> void:
 	var power: float = 1.0 + aug.set_value("circuit", "special_power", 0.0)
 	var tags: Array[String] = []
 	power += kit.special_power(t, tags)
@@ -1952,8 +2035,10 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	power += aug.set_value("greentext", "special_power", 0.0)
 	if has_upgrade("gigachad"):
 		power += aug.v("gigachad", "power")
+	if has_upgrade("all_in"):
+		power += aug.v("all_in", "power")
 	if has_upgrade("mald") and mald_stacks > 0:
-		var mb2: float = minf(aug.v("mald", "max"), aug.v("mald", "per_heart") * mald_stacks)
+		var mb2: float = aug.v("mald", "per_heart") * mald_stacks
 		power += mb2
 		tags.append("MALD +%d%%" % int(mb2 * 100.0))
 	if has_upgrade("greentext_saga"):
@@ -1968,6 +2053,21 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	if has_upgrade("close_quarters") and t.near_core:
 		power += aug.v("close_quarters", "power")
 		tags.append("CLOSE QUARTERS")
+	if has_upgrade("far_flung"):
+		var ff: float = far_flung_bonus(t.position)
+		if ff >= 0.05:
+			power += ff
+			tags.append("FAR FLUNG +%d%%" % int(ff * 100.0))
+	if has_upgrade("hot_spot") and t == hot_tower:
+		power += aug.v("hot_spot", "power")
+		tags.append("HOT SPOT")
+		earn(int(aug.v("hot_spot", "gold")), t.position + Vector2(0, -16))
+	var twin: Tower = twin_of(t) if not _twinning else null
+	if twin != null:
+		mult *= aug.v("twin_towers", "power")
+		tags.append("TWIN TOWERS")
+	if mult != 1.0:
+		power *= mult
 	if has_upgrade("dead_run") and dead_run_charged:
 		power += aug.v("dead_run", "power")
 		dead_run_charged = false
@@ -1984,7 +2084,7 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 			momentum_links += 1
 		else:
 			momentum_links = 0
-		var mb: float = minf(aug.v("momentum", "max"), aug.v("momentum", "per_link") * momentum_links)
+		var mb: float = aug.v("momentum", "per_link") * momentum_links
 		if mb > 0.0:
 			power += mb
 			tags.append("MOMENTUM +%d%%" % int(mb * 100.0))
@@ -1993,6 +2093,12 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	outside_time = 0.0
 
 	_fire_special(t, power)
+	if twin != null:
+		# 0.17 Twin Towers: the partner fires too (its own cooldown starts as usual)
+		_twinning = true
+		fx.lightning([t.position + Vector2(0, -10), twin.position + Vector2(0, -10)] as Array[Vector2], t.color(), 0.25)
+		trigger_special(twin, false, aug.v("twin_towers", "power"))
+		_twinning = false
 	if has_upgrade("encore") and not encore_used:
 		encore_used = true   # 0.15 Encore: the first special of the wave goes off again
 		later(aug.v("encore", "delay"), func() -> void:
@@ -2018,10 +2124,6 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	var cd: float = float(t.def["special_cd"]) * special_cooldown_mult(t)
 	if has_upgrade("slipstream") and dashed:
 		cd *= aug.v("slipstream", "cd_mult")
-	if has_upgrade("overclock") and not overclock_used:
-		overclock_used = true
-		cd = 0.0
-		tags.append("OVERCLOCK")
 	t.cooldown = cd
 	t.cooldown_total = maxf(cd, 0.01)
 	t.ready_wait = 0.0
@@ -2031,6 +2133,7 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	if has_upgrade("overdrive"):
 		damage_core(aug.v("overdrive", "core_cost"), "overdrive")
 	t.specials_fired += 1
+	t.wave_specials += 1
 	aug.line_tower = t
 	if has_upgrade("grand_tour") and not tour_done and towers.size() >= 2:
 		if not tour_fired.has(t):
@@ -2355,7 +2458,7 @@ func _special_coil(t: Tower, power: float) -> void:
 	var start_range: float = float(d["chain_start_range"])
 	var jumps: int = int(d["chain_jumps"]) + int((power - 1.0) * 3.0)
 	if has_upgrade("battery_pack"):
-		var extra_j: int = mini(int(aug.v("battery_pack", "max")), int(floor(t.ready_wait * aug.v("battery_pack", "per_second"))))
+		var extra_j: int = int(floor(t.ready_wait * aug.v("battery_pack", "per_second")))
 		if extra_j > 0:
 			jumps += extra_j
 			fx.text(t.position + Vector2(0, -36), "BATTERY +%d" % extra_j, Color("5ad2ff"), 7, 1.0)
@@ -2385,6 +2488,10 @@ func _special_coil(t: Tower, power: float) -> void:
 		Sfx.play("zap", 0.7)
 		return
 	var hit: Array[Enemy] = _chain_from(first, jumps, float(d["chain_range"]))
+	if has_upgrade("lightning_rod"):
+		var rod: Array = _rod_chain(t, first, jumps, float(d["chain_range"]))
+		hit = rod[0]
+		dmg *= float(rod[1])
 	for e: Enemy in hit:
 		pts.append(e.body())
 		fx.spark(e.body(), Color("9ff0ff"), 8, 70.0)
@@ -2469,8 +2576,8 @@ func tower_basic_attack(t: Tower) -> bool:
 		"bell":
 			var any: bool = false
 			for e: Enemy in enemies:
-				if not e.dead and not e.is_phased() and e.position.distance_to(t.position) <= float(d["pulse_radius"]):
-					e.slow_amt = maxf(e.slow_amt, float(d["slow"]))
+				if not e.dead and not e.is_phased() and e.position.distance_to(t.position) <= bell_radius(t):
+					e.slow_amt = maxf(e.slow_amt, bell_slow())
 					e.slow_t = maxf(e.slow_t, float(d["slow_time"]))
 					if t.lvl(0) >= 1 and (e.mark_t <= 0.0 or e.mark_mult <= t.tv(0, 1, "pulse_mark_mult")):
 						e.mark_t = maxf(e.mark_t, t.tv(0, 1, "pulse_mark_time"))
@@ -2479,9 +2586,9 @@ func tower_basic_attack(t: Tower) -> bool:
 						e.armor_break_t = t.tv(1, 2, "shatter_time")
 					any = true
 			if any:
-				fx.ring(t.position, 6.0, float(d["pulse_radius"]), 0.5, Color("f4d24a", 0.7), 1.0)
+				fx.ring(t.position, 6.0, bell_radius(t), 0.5, Color("f4d24a", 0.7), 1.0)
 				if t.lvl(1) >= 2:
-					fx.ring(t.position, 4.0, float(d["pulse_radius"]) * 0.8, 0.4, Color("a0f0a0", 0.6), 1.0)
+					fx.ring(t.position, 4.0, bell_radius(t) * 0.8, 0.4, Color("a0f0a0", 0.6), 1.0)
 				Sfx.play("pulse", 1.0, 0.2)
 			return any
 		"mortar":
@@ -2492,7 +2599,7 @@ func tower_basic_attack(t: Tower) -> bool:
 				if e.dead or e.is_phased() or (e.is_flying() and not flyers):
 					continue
 				var dist: float = e.position.distance_to(t.position)
-				if dist > float(d["range"]) or dist < float(d["min_range"]):
+				if dist > float(d["range"]) * range_mult(t) or dist < float(d["min_range"]):
 					continue
 				var n: int = 0
 				for o: Enemy in enemies:
@@ -2512,7 +2619,7 @@ func tower_basic_attack(t: Tower) -> bool:
 			Sfx.play("lob", 1.0, 0.1)
 			return true
 		"coil":
-			var target2: Enemy = _nearest_enemy(t.position, float(d["range"]), false)
+			var target2: Enemy = _nearest_enemy(t.position, float(d["range"]) * range_mult(t), false)
 			if target2 == null:
 				return false
 			var cdmg: float = float(d["damage"]) * dmg_mult
@@ -2528,6 +2635,10 @@ func tower_basic_attack(t: Tower) -> bool:
 				fx.text(target2.position + Vector2(0, -16), "OVERLOAD", Color("9ff0ff"), 7, 0.7)
 			if jumps > 1:
 				hits = _chain_from(target2, jumps, float(Balance.TOWERS["coil"]["chain_range"]))
+			if has_upgrade("lightning_rod"):
+				var rod: Array = _rod_chain(t, target2, jumps, float(Balance.TOWERS["coil"]["chain_range"]))
+				hits = rod[0]
+				cdmg *= float(rod[1])
 			var pts: Array[Vector2] = [t.position + t.muzzle()]
 			for e: Enemy in hits:
 				pts.append(e.body())
@@ -2565,12 +2676,12 @@ func track_target(t: Tower) -> Enemy:
 				if e2.dead or e2.is_phased() or (e2.is_flying() and not flyers):
 					continue
 				var dd: float = e2.position.distance_to(t.position)
-				if dd <= float(t.def["range"]) and dd >= float(t.def["min_range"]) and dd < bd:
+				if dd <= float(t.def["range"]) * range_mult(t) and dd >= float(t.def["min_range"]) and dd < bd:
 					bd = dd
 					best = e2
 			return best
 		"coil":
-			return _nearest_enemy(t.position, float(t.def["range"]), false)
+			return _nearest_enemy(t.position, float(t.def["range"]) * range_mult(t), false)
 	return null
 
 
@@ -2639,12 +2750,16 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		dmg *= aug.v("giant_slayer", "mult")
 	if source == "tower":
 		dmg *= aug.set_value("wager", "tower_damage_mult", 1.0)
+		if has_upgrade("hoarder"):
+			dmg *= hoarder_mult()
+		if e.held_t > 0.0:
+			dmg *= e.held_mult   # 0.17 C.D.S. Snag Line / Gallows Net
+		if tw != null and is_instance_valid(tw) and tw.kind == "mortar" and has_upgrade("heavy_charge"):
+			dmg *= aug.v("heavy_charge", "mult")
 		dmg *= kit.spotted_mult(e, tw)
 		dmg *= meme_tower_mult(e, tw)
 		if has_upgrade("glass_engine"):
 			dmg *= aug.v("glass_engine", "mult")
-		if has_upgrade("all_in"):
-			dmg *= aug.v("all_in", "mult")
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
@@ -2715,6 +2830,9 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 			fx.text(e.position + Vector2(0, -16), "BASED", Color("78cc4a"), 12, 1.2, 18.0)
 	if has_upgrade("gold_rush") and player.is_active() and player.position.distance_to(e.position) <= aug.v("gold_rush", "radius"):
 		g *= aug.v("gold_rush", "mult")
+	if has_upgrade("lucky_coin") and rng.randf() < aug.v("lucky_coin", "chance"):
+		g *= aug.v("lucky_coin", "mult")
+		fx.text(e.position + Vector2(0, -18), "LUCKY", Color("ffd84a"), 8, 0.9)
 	# alpha 0.6: three times the foes, so each one is worth less (random rounding keeps the average)
 	g *= Balance.econ("kill_gold_mult")
 	var gi: int = int(floor(g)) + (1 if rng.randf() < g - floor(g) else 0)
@@ -2944,12 +3062,11 @@ func on_player_hurt() -> void:
 
 func on_player_ko() -> void:
 	stats["ko"] = int(stats["ko"]) + 1
-	if has_upgrade("skill_issue") and skill_issue_hearts < int(aug.v("skill_issue", "max")):
+	if has_upgrade("skill_issue"):
 		skill_issue_hearts += 1
 		player.refresh_stats()
 		fx.text(player.position + Vector2(0, -24), "skill issue (+1 heart)", Color("78cc4a"), 8, 1.4)
-	var cost: float = aug.v("second_wind", "ko_core_damage") if has_upgrade("second_wind") else float(Balance.PLAYER["ko_core_damage"])
-	damage_core(cost)
+	damage_core(float(Balance.PLAYER["ko_core_damage"]))
 	player.ko_pos = player.position   # 0.15: the runner lies here until the respawn
 	fx.spark(player.position, Color("3ec1d3"), 16, 100.0)
 	fx.dust(player.position + Vector2(0, 5), 6, 6.0)
@@ -3002,3 +3119,132 @@ func _copium() -> void:
 		_fire_special(t, 1.0)
 		t.special_fired()
 		fx.ring(t.position, zone_radius(), zone_radius() + 14.0, 0.35, t.color(), 2.0)
+
+
+# ================================================================ 0.17 augments
+## Far Flung: special bonus for a tower standing at `p`.
+func far_flung_bonus(p: Vector2) -> float:
+	return aug.v("far_flung", "per_50px") * p.distance_to(Balance.CORE_POS) / 50.0
+
+
+## Hermit: no other tower within the radius.
+func is_hermit(t: Tower) -> bool:
+	return has_upgrade("hermit") and hermit_free(t.position, t)
+
+
+func hermit_free(p: Vector2, ignore: Tower = null) -> bool:
+	for o: Tower in towers:
+		if o != ignore and o.position.distance_to(p) <= aug.v("hermit", "radius"):
+			return false
+	return true
+
+
+## Attack range multiplier for a tower (Hermit, Copper Coil).
+func range_mult(t: Tower) -> float:
+	var m: float = 1.0
+	if is_hermit(t):
+		m *= aug.v("hermit", "range_mult")
+	if t.kind == "coil" and has_upgrade("copper_coil"):
+		m *= aug.v("copper_coil", "range_mult")
+	return m
+
+
+func bell_radius(t: Tower) -> float:
+	var r: float = float(t.def["pulse_radius"]) * range_mult(t)
+	if has_upgrade("brass_tongue"):
+		r *= aug.v("brass_tongue", "radius_mult")
+	return r
+
+
+func bell_slow() -> float:
+	var s: float = float(Balance.TOWERS["bell"]["slow"])
+	if has_upgrade("brass_tongue"):
+		s += aug.v("brass_tongue", "slow_add")
+	return minf(0.9, s)
+
+
+## Twin Towers: a ready tower of the same type close enough to fire along.
+func twin_of(t: Tower) -> Tower:
+	if not has_upgrade("twin_towers"):
+		return null
+	var best: Tower = null
+	var bd: float = aug.v("twin_towers", "radius")
+	for o: Tower in towers:
+		if o != t and o.kind == t.kind and o.is_ready():
+			var dd: float = o.position.distance_to(t.position)
+			if dd <= bd:
+				bd = dd
+				best = o
+	return best
+
+
+## Same-type tower within the Twin Towers radius of `p` (placement marker).
+func twin_partner_at(kind: String, p: Vector2, ignore: Tower = null) -> Tower:
+	for o: Tower in towers:
+		if o != ignore and o.kind == kind and o.position.distance_to(p) <= aug.v("twin_towers", "radius"):
+			return o
+	return null
+
+
+## Hoarder: +1% tower damage per 10 unspent gold.
+func hoarder_mult() -> float:
+	return 1.0 + aug.v("hoarder", "per_10_gold") * floorf(float(gold) / 10.0)
+
+
+## Lightning Rod: towers near the chain add jumps and damage. Returns [hits, damage mult].
+func _rod_chain(src: Tower, first: Enemy, jumps: int, chain_range: float) -> Array:
+	var hits: Array[Enemy] = _chain_from(first, jumps, chain_range)
+	var rods: Array[Tower] = []
+	for o: Tower in towers:
+		if o == src:
+			continue
+		for e: Enemy in hits:
+			if e.position.distance_to(o.position) <= chain_range:
+				rods.append(o)
+				break
+	if rods.is_empty():
+		return [hits, 1.0]
+	var n: int = rods.size()
+	hits = _chain_from(first, jumps + n * int(aug.v("lightning_rod", "jumps_per_tower")), chain_range)
+	for o: Tower in rods:
+		fx.lightning([o.position + Vector2(0, -14), first.body()] as Array[Vector2], Color("ffe066"), 0.15)
+	return [hits, 1.0 + aug.v("lightning_rod", "damage_per_tower") * n]
+
+
+func _update_017(dt: float) -> void:
+	lure_cd = maxf(0.0, lure_cd - dt)
+	# Lure: stand still outside every zone to pull lane foes off the lane
+	if has_upgrade("lure"):
+		if player.is_active() and not player_in_zone and player.vel.length() < 10.0 and not player.is_dashing():
+			lure_still += dt
+			if lure_still >= aug.v("lure", "still_time") and lure_cd <= 0.0:
+				var n: int = 0
+				for e: Enemy in enemies:
+					if not e.dead and e.role == "lane" and e.lure_state == 0 and e.position.distance_to(player.position) <= aug.v("lure", "radius"):
+						e.lure(aug.v("lure", "time"))
+						n += 1
+				if n > 0:
+					fx.ring(player.position, 6.0, aug.v("lure", "radius"), 0.5, Color("ff9ad8"), 2.0)
+					fx.text(player.position + Vector2(0, -18), "LURE x%d" % n, Color("ff9ad8"), 8, 1.0)
+					lure_cd = aug.v("lure", "cooldown")
+					lure_still = 0.0
+		else:
+			lure_still = 0.0
+	# Ghost Runner: a ghost replays the runner's path a few seconds behind
+	if has_upgrade("ghost_runner"):
+		ghost_trail.append(player.position)
+		ghost_times.append(run_time)
+		var delay: float = aug.v("ghost_runner", "delay")
+		ghost_pos = Vector2.INF
+		while ghost_times.size() > 1 and run_time - ghost_times[1] >= delay:
+			ghost_times.pop_front()
+			ghost_trail.pop_front()
+		if not ghost_times.is_empty() and run_time - ghost_times[0] >= delay:
+			ghost_pos = ghost_trail[0]
+		for t: Tower in towers:
+			var inside: bool = ghost_pos != Vector2.INF and ghost_pos.distance_to(t.position) <= zone_radius()
+			if inside and not t.ghost_inside and t.is_ready():
+				fx.ring(t.position, zone_radius() * 0.5, zone_radius() + 6.0, 0.35, Color(0.8, 0.9, 1.0, 0.7), 2.0)
+				fx.text(t.position + Vector2(0, -40), "GHOST", Color("c8d8ff"), 7, 0.9)
+				trigger_special(t, false, aug.v("ghost_runner", "power"))
+			t.ghost_inside = inside

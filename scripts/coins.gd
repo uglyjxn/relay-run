@@ -60,6 +60,18 @@ func update(delta: float) -> void:
 	queue_redraw()
 
 
+## 0.17 Magnet Dash: every coin within `radius` of `at` flies to the runner.
+func magnet(at: Vector2, radius: float) -> int:
+	var n: int = 0
+	for c: Dictionary in items:
+		if not bool(c["fly"]) and (c["pos"] as Vector2).distance_to(at) <= radius:
+			c["fly"] = true
+			n += 1
+	if n > 0:
+		game.fx.ring(at, 6.0, radius, 0.3, Color("ffd84a"), 1.0)
+	return n
+
+
 ## Wave cleared: everything left on the field flies home and is counted.
 func collect_all() -> void:
 	for c: Dictionary in items:
@@ -75,7 +87,10 @@ func clear() -> void:
 
 func _collect(c: Dictionary, at: Vector2) -> void:
 	# 0.15: the coin flies on to the purse in the top bar (the HUD counts it in when it lands)
-	var got: int = game.earn(int(c["value"]), at, false)
+	var v: int = int(c["value"])
+	if game.has_upgrade("hit_and_run") and game.player.is_dashing():
+		v = int(round(v * game.aug.v("hit_and_run", "mult")))   # 0.17 Hit and Run
+	var got: int = game.earn(v, at, false)
 	if game.hud != null:
 		game.hud.coin_fly(c["pos"], got)
 	game.stats["coins"] = int(game.stats.get("coins", 0)) + 1

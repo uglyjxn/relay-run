@@ -14,7 +14,9 @@ static var _cached: bool = false
 
 static func snapshot(g: Game) -> Dictionary:
 	var towers: Array = []
+	var unmoved: Array = []
 	for t: Tower in g.towers:
+		unmoved.append(t.unmoved_waves)
 		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
 	return {
 		"version": VERSION,
@@ -38,6 +40,11 @@ static func snapshot(g: Game) -> Dictionary:
 		"skill_issue_hearts": g.skill_issue_hearts,
 		"copium_used": g.copium_used,
 		"held_bonus": g.held_bonus,
+		# 0.17
+		"coupon_count": g.coupon_count,
+		"seen_augments": g.seen_augments.duplicate(),
+		"layaway_debt": g.layaway_debt,
+		"unmoved": unmoved,
 	}
 
 
@@ -54,6 +61,13 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.skill_issue_hearts = int(d.get("skill_issue_hearts", 0))
 	g.copium_used = bool(d.get("copium_used", false))
 	g.held_bonus = int(d.get("held_bonus", 0))
+	g.coupon_count = int(d.get("coupon_count", 0))
+	g.layaway_debt = int(d.get("layaway_debt", 0))
+	g.seen_augments.clear()
+	for sid: Variant in d.get("seen_augments", []):
+		g.seen_augments.append(String(sid))
+	var unmoved: Array = d.get("unmoved", [])
+	var ti: int = 0
 	g.aug.owned.clear()
 	for id: Variant in d.get("augments", []):
 		g.aug.add(String(id))
@@ -68,6 +82,8 @@ static func apply(g: Game, d: Dictionary) -> void:
 		t.set_level(1, int(tdict.get("b", 0)))
 		t.first_path = int(tdict.get("f", t.first_path))
 		t.invested = int(tdict.get("invested", 0))
+		t.unmoved_waves = int(unmoved[ti]) if ti < unmoved.size() else 0
+		ti += 1
 	var st: Dictionary = d.get("stats", {})
 	for k: String in st.keys():
 		g.stats[k] = st[k]

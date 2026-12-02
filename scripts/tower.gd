@@ -29,6 +29,9 @@ var rested: bool = false          # 0.15 Rest Stop: used this wave
 var pop_t: float = 0.0            # 0.15: bought or upgraded: the sprite bounces
 const POP_TIME := 0.35
 var specials_fired: int = 0
+var wave_specials: int = 0
+var ghost_inside: bool = false     # 0.17 Ghost Runner
+var unmoved_waves: int = 0         # 0.17 Rent Control: waves cleared since placed or moved        # 0.17 Underdog: specials fired this wave
 var shock_count: int = 0          # Coil Overload counter
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
 var fresh_paint: bool = false     # 0.14 Fresh Paint: placed or moved this build phase
@@ -89,6 +92,8 @@ func attack_range() -> float:
 	var r: float = float(def.get("range", 0.0))
 	if kind == "ballista" and lvl(1) >= 1:
 		r *= tv(1, 1, "range_mult")
+	if game != null:
+		r *= game.range_mult(self)
 	return r
 
 
