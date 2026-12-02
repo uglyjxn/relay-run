@@ -58,6 +58,12 @@ Persistent rules for anyone (human or Claude) working in this folder.
   it does not turn); the dispense animation is `cds@0-3` per look, picked by `Tower.dispense_key`.
 - Placement markers only show for augments the player owns.
 
+## Ground life (0.18, jan 2026-12-02)
+- jan approved the ground mock-up (https://claude.ai/artifact/M2Xq7WZTFx46sWruNS8dzB): the old planters are paved over
+  in the Old Town Square floor (made by `tools/floors/floor_ground.gd` from `tools/floors/src-0.17/`), and `scripts/ambience.gd`
+  adds pigeons, blowing leaves, butterflies / fireflies / moths. Switchback's plain ground is baked by `Arena.bake_ground`.
+  Looks only, drawn under towers and foes (z -4), numbers in the arena tables -> `ambience`. Never put ambience on the lane.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,

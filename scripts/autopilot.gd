@@ -166,6 +166,8 @@ func _run_async(name: String) -> void:
 		"uishots": await _test_uishots()
 		"motionshots": await _test_motionshots()
 		"motion": await _test_motion()
+		"ambience": await _test_ambience()
+		"ambienceshots": await _test_ambienceshots()
 		"qol": await _test_qol()
 
 		"audio": await _test_audio()
@@ -2323,6 +2325,149 @@ func _zoom_shots(tag: String) -> void:
 		game._cam.position = game.towers[j].position - Vector2(107, 60)
 		await get_tree().process_frame
 		await _shot(tag + str(j))
+	game._cam.zoom = Vector2.ONE
+	game._cam.position = Vector2.ZERO
+	game.paused = false
+
+
+## 0.18: the old planters are paved over, and the ground has a little life that never gets in the way.
+func _test_ambience() -> void:
+	game.forced_augment = "-"
+	var keep_map: String = Settings.map
+	game.set_map("alpha")
+	var amb: Ambience = game.ambience
+	# floor art: no planter hedge left on any old build spot, no warm patch on them in the lamp layer
+	var base: Image = load("res://art/floors/town_base.png") as Image
+	var lamps: Image = load("res://art/floors/town_lamps.png") as Image
+	var green: int = 0
+	var warm: int = 0
+	var k: float = 1.0 / Art.HD_TEXEL
+	for s: Vector2 in Balance.BUILD_SPOTS:
+		for dy in range(-9, 10, 3):
+			for dx in range(-12, 13, 3):
+				var c: Color = base.get_pixel(int((s.x + dx) * k), int((s.y + dy) * k))
+				if c.g > c.r + 0.04:
+					green += 1
+		var near_lamp: bool = false
+		for l: Vector2 in amb.cfg("lamps", []):
+			if l.distance_to(s) < 52.0:
+				near_lamp = true
+		if not near_lamp and lamps.get_pixel(int(s.x * k), int(s.y * k)).a > 0.02:
+			warm += 1
+	check(green < 6, "Old planters are paved over (%d green samples on the 14 old spots)" % green)
+	check(warm == 0, "Lamp layer has no warm patch on the old spots any more")
+	check(amb.z_index < 0 and not amb.z_as_relative, "Ambience draws under towers and foes (z %d)" % amb.z_index)
+	# pigeons
+	check(amb.pigeons.size() == int(amb.cfg("pigeons", 0)), "Alpha Map has %d pigeons" % amb.pigeons.size())
+	var on_lane: int = 0
+	for p: Dictionary in amb.pigeons:
+		if Game.distance_to_lanes(p["pos"]) < 14.0:
+			on_lane += 1
+	check(on_lane == 0, "Pigeons start off the lane")
+	var p0: Dictionary = amb.pigeons[0]
+	game.player.position = Vector2(p0["pos"]) + Vector2(12, 0)
+	await _wait(0.2)
+	var flock_up: int = 0
+	for p: Dictionary in amb.pigeons:
+		if int(p["state"]) == 1 and Vector2(p["home"]).distance_to(p0["home"]) < 1.0:
+			flock_up += 1
+	check(int(p0["state"]) == 1 and flock_up >= 2, "Runner close by: the pigeon and its flock fly off (%d)" % flock_up)
+	var z0: float = float(p0["z"])
+	game.paused = true
+	await _wait(0.3)
+	check(is_equal_approx(float(p0["z"]), z0), "Paused: pigeons freeze")
+	game.paused = false
+	game.player.position = Balance.CORE_POS + Vector2(0, 34)
+	await _wait(float(amb.cfg("pigeon_return", [8.0, 16.0])[1]) + 5.0)
+	check(int(p0["state"]) == 0 and Game.distance_to_lanes(p0["pos"]) >= 14.0, "It lands again later, off the lane")
+	check(Vector2(p0["pos"]).distance_to(game.player.position) > 30.0, "...away from the runner")
+	# a foe scares them too
+	var p1: Dictionary = amb.pigeons[amb.pigeons.size() - 1]
+	if int(p1["state"]) == 0:
+		var e: Enemy = _frozen_at("grunt", Vector2(p1["pos"]) + Vector2(-10, 0), 10.0)
+		await _wait(0.2)
+		check(int(p1["state"]) == 1, "A foe walking by scares a pigeon")
+		e.dead = true
+		game.enemies.erase(e)
+	check(amb.leaves.size() > 0 and amb.leaves.size() <= int(amb.cfg("leaf_max", 6)), "Leaves blow across (%d now)" % amb.leaves.size())
+	# day and night
+	var bf: float = 0.0
+	var ff: float = 0.0
+	for b: Dictionary in amb.bugs:
+		if b["kind"] == "butterfly":
+			bf = maxf(bf, float(b["a"]))
+		elif b["kind"] == "firefly":
+			ff = maxf(ff, float(b["a"]))
+	check(bf > 0.9 and ff == 0.0, "Noon: butterflies out, no fireflies")
+	game.wave_index = 10
+	await _wait(8.0)
+	bf = 0.0
+	ff = 0.0
+	var moths: int = 0
+	for b: Dictionary in amb.bugs:
+		if b["kind"] == "butterfly":
+			bf = maxf(bf, float(b["a"]))
+		elif b["kind"] == "firefly":
+			ff = maxf(ff, float(b["a"]))
+		elif b["kind"] == "moth" and float(b["a"]) > 0.5:
+			moths += 1
+	check(ff > 0.3 and bf == 0.0, "Night: fireflies, no butterflies (fireflies %.2f)" % ff)
+	check(moths == 16, "Night: moths round the 8 lamps (%d)" % moths)
+	game.wave_index = 0
+	# Switchback: baked plain ground, its own (smaller) flock
+	game.set_map("switchback")
+	await _wait(0.1)
+	check(game.arena.floor_tex == null and game.arena.ground_tex != null, "Switchback: plain ground is baked with details")
+	var gi: Image = Arena.bake_ground_image(Balance.AMBIENCE["ground"])
+	var cols: Dictionary = {}
+	for y in range(0, gi.get_height(), 7):
+		for x in range(0, gi.get_width(), 7):
+			cols[gi.get_pixel(x, y).to_html()] = true
+	check(cols.size() > 12, "Switchback ground is not one flat colour any more (%d tones sampled)" % cols.size())
+	check(amb.pigeons.size() == int(Balance.AMBIENCE.get("pigeons", 0)) and amb.leaves.is_empty(), "Map change resets the ambience (%d pigeons)" % amb.pigeons.size())
+	game.set_map(keep_map if keep_map != "" else Balance.default_map())
+
+
+func _test_ambienceshots() -> void:
+	game.forced_augment = "-"
+	SaveGame.erase()
+	var keep_map: String = Settings.map
+	for map_id: String in ["alpha", "switchback"]:
+		game.set_map(map_id)
+		game.gold = 99999
+		for t: Tower in game.towers.duplicate():
+			game.towers.erase(t)
+			t.queue_free()
+		for i in 4:
+			game._create_tower(Balance.TOWER_ORDER[i], Balance.BUILD_SPOTS[[0, 3, 4, 6][i]])
+		game.player.position = Balance.CORE_POS + Vector2(0, 34)
+		game.wave_index = 0
+		await _wait(6.0)
+		await _shot("amb_%s_day" % map_id)
+		await _amb_zoom("amb_%s_dayzoom" % map_id)
+		var p0: Dictionary = game.ambience.pigeons[0]
+		game.player.position = Vector2(p0["pos"]) + Vector2(14, 4)
+		await _wait(0.35)
+		await _amb_zoom("amb_%s_scatter" % map_id, Vector2(p0["pos"]) + Vector2(0, -10))
+		game.player.position = Balance.CORE_POS + Vector2(0, 34)
+		game.wave_index = 10
+		await _wait(9.0)
+		await _shot("amb_%s_night" % map_id)
+		await _amb_zoom("amb_%s_nightzoom" % map_id)
+		game.wave_index = 0
+	game.set_map(keep_map if keep_map != "" else Balance.default_map())
+
+
+func _amb_zoom(tag: String, at: Vector2 = Vector2.INF) -> void:
+	var c: Vector2 = at
+	if c == Vector2.INF:
+		var p: Dictionary = game.ambience.pigeons[0]
+		c = Vector2(p["pos"])
+	game.paused = true
+	game._cam.zoom = Vector2(3, 3)
+	game._cam.position = (c - Vector2(107, 60)).clamp(Vector2.ZERO, Balance.ARENA - Vector2(214, 120))
+	await get_tree().process_frame
+	await _shot(tag)
 	game._cam.zoom = Vector2.ONE
 	game._cam.position = Vector2.ZERO
 	game.paused = false

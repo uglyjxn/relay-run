@@ -1,10 +1,27 @@
-# chud-run (alpha 0.17)
+# chud-run (alpha 0.18)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Ground life (0.18)
+
+jan approved the ground mock-up (https://claude.ai/artifact/M2Xq7WZTFx46sWruNS8dzB). All of it is looks only and draws
+under towers and foes.
+
+- **Old Town Square floor**: the 14 planters of the old fixed build spots are paved over with matching flagstones
+  (and their warm patches are gone from the night lamp layer). New floor details: weeds and moss in the joints,
+  fallen leaves, petals by the stalls, four puddles, three drain grates and a chalk hopscotch.
+  `tools/floors/floor_ground.gd` makes the floor from the 0.17 layers in `tools/floors/src-0.17/`
+  (`godot --headless --path . --script tools/floors/floor_ground.gd -- art/floors`); it needs no Python.
+- **Live ground life** (`scripts/ambience.gd`): pigeons peck about in small flocks and fly off when the runner or a
+  foe comes close, then land again somewhere quiet a few seconds later. Leaves blow across the square. Butterflies
+  by day, fireflies at night, moths round the lit lamps on the Alpha Map.
+- **Switchback** gets a baked ground instead of one flat colour: soft patches, grit, cracks, pebbles, grass tufts
+  and dry leaves, all off the lane and kept dark so the lane reads first.
+- Numbers per map in the arena tables under `ambience` (Switchback's ground under `ambience` -> `ground`).
 
 ## New tower, 18 augments and placement markers (0.17)
 
@@ -524,6 +541,8 @@ godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictur
 godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
 godot --headless --fixed-fps 60 -- --test=cds        # 0.17: C.D.S. traps, re-arm, max traps, flyers, Tripwire, all 6 tiers, dispense frames
 godot --fixed-fps 60 -- --test=cdsshots --shots=DIR  # needs a window: placement markers, C.D.S. panel, traps / wires in a wave
+godot --headless --fixed-fps 60 -- --test=ambience  # 0.18: planters paved over, pigeons scatter / land / freeze on pause, leaves, day and night bugs, Switchback ground
+godot --fixed-fps 60 -- --test=ambienceshots --shots=DIR  # needs a window: both maps by day and night, zoomed, pigeons scattering
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
@@ -612,7 +631,9 @@ waiting for a tower, on the way when a coin is within 70 px):
   bot numbers undersell the tower. The C.D.S. was checked in headless tests and screenshots, not by hand.
 - 0.17: Ghost Runner, Lure and Twin Towers stack with every other special bonus; with Twin Towers a
   pair fires at 70% each, so two of the same tower side by side is now a real build. Balance is untested by hand.
-- Switchback has no floor art yet (plain colour on purpose) and is easy for the bot.
+- Switchback has no drawn floor art yet (0.18 gives it a baked ground with patches, pebbles and grass) and is easy for the bot.
+- 0.18 ground life was checked in headless tests and screenshots. Flying pigeons draw under towers, like the rest of
+  the ambience, so a flock that takes off behind a tower disappears behind it for a moment.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.
 - The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
 - Audio (0.8) was checked in headless tests only (files load, buses, music switching). Mix levels were

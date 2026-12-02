@@ -10,6 +10,8 @@ var anim: float = 0.0
 var floor_tex: Texture2D = null
 var lamps_tex: Texture2D = null
 var lanterns_tex: Texture2D = null
+## 0.18: maps without floor art get a baked ground with a little life (arena table -> ambience -> ground)
+var ground_tex: Texture2D = null
 ## current look, blended toward the step of the wave being played / about to be played
 var tint: Color = Color.WHITE
 var lamps: float = 0.0
@@ -29,6 +31,7 @@ func load_floor() -> void:
 	floor_tex = null
 	lamps_tex = null
 	lanterns_tex = null
+	ground_tex = null
 	step = -1
 	_from = {}
 	tint = Color.WHITE
@@ -38,6 +41,10 @@ func load_floor() -> void:
 		floor_tex = _tex("%s_base" % Balance.FLOOR)
 		lamps_tex = _tex("%s_lamps" % Balance.FLOOR)
 		lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
+	else:
+		ground_tex = bake_ground(Balance.AMBIENCE.get("ground", {}))
+	if game != null and game.ambience != null:
+		game.ambience.reset()
 	queue_redraw()
 
 
@@ -110,7 +117,112 @@ func _draw_art_floor() -> void:
 
 ## Maps without floor art (Switchback, for now): one plain colour, no background.
 func _draw_tile_floor() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color("2e262c"))
+	if ground_tex != null:
+		draw_texture_rect(ground_tex, Rect2(Vector2.ZERO, ground_tex.get_size() * Art.HD_TEXEL), false)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color("2e262c"))
+
+
+## 0.18: plain ground with a little life, baked once per map at the HD texel size: soft lighter and
+## darker patches, grit, pebbles, grass tufts at the edges of the patches, a few cracks and dry leaves.
+## Kept dark and low-contrast so the lane, towers and foes still read first. Nothing goes on the lane.
+static func bake_ground(g: Dictionary) -> Texture2D:
+	var img: Image = bake_ground_image(g)
+	return null if img == null else ImageTexture.create_from_image(img)
+
+
+static func bake_ground_image(g: Dictionary) -> Image:
+	if g.is_empty():
+		return null
+	var k: float = 1.0 / Art.HD_TEXEL
+	var w: int = int(round(Balance.ARENA.x * k))
+	var h: int = int(round(Balance.ARENA.y * k))
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var base: Color = g.get("base", Color("2e262c"))
+	img.fill(base)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = int(g.get("seed", 7))
+	var lane_pad: float = float(g.get("lane_pad", 14.0))
+	# soft patches: blobs of slightly lighter / darker ground
+	for i in int(g.get("patches", 40)):
+		var c: Vector2 = Vector2(rng.randf_range(0, w), rng.randf_range(0, h))
+		var r: float = rng.randf_range(10, 34) * k
+		var col: Color = base.lightened(0.035) if rng.randf() < 0.6 else base.darkened(0.07)
+		for j in int(r * 1.4):
+			var q: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf()) * Vector2(1.0, 0.45)
+			_blob(img, q, rng.randf_range(1.5, 3.5) * k, col)
+	# grit
+	for i in int(g.get("grit", 2600)):
+		var x: int = rng.randi() % w
+		var y: int = rng.randi() % h
+		var under: Color = img.get_pixel(x, y)
+		img.set_pixel(x, y, under.lightened(0.1) if rng.randf() < 0.5 else under.darkened(0.18))
+	# cracks
+	for i in int(g.get("cracks", 14)):
+		var p: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		var a: float = rng.randf() * TAU
+		for j in rng.randi_range(5, 11):
+			a += rng.randf_range(-0.7, 0.7)
+			var n: Vector2 = p + Vector2.from_angle(a) * 2.0
+			_px(img, p, base.darkened(0.35))
+			_px(img, p + Vector2(0, 1), base.lightened(0.05))
+			p = n
+	# pebbles: a dark side, a lit top
+	for i in int(g.get("pebbles", 110)):
+		var p: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		var pc: Color = (g.get("pebble", Color("6a5e62")) as Color).lightened(rng.randf_range(-0.1, 0.12))
+		var big: bool = rng.randf() < 0.3
+		_px(img, p + Vector2(0, 1), base.darkened(0.35))
+		_px(img, p, pc)
+		if big:
+			_px(img, p + Vector2(1, 0), pc.darkened(0.15))
+			_px(img, p + Vector2(1, 1), base.darkened(0.35))
+		_px(img, p + Vector2(0, -1) if big else p, pc.lightened(0.25))
+	# grass tufts in small clumps
+	var greens: Array = g.get("grass", [Color("3e5a36"), Color("4a6a3c"), Color("587a44")])
+	for i in int(g.get("tufts", 70)):
+		var c: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		for j in rng.randi_range(1, 4):
+			var b: Vector2 = c + Vector2(rng.randf_range(-6, 6), rng.randf_range(-3, 3))
+			for s in rng.randi_range(3, 5):
+				var lean: float = rng.randf_range(-1.2, 1.2)
+				var hgt: int = rng.randi_range(2, 4)
+				var gc: Color = greens[rng.randi() % greens.size()]
+				for y in hgt:
+					_px(img, b + Vector2(s - 2 + roundf(lean * y / hgt), -y), gc.lightened(0.08 * y))
+			if rng.randf() < 0.15:
+				_px(img, b + Vector2(0, -4), [Color("e8d8f0"), Color("e8c84a")][rng.randi() % 2])
+	# dry leaves
+	var leaf: Array = g.get("leaves", [Color("8a5a32"), Color("a0683a"), Color("7a4a2e")])
+	for i in int(g.get("dry_leaves", 50)):
+		var p: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		var lc: Color = leaf[rng.randi() % leaf.size()]
+		_px(img, p, lc)
+		_px(img, p + Vector2(1, 0), lc.lightened(0.12))
+		_px(img, p + Vector2(1, 1), base.darkened(0.25))
+	return img
+
+
+static func _off_lane(rng: RandomNumberGenerator, w: int, h: int, k: float, pad: float) -> Vector2:
+	for i in 40:
+		var p: Vector2 = Vector2(rng.randi_range(2, w - 3), rng.randi_range(2, h - 3))
+		if Game.distance_to_lanes(p / k) > pad and (p / k).distance_to(Balance.CORE_POS) > Balance.CORE_RADIUS + 10.0:
+			return p
+	return Vector2(-10, -10)
+
+
+static func _px(img: Image, p: Vector2, c: Color) -> void:
+	var x: int = int(p.x)
+	var y: int = int(p.y)
+	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+		img.set_pixel(x, y, c)
+
+
+static func _blob(img: Image, c: Vector2, r: float, col: Color) -> void:
+	for y in range(int(c.y - r), int(c.y + r) + 1):
+		for x in range(int(c.x - r), int(c.x + r) + 1):
+			if Vector2(x, y).distance_to(c) <= r:
+				_px(img, Vector2(x, y), col)
 
 
 func _draw_lane_and_ground() -> void:

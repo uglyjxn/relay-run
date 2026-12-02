@@ -25,6 +25,7 @@ var last_wave_bonus: int = 0
 
 var player: Player
 var arena: Arena
+var ambience: Ambience
 var hud: Hud
 var fx: Fx
 var coins: Coins
@@ -169,6 +170,9 @@ func _ready() -> void:
 	arena = Arena.new()
 	arena.game = self
 	world.add_child(arena)
+	ambience = Ambience.new()
+	ambience.game = self
+	world.add_child(ambience)
 	character = _pick_character()
 	kit = Kit.new()
 	kit.setup(self, character)

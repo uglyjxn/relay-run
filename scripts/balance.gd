@@ -40,6 +40,7 @@ var ZONE_RADIUS: float = 26.0
 var TOWER_RADIUS: float = 10.0
 var PLAYER: Dictionary = {}
 var JUICE: Dictionary = {}
+var AMBIENCE: Dictionary = {}       # 0.18 ground life (pigeons, leaves, bugs) and plain-ground details, see arena.tres
 var FLOOR: String = ""            # "town" = Old Town Square art in art/floors/, "" = plain tiles
 var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena.tres
 
@@ -154,6 +155,7 @@ func select_map(id: String) -> void:
 	JUICE = a["juice"]
 	FLOOR = String(a.get("floor", ""))
 	DAY_NIGHT = a.get("day_night", {})
+	AMBIENCE = a.get("ambience", {})
 	var wv: Dictionary = _load(String(info.get("waves", TABLES["waves"])))
 	WAVES = wv["waves"]
 	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
