@@ -39,6 +39,8 @@ const LAYOUTS := {
 	# Switchback map (run with --map=switchback): C = towers around the core, D = spread along the zigzag.
 	"C": [["ballista", 8], ["coil", 11], ["mortar", 7]],
 	"D": [["ballista", 0], ["mortar", 9], ["bell", 6]],
+	# 0.17: Lane Split with the C.D.S. in the Bell's place (Alpha Map)
+	"E": [["ballista", 0], ["mortar", 4], ["cds", 6]],
 }
 ## Purchases between waves, in order: ["buy", kind, spot] or ["up", tower index, path].
 ## The bot saves up for the next entry instead of skipping it.
@@ -48,6 +50,10 @@ const PLANS := {
 		["up", 3, 1], ["up", 0, 0], ["up", 4, 0], ["up", 3, 1], ["up", 4, 1], ["up", 1, 1], ["up", 2, 0], ["up", 3, 0],
 		["buy", "mortar", 12], ["up", 5, 1], ["up", 5, 1], ["up", 5, 0], ["up", 5, 1]],
 	"B": [["up", 1, 1], ["up", 0, 1], ["buy", "coil", 3], ["up", 2, 0], ["up", 0, 0], ["up", 0, 0], ["up", 1, 0],
+		["up", 1, 0], ["up", 3, 1], ["buy", "ballista", 9], ["up", 2, 0], ["up", 0, 0], ["up", 1, 0], ["up", 4, 1],
+		["up", 3, 1], ["up", 2, 0], ["up", 4, 1], ["up", 3, 1], ["up", 4, 1], ["up", 3, 0], ["up", 2, 1],
+		["buy", "mortar", 11], ["up", 5, 1], ["up", 5, 0], ["up", 5, 0], ["up", 5, 0]],
+	"E": [["up", 1, 1], ["up", 0, 1], ["buy", "coil", 3], ["up", 2, 0], ["up", 0, 0], ["up", 0, 0], ["up", 1, 0],
 		["up", 1, 0], ["up", 3, 1], ["buy", "ballista", 9], ["up", 2, 0], ["up", 0, 0], ["up", 1, 0], ["up", 4, 1],
 		["up", 3, 1], ["up", 2, 0], ["up", 4, 1], ["up", 3, 1], ["up", 4, 1], ["up", 3, 0], ["up", 2, 1],
 		["buy", "mortar", 11], ["up", 5, 1], ["up", 5, 0], ["up", 5, 0], ["up", 5, 0]],
@@ -85,7 +91,7 @@ func _ready() -> void:
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
 		plan = PLANS[param]
-		var p: Array = PREFS[{"C": "A", "D": "B"}.get(param, param)]
+		var p: Array = PREFS[{"C": "A", "D": "B", "E": "B"}.get(param, param)]
 		for s: String in p:
 			prefs.append(s)
 	print("[autopilot] mode=%s param=%s stage=%s" % [mode, param, stage])

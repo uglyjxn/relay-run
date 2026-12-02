@@ -46,8 +46,17 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - jan approved the motion mock-up (https://claude.ai/artifact/3HPcWEeL5zC3TKuM9UYhQw). Towers split into base +
   head (`Art.HEAD_CUT`, RotSprite-style rotation cached in 64 steps; Coil = column + orb); the Ballista head is
   drawn in code (`Art._ballista_head`, 3 reload frames). Motion is looks only: never delay or move an attack
-  for an animation. Numbers in `towers.tres` → `motion`. A new tower look needs a HEAD_CUT entry; check it
-  with `--test=motionshots`.
+  for an animation. Numbers in `towers.tres` → `motion`. A new turning tower look needs a HEAD_CUT entry; check it
+  with `--test=motionshots` (the C.D.S. does not turn and has none).
+
+## 0.17 (jan 2026-12-02)
+- Augments have no max caps any more (jan: remove every "max X%" limit). Don't add new caps.
+- Drafts prefer cards not yet shown this run (`Game.seen_augments`, saved).
+- Ids kept after reworks: `pickpocket` = Magnet Dash, `overclock` = Underdog.
+- 5th tower: Cockcage Distribution System (id `cds`, card name "C.D.S."): traps on the lane the runner re-arms by
+  walking over them, Tripwire special. Its sprites come from the approved snarewright mock-ups (no HEAD_CUT:
+  it does not turn); the dispense animation is `cds@0-3` per look, picked by `Tower.dispense_key`.
+- Placement markers only show for augments the player owns.
 
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
@@ -66,12 +75,12 @@ Persistent rules for anyone (human or Claude) working in this folder.
   at least `tower_spacing` (22) apart, a little below the 26 px zone radius. Close Quarters / Lane Watch check
   the tower's position (`near_core_dist`, `lane_side_dist`). `BUILD_SPOTS` stays in data only for the bots
   and 0.15 saves. Towers can be moved (dragged) between waves.
-- Four towers (Ballista, Bell, Mortar, Coil), each with 2 upgrade paths of 3 tiers that change
+- Five towers since 0.17 (Ballista, Bell, Mortar, Coil, C.D.S.), each with 2 upgrade paths of 3 tiers that change
   behaviour, not only numbers. One path can reach tier 3 while the other stays at tier 1.
 - Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
   flyers), The Breaker (boss), and since 0.12 (jan's picks): Broodsack (bursts into Mites), Sapper
   (plants a keg by a tower, the runner stamps it out), Glimmer (flyer that fades unless the runner is near). The Mortar cannot hit flyers without its Airburst upgrade.
-- Augments: 102 (0.15; 16 of them runner-only, 4 per runner, field `runner` in augments.tres, kit numbers changed via `kit`), 1 of 3 at the start and after every wave, 3 rarities, 6 synergy sets (incl. Wager =
+- Augments: 120 (0.17; 16 of them runner-only, 4 per runner, field `runner` in augments.tres, kit numbers changed via `kit`), 1 of 3 at the start and after every wave, 3 rarities, 6 synergy sets (incl. Wager =
   risky high-reward, Greentext = jan's joke augments: chud / imageboard meme humour, kept self-deprecating
   and absurd, no slurs or jokes about real groups). One reroll per card in every draft, reset each draft,
   no carry-over. Since 0.14 every draft rolls ONE rarity for all its cards (jan).

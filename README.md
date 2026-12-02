@@ -1,10 +1,43 @@
-# chud-run (alpha 0.16)
+# chud-run (alpha 0.17)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## New tower, 18 augments and placement markers (0.17)
+
+jan's picks from the augment and tower workshops (2026-12-02), built on 0.16.
+
+- **Cockcage Distribution System** ("C.D.S.", 95 gold, key 5): a vending cabinet with padlocked cages.
+  Every 2.5 s it throws a cage trap onto the nearest free lane spot in range (up to 4 out). A trap hits
+  3 foes for 12 each, then lies flat and spent with a pulsing cyan ring: **run over it to re-arm it**.
+  When all 4 are out, the oldest spent one is thrown again. Flyers pass over traps. Special **Tripwire**
+  (18 s): a wire across the lane at the point nearest the tower for 8 s; each foe that crosses takes 60 and
+  is rooted 2 s (not elites or the boss). Paths: **Barbs** = Serrated Spikes (5 hits, bleed through armour),
+  Minefield (last hit blows up for 40, 6 traps), Killing Floor (wires on every lane stretch in range, each
+  dropping a trap every second); **Nets** = Skyhook Nets (traps snag flyers, held 1 s), Snag Line (wires hold
+  elites, held foes take +50%), Gallows Net (special also nets the biggest foe, boss included: held 4 s,
+  double damage). The cabinet plays a 4-frame dispense each throw; every upgrade look has it too.
+- **18 new augments (120 in total):** Hot Spot, Lure, Hit and Run, Ghost Runner, Far Flung, Hermit, Twin Towers,
+  Rent Control, Lightning Rod, Bank Shot, Hoarder, Layaway, Speedrun, plus fillers Sharpened Heads,
+  Brass Tongue, Heavy Charge, Copper Coil and Lucky Coin.
+- **No more caps:** every "max X" limit on augments is gone (Mald, Momentum, Long Haul, Battery Pack,
+  Savings Vault, Skill Issue, Static Step, Detour, Tailwind).
+- **5 reworks:** All In = specials +50%, RISK drafts show only 2 cards. Pickpocket became **Magnet Dash**
+  (a dash pulls in every coin within 120 px). Coupon = every 3rd upgrade is free. Overclock became
+  **Underdog**: towers that fired their special fewer times this wave than your busiest tower recharge 50%
+  faster (every tower starts a wave ready, so "has not fired yet" alone would never trigger). Second Wind =
+  getting knocked out refills your dash and gives +40% speed for 4 s after you get back up (no extra hearts).
+- **Fresh cards first:** drafts prefer cards you have not been shown this run and only repeat once that
+  rarity runs dry. The seen list is saved with the run.
+- **Placement markers:** while placing or dragging a tower, the zones your owned position augments care
+  about light up: the Lane Watch band and the Close Quarters ring get brighter when the preview is inside
+  them, Far Flung draws rings every 50 px from the core, Hermit a 120 px ring (red when another tower is
+  inside), Twin Towers a link to the same-type partner within 80 px. The label above the preview lists the
+  bonuses the tower would get there (e.g. "Lane Watch, Far Flung +18%, Hermit").
+- Build bar: five tower cards. Keys 1–5 pick the type.
 
 ## Tower motion and bigger effects (0.16)
 
@@ -207,7 +240,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
 | Build: left-click open ground | | Buy the selected tower type there (the ghost shows if it fits) |
 | Build: F | A | Buy the selected tower type where the runner stands |
-| Build: 1–4, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
+| Build: 1–5, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
 | Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2 |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
@@ -305,6 +338,7 @@ Each tower has two paths of three tiers. One path can go to tier 3 while the oth
 | Ballista (100) | Shoots the lane foe furthest along / piercing volley of 5 bolts (60 each) | **Siege Rack**: Heavy Bolts (pierce +1, +4 dmg), Twin Rack (2 bolts per shot), Storm Volley (special fires 3 volleys) | **Hawkeye**: Long Sight (+35% range, flyers first), Barbed Tips (bleed through armour), Harpoon (special becomes a map-crossing harpoon that drags lane foes back) |
 | Bell (90) | Pulse slows nearby foes / marks foes in a ring: next special hit ×4 | **Toll**: Echo Peal (pulses mark lightly), Resonance (marks jump on when a marked foe dies), Grand Toll (special stuns 3 s, marks ×6) | **Ward**: Quickening (towers within 100 px attack 20% faster), Shatter Pulse (pulses strip armour), Sanctuary (special readies the nearest tower and heals the core 4) |
 | Mortar (120) | Shells on ground groups / Lane Bombardment: 3 near-instant shells on the biggest groups | **Barrage**: Cluster Shells (3 bomblets), Firebed (burning ground), Carpet Bombing (special walks 8 shells up the busiest lane) | **Flak**: Airburst (hits flyers), Concussion (stun + knock back), Skyfall (special ×2 vs elites and boss, craters slow) |
+| C.D.S. (95, 0.17) | Throws cage traps onto the lane (3 hits; run over a spent one to re-arm it) / Tripwire: a wire across the lane, 60 + root 2 s | **Barbs**: Serrated Spikes (5 hits, bleed), Minefield (last hit explodes, 6 traps), Killing Floor (wires on every lane stretch in range drop traps) | **Nets**: Skyhook Nets (traps hold flyers), Snag Line (wires hold elites, held foes take +50%), Gallows Net (special nets the biggest foe, boss too, x2 damage) |
 | Coil (110) | Shocks the nearest foe / chain lightning that starts at you | **Arc**: Fork (shock jumps once more), Overload (every 4th shock chains 4), Storm Cloak (special wraps you in static for 4 s) | **Capacitor**: Conductor (chain starts farther, +2 jumps), Ground Rod (special makes every tower fire at once), Relay Coil (any other special also fires a ready Coil) |
 
 Alpha 0.4 tower tuning: basic damage +30% (Ballista 15.6, Coil 14.3, Mortar 20.8; Bell slows last 30% longer),
@@ -337,7 +371,7 @@ reset every draft (unused rerolls do not carry over).
 | Wager | All gold +20% | Towers deal +15% damage |
 | Greentext (0.14 jokes) | Kills drop +1 gold | Specials +15% power |
 
-102 augments in total since 0.15 (80 in 0.14; 23 new in 0.4, marked *; the 28 new in 0.14 are listed after the old list).
+120 augments in total since 0.17 (18 new in 0.17, see the 0.17 section; 102 in 0.15, 80 in 0.14; 23 new in 0.4, marked *; the 28 new in 0.14 are listed after the old list).
 Standard: Dash Strike, Wake Trail, Shoulder Check, Ricochet Dash, Slipstream, Slingshot*, Iron Shins* (Stride);
 Tight Circuit, Long Echo* (Bell), Grounded* (Coil) (Circuit); Hot Pursuit, Lane Watch, Kindling, Skyhook,
 Splinter Bolts* (Ballista), Big Payload* (Mortar) (Bastion); Scrap Collector, Contractor, Salvage Rights,
@@ -487,10 +521,14 @@ godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geom
 godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
 godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
 godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
+godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
+godot --headless --fixed-fps 60 -- --test=cds        # 0.17: C.D.S. traps, re-arm, max traps, flyers, Tripwire, all 6 tiers, dispense frames
+godot --fixed-fps 60 -- --test=cdsshots --shots=DIR  # needs a window: placement markers, C.D.S. panel, traps / wires in a wave
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
 godot --headless --fixed-fps 60 -- --autopilot=D --seed=1 --map=switchback   # bot on Switchback, towers along the zigzag
+godot --headless --fixed-fps 60 -- --autopilot=E --seed=1   # 0.17: Lane Split with a C.D.S. instead of the Bell
 ```
 
 Tests and bots always start on the Alpha Map unless you add `--map=<id>` (ids in data/maps.tres).
@@ -567,6 +605,13 @@ waiting for a tower, on the way when a coin is within 70 px):
 - With a controller, A both dashes and places a tower where the runner stands (build phase).
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build where the runner stands.
 - Save and quit during a wave restarts that wave on Continue.
+- 0.17 bot runs (seed 1): Alpha Map A and B lost at wave 4 (Heavies + Menders) after weak early augment picks;
+  0.16 loses the same way with seed 2, so this is draft luck, not a 0.17 change (A seed 2 wins on 0.17). Layout E
+  (with a C.D.S. at 3-1, Killing Floor) won with the C.D.S. second in damage; it may need a nerf once played by hand.
+- 0.17: the bot never re-arms C.D.S. traps on purpose (it only crosses them on its way between zones), so
+  bot numbers undersell the tower. The C.D.S. was checked in headless tests and screenshots, not by hand.
+- 0.17: Ghost Runner, Lure and Twin Towers stack with every other special bonus; with Twin Towers a
+  pair fires at 70% each, so two of the same tower side by side is now a real build. Balance is untested by hand.
 - Switchback has no floor art yet (plain colour on purpose) and is easy for the bot.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.
 - The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
