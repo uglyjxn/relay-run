@@ -45,6 +45,11 @@ static func snapshot(g: Game) -> Dictionary:
 		"seen_augments": g.seen_augments.duplicate(),
 		"layaway_debt": g.layaway_debt,
 		"unmoved": unmoved,
+		# 0.19 Endless: older saves have none of these and load as Normal runs
+		"endless": g.endless,
+		"endless_seed": g.endless_seed,
+		"endless_wave": g.endless_wave.duplicate(true) if g.in_endless_wave() else {},
+		"victory_offer": g.victory_offer,
 	}
 
 
@@ -63,6 +68,10 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.held_bonus = int(d.get("held_bonus", 0))
 	g.coupon_count = int(d.get("coupon_count", 0))
 	g.layaway_debt = int(d.get("layaway_debt", 0))
+	g.endless = bool(d.get("endless", false))
+	g.endless_seed = int(d.get("endless_seed", 0))
+	g.endless_wave = d.get("endless_wave", {})
+	g.victory_offer = false   # continue_run brings the offer back from the save
 	g.seen_augments.clear()
 	for sid: Variant in d.get("seen_augments", []):
 		g.seen_augments.append(String(sid))

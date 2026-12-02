@@ -53,9 +53,11 @@ var armor_break_t: float = 0.0
 var bleed_dps: float = 0.0
 var bleed_t: float = 0.0
 var bleed_tower: Tower = null
+var bleed_credit: String = ""   # 0.19 damage breakdown rows of the bleed and the burn
 var burn_dps: float = 0.0
 var burn_t: float = 0.0
 var burn_tower: Tower = null
+var burn_credit: String = ""
 var dot_cd: float = 0.0
 var heal_t: float = 0.0       # Mender
 var slam_t: float = 0.0       # Breaker
@@ -118,9 +120,11 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	bleed_dps = 0.0
 	bleed_t = 0.0
 	bleed_tower = null
+	bleed_credit = ""
 	burn_dps = 0.0
 	burn_t = 0.0
 	burn_tower = null
+	burn_credit = ""
 	dot_cd = 0.0
 	heal_t = float(def.get("heal_interval", 0.0)) * 0.5
 	slam_t = float(def.get("slam_interval", 0.0))
@@ -300,9 +304,9 @@ func _update_dots(delta: float) -> void:
 	dot_cd = 0.5
 	var flags: int = Game.DMG_PIERCE_ARMOR | Game.DMG_QUIET
 	if bleed_t > 0.0:
-		game.damage_enemy(self, bleed_dps * 0.5, false, position, "tower", bleed_tower if is_instance_valid(bleed_tower) else null, flags)
+		game.damage_enemy(self, bleed_dps * 0.5, false, position, "tower", bleed_tower if is_instance_valid(bleed_tower) else null, flags, bleed_credit)
 	if burn_t > 0.0 and not dead:
-		game.damage_enemy(self, burn_dps * 0.5, false, position, "tower", burn_tower if is_instance_valid(burn_tower) else null, flags)
+		game.damage_enemy(self, burn_dps * 0.5, false, position, "tower", burn_tower if is_instance_valid(burn_tower) else null, flags, burn_credit)
 
 
 func _update_lane(delta: float, speed: float) -> void:

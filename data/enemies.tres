@@ -4,12 +4,12 @@
 
 [resource]
 script = ExtResource("1_bw6kr")
-notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged. 0.12 (jan picked from the mock-ups): Broodsack (bursts into Mites), Sapper (plants a powder keg by a tower; walk over it to stamp the fuse), Glimmer (flyer that fades out unless the runner is near)."
+notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged. 0.12 (jan picked from the mock-ups): Broodsack (bursts into Mites), Sapper (plants a powder keg by a tower; walk over it to stamp the fuse), Glimmer (flyer that fades out unless the runner is near). 0.19: elites are tougher, hp_mult 3 -> 4 and armor_add 2 -> 3, so late waves hurt strong builds."
 data = {
 "elite": {
-"armor_add": 2.0,
+"armor_add": 3.0,
 "gold_mult": 5,
-"hp_mult": 3.0,
+"hp_mult": 4.0,
 "radius_mult": 1.25,
 "scale": 1.3,
 "speed_mult": 1.1

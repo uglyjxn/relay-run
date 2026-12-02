@@ -213,6 +213,7 @@ func on_dash_start(from: Vector2) -> void:
 		s.setup(game, null, from, from, v("afterimage", "delay"), v("afterimage", "damage"), v("afterimage", "radius"), false)
 		s.ghost = true
 		s.source = "player"
+		s.credit = "aug:afterimage"
 	if has("pickpocket"):
 		game.coins.magnet(from, v("pickpocket", "radius"))   # 0.17 Magnet Dash
 	if has("static_step") and charges > 0:
@@ -220,7 +221,7 @@ func on_dash_start(from: Vector2) -> void:
 		var dmg: float = v("static_step", "damage_per_charge") * charges
 		for e: Enemy in game.enemies:
 			if not e.dead and e.position.distance_to(from) <= r + e.radius:
-				game.damage_enemy(e, dmg, false, e.position, "player")
+				game.damage_enemy(e, dmg, false, e.position, "player", null, 0, "aug:static_step")
 		game.fx.ring(from, 6.0, r, 0.3, Color("9ff0ff"), 2.0)
 		game.fx.spark(from, Color("9ff0ff"), 10, 90.0)
 		Sfx.play("zap", 0.8)
@@ -235,7 +236,7 @@ func on_dash_start(from: Vector2) -> void:
 		for i in mini(int(v("live_wire", "targets")), cands.size()):
 			var e2: Enemy = cands[i]
 			game.fx.lightning([from, e2.position] as Array[Vector2], Color("9ff0ff"), 0.15)
-			game.damage_enemy(e2, v("live_wire", "damage"), false, e2.position, "player")
+			game.damage_enemy(e2, v("live_wire", "damage"), false, e2.position, "player", null, 0, "aug:live_wire")
 		if not cands.is_empty():
 			Sfx.play("zap", 1.3, 0.05)
 
@@ -260,7 +261,7 @@ func try_shoulder_check(e: Enemy) -> bool:
 	e.stun(v("shoulder_check", "stun"))
 	e.lunge_state = 0
 	shoulder_cd = v("shoulder_check", "cooldown")
-	game.damage_enemy(e, v("shoulder_check", "damage"), false, e.position, "player")
+	game.damage_enemy(e, v("shoulder_check", "damage"), false, e.position, "player", null, 0, "aug:shoulder_check")
 	game.fx.text(e.position + Vector2(0, -14), "CHECK!", Color("ffd84a"), 8, 0.8)
 	game.add_shake(3.0)
 	Sfx.play("thump", 1.3)
@@ -273,9 +274,9 @@ func update(delta: float, player_in_zone: bool) -> void:
 	shoulder_cd = maxf(0.0, shoulder_cd - delta)
 	var p: Player = game.player
 	if has("dash_strike") and p.is_dashing():
-		_dash_contact(v("dash_strike", "damage"), v("dash_strike", "reach"))
+		_dash_contact(v("dash_strike", "damage"), v("dash_strike", "reach"), "aug:dash_strike")
 	if has("ricochet_dash") and p.is_dashing() and p.bounced:
-		_dash_contact(v("ricochet_dash", "damage"), v("ricochet_dash", "reach"))
+		_dash_contact(v("ricochet_dash", "damage"), v("ricochet_dash", "reach"), "aug:ricochet_dash")
 	if has("static_step") and p.is_active() and not p.is_dashing():
 		step_accum += p.distance_moved
 		while step_accum >= v("static_step", "step_px"):
@@ -292,14 +293,14 @@ func update(delta: float, player_in_zone: bool) -> void:
 	queue_redraw()
 
 
-func _dash_contact(dmg: float, reach: float) -> void:
+func _dash_contact(dmg: float, reach: float, credit: String) -> void:
 	var p: Player = game.player
 	for e: Enemy in game.enemies:
 		if e.dead or dash_hits.has(e.uid):
 			continue
 		if e.position.distance_to(p.position) <= e.radius + p.radius + reach:
 			dash_hits.append(e.uid)
-			game.damage_enemy(e, dmg, false, e.position, "player")
+			game.damage_enemy(e, dmg, false, e.position, "player", null, 0, credit)
 
 
 func _update_trail(delta: float, player_in_zone: bool) -> void:
@@ -324,7 +325,7 @@ func _update_trail(delta: float, player_in_zone: bool) -> void:
 		for n: Dictionary in trail:
 			if e.position.distance_to(n["pos"]) <= r + e.radius:
 				e.trail_cd = v("wake_trail", "tick")
-				game.damage_enemy(e, v("wake_trail", "damage"), false, e.position, "player")
+				game.damage_enemy(e, v("wake_trail", "damage"), false, e.position, "player", null, 0, "aug:wake_trail")
 				break
 
 
@@ -344,7 +345,7 @@ func _update_line() -> void:
 		var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.position, a, b)
 		if e.position.distance_to(q) <= v("drag_line", "width") + e.radius:
 			e.line_cd = v("drag_line", "tick")
-			game.damage_enemy(e, v("drag_line", "damage"), false, e.position, "player")
+			game.damage_enemy(e, v("drag_line", "damage"), false, e.position, "player", null, 0, "aug:drag_line")
 			game.fx.spark(e.position, Color("9ff0ff"), 3, 40.0)
 
 

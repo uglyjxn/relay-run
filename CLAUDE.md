@@ -64,6 +64,18 @@ Persistent rules for anyone (human or Claude) working in this folder.
   adds pigeons, blowing leaves, butterflies / fireflies / moths. Switchback's plain ground is baked by `Arena.bake_ground`.
   Looks only, drawn under towers and foes (z -4), numbers in the arena tables -> `ambience`. Never put ambience on the lane.
 
+## Difficulty, Endless and damage breakdown (0.19, jan 2026-12-02)
+- Normal is 15 waves on both maps (Alpha: Breaker on 15; Switchback: no boss, crowns from 6). Every wave has a
+  `threat` line shown in the wave preview; keep one when adding waves. Waves 1-3 stay gentle and there must be no
+  single-wave cliff (0.17 died on wave 4); check with the bots (`--spend`) on both maps, compact and spread layouts.
+- Groups marked `exact` ignore count_mult / gap_mult. Endless settings live in each wave table under `endless`;
+  `scripts/endless.gd` only builds the waves (seeded, saved in the run save so a reload replays the same wave).
+  Every new run starts in Normal; Endless only after the Normal victory ("Continue to Endless" / "End Run").
+- Damage breakdown: every hit goes through `Game.damage_enemy`, which credits the HP actually removed to one row:
+  `tower:<kind>` (all towers of a kind, their bolts / shells / bleed / fire / traps), `aug:<id>` for augments that
+  deal damage themselves (pass the credit), `runner` for kit hits. Buff augments add to the tower's row. Anything
+  new that deals damage must pass a credit or a tower, and a pooled projectile must reset `credit` in setup().
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
@@ -72,9 +84,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   always at the tower when it fires): jan rejected those ideas twice.
 
 ## Scope (alpha 0.4, agreed with jan on 2026-11-30)
-- One arena with a single entrance and one long lane, a central core, 12 waves. The two-entrance
+- One arena with a single entrance and one long lane, a central core, 12 waves (15 since 0.19). The two-entrance
   layout is kept in data for later levels only (jan's call), not used in this run. Elites in every wave from 6, boss
-  (The Breaker) on wave 12.
+  (The Breaker) on wave 15 (12 before 0.19).
 - Gold economy: start gold buys about 3 towers, kills and wave bonuses pay gold, gold also buys
   tower upgrades. A soft cap raises the price of every tower beyond the third. Selling refunds 50%.
 - 0.16 (jan): free placement replaced the 14 fixed spots. Towers go anywhere off the lane / core / edge,

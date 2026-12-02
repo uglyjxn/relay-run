@@ -36,6 +36,7 @@ const TXT := Color("faece0")
 const DIM := Color("b09a94")
 const ACCENT := Color("3ec1d3")
 const GOLD := Color("ffd84a")
+const ENDLESS_COL := Color("ff9ae0")   # 0.19: Endless labels
 
 
 # In-game UI font (jan, 0.14): Jersey 20. --ui-font=jersey | pixelify | default overrides it
@@ -296,6 +297,9 @@ func reroll_rect(i: int) -> Rect2:
 func menu_item_rect(i: int, n: int) -> Rect2:
 	match game.menu_screen():
 		"title":
+			# 0.19: with a save, "Continue run" is two lines high (the save info sits under the label)
+			if SaveGame.exists():
+				return Rect2(220, 150, 200, 26) if i == 0 else Rect2(220, 160 + i * 19, 200, 16)
 			return Rect2(220, 150 + i * 19, 200, 16)
 		"pause":
 			return Rect2(36, 104 + i * 19, 236, 16)
@@ -396,8 +400,12 @@ func _draw_top_bar() -> void:
 	else:
 		draw_rect(Rect2(0, 0, 640, 22), BG)
 		draw_line(Vector2(0, 22), Vector2(640, 22), EDGE)
-	var w: int = mini(game.wave_index + 1, Balance.WAVES.size())
-	text(self, Vector2(5, 15), "WAVE %d/%d" % [w, Balance.WAVES.size()], 9, TXT)
+	if game.endless:
+		# 0.19: Endless has no last wave; the count keeps going past the Normal cap
+		text(self, Vector2(5, 15), "ENDLESS %d" % (game.wave_index + 1), 9, ENDLESS_COL)
+	else:
+		var w: int = mini(game.wave_index + 1, game.normal_waves())
+		text(self, Vector2(5, 15), "WAVE %d/%d" % [w, game.normal_waves()], 9, TXT)
 	# core hp (+ shield)
 	text(self, Vector2(74, 15), "CORE", 7, DIM)
 	var k: float = clampf(game.core_hp / game.core_max(), 0.0, 1.0)
@@ -741,8 +749,10 @@ func _count_lines(s: String, width: float, size: int) -> int:
 
 ## Top-right card: how to start the next wave and which foes it brings (flyers, elites, boss).
 func _draw_wave_preview() -> void:
-	var w: Dictionary = Balance.WAVES[game.wave_index]
-	var r: Rect2 = Rect2(446, 27, 190, 36)
+	var w: Dictionary = game.wave_def()
+	# 0.19: a third line names the wave's threat (advance warning to plan the route)
+	var threat: String = String(w.get("threat", ""))
+	var r: Rect2 = Rect2(446, 27, 190, 36 if threat == "" else 36 + 10 * _count_lines(threat, 176, 6))
 	if _ornate():
 		Ornate.frame(self, r, Color(0, 0, 0, 0), 1, anim, [], 0.88)
 	else:
@@ -750,7 +760,10 @@ func _draw_wave_preview() -> void:
 		draw_rect(r, EDGE, false, 1.0)
 	var blink: float = 0.6 + 0.4 * sin(anim * 4.0)
 	var start_col: Color = Color(ACCENT, blink) if not game.towers.is_empty() else DIM
-	text(self, r.position + Vector2(9, 11), "%s: start wave %d  %s" % [Settings.key_hint("start"), game.wave_index + 1, w["name"]], 7, start_col)
+	var label: String = ("start Endless %d  %s" if game.in_endless_wave() else "start wave %d  %s") % [game.wave_index + 1, w["name"]]
+	text(self, r.position + Vector2(9, 11), "%s: %s" % [Settings.key_hint("start"), label], 7, start_col)
+	if threat != "":
+		_wrapped(r.position + Vector2(8, 44), threat, 176, 6, Color("ffc890"), 3, 10.0)
 	var kinds: Array[String] = []
 	var elites: int = 0
 	var total: int = 0
@@ -1141,13 +1154,66 @@ func _draw_pause_backdrop() -> void:
 		Ornate.shadow_text(self, Vector2(154, 87), "PAUSED", 18, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)
 		Ornate.frame(self, Rect2(28, 96, 252, 106), Color(0, 0, 0, 0), 1, anim, [], 0.7)
 		_draw_run_info(Rect2(300, 60, 320, 270))
+		_draw_damage(Rect2(28, 212, 252, 118), 8)
+
+
+## 0.19: damage dealt this run by source, biggest first: each row's total and its share of all
+## damage. Towers of one kind share a row; augments that deal damage themselves get their own.
+## reveal = rows shown so far (the end screen deals them in and counts them up).
+func _draw_damage(r: Rect2, max_rows: int, reveal: float = 999.0) -> void:
+	_panel(r, EDGE, 2)
+	Ornate.shadow_text(self, r.position + Vector2(8, 14), "DAMAGE DEALT", 9, ACCENT)
+	var rows: Array[Dictionary] = game.damage_rows()
+	var total: float = game.damage_total()
+	text(self, r.position + Vector2(r.size.x - 8, 14), "%s total" % Hud.thousands(total), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+	Ornate.divider(self, Vector2(r.get_center().x, r.position.y + 20), r.size.x - 30)
+	var y: float = r.position.y + 31.0
+	if rows.is_empty():
+		text(self, Vector2(r.position.x + 8, y), "No damage dealt yet", 7, DIM)
+		return
+	var shown: int = rows.size() if rows.size() <= max_rows else max_rows - 1
+	var x0: float = r.position.x + 8.0
+	var bar_x: float = r.position.x + 84.0
+	var bar_w: float = maxf(20.0, r.size.x - 84.0 - 82.0)
+	var x_tot: float = r.end.x - 40.0
+	var x_pct: float = r.end.x - 8.0
+	for i in shown:
+		if float(i) >= reveal:
+			return
+		var row: Dictionary = rows[i]
+		var k: float = clampf(reveal - i, 0.0, 1.0)
+		var col: Color = row["color"]
+		var share: float = float(row["share"])
+		text(self, Vector2(x0, y), String(row["name"]), 7, col.lerp(TXT, 0.25), HORIZONTAL_ALIGNMENT_LEFT, bar_x - x0 - 3.0)
+		draw_rect(Rect2(bar_x, y - 6.0, bar_w, 5.0), Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(bar_x, y - 6.0, maxf(1.0, bar_w * share * k), 5.0), Color(col, 0.85))
+		text(self, Vector2(x_tot, y), Hud.thousands(float(row["damage"]) * k), 7, TXT, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+		text(self, Vector2(x_pct, y), "%.1f%%" % (share * 100.0), 7, GOLD.lerp(TXT, 0.3), HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+		y += 11.0
+	if shown < rows.size() and float(shown) < reveal:
+		var rest: float = 0.0
+		for j in range(shown, rows.size()):
+			rest += float(rows[j]["damage"])
+		text(self, Vector2(x0, y), "+%d more" % (rows.size() - shown), 7, DIM)
+		text(self, Vector2(x_tot, y), Hud.thousands(rest), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+		text(self, Vector2(x_pct, y), "%.1f%%" % (100.0 * rest / maxf(1.0, total)), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+
+
+## 12345.6 -> "12,346"
+static func thousands(v: float) -> String:
+	var s: String = str(int(round(v)))
+	var out: String = ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return s + out
 
 
 func _draw_run_info(r: Rect2) -> void:
 	_panel(r, EDGE, 2)
 	Ornate.shadow_text(self, r.position + Vector2(8, 14), "THIS RUN", 9, ACCENT)
 	Ornate.divider(self, Vector2(r.get_center().x, r.position.y + 20), r.size.x - 30)
-	text(self, r.position + Vector2(r.size.x - 8, 14), "wave %d   %dg   core %d" % [game.wave_index + 1, game.gold, ceili(game.core_hp)], 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+	text(self, r.position + Vector2(r.size.x - 8, 14), "%s %d   %dg   core %d" % ["endless" if game.endless else "wave", game.wave_index + 1, game.gold, ceili(game.core_hp)], 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
 	var y: float = r.position.y + 30.0
 	for tag: String in Balance.SETS.keys():
 		var sd: Dictionary = Balance.SETS[tag]
@@ -1195,6 +1261,11 @@ func _draw_menu() -> void:
 			draw_rect(r, Color(ACCENT, 0.8), false, 1.0)
 		var size: int = 7 if scr == "controls" else 9
 		var ty: float = r.position.y + r.size.y - 4.0
+		if scr == "title" and String(it["id"]) == "continue":
+			# 0.19: the save info gets its own line under the label instead of overlapping it
+			text(self, Vector2(r.position.x + 6, r.position.y + 12), String(it["label"]), size, TXT if sel else DIM)
+			text(self, Vector2(r.position.x + 6, r.position.y + 23), String(it["value"]), 7, GOLD if sel else Color(DIM, 0.9))
+			continue
 		text(self, Vector2(r.position.x + 6, ty), String(it["label"]), size, TXT if sel else DIM)
 		var val: String = String(it["value"])
 		if val != "":
@@ -1209,24 +1280,36 @@ func _draw_menu() -> void:
 
 
 # ------------------------------------------------------------ end screen
-## 0.15: the two end-screen buttons (run again, title).
+## 0.15: the two end-screen buttons (run again, title). 0.19: on a Normal victory they are
+## Continue to Endless and End Run.
 func end_button_rect(i: int) -> Rect2:
-	return Rect2(196 + i * 134, 286, 114, 18)
+	return Rect2(172 + i * 154, 300, 142, 18)
 
 
 ## 0.15: the run summary. Stats come in one by one and count up, augments show as chips in
 ## their set colours, and two buttons (also R / Enter and Esc).
+## 0.19: the damage breakdown sits beside the stats; Endless runs show how far they got.
 func _draw_end() -> void:
 	var won: bool = game.state == Game.State.VICTORY
 	var t: float = game.end_t
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0, 0, 0, 0.72 * clampf(t / 0.3, 0.0, 1.0)))
 	var drop: float = (1.0 - (1.0 - pow(1.0 - clampf(t / 0.35, 0.0, 1.0), 3.0))) * -60.0
-	_panel(Rect2(100, 120, 440, 156), EDGE, 2)
-	Ornate.ribbon(self, Vector2(320, 80 + drop), 260, 34, Color("8cf06b") if won else Color("ff5a5a"))
-	Ornate.shadow_text(self, Vector2(320, 92 + drop), "VICTORY" if won else "DEFEAT", 32, Color("8cf06b") if won else Color("ff5a5a"), HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 110), "The core held through all %d waves." % Balance.WAVES.size() if won else "The core has fallen in wave %d." % (game.wave_index + 1), 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var head_col: Color = Color("8cf06b") if won else Color("ff5a5a")
+	Ornate.ribbon(self, Vector2(320, 44 + drop), 260, 34, head_col)
+	Ornate.shadow_text(self, Vector2(320, 56 + drop), "VICTORY" if won else "DEFEAT", 32, head_col, HORIZONTAL_ALIGNMENT_CENTER)
+	var sub: String
+	if won:
+		sub = "The core held through all %d waves of %s." % [game.normal_waves(), Balance.map_name()]
+	elif game.endless:
+		var past: int = game.wave_index - game.normal_waves()
+		sub = "The core fell in Endless wave %d. Highest wave cleared: %d (%d past Normal)." % [game.wave_index + 1, game.wave_index, past]
+	else:
+		sub = "The core has fallen in wave %d of %d." % [game.wave_index + 1, game.normal_waves()]
+	text(self, Vector2(320, 84), sub, 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var left: Rect2 = Rect2(24, 94, 300, 198)
+	_panel(left, EDGE, 2)
 	var s: Dictionary = game.stats
-	# label, value, max (for the count-up), suffix
+	# label, value, suffix ("time" = shown as m:ss)
 	var rows: Array[Array] = [
 		["Run time", int(game.run_time), "time"],
 		["Core left", ceili(maxf(0.0, game.core_hp)), "/ %d" % int(game.core_max())],
@@ -1235,6 +1318,8 @@ func _draw_end() -> void:
 		["Gold earned", int(s["gold_earned"]), "upgrades bought %d" % int(s["upgrades_bought"])],
 		["Times knocked out", int(s["ko"]), ""],
 	]
+	if game.endless:
+		rows.insert(0, ["Highest wave", game.wave_index, "cleared (Normal ends at %d)" % game.normal_waves()])
 	var shown_rows: int = 0
 	for i in rows.size():
 		var start: float = 0.35 + i * 0.16
@@ -1245,11 +1330,11 @@ func _draw_end() -> void:
 		var v: int = int(round(float(rows[i][1]) * (1.0 - pow(1.0 - k, 2.0))))
 		var vs: String = "%d:%02d" % [v / 60, v % 60] if String(rows[i][2]) == "time" else str(v)
 		var extra: String = "" if String(rows[i][2]) == "time" else String(rows[i][2])
-		var y: float = 136 + i * 14
-		text(self, Vector2(316, y), String(rows[i][0]), 9, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-		text(self, Vector2(324, y), vs, 9, TXT if k < 1.0 else GOLD.lerp(TXT, 0.4))
+		var y: float = left.position.y + 16 + i * 13
+		text(self, Vector2(130, y), String(rows[i][0]), 8, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+		text(self, Vector2(138, y), vs, 8, TXT if k < 1.0 else GOLD.lerp(TXT, 0.4))
 		if extra != "":
-			text(self, Vector2(330 + text_width(vs, 9), y), extra, 8, DIM)
+			text(self, Vector2(143 + text_width(vs, 8), y), extra, 7, DIM)
 	if shown_rows > _end_counted:
 		if _end_counted >= 0:
 			Sfx.play("ui_click", 1.0 + shown_rows * 0.05, 0.0)
@@ -1258,18 +1343,18 @@ func _draw_end() -> void:
 		_end_counted = 0
 	# augments as chips, coloured by set
 	if t > 0.35 + rows.size() * 0.16:
-		var x: float = 110.0
-		var y2: float = 136.0 + rows.size() * 14.0 - 2.0
+		var x: float = left.position.x + 10.0
+		var y2: float = left.position.y + 16 + rows.size() * 13.0 - 4.0
 		var shown: int = 0
 		for id: String in game.aug.owned:
 			var a: Dictionary = Balance.AUGMENTS[id]
 			var col: Color = Balance.SETS.get(String(a.get("tag", "")), {}).get("color", Balance.RARITIES[String(a["rarity"])]["color"])
 			var nm: String = String(a["name"])
 			var cw: float = text_width(nm, 7) + 8.0
-			if x + cw > 530.0:
-				x = 110.0
+			if x + cw > left.end.x - 8.0:
+				x = left.position.x + 10.0
 				y2 += 13.0
-			if y2 > 262.0:
+			if y2 > left.end.y - 22.0:
 				text(self, Vector2(x, y2 + 9), "+%d more" % (game.aug.owned.size() - shown), 7, DIM)
 				break
 			var cr: Rect2 = Rect2(x, y2, cw, 11)
@@ -1279,14 +1364,20 @@ func _draw_end() -> void:
 			x += cw + 3.0
 			shown += 1
 		if game.aug.owned.is_empty():
-			text(self, Vector2(320, y2 + 9), "No augments", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			text(self, Vector2(left.get_center().x, y2 + 9), "No augments", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+	# damage breakdown, rows dealt in one by one after the stats
+	if t > 0.3:
+		_draw_damage(Rect2(332, 94, 284, 198), 14, (t - 0.3) / 0.12)
 	if t > 0.8:
 		var labels: Array[String] = ["Run again  (R)", "Title  (Esc)"]
+		if game.victory_offer:
+			labels = ["Continue to Endless  (Enter)", "press again to end" if game.confirm_id == "end_run" else "End Run  (Esc)"]
+			text(self, Vector2(320, 334), "Endless keeps your towers, upgrades, augments, gold and core. Waves never stop getting harder.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		for i in 2:
 			var br: Rect2 = end_button_rect(i)
 			var hot: bool = br.has_point(get_local_mouse_position())
 			br.position += _press_off(br)
-			Ornate.button(self, br, ACCENT if i == 0 else GOLD, hot, i == 0)
+			Ornate.button(self, br, (ENDLESS_COL if game.victory_offer else ACCENT) if i == 0 else GOLD, hot, i == 0)
 			text(self, br.position + Vector2(0, 13), labels[i], 9, Color.WHITE if hot or i == 0 else TXT, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 
 

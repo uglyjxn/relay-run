@@ -22,6 +22,10 @@ var wave_time: float = 0.0
 var end_t: float = 0.0
 var gold: int = 0
 var last_wave_bonus: int = 0
+var endless: bool = false           # 0.19: the run went on past the Normal victory
+var victory_offer: bool = false     # 0.19: Normal won, "Continue to Endless" or "End Run" on screen
+var endless_seed: int = 0          # 0.19: seeds the generated Endless waves (saved with the run)
+var endless_wave: Dictionary = {}  # 0.19: the generated wave for wave_index (saved, so a reload replays it)
 
 var player: Player
 var arena: Arena
@@ -142,7 +146,7 @@ var _relaying: bool = false
 
 var stats: Dictionary = {"kills": 0, "specials": 0, "marks_cashed": 0, "ko": 0, "hits_taken": 0, "relays": 0,
 	"core_damage_by_wave": [], "core_damage_by_source": {}, "player_damage": 0.0, "tower_damage": 0.0,
-	"gold_earned": 0, "gold_spent": 0, "elites": 0, "upgrades_bought": 0}
+	"gold_earned": 0, "gold_spent": 0, "elites": 0, "upgrades_bought": 0, "damage_by": {}}
 
 # autopilot / tests hook in here (see autopilot.gd)
 var bot_active: bool = false
@@ -557,6 +561,10 @@ func wave_bonus() -> int:
 func _start_run() -> void:
 	menu_stack.clear()
 	wave_index = 0
+	endless = false   # 0.19: every new run starts in Normal
+	victory_offer = false
+	endless_wave = {}
+	endless_seed = absi(hash("%d:%s" % [rng.seed, Balance.MAP_ID])) % 1000000007
 	gold = int(Balance.econ("start_gold"))
 	core_hp = Balance.CORE_HP
 	if forced_augment != "-":
@@ -734,10 +742,63 @@ func _enter_build(msg: String) -> void:
 	SaveGame.write(SaveGame.snapshot(self))
 
 
+## Elites, the boss and groups marked "exact" spawn as written; the rest use count_mult / gap_mult.
+static func _scaled_group(g: Dictionary) -> bool:
+	return not bool(g.get("elite", false)) and not bool(g.get("exact", false)) \
+		and String(Balance.ENEMIES[String(g["type"])]["role"]) != "boss"
+
+
+# ================================================================ Normal / Endless (0.19)
+## Waves in the map's Normal run (the wave table). Endless waves come after these.
+func normal_waves() -> int:
+	return Balance.WAVES.size()
+
+
+func in_endless_wave(i: int = -1) -> bool:
+	return (wave_index if i < 0 else i) >= normal_waves()
+
+
+## The script of a wave: the table's wave in Normal, a generated one in Endless. The generated
+## wave is kept (and saved) so a reload replays exactly the same wave.
+func wave_def(i: int = -1) -> Dictionary:
+	if i < 0:
+		i = wave_index
+	if i < normal_waves():
+		return Balance.WAVES[i]
+	if endless_wave.is_empty() or int(endless_wave.get("index", -1)) != i:
+		endless_wave = Endless.generate(i, endless_seed)
+	return endless_wave
+
+
+## Normal victory -> "Continue to Endless": the same run goes on with generated waves.
+func continue_to_endless() -> void:
+	if state != State.VICTORY or not victory_offer:
+		return
+	endless = true
+	victory_offer = false
+	confirm_id = ""
+	wave_def()   # roll the first Endless wave now, so the draft's save already holds it
+	Sfx.play("pick")
+	_roll_augments(false)
+	state = State.DRAFT
+	banner_t = 0.0
+	SaveGame.write(SaveGame.snapshot(self))
+
+
+## Normal victory -> "End Run": the run is over (the save goes), the usual end buttons come up.
+func end_run_after_victory() -> void:
+	if state != State.VICTORY or not victory_offer:
+		return
+	victory_offer = false
+	confirm_id = ""
+	end_t = 0.8
+	SaveGame.erase()
+
+
 ## How many foes a wave-script group really spawns (0.6 count multiplier, "both lanes" groups).
 func group_spawn_count(g: Dictionary) -> int:
 	var cnt: int = int(g["count"])
-	if not bool(g.get("elite", false)) and String(g["type"]) != "breaker":
+	if _scaled_group(g):
 		cnt = int(round(cnt * Balance.WAVE_COUNT_MULT))
 	var lanes: int = maxi(2, Balance.LANES.size()) if int(g["lane"]) == 2 else 1
 	return cnt * lanes
@@ -757,7 +818,7 @@ func start_wave() -> void:
 	spawn_queue.clear()
 	selected_tower = null
 	drag_tower = null
-	var w: Dictionary = Balance.WAVES[wave_index]
+	var w: Dictionary = wave_def()
 	for g: Dictionary in w["groups"]:
 		# Wave scripts name lane 0, 1 or 2 (= both). With a single entrance every group walks
 		# lane 0, and a "both" group still sends its foes twice, half a gap apart.
@@ -772,7 +833,7 @@ func start_wave() -> void:
 		# alpha 0.6: bigger waves; elites and the boss keep their counts
 		var cnt: int = int(g["count"])
 		var gap: float = float(g["gap"])
-		if not bool(g.get("elite", false)) and String(g["type"]) != "breaker":
+		if _scaled_group(g):
 			cnt = int(round(cnt * Balance.WAVE_COUNT_MULT * (aug.v("hourglass", "count_mult") if has_upgrade("hourglass") else 1.0)))
 			gap *= Balance.WAVE_GAP_MULT
 		for i in cnt:
@@ -843,7 +904,7 @@ func start_wave() -> void:
 	tour_done = false
 	tour_t = 0.0
 	core_shield = aug.v("bulwark_core", "shield") if has_upgrade("bulwark_core") else 0.0
-	banner("WAVE %d  -  %s" % [wave_index + 1, w["name"]], 2.5)
+	banner(("ENDLESS %d  -  %s" if in_endless_wave() else "WAVE %d  -  %s") % [wave_index + 1, w["name"]], 2.5)
 	Sfx.play("wave_start")
 	# 0.15: stingers for the last wave and for waves with elites (the boss has its own intro)
 	var has_boss: bool = false
@@ -851,7 +912,7 @@ func start_wave() -> void:
 	for g3: Dictionary in w["groups"]:
 		has_boss = has_boss or String(Balance.ENEMIES[String(g3["type"])]["role"]) == "boss"
 		has_elite = has_elite or bool(g3.get("elite", false))
-	if wave_index + 1 == Balance.WAVES.size() and not has_boss:
+	if wave_index + 1 == normal_waves() and not has_boss:
 		later(0.6, func() -> void: Sfx.play("sting_final"))
 	elif has_elite and not has_boss:
 		later(0.6, func() -> void: Sfx.play("sting_elite"))
@@ -901,7 +962,7 @@ func _wave_cleared() -> void:
 			bonus += int(aug.v("rent_control", "gold"))
 			fx.text(tr.position + Vector2(0, -30), "RENT +%d" % int(aug.v("rent_control", "gold")), Color("ffd84a"), 7, 1.2)
 	if has_upgrade("two_more_weeks"):
-		if wave_index % 2 == 0 and wave_index + 1 < Balance.WAVES.size():
+		if wave_index % 2 == 0 and (endless or wave_index + 1 < normal_waves()):
 			held_bonus += bonus
 			bonus = 0
 			banner(">two more weeks (bonus held)", 2.0)
@@ -918,9 +979,11 @@ func _wave_cleared() -> void:
 	hud.tick_gold(maxi(0, bonus))   # 0.15: the bonus counts into the purse during the draft
 	wave_index += 1
 	player.hp = player.max_hp
-	if wave_index >= Balance.WAVES.size():
+	if wave_index >= normal_waves() and not endless:
 		_end(true)
 		return
+	if endless:
+		wave_def()   # roll the next Endless wave now, so the draft save holds it
 	_roll_augments(false)
 	state = State.DRAFT
 	banner_t = 0.0
@@ -934,7 +997,35 @@ func _end(won: bool) -> void:
 	end_t = 0.0
 	Sfx.play("victory" if won else "defeat")
 	add_shake(6.0)
+	if won and not endless:
+		# 0.19: a Normal victory offers Endless; the save keeps the offer until "End Run"
+		victory_offer = true
+		SaveGame.write(SaveGame.snapshot(self))
+		return
+	victory_offer = false
 	SaveGame.erase()
+
+
+## 0.19: the Normal victory screen: Continue to Endless (button 1, Enter) or End Run (button 2, Esc,
+## pressed twice because it throws the Endless run away).
+func _victory_offer_input(event: InputEvent) -> void:
+	if end_t <= 0.8:
+		return
+	var pick: int = -1
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		var emp: Vector2 = hud.get_local_mouse_position()
+		if hud.end_button_rect(0).has_point(emp):
+			pick = 0
+		elif hud.end_button_rect(1).has_point(emp):
+			pick = 1
+	elif event.is_action_pressed("start") or event.is_action_pressed("ui_accept"):
+		pick = 0
+	elif event.is_action_pressed("pause"):
+		pick = 1
+	if pick == 0:
+		continue_to_endless()
+	elif pick == 1 and _confirmed("end_run"):
+		end_run_after_victory()
 
 
 func restart() -> void:
@@ -988,6 +1079,12 @@ func continue_run() -> void:
 	SaveGame.apply(self, data)
 	Settings.character = character
 	Settings.save_settings()
+	if bool(data.get("victory_offer", false)):
+		# 0.19: saved on the Normal victory screen: offer Endless again
+		state = State.VICTORY
+		victory_offer = true
+		end_t = 0.0
+		return
 	var offered: Array = data.get("draft", [])
 	if not offered.is_empty():
 		# saved during an augment draft: offer the same cards again
@@ -1261,6 +1358,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	match state:
 		State.VICTORY, State.DEFEAT:
+			if victory_offer:
+				_victory_offer_input(event)
+				return
 			if end_t > 0.8 and event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				var emp: Vector2 = hud.get_local_mouse_position()
 				if hud.end_button_rect(0).has_point(emp):
@@ -1474,7 +1574,7 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			var sv: Dictionary = SaveGame.peek()
 			if not sv.is_empty():
 				var cname: String = String(Balance.character(String(sv.get("character", ""))).get("name", ""))
-				items.append({"id": "continue", "label": "Continue run", "value": "%s%s, wave %d, %d gold" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map()))), int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))]})
+				items.append({"id": "continue", "label": "Continue run", "value": "%s%s, %s %d, %d gold" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map()))), "Endless" if bool(sv.get("endless", false)) else "wave", int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))] if not bool(sv.get("victory_offer", false)) else "%s%s, victory: Endless waits" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map())))]})
 			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
@@ -1737,6 +1837,11 @@ func _process(delta: float) -> void:
 func _update_wave(dt: float) -> void:
 	run_time += dt
 	wave_time += dt
+	# 0.19: Endless keeps the crowd readable: at the alive cap the rest of the wave waits
+	var cap: int = int(wave_def().get("max_alive", 0))
+	if cap > 0 and enemies.size() >= cap:
+		for q: Dictionary in spawn_queue:
+			q["t"] = float(q["t"]) + dt
 	while not spawn_queue.is_empty() and float(spawn_queue[0]["t"]) <= wave_time:
 		var e: Dictionary = spawn_queue.pop_front()
 		_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)))
@@ -1813,8 +1918,11 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 		sp = Balance.HUNTER_SPAWNS[hunter_spawn_i % Balance.HUNTER_SPAWNS.size()]
 		hunter_spawn_i += 1
 	e.setup(self, kind, lane, sp, elite)
-	if state == State.WAVE and wave_index < Balance.WAVES.size():
-		e.max_hp *= float(Balance.WAVES[wave_index].get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE
+	if state == State.WAVE:
+		var wd: Dictionary = wave_def()
+		e.max_hp *= float(wd.get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE
+		if elite:
+			e.max_hp *= float(wd.get("elite_hp_mult", 1.0))   # 0.19: Endless crowns get tougher too
 		e.hp = e.max_hp
 	enemies.append(e)
 	if role == "boss":
@@ -1902,7 +2010,7 @@ func _update_kegs(dt: float) -> void:
 
 # ================================================================ ground effects (Firebed, Skyfall craters)
 func add_ground(kind: String, pos: Vector2, radius: float, life: float, value: float, tw: Tower) -> void:
-	ground.append({"kind": kind, "pos": pos, "r": radius, "t": life, "life": life, "v": value, "tw": tw})
+	ground.append({"kind": kind, "pos": pos, "r": radius, "t": life, "life": life, "v": value, "tw": tw, "credit": Game.tower_credit(tw)})
 
 
 func _update_ground(dt: float) -> void:
@@ -1921,7 +2029,7 @@ func _update_ground(dt: float) -> void:
 				if e.fire_cd <= 0.0:
 					e.fire_cd = 0.5
 					var tw: Tower = g["tw"] if is_instance_valid(g["tw"]) else null
-					damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, DMG_PIERCE_ARMOR | DMG_QUIET)
+					damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, DMG_PIERCE_ARMOR | DMG_QUIET, String(g.get("credit", "")))
 			else:
 				e.slow_amt = maxf(e.slow_amt, float(g["v"]))
 				e.slow_t = maxf(e.slow_t, 0.2)
@@ -2743,7 +2851,9 @@ func _lane_direction(p: Vector2) -> Vector2:
 
 
 # ================================================================ damage
-func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: String = "tower", tw: Tower = null, flags: int = 0) -> float:
+## credit (0.19): the damage-breakdown row this hit counts for: "tower:<kind>", "aug:<id>",
+## "runner" or "other". Left empty it is worked out from tw / source (a tower's own hits).
+func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: String = "tower", tw: Tower = null, flags: int = 0, credit: String = "") -> float:
 	if e.dead or e.is_phased():
 		return 0.0   # 0.12: a faded Glimmer cannot be hit
 	var dmg: float = amount
@@ -2781,6 +2891,7 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 	e.hp -= dmg
 	var key: String = "player_damage" if source == "player" else "tower_damage"
 	stats[key] = float(stats[key]) + dealt
+	credit_damage(credit_for(tw, source, credit), dealt)
 	if tw != null and is_instance_valid(tw):
 		tw.log_damage(dealt, run_time)
 	elif source == "player":
@@ -2815,9 +2926,90 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		e.burn_dps = aug.v("kindling", "dps")
 		e.burn_t = aug.v("kindling", "time")
 		e.burn_tower = tw
+		e.burn_credit = "aug:kindling"
 	if e.hp <= 0.0:
 		_kill(e, special, was_marked, tw)
 	return dmg
+
+
+# ================================================================ damage breakdown (0.19)
+## The row a hit counts for. Every tower of a kind shares one row (basic hits, specials,
+## bleed, fire and traps); augments that deal damage themselves pass "aug:<id>".
+static func credit_for(tw: Tower, source: String, credit: String = "") -> String:
+	if credit != "":
+		return credit
+	if tw != null and is_instance_valid(tw):
+		return "tower:" + tw.kind
+	return "runner" if source == "player" else "other"
+
+
+## The row of a tower that may be gone by the time its bolt, shell or burn lands.
+static func tower_credit(tw: Tower) -> String:
+	return "tower:" + tw.kind if tw != null and is_instance_valid(tw) else ""
+
+
+func credit_damage(row: String, dealt: float) -> void:
+	if dealt <= 0.0:
+		return
+	if not stats.has("damage_by"):
+		stats["damage_by"] = {}
+	var d: Dictionary = stats["damage_by"]
+	d[row] = float(d.get(row, 0.0)) + dealt
+
+
+## [{id, name, damage, share, color}] sorted by damage, biggest first.
+func damage_rows() -> Array[Dictionary]:
+	var d: Dictionary = stats.get("damage_by", {})
+	var total: float = 0.0
+	for k: String in d.keys():
+		total += float(d[k])
+	var out: Array[Dictionary] = []
+	for k: String in d.keys():
+		var v: float = float(d[k])
+		if v <= 0.0:
+			continue
+		out.append({"id": k, "name": damage_row_name(k), "damage": v, "share": v / maxf(1.0, total), "color": damage_row_color(k)})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["damage"]) > float(b["damage"]))
+	return out
+
+
+func damage_total() -> float:
+	var total: float = 0.0
+	var d: Dictionary = stats.get("damage_by", {})
+	for k: String in d.keys():
+		total += float(d[k])
+	return total
+
+
+static func damage_row_name(row: String) -> String:
+	if row.begins_with("tower:"):
+		var kind: String = row.substr(6)
+		var td: Dictionary = Balance.TOWERS.get(kind, {})
+		var n: String = String(td.get("card_name", td.get("name", kind.capitalize())))
+		return n + ("s" if not n.ends_with(".") and not n.ends_with("s") else "")
+	if row.begins_with("aug:"):
+		var id: String = row.substr(4)
+		return String(Balance.AUGMENTS.get(id, {}).get("name", id.capitalize()))
+	match row:
+		"runner": return "Runner"
+	return "Other"
+
+
+static func damage_row_color(row: String) -> Color:
+	if row.begins_with("tower:"):
+		var td: Dictionary = Balance.TOWERS.get(row.substr(6), {})
+		if td.has("color"):
+			return Color(td["color"]).lerp(Color.WHITE, 0.35)
+		return Color("e8d8b0")
+	if row.begins_with("aug:"):
+		var a: Dictionary = Balance.AUGMENTS.get(row.substr(4), {})
+		var tag: String = String(a.get("tag", ""))
+		if Balance.SETS.has(tag):
+			return Balance.SETS[tag]["color"]
+		return Balance.RARITIES.get(String(a.get("rarity", "standard")), {}).get("color", Color("c8c8c8"))
+	if row == "runner":
+		return Color("9ff0ff")
+	return Color("a8a8a8")
 
 
 func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tower = null) -> void:
@@ -2896,7 +3088,7 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		fx.ring(e.position, 4.0, r, 0.3, Color("ffb050"), 2.0)
 		for o: Enemy in enemies:
 			if not o.dead and o.position.distance_to(e.position) <= r + o.radius:
-				damage_enemy(o, aug.v("chain_reaction", "damage"), false, e.position, "tower", tw)
+				damage_enemy(o, aug.v("chain_reaction", "damage"), false, e.position, "tower", tw, 0, "aug:chain_reaction")
 
 
 ## 0.12: a Broodsack bursts into Mites spread along the lane around it.
@@ -2921,7 +3113,7 @@ func explode_shell(s: Shell) -> void:
 			var dmg: float = s.damage
 			if s.special and tw != null and tw.lvl(1) >= 3 and (e.elite or e.is_boss()):
 				dmg *= tw.tv(1, 3, "elite_mult")
-			damage_enemy(e, dmg, s.special, s.target, s.source, tw)
+			damage_enemy(e, dmg, s.special, s.target, s.source, tw, 0, s.credit)
 			if s.special and tw != null and tw.kind == "mortar" and has_upgrade("shell_shock") and not e.dead:
 				e.slow_amt = maxf(e.slow_amt, aug.v("shell_shock", "slow"))
 				e.slow_t = maxf(e.slow_t, aug.v("shell_shock", "time"))
@@ -3115,7 +3307,7 @@ func _update_memes(dt: float) -> void:
 				continue
 			if e.position.distance_to(player.position) <= reach + e.radius:
 				e.bump_t = aug.v("gigachad", "hit_cd")
-				damage_enemy(e, aug.v("gigachad", "damage"), false, e.position, "player")
+				damage_enemy(e, aug.v("gigachad", "damage"), false, e.position, "player", null, 0, "aug:gigachad")
 				if not e.dead and not e.is_boss():
 					e.vel += (e.position - player.position).normalized() * aug.v("gigachad", "knockback")
 					if e.on_lane():
@@ -3440,6 +3632,7 @@ func _update_cds(dt: float) -> void:
 					e.bleed_dps = tw.tv(0, 1, "bleed_dps")
 					e.bleed_t = tw.tv(0, 1, "bleed_time")
 					e.bleed_tower = tw
+					e.bleed_credit = Game.tower_credit(tw)
 				if e.is_flying():
 					e.hold(tw.tv(1, 1, "flyer_hold"), _cds_hold_mult(tw))
 				damage_enemy(e, float(tw.def["trap_damage"]) * basic_damage_mult(tw), false, pos, "tower", tw)

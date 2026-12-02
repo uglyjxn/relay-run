@@ -20,6 +20,7 @@ var chalked: bool = false    # 0.13 Chuddy: already split by the chalk trail
 var vis: Vector2 = Vector2.ZERO   # 0.16: drawn offset from the tower's muzzle, fades out in the first 0.12 s
 var age: float = 0.0
 var banked: bool = false   # 0.17 Bank Shot: already bounced off a tower
+var credit: String = ""   # 0.19 damage breakdown row (the tower kind, or an augment)
 
 
 func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: float, dmg: float, is_special: bool, range_px: float, shared_hits: Array[int] = []) -> void:
@@ -43,6 +44,7 @@ func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: floa
 	vis = Vector2.ZERO
 	age = 0.0
 	banked = false
+	credit = Game.tower_credit(owner_tower)
 	queue_redraw()
 
 
@@ -72,7 +74,8 @@ func update(delta: float) -> void:
 				e.bleed_dps = bleed_dps
 				e.bleed_t = bleed_time
 				e.bleed_tower = tw
-			game.damage_enemy(e, damage, special, position, "tower", tw if is_instance_valid(tw) else null)
+				e.bleed_credit = credit
+			game.damage_enemy(e, damage, special, position, "tower", tw if is_instance_valid(tw) else null, 0, credit)
 			game.fx.spark_dir(position, Color("fff1b8") if special else Color("e8c08a"), 8 if special else 5, 70.0, rotation, 0.5)
 			if special and not e.dead and game.has_upgrade("pinning_shot"):
 				e.stun(game.aug.v("pinning_shot", "pin"))
@@ -126,6 +129,7 @@ func _split(victim: Enemy) -> void:
 		b.setup(game, tw if is_instance_valid(tw) else null, position, dir.rotated(a), vel.length(), damage * game.aug.v("splinter_bolts", "dmg_frac"), false, 120.0)
 		b.hit_ids = shared
 		b.splinter = true
+		b.credit = "aug:splinter_bolts"
 
 
 func _draw() -> void:

@@ -20,6 +20,7 @@ var small: bool = false
 var source: String = "tower"
 var dead: bool = false
 var smoke_t: float = 0.0   # 0.16: smoke trail clock
+var credit: String = ""   # 0.19 damage breakdown row
 
 
 func setup(g: Game, owner_tower: Tower, from: Vector2, to: Vector2, flight_time: float, dmg: float, radius: float, is_special: bool) -> void:
@@ -38,6 +39,7 @@ func setup(g: Game, owner_tower: Tower, from: Vector2, to: Vector2, flight_time:
 	small = false
 	source = "tower"
 	dead = false
+	credit = Game.tower_credit(owner_tower)
 	smoke_t = 0.0
 	position = Vector2.ZERO
 	z_index = 4

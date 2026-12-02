@@ -1,10 +1,33 @@
-# chud-run (alpha 0.18)
+# chud-run (alpha 0.19)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Harder Normal, Endless and the damage breakdown (0.19)
+
+- **Normal is 15 waves on both maps.** Waves 1-3 stay gentle, then the pressure climbs every wave (no single
+  cliff; 0.17 often died on wave 4). Each wave has one main threat, written in the wave preview before you start
+  it, e.g. "Sappers plant kegs beside your towers ... a tight loop has to leave its route". Waves mix frontline
+  foes, Menders, fast flyers and Hunters; some pull a compact loop off its route (kegs, Glimmers that fade unless
+  you are near), others split the lane so a spread layout must pick which tower to reach first.
+  Elites are tougher (×4 HP, +3 armour). Alpha ends with The Breaker on wave 15; Switchback ends with
+  The Long Night (crowned columns, no boss).
+- **Endless.** Every run starts in Normal. Winning shows the summary with **Continue to Endless** (Enter) or
+  **End Run** (Esc, press twice). Endless keeps towers, upgrades, augments, gold and core HP, and builds new waves
+  without end: themes rotate in a shuffled order, crowned waves come every few waves, the Breaker returns every
+  5 Endless waves on the Alpha Map, and HP, counts and elites keep climbing. Past a spawn budget foes get
+  tougher instead of more, and at `max_alive` foes on the field the rest of the wave waits. The top bar reads
+  ENDLESS N. The defeat screen shows the Endless wave you fell in and the highest wave cleared. Save and quit /
+  Continue work in Endless and replay the same generated wave; saves from 0.18 and older load as Normal.
+- **Damage breakdown** in the pause menu and on the victory and defeat screens: one row per tower type (all
+  towers of that kind, basic attacks, specials, bleed, fire, traps), one row per augment that deals damage
+  itself (Chain Reaction, Live Wire, Kindling burn, ...), and Runner / Other rows. Buff augments (Fresh Paint and
+  friends) count for the tower that hit. Only HP actually removed after armour counts (no overkill), each hit
+  once. Sorted by damage with total and share. Kept in the save, reset on a new run.
+- **Title screen fix:** with a save, the "Continue run" line no longer overlaps the runner name in the save info.
 
 ## Ground life (0.18)
 
@@ -308,7 +331,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
   Set `floor` to "" for the old plain tiles.
 - **Animations (0.6).** Foes and the runner use 4-frame cycles (walk, waddle, robe sway, wing beats),
   the runner has a 2-frame dash lean. Frames are art/sprites/<name>@<frame>.png, built by tools/animate.py.
-- **Twelve waves** defend a central core (150 HP). Lane enemies come through a single ENTRANCE on the
+- **Fifteen waves** (0.19; twelve before) defend a central core (150 HP). Lane enemies come through a single ENTRANCE on the
   west side and walk one long lane (left side, along the bottom, up the east side) into the core.
   The 0.3 two-entrance layout is kept in `data/arena.tres` (`lanes_two_entrances`) for later levels. Since 0.10 flyers follow the lane too. If you run out of hearts you are knocked out for 3 s,
   respawn at the core, and the core loses 12 HP. Hearts refill after each wave. The run is lost only when the core falls.
@@ -319,14 +342,14 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
   Selling refunds 50% of everything spent on the tower, or 100% if you bought it in the same build phase.
 - **Placement.** Anywhere off the lane, at least 22 px apart. Near the core (110 px) and lane side (58 px) matter to some augments.
   The top-right card shows which foes the next wave brings and how many elites.
-- **Elites** (every wave from 6 on) are bigger, have ×3 HP and +2 armour, glow gold and wear a crown.
-- **Wave 12** brings **The Breaker**: it slams the ground every 7 s and *jams* nearby towers
+- **Elites** (every wave from 6 on) are bigger, have ×4 HP and +3 armour (0.19; ×3 and +2 before), glow gold and wear a crown.
+- **Wave 15** (Alpha Map) brings **The Breaker**: it slams the ground every 7 s and *jams* nearby towers
   (no basic attacks for 3 s), and at 66% and 33% HP it leaps back up the lane (35% of its length) with
   three escorts, so the route you planned has to change mid-wave. It cannot be stunned.
 - **Saving.** The run saves itself at the start of every build phase, every wave and right after a wave is
   cleared (with the draft). *Save and quit* during a wave keeps the state from the start of that wave, so
   *Continue* replays the wave. Closing the window saves the same way.
-  The save is deleted when a run ends.
+  The save is deleted when a run ends. After a Normal victory the save keeps the Endless offer until you pick.
 
 ### Enemies
 
@@ -460,7 +483,7 @@ dictionary) or in a text editor:
 - `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats and gold, elite multipliers, the boss
-- `waves.tres`: the 12 wave scripts (time, type, lane, count, gap, elite, hp_mult)
+- `waves.tres`: the 15 wave scripts (time, type, lane, count, gap, elite, exact, hp_mult, threat) and the `endless` settings
 - `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls per card
 - `characters.tres`: the four runners (hearts, speed, action, kit numbers, card text, augments left out)
 
@@ -515,7 +538,7 @@ godot --headless --fixed-fps 60 -- --test=augments2  # the 23 augments added in 
 godot --headless --fixed-fps 60 -- --test=augments3  # 0.14: the 28 new augments, Greentext set, save keeps their run state
 godot --headless --fixed-fps 60 -- --test=economy    # start gold, soft cap, refusal, sell refunds, kill/elite/wave gold
 godot --headless --fixed-fps 60 -- --test=upgrades   # crosspath rules and 9 tier behaviours (twin, airburst, carpet, harpoon...)
-godot --headless --fixed-fps 60 -- --test=enemies    # darter, mender, harrier, elites, 12 waves with elites from 6
+godot --headless --fixed-fps 60 -- --test=enemies    # darter, mender, harrier, elites, 15 waves with elites from 6
 godot --headless --fixed-fps 60 -- --test=boss       # Breaker slam jams towers, lane switch + escorts, no stun
 godot --headless --fixed-fps 60 -- --test=sets       # rarities, draft rolls, set bonuses, per-card rerolls, chain reaction
 godot --headless --fixed-fps 60 -- --test=save       # snapshot, restore, mid-wave save keeps the wave start
@@ -543,6 +566,9 @@ godot --headless --fixed-fps 60 -- --test=cds        # 0.17: C.D.S. traps, re-ar
 godot --fixed-fps 60 -- --test=cdsshots --shots=DIR  # needs a window: placement markers, C.D.S. panel, traps / wires in a wave
 godot --headless --fixed-fps 60 -- --test=ambience  # 0.18: planters paved over, pigeons scatter / land / freeze on pause, leaves, day and night bugs, Switchback ground
 godot --fixed-fps 60 -- --test=ambienceshots --shots=DIR  # needs a window: both maps by day and night, zoomed, pigeons scattering
+godot --headless --fixed-fps 60 -- --test=endless   # 0.19: 15 waves, Endless offer, Endless waves past the cap, saves in both modes, old saves, alive cap, defeat
+godot --fixed-fps 60 -- --test=endlessshots --shots=DIR  # needs a window: victory offer, Endless build / wave, Endless defeat screen
+godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (tower special, direct-damage augment, buff augment, DoT, no overkill, save)
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
@@ -554,11 +580,31 @@ Tests and bots always start on the Alpha Map unless you add `--map=<id>` (ids in
 Bots play Chuddy unless you add `--char=<id>` (chuddy, kestrel, lamplighter, warden); the older
 `--test=` suites run without a kit so their numbers stay the same.
 
+0.19 bot flags: `--spend` makes the bot spend its leftover gold once its plan is done (cheapest upgrade, else
+another tower, up to 10), so late waves are tested against a strong build; `--endless=N` continues into Endless
+after the victory and stops once N Endless waves are cleared. The bot's end log lists the damage breakdown.
+
 Add `--augment=<id>` to start a bot run with that augment. Each prints PASS/FAIL lines and exits with
 code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings,
 so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
+
+## Playtest notes (bot, alpha 0.19, harder Normal and Endless)
+
+Bots with `--spend` (they spend all leftover gold, up to 10 towers), seeds 1-4. Layouts: A compact and B spread on
+the Alpha Map, E spread with a C.D.S.; C compact and D spread on Switchback. Core damage per wave in brackets.
+
+- **0.17 baseline (12 waves):** Alpha A1, A3, B1, B2 died on wave 4; the survivors took 0 core damage on waves 8-12.
+  Switchback: every bot won with almost no core damage.
+- **0.19 Alpha (HP x1 -> x21 over 15 waves):** 10 of 12 won, no deaths before wave 12. Wave 4 is gone as a cliff
+  (worst: E2 -42). Deaths: B2 on wave 12 (-46, -61, -73 on waves 10-12), E2 on wave 13 (steady 11-26 a wave
+  from wave 9). Builds that reach 10 maxed towers still clear waves 12-15 with little or no core damage.
+- **0.19 Switchback (HP x1 -> x12.6):** 6 of 8 won; D2 died on wave 12, D3 on wave 13. Compact builds take their
+  hits on waves 9, 13 and 15, spread builds on 8-9 and 12-13 (Powder Season).
+- **Endless (`--endless=8`):** all six bots that won went 8 waves past the cap (wave 23). Alpha compact took
+  4-58 core a wave from Endless 3 on; Switchback compact took -101 on wave 23; spread builds were untouched. Bots
+  bank 7,000-19,000 unspent gold by then, because they stop at 10 towers.
 
 ## Playtest notes (bot, alpha 0.13, one bot per runner)
 
@@ -638,6 +684,11 @@ waiting for a tower, on the way when a coin is within 70 px):
 - The single entrance means groups that used to arrive from both sides now arrive on one lane, half a gap apart.
 - Audio (0.8) was checked in headless tests only (files load, buses, music switching). Mix levels were
   set by measurement, not by ear on the target PC; tell Claude what is too loud or too quiet.
+- 0.19 balance comes from bots only. Weaker builds now die on waves 12-13, but a build with 10 fully upgraded towers
+  still beats Normal without much core damage, and late gold piles up with nothing to buy. Endless grows slowly
+  for such builds. Knobs: `hp_mult` per wave and `endless` -> `hp_base` / `hp_growth` in the wave tables.
+- 0.19: the windowed screenshot tests (uishots, endlessshots) can be thrown off if another run shares the same
+  test project name at the same time; run them alone.
 - `--test=economy` can rarely fail its sell-refund check when the random augment pick changes refunds (test flake, not a game bug).
 - Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb). Fullscreen,
   controller input, alt-tab pausing and closing the window still need a check on a real Windows PC.

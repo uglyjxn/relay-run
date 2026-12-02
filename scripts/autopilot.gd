@@ -30,6 +30,8 @@ var ready_since: Dictionary = {}
 var reaction: float = 0.12   # chance per frame to react to a lunge or swoop: imperfect, human-ish
 var async_started: bool = false
 var reloading: bool = false
+var endless_target: int = 0   # 0.19 --endless=N: after the Normal victory play N Endless waves
+var spend_all: bool = false   # 0.19 --spend: once the plan is done keep buying upgrades and towers
 
 const LAYOUTS := {
 	# Core Ring: everything hugs the core, short loops, close-quarter fights.
@@ -88,6 +90,10 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			shot_dir = a.split("=")[1]
+		if a.begins_with("--endless="):
+			endless_target = int(a.split("=")[1])
+		if a == "--spend":
+			spend_all = true
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
 		plan = PLANS[param]
@@ -178,6 +184,8 @@ func _run_async(name: String) -> void:
 		"augments4": await _test_augments4()
 		"cds": await _test_cds()
 		"cdsshots": await _test_cdsshots()
+		"endless", "endlessshots": await _test_endless()
+		"damage": await _test_damage()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -474,6 +482,12 @@ func _autopilot(delta: float) -> void:
 	if prev_state == Game.State.WAVE and game.state != Game.State.WAVE:
 		_record_wave()
 	prev_state = game.state
+	if game.endless and endless_target > 0 and game.wave_index - game.normal_waves() >= endless_target and (game.state == Game.State.BUILD or game.state == Game.State.DRAFT):
+		_log("=== layout %s: ENDLESS target reached: %d waves cleared (%d past Normal), core %.0f, run time %.0fs, kills %d" % [param, game.wave_index, game.wave_index - game.normal_waves(), game.core_hp, game.run_time, game.stats["kills"]])
+		for row: Dictionary in game.damage_rows():
+			_log("    dmg %-18s %9d  %5.1f%%" % [row["name"], int(row["damage"]), 100.0 * float(row["share"])])
+		finish()
+		return
 	match game.state:
 		Game.State.BUILD:
 			if game.towers.is_empty():
@@ -516,15 +530,67 @@ func _autopilot(delta: float) -> void:
 				_log("    player damage %.0f vs towers %.0f (%.1f%% of all damage)" % [pd, td, 100.0 * pd / maxf(1.0, pd + td)])
 				for tw: Tower in game.towers:
 					_log("    %s@%s %d-%d fired %d specials, dealt %d" % [tw.kind, str(tw.home), tw.lvl(0), tw.lvl(1), tw.specials_fired, int(tw.total_damage)])
+				# 0.19: the damage breakdown as the end screen shows it
+				for row: Dictionary in game.damage_rows():
+					_log("    dmg %-18s %9d  %5.1f%%" % [row["name"], int(row["damage"]), 100.0 * float(row["share"])])
+				if game.endless:
+					_log("    ENDLESS reached wave %d, highest cleared %d (%d past Normal)" % [game.wave_index + (0 if won else 1), game.wave_index, game.wave_index - game.normal_waves()])
 				carried["won"] = won
 				step = 1
 				t = 0.0
 			elif step == 1 and t > 1.0:
+				if game.victory_offer:
+					# 0.19: Normal won: go on into Endless (--endless=N waves) or end the run
+					if endless_target > 0:
+						_log("  continue to Endless (%d waves)" % endless_target)
+						game.continue_to_endless()
+						step = 0
+						return
+					game.end_run_after_victory()
 				_press_restart()
+
+
+## 0.19 --spend: once the plan is done, a strong build keeps buying: the cheapest upgrade it can
+## afford, else another tower on a free suggested spot (Ballista, Coil, Mortar, Bell in turn).
+func _spend_rest() -> void:
+	for _guard in 40:
+		var best_t: Tower = null
+		var best_p: int = -1
+		var best_c: int = 1 << 30
+		for tw: Tower in game.towers:
+			for p in 2:
+				if game.upgrade_block_reason(tw, p) != "":
+					continue
+				var c: int = game.upgrade_cost(tw, p)
+				if c < best_c:
+					best_c = c
+					best_t = tw
+					best_p = p
+		if best_t != null and best_c <= game.gold:
+			game.try_upgrade(best_t, best_p)
+			_log("  spend: upgraded %s path %d to tier %d (%d gold left)" % [best_t.kind, best_p + 1, best_t.lvl(best_p), game.gold])
+			continue
+		if best_t != null or game.towers.size() >= 10:
+			return   # save up for that upgrade
+		var kinds: Array[String] = ["ballista", "coil", "mortar", "bell"]
+		var kind: String = kinds[game.towers.size() % kinds.size()]
+		if game.tower_cost(kind) > game.gold:
+			return
+		var placed: bool = false
+		for si in Balance.BUILD_SPOTS.size():
+			if game.tower_at_spot(si) == null and game.place_tower(kind, si):
+				_log("  spend: bought %s at spot %d (%d gold left)" % [kind, si, game.gold])
+				placed = true
+				break
+		if not placed:
+			return
 
 
 ## Spend gold following the layout's plan, in order, saving up when short.
 func _shop() -> void:
+	if spend_all and plan_i >= plan.size():
+		_spend_rest()
+		return
 	while plan_i < plan.size():
 		var a: Array = plan[plan_i]
 		if a[0] == "buy":
@@ -1169,21 +1235,21 @@ func _test_enemies() -> void:
 	check(is_equal_approx(el.max_hp, float(Balance.ENEMIES["heavy"]["hp"]) * float(Balance.ELITE["hp_mult"]) * float(Balance.WAVES[game.wave_index].get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE), "Elite Heavy has x%.0f hp (%.0f)" % [float(Balance.ELITE["hp_mult"]), el.max_hp])
 	check(el.armor() == float(Balance.ENEMIES["heavy"]["armor"]) + float(Balance.ELITE["armor_add"]) and el.radius > float(Balance.ENEMIES["heavy"]["radius"]), "Elite is bigger and better armoured (armour %.0f)" % el.armor())
 	el.dead = true
-	# waves: 12, elites in every wave from 6, boss on 12
-	check(Balance.WAVES.size() == 12, "There are 12 waves")
+	# waves: 15 (0.19), elites in every wave from 6, boss on the last
+	check(Balance.WAVES.size() == 15, "There are 15 waves")
 	var elite_ok: bool = true
-	for wi in range(5, 12):
+	for wi in range(5, 15):
 		var has_elite: bool = false
 		for g: Dictionary in Balance.WAVES[wi]["groups"]:
 			if bool(g.get("elite", false)):
 				has_elite = true
 		elite_ok = elite_ok and has_elite
-	check(elite_ok, "Every wave from 6 to 12 has at least one elite")
+	check(elite_ok, "Every wave from 6 to 15 has at least one elite")
 	var boss_ok: bool = false
-	for g2: Dictionary in Balance.WAVES[11]["groups"]:
+	for g2: Dictionary in Balance.WAVES[14]["groups"]:
 		if String(g2["type"]) == "breaker":
 			boss_ok = true
-	check(boss_ok, "Wave 12 brings The Breaker")
+	check(boss_ok, "Wave 15 brings The Breaker")
 	# the Bell's armour shatter
 	var bell: Tower = game.towers[0]
 	bell.set_level(1, 2)
@@ -1566,7 +1632,7 @@ func _test_maps() -> void:
 	var alpha_lanes: Array = Balance.LANES.duplicate(true)
 	for id: String in ids:
 		Balance.select_map(id)
-		check(Balance.LANES.size() == 1 and Balance.WAVES.size() == 12 and Balance.BUILD_SPOTS.size() == 14, "%s: one entrance, 12 waves, 14 build spots" % id)
+		check(Balance.LANES.size() == 1 and Balance.WAVES.size() == 15 and Balance.BUILD_SPOTS.size() == 14, "%s: one entrance, 15 waves, 14 build spots" % id)
 		var lane: Array = Balance.LANES[0]
 		check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)
 		var spots_ok: bool = true
@@ -4013,3 +4079,287 @@ func _test_cdsshots() -> void:
 	await _wait(0.01)
 	await _shot("p17_cds_dispense")
 	dummy.dead = true
+
+
+# ------------------------------------------------------------ 0.19 Endless mode
+## Generated waves (both maps), Normal victory -> Continue to Endless / End Run, several Endless
+## waves past the Normal cap, saves in both modes, old saves load as Normal, Endless defeat.
+func _test_endless() -> void:
+	SaveGame.erase()
+	for mid: String in ["alpha", "switchback"]:
+		Balance.select_map(mid)
+		var n: int = Balance.WAVES.size()
+		check(n == 15, "%s: Normal has %d waves (0.19: 15)" % [mid, n])
+		var last: Dictionary = Balance.WAVES[n - 1]
+		check(String(last.get("threat", "")) != "", "%s: waves carry a threat line for the preview" % mid)
+		var a: Dictionary = Endless.generate(n, 1234)
+		var b: Dictionary = Endless.generate(n, 1234)
+		check(JSON.stringify(a) == JSON.stringify(b), "%s: same seed, same Endless wave" % mid)
+		var differs: bool = false
+		for s in [1, 2, 3, 4, 5]:
+			differs = differs or JSON.stringify(Endless.generate(n, s)) != JSON.stringify(a)
+		check(differs, "%s: other seeds give other waves" % mid)
+		var prev_theme: String = ""
+		var repeats: int = 0
+		var bosses: Array[int] = []
+		var hp_up: bool = true
+		var prev_hp: float = 0.0
+		var first_hp: float = float(Endless.generate(n, 99)["hp_mult"])
+		var max_spawn: float = 0.0
+		var elites_first: int = 0
+		var elites_late: int = 0
+		var themes_seen: Dictionary = {}
+		for k in 40:
+			var w: Dictionary = Endless.generate(n + k, 99)
+			if String(w["theme"]) == prev_theme:
+				repeats += 1
+			prev_theme = String(w["theme"])
+			themes_seen[prev_theme] = true
+			var spawns: float = 0.0
+			var el: int = 0
+			for g: Dictionary in w["groups"]:
+				spawns += Endless._spawns(g)
+				if bool(g.get("elite", false)):
+					el += 1
+				if String(g["type"]) == "breaker":
+					bosses.append(k + 1)
+			max_spawn = maxf(max_spawn, spawns)
+			if k == 0:
+				elites_first = el
+			if k == 30:
+				elites_late = el
+			hp_up = hp_up and float(w["hp_mult"]) >= prev_hp * 0.5   # past the spawn budget hp absorbs the extra foes, so it wobbles with the theme
+			prev_hp = float(w["hp_mult"])
+		check(repeats == 0, "%s: the theme never repeats back to back over 40 waves (%d themes)" % [mid, themes_seen.size()])
+		check(hp_up and first_hp > float(last["hp_mult"]) and prev_hp > first_hp * 4.0, "%s: Endless hp keeps rising (final Normal x%.1f, Endless 1 x%.1f, Endless 40 x%.1f)" % [mid, float(last["hp_mult"]), first_hp, prev_hp])
+		check(elites_late > elites_first, "%s: more crowns later (%d -> %d)" % [mid, elites_first, elites_late])
+		check(max_spawn <= float(Balance.ENDLESS["spawn_budget"]) + 12.0, "%s: no wave sends more than the spawn budget (most %d, budget %d)" % [mid, int(max_spawn), int(Balance.ENDLESS["spawn_budget"])])
+		if int(Balance.ENDLESS.get("boss_every", 0)) > 0:
+			check(bosses == [5, 10, 15, 20, 25, 30, 35, 40], "%s: a boss wave every %d Endless waves %s" % [mid, int(Balance.ENDLESS["boss_every"]), str(bosses)])
+		else:
+			check(bosses.is_empty(), "%s: no boss in Endless either" % mid)
+	Balance.select_map("alpha")
+	# ---- Normal victory offers Endless
+	game.gold = 3000
+	game.place_tower("ballista", 2)
+	game.place_tower("coil", 3)
+	game.try_upgrade(game.tower_at_spot(2), 0)
+	game.aug.add("momentum")
+	game.stats["damage_by"] = {"tower:ballista": 500.0, "tower:coil": 250.0}
+	check(not game.endless and not game.in_endless_wave(), "A new run starts in Normal")
+	game.wave_index = game.normal_waves() - 1
+	game.core_hp = 90.0
+	game.state = Game.State.WAVE
+	game._wave_cleared()
+	check(game.state == Game.State.VICTORY and game.victory_offer, "Final Normal wave cleared -> victory screen offers Endless")
+	var vs: Dictionary = SaveGame.read()
+	check(bool(vs.get("victory_offer", false)) and not bool(vs.get("endless", true)), "The victory is saved with the offer (quit now, Continue brings it back)")
+	await _wait(1.0)
+	await _shot("e_victory_offer")
+	game.state = Game.State.TITLE
+	game.victory_offer = false
+	game.continue_run()
+	check(game.state == Game.State.VICTORY and game.victory_offer, "Continue from that save shows the offer again")
+	var gold0: int = game.gold
+	var core0: float = game.core_hp
+	game.continue_to_endless()
+	check(game.endless and game.state == Game.State.DRAFT and game.wave_index == game.normal_waves(), "Continue to Endless -> draft for wave %d, run marked Endless" % (game.wave_index + 1))
+	check(game.gold == gold0 and is_equal_approx(game.core_hp, core0) and game.towers.size() == 2 and game.aug.has("momentum") and game.tower_at_spot(2).lvl(0) == 1, "Towers, upgrades, augments, gold and core carry over")
+	check(float(game.stats["damage_by"].get("tower:ballista", 0.0)) == 500.0, "Damage totals carry over into Endless")
+	var ds: Dictionary = SaveGame.read()
+	check(bool(ds.get("endless", false)) and int((ds.get("endless_wave", {}) as Dictionary).get("index", -1)) == game.normal_waves(), "The draft save holds the generated first Endless wave")
+	game.pick_augment(0)
+	check(game.state == Game.State.BUILD and game.in_endless_wave(), "Endless build phase")
+	await _wait(0.3)
+	await _shot("e_endless_build")
+	# ---- several Endless waves past the Normal cap
+	var names: Array[String] = []
+	for wv in 4:
+		var wdef: Dictionary = game.wave_def()
+		names.append(String(wdef["name"]))
+		game.start_wave()
+		check(game.state == Game.State.WAVE and not game.spawn_queue.is_empty(), "Endless wave %d starts with %d foes queued (%s)" % [game.wave_index + 1, game.spawn_queue.size(), wdef["name"]])
+		if wv == 0:
+			await _wait(2.0)
+			var e0: Enemy = null
+			for e: Enemy in game.enemies:
+				if not e.elite and not e.is_boss():
+					e0 = e
+					break
+			if e0 != null:
+				var base_hp: float = float(Balance.ENEMIES[e0.kind]["hp"])
+				check(e0.max_hp >= base_hp * float(wdef["hp_mult"]) * Balance.WAVE_HP_SCALE * 0.99, "Endless foes get the generated hp (%s %.0f hp, x%.2f)" % [e0.kind, e0.max_hp, float(wdef["hp_mult"])])
+			await _shot("e_endless_wave")
+			game.save_for_quit()
+			var ms: Dictionary = SaveGame.read()
+			check(int(ms.get("wave_index", -1)) == game.wave_index and JSON.stringify(ms.get("endless_wave", {})) == JSON.stringify(JSON.parse_string(JSON.stringify(wdef))), "Save during an Endless wave keeps that generated wave")
+		game.spawn_queue.clear()
+		for e2: Enemy in game.enemies:
+			e2.dead = true
+		await _wait(1.0)
+		check(game.state == Game.State.DRAFT and game.wave_index == game.normal_waves() + wv + 1, "Endless wave cleared -> draft, wave %d next" % (game.wave_index + 1))
+		game.pick_augment(0)
+	check(game.wave_index - game.normal_waves() == 4, "Four Endless waves cleared past the Normal cap (%s)" % ", ".join(names))
+	# ---- save and continue in Endless: the generated wave comes back exactly
+	var before: String = JSON.stringify(game.wave_def())
+	game.save_for_quit()
+	game.endless = false
+	game.endless_wave = {}
+	game.wave_index = 0
+	game.state = Game.State.TITLE
+	game.continue_run()
+	check(game.endless and game.wave_index == game.normal_waves() + 4 and game.state == Game.State.BUILD, "Continue an Endless save -> Endless build phase, wave %d" % (game.wave_index + 1))
+	check(JSON.stringify(game.wave_def()) == JSON.stringify(JSON.parse_string(before)), "The reloaded Endless wave is the saved one")
+	# a save from before 0.19 (no Endless keys) loads as Normal
+	var old: Dictionary = SaveGame.snapshot(game)
+	for key: String in ["endless", "endless_seed", "endless_wave", "victory_offer"]:
+		old.erase(key)
+	old["wave_index"] = 5
+	SaveGame.write(old)
+	game.state = Game.State.TITLE
+	game.continue_run()
+	check(not game.endless and game.wave_index == 5 and not game.in_endless_wave() and game.state == Game.State.BUILD, "An older save loads as a Normal run")
+	# ---- the alive cap holds the rest of an Endless wave back
+	game.endless = true
+	game.wave_index = game.normal_waves() + 2
+	game.endless_wave = {}
+	game.start_wave()
+	var cap: int = int(game.wave_def()["max_alive"])
+	for i in cap:
+		var f: Enemy = game._spawn("grunt", 0)
+		f.stun_t = 999.0
+	var q0: float = float(game.spawn_queue[0]["t"])
+	await _wait(0.5)
+	check(float(game.spawn_queue[0]["t"]) > q0 + 0.3 and game.enemies.size() <= cap + 2, "At %d foes on the field the rest of the Endless wave waits" % cap)
+	# ---- Endless defeat
+	# a windowed run can lose focus here, which opens the pause menu: close it first
+	while not game.menu_stack.is_empty():
+		game.close_menu()
+	game.core_hp = 0.0
+	for i in 60:
+		if game.state == Game.State.DEFEAT:
+			break
+		await _wait(0.05)
+	check(game.state == Game.State.DEFEAT and not SaveGame.exists(), "Core falls in Endless -> defeat screen, save gone")
+	await _wait(1.2)
+	await _shot("e_endless_defeat")
+	# ---- End Run after a Normal victory
+	game.endless = false
+	game.wave_index = game.normal_waves() - 1
+	game.state = Game.State.WAVE
+	game.spawn_queue.clear()
+	for e3: Enemy in game.enemies:
+		e3.dead = true
+	game._cleanup()
+	game._wave_cleared()
+	check(game.victory_offer and SaveGame.exists(), "Victory again: offer up, saved")
+	game.end_run_after_victory()
+	check(not game.victory_offer and not SaveGame.exists() and game.state == Game.State.VICTORY, "End Run -> run over, save gone, normal end buttons")
+	SaveGame.erase()
+
+
+# ------------------------------------------------------------ 0.19 damage breakdown
+## HP actually removed (after armour, no overkill), one row per tower kind / direct-damage
+## augment / runner, delayed hits credited once to their source, kept through a save.
+func _test_damage() -> void:
+	SaveGame.erase()
+	game.gold = 5000
+	game.place_tower("ballista", 2)
+	game.place_tower("mortar", 7)
+	var bal: Tower = game.tower_at_spot(2)
+	var mor: Tower = game.tower_at_spot(7)
+	game.player.position = Vector2(320, 300)
+	var dummy: Enemy = _empty_wave()
+	var dmg_by: Dictionary = game.stats["damage_by"]
+	dmg_by.clear()
+	# --- a Ballista special (piercing volley), armour and overkill
+	var line: Array[Enemy] = []
+	for i in 4:
+		line.append(_frozen_at("heavy", bal.position + Vector2(-60 - i * 12, 0), 40.0 if i == 0 else 5000.0))
+	var hp0: float = _hp_left(line)
+	game.trigger_special(bal)
+	await _wait(1.0)
+	var removed: float = hp0 - _hp_left(line)
+	var row_b: float = float(dmg_by.get("tower:ballista", 0.0))
+	check(row_b > 0.0 and absf(row_b - removed) < 0.01, "Ballista special: row = hp removed (%.1f vs %.1f)" % [row_b, removed])
+	check(line[0].dead, "The 40 hp Heavy died and counts only the 40 hp it had (no overkill)")
+	# from here on the towers stay quiet, so only the hits under test land
+	bal.jam_t = 9999.0
+	mor.jam_t = 9999.0
+	# --- a delayed shell still counts for its tower after the tower is sold
+	dmg_by.clear()
+	var tgt: Enemy = _frozen_at("grunt", mor.position + Vector2(70, 0), 5000.0)
+	var s: Shell = game.new_shell()
+	s.setup(game, mor, mor.position, tgt.position, 0.6, 50.0, 20.0, false)
+	game.towers.erase(mor)
+	mor.queue_free()
+	await _wait(1.0)
+	check(is_equal_approx(tgt.hp, 4950.0) and float(dmg_by.get("tower:mortar", 0.0)) >= 50.0 and dmg_by.size() == 1, "A shell landing after its Mortar was sold still counts for the Mortars (%.0f)" % float(dmg_by.get("tower:mortar", 0.0)))
+	check(not dmg_by.has("other"), "Nothing falls into Other")
+	# --- direct-damage augment: Live Wire (dash zaps) gets its own row
+	dmg_by.clear()
+	game.aug.add("live_wire")
+	var near: Array[Enemy] = []
+	for i in 3:
+		near.append(_frozen_at("grunt", game.player.position + Vector2(20 + i * 8, 0), 5000.0))
+	var before_lw: float = _hp_left(near)
+	game.aug.on_dash_start(game.player.position)
+	var lw: float = float(dmg_by.get("aug:live_wire", 0.0))
+	check(lw > 0.0 and absf(lw - (before_lw - _hp_left(near))) < 0.01, "Live Wire: own row, %.0f = hp removed" % lw)
+	check(Game.damage_row_name("aug:live_wire") == "Live Wire" and not dmg_by.has("runner") and not dmg_by.has("tower:ballista"), "The row is named after the augment and nothing else is credited")
+	# --- damage over time from an augment: Kindling burn
+	dmg_by.clear()
+	game.aug.add("kindling")
+	var burn_t: Enemy = _frozen_at("grunt", bal.position + Vector2(-50, 0), 5000.0)
+	game.damage_enemy(burn_t, 10.0, false, burn_t.position, "tower", bal)
+	await _wait(1.6)
+	check(float(dmg_by.get("aug:kindling", 0.0)) > 0.0 and absf(float(dmg_by.get("tower:ballista", 0.0)) - 10.0) < 0.01, "Kindling's burn ticks go to Kindling, the hit itself to the Ballistas (%.1f / %.1f)" % [float(dmg_by.get("aug:kindling", 0.0)), float(dmg_by.get("tower:ballista", 0.0))])
+	game.aug.owned.erase("kindling")
+	# --- a buff augment: Fresh Paint adds to the tower's own row, not a row of its own
+	dmg_by.clear()
+	var ft: Enemy = _frozen_at("grunt", bal.position + Vector2(-50, 0), 5000.0)
+	bal.fresh_paint = false
+	game.damage_enemy(ft, 20.0, false, ft.position, "tower", bal)
+	var plain: float = float(dmg_by.get("tower:ballista", 0.0))
+	game.aug.add("fresh_paint")
+	bal.fresh_paint = true
+	game.damage_enemy(ft, 20.0, false, ft.position, "tower", bal)
+	var painted: float = float(dmg_by.get("tower:ballista", 0.0)) - plain
+	check(absf(painted - plain * game.aug.v("fresh_paint", "mult")) < 0.01 and not dmg_by.has("aug:fresh_paint"), "Fresh Paint's bonus lands in the Ballistas' row (%.0f -> %.0f)" % [plain, painted])
+	# --- every tower of a kind shares one row; rows sort and reconcile
+	game.place_tower("ballista", 8)
+	var bal2: Tower = game.tower_at_spot(8)
+	dmg_by.clear()
+	game.damage_enemy(ft, 30.0, false, ft.position, "tower", bal)
+	game.damage_enemy(ft, 30.0, false, ft.position, "tower", bal2)
+	game.damage_enemy(ft, 15.0, false, ft.position, "player")
+	var bal_row: float = float(dmg_by.get("tower:ballista", 0.0))
+	check(bal_row > 59.0 and absf(float(dmg_by.get("runner", 0.0)) - 15.0) < 0.01, "Two Ballistas share one row (%.0f); the runner has its own" % bal_row)
+	var rows: Array[Dictionary] = game.damage_rows()
+	var share_sum: float = 0.0
+	for r: Dictionary in rows:
+		share_sum += float(r["share"])
+	check(rows.size() == 2 and String(rows[0]["id"]) == "tower:ballista" and absf(share_sum - 1.0) < 0.001, "Rows sort by damage and the shares add up to 100 percent")
+	# --- save keeps the totals, a new run starts at zero
+	dmg_by["tower:coil"] = 1234.5
+	game.state = Game.State.BUILD
+	dummy.dead = true
+	SaveGame.write(SaveGame.snapshot(game))
+	game.stats["damage_by"] = {}
+	SaveGame.apply(game, SaveGame.read())
+	check(absf(float(game.stats["damage_by"].get("tower:coil", 0.0)) - 1234.5) < 0.01, "Save and continue keeps the damage totals")
+	SaveGame.erase()
+	game.open_menu("pause")
+	await _wait(0.2)
+	await _shot("d_pause_damage")
+	game.close_menu()
+	var fresh: Game = Game.new()
+	check((fresh.stats.get("damage_by", {}) as Dictionary).is_empty(), "A new run starts with empty damage totals")
+	fresh.free()
+
+
+func _hp_left(arr: Array[Enemy]) -> float:
+	var h: float = 0.0
+	for e: Enemy in arr:
+		h += maxf(0.0, e.hp)
+	return h

@@ -263,6 +263,7 @@ func split_bolt(b: Bolt) -> void:
 		nb.bleed_dps = b.bleed_dps
 		nb.bleed_time = b.bleed_time
 		nb.chalked = true
+		nb.credit = b.credit
 	game.fx.spark(b.position, Color("f4fff8"), 3, 40.0)
 	Sfx.play("chalk_split", randf_range(0.95, 1.1), 0.06)
 
@@ -281,7 +282,7 @@ func rod_arc(t: Tower, dmg: float) -> void:
 	if e == null:
 		return
 	game.fx.lightning([t.position + Vector2(0, -9), p, e.position] as Array[Vector2], Color("ffb060"), 0.12)
-	game.damage_enemy(e, dmg * n("rod_damage_mult"), false, e.position, "tower", t)
+	game.damage_enemy(e, dmg * n("rod_damage_mult"), false, e.position, "tower", t, 0, "runner")
 
 
 # ================================================================ Lamplighter: lanterns
@@ -326,7 +327,7 @@ func _update_orbs(dt: float) -> void:
 			continue
 		var tw: Tower = o["tw"] if is_instance_valid(o["tw"]) else null
 		game.fx.lightning([pos, e.position] as Array[Vector2], Color("ffe066"), 0.12)
-		game.damage_enemy(e, game.aug.v("ball_lightning", "damage"), false, e.position, "tower", tw)
+		game.damage_enemy(e, game.aug.v("ball_lightning", "damage"), false, e.position, "tower", tw, 0, "aug:ball_lightning")
 
 
 func lantern_charge() -> float:

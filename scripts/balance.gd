@@ -54,6 +54,7 @@ var MOTION: Dictionary = {}   # 0.16 tower motion (looks only)
 var ENEMIES: Dictionary = {}
 var ELITE: Dictionary = {}
 var WAVES: Array = []
+var ENDLESS: Dictionary = {}   # 0.19: the map's Endless settings (its wave table, key "endless")
 
 # ---------------------------------------------------------------- augments (data/augments.tres)
 var AUGMENTS: Dictionary = {}
@@ -158,6 +159,7 @@ func select_map(id: String) -> void:
 	AMBIENCE = a.get("ambience", {})
 	var wv: Dictionary = _load(String(info.get("waves", TABLES["waves"])))
 	WAVES = wv["waves"]
+	ENDLESS = wv.get("endless", {})
 	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
 	WAVE_GAP_MULT = float(wv.get("gap_mult", 1.0))
 	WAVE_HP_SCALE = float(wv.get("hp_scale", 1.0))
