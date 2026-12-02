@@ -265,7 +265,7 @@ const BUILD_BAR_Y := 336.0
 
 
 func build_card_rect(i: int) -> Rect2:
-	return Rect2(4 + i * 113, BUILD_BAR_Y + 2, 109, 21)
+	return Rect2(4 + i * 90, BUILD_BAR_Y + 2, 87, 21)   # 0.17: five tower cards
 
 
 func tower_name_rect() -> Rect2:
@@ -643,7 +643,7 @@ func _draw_build_bar() -> void:
 			if sel:
 				draw_rect(r.grow(-1), Color(d["color"], 0.12))
 			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford else Color(0.6, 0.6, 0.6), 0.6)
-			text(self, r.position + Vector2(19, 9), "%d %s" % [i + 1, d["name"]], 7, d["color"])
+			text(self, r.position + Vector2(19, 9), "%d %s" % [i + 1, d.get("card_name", d["name"])], 7, d["color"])
 			var dx: float = _deny_off("card:" + kind)
 			_coin(r.position + Vector2(r.size.x - 26 + dx, 6))
 			text(self, r.position + Vector2(r.size.x - 20 + dx, 9), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
@@ -668,11 +668,20 @@ func _draw_build_bar() -> void:
 			col = Color("ff9a8a")
 		else:
 			if Game.is_near_core(p):
-				tags.append("near core (Close Quarters)")
+				tags.append("Close Quarters" if game.has_upgrade("close_quarters") else "near core")
 			if Game.is_lane_side(p):
-				tags.append("lane side (Lane Watch)")
+				tags.append("Lane Watch" if game.has_upgrade("lane_watch") else "lane side")
+			# 0.17: badges for the position augments the player owns
+			var hk2: String = ht.kind if ht != null else (game.drag_tower.kind if game.drag_tower != null else game.selected_kind)
+			var ignore: Tower = ht if ht != null else game.drag_tower
+			if game.has_upgrade("far_flung"):
+				tags.append("Far Flung +%d%%" % int(game.far_flung_bonus(p) * 100.0))
+			if game.has_upgrade("hermit"):
+				tags.append("Hermit" if game.hermit_free(p, ignore) else "no Hermit")
+			if game.has_upgrade("twin_towers") and game.twin_partner_at(hk2, p, ignore) != null:
+				tags.append("Twin Towers")
 			if ht == null and game.drag_tower == null:
-				tags.append("%s %dg" % [Balance.TOWERS[game.selected_kind]["name"], game.tower_cost(game.selected_kind)])
+				tags.append("%s %dg" % [Balance.TOWERS[game.selected_kind].get("card_name", Balance.TOWERS[game.selected_kind]["name"]), game.tower_cost(game.selected_kind)])
 		var label: String = ", ".join(tags)
 		if label == "":
 			return
@@ -696,6 +705,7 @@ func _tower_blurb(kind: String) -> String:
 		"bell": return "Pulses slow foes nearby. Special: marks foes, so the next special hit on them deals much more."
 		"mortar": return "Shells ground groups (not flyers). Special: bombards the biggest groups."
 		"coil": return "Shocks the nearest foe. Special: chain lightning that starts at you."
+		"cds": return "Throws cage traps onto the lane (3 hits each); run over a spent one to re-arm it. Special: Tripwire roots and hurts foes crossing the lane."
 	return String(Balance.TOWERS[kind].get("short", ""))
 
 
@@ -769,7 +779,7 @@ func _draw_wave_preview() -> void:
 func _draw_tower_panel(t: Tower) -> void:
 	var nr: Rect2 = tower_name_rect()
 	_panel(nr, t.color())
-	text(self, nr.position + Vector2(4, 9), String(t.def["name"]), 7, t.color())
+	text(self, nr.position + Vector2(4, 9), String(t.def.get("card_name", t.def["name"])), 7, t.color())
 	text(self, nr.position + Vector2(4, 18), "%d-%d  %dg" % [t.lvl(0), t.lvl(1), t.invested], 7, DIM)
 	var sr: Rect2 = sell_rect()
 	sr.position += _press_off(sr)
@@ -832,7 +842,7 @@ func _draw_wave_bar() -> void:
 	for t: Tower in game.towers:
 		var c: Color = t.color()
 		var r: Rect2 = Rect2(x, 343, cw, 14)
-		var nm: String = String(t.def["name"])
+		var nm: String = String(t.def.get("card_name", t.def["name"]))
 		if cw < 70.0:
 			nm = nm.substr(0, 3)
 		draw_rect(r, Color(0, 0, 0, 0.6))

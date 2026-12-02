@@ -41,7 +41,7 @@ const ACTIONS := [
 ## Fixed (not rebindable) actions.
 const FIXED := {
 	"restart": [KEY_R],
-	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
+	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4], "slot_5": [KEY_5],
 }
 
 var bindings: Dictionary = {}     # action id -> Array of keycodes (keyboard only)

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_sl6ga")
-notes = "Towers, their upgrade paths and the gold economy. motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
+notes = "0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
 "economy": {
 "coin_life": 25.0,
@@ -20,6 +20,7 @@ data = {
 },
 "motion": {
 "bell_swing": 0.32,
+"cds_frame": 0.15,
 "bell_swing_special": 0.55,
 "coil_wind": 0.12,
 "dim": Color(0.82, 0.83, 0.92, 1),
@@ -31,8 +32,77 @@ data = {
 "stuck_bolt_time": 0.9,
 "turn_rate": 9.0
 },
-"order": ["ballista", "bell", "mortar", "coil"],
+"order": ["ballista", "bell", "mortar", "coil", "cds"],
 "towers": {
+"cds": {
+"blurb": "Throws cage traps onto the lane; run over spent ones to re-arm them. Special: Tripwire.",
+"card_name": "C.D.S.",
+"color": Color(0.780392, 0.627451, 0.976471, 1),
+"cost": 95,
+"interval": 2.5,
+"max_traps": 4,
+"name": "Cockcage Distribution System",
+"paths": [{
+"color": Color(1, 0.494118, 0.384314, 1),
+"name": "Barbs",
+"tiers": [{
+"bleed_dps": 4.0,
+"bleed_time": 3.0,
+"cost": 60,
+"desc": "Traps hit 5 times and make foes bleed 4/s, through armour.",
+"name": "Serrated Spikes",
+"trap_hits": 5
+}, {
+"blast_damage": 40.0,
+"blast_radius": 26.0,
+"cost": 140,
+"desc": "A trap's last hit blows up for 40 nearby. Up to 6 traps out.",
+"max_traps": 6,
+"name": "Minefield"
+}, {
+"cost": 300,
+"desc": "Tripwire on every lane stretch in range; wires drop traps.",
+"drop_every": 1.0,
+"drop_life": 4.0,
+"name": "Killing Floor",
+"wire_gap": 45.0
+}]
+}, {
+"color": Color(0.886275, 0.788235, 0.537255, 1),
+"name": "Nets",
+"tiers": [{
+"cost": 70,
+"desc": "Traps also snag flyers passing over: held 1s.",
+"flyer_hold": 1.0,
+"name": "Skyhook Nets"
+}, {
+"cost": 150,
+"desc": "Tripwire also holds elites; held foes take +50% from towers.",
+"held_mult": 1.5,
+"name": "Snag Line"
+}, {
+"cost": 280,
+"desc": "Special nets the biggest foe, boss too: held 4s, x2 damage.",
+"name": "Gallows Net",
+"net_mult": 2.0,
+"net_time": 4.0
+}]
+}],
+"range": 120.0,
+"rearm_radius": 13.0,
+"short": "traps: re-arm",
+"special_cd": 18.0,
+"throw_time": 0.4,
+"trap_damage": 12.0,
+"trap_gap": 18.0,
+"trap_hits": 3,
+"trap_radius": 9.0,
+"wire_damage": 60.0,
+"wire_half": 16.0,
+"wire_reach": 7.0,
+"wire_root": 2.0,
+"wire_time": 8.0
+},
 "ballista": {
 "blurb": "Shoots down the lane. Special: piercing volley.",
 "bolt_speed": 380.0,
@@ -273,7 +343,7 @@ data = {
 }]
 }],
 "range": 270.0,
-"short": "bombard 3 groups",
+"short": "bombard groups",
 "special_cd": 24.0
 }
 }

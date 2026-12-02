@@ -168,6 +168,8 @@ func _run_async(name: String) -> void:
 		"charshots": await _test_charshots()
 		"polish": await _test_polish()
 		"augments4": await _test_augments4()
+		"cds": await _test_cds()
+		"cdsshots": await _test_cdsshots()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -2501,7 +2503,7 @@ func _test_qol() -> void:
 		var sp: Vector2 = Balance.BUILD_SPOTS[i]
 		check(sp.y + 14.0 <= Hud.BUILD_BAR_Y, "Bottom planter %d (y %d) is above the build bar (y %d)" % [i, int(sp.y), int(Hud.BUILD_BAR_Y)])
 	var r0: Rect2 = game.hud.upgrade_rect(1)
-	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(3).end.x < 458.0, "Build bar cards fit inside the 24 px bar")
+	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(Balance.TOWER_ORDER.size() - 1).end.x < 458.0, "Build bar cards fit inside the 24 px bar")
 	# sell confirmation
 	game.place_tower("ballista", 2)
 	var t: Tower = game.tower_at_spot(2)
@@ -3642,3 +3644,221 @@ func _test_augments4() -> void:
 	game.seen_augments.clear()
 	SaveGame.apply(game, snap)
 	check(game.coupon_count == 2 and game.layaway_debt == 33 and not game.seen_augments.is_empty() and game.towers[0].unmoved_waves == 3, "Save keeps Coupon count, Layaway debt, seen cards and unmoved waves")
+
+
+# ------------------------------------------------------------ 0.17: Cockcage Distribution System
+func _cds_tower(near_lane_d: float) -> Tower:
+	# a spot 40 px beside the lane
+	var lp: Vector2 = Game.lane_point(0, near_lane_d)[0]
+	var q: Vector2 = Vector2.INF
+	for k in 16:
+		var c: Vector2 = lp + Vector2.from_angle(TAU * k / 16.0) * 40.0
+		if game.placement_block(c) == "":
+			q = c
+			break
+	return game._create_tower("cds", q)
+
+
+func _test_cds() -> void:
+	SaveGame.erase()
+	game.instant_coins = true
+	var p: Player = game.player
+	check(Balance.TOWER_ORDER.size() == 5 and Balance.TOWER_ORDER[4] == "cds", "The C.D.S. is the 5th tower %s" % str(Balance.TOWER_ORDER))
+	check(game.hud.build_card_rect(4).end.x < 458.0, "Five build cards fit left of the info panel")
+	for k: String in ["cds", "cds@0", "cds@3", "cds_0_1@2", "cds_0_2", "cds_1_1@1", "cds_1_2@3"]:
+		check(Art.tex.has(k), "Sprite %s loads" % k)
+	game.gold = 5000
+	var t: Tower = _cds_tower(160.0)
+	check(t != null and t.kind == "cds", "A C.D.S. can be built")
+	t.fired()
+	check(t.dispense_key(t.look_key()) == "cds@1", "Throwing plays the dispense frames (%s)" % t.dispense_key(t.look_key()))
+	t.fire_t = 0.32
+	check(t.dispense_key(t.look_key()) == "cds@3", "... frame 3 after 0.3 s")
+	t.fire_t = 1.0
+	check(t.dispense_key(t.look_key()) == "cds@0", "... and back to rest")
+	t.set_level(0, 1)
+	t.fire_t = 0.0
+	check(t.dispense_key(t.look_key()) == "cds_0_1@1", "Upgrade looks animate too")
+	t.set_level(0, 0)
+	p.position = Vector2(600, 40)
+	var dummy: Enemy = _empty_wave()
+	await _wait(0.1)
+	t.attack_timer = 0.0
+	await _wait(0.6)
+	check(game.traps.size() == 1, "A basic attack throws one trap (%d)" % game.traps.size())
+	var tr: Dictionary = game.traps[0] if not game.traps.is_empty() else {}
+	var tp: Vector2 = tr.get("pos", Vector2.ZERO)
+	check(Game.distance_to_lanes(tp) < 2.0 and tp.distance_to(t.position) <= t.attack_range(), "The trap lands on the lane, in range (%.0f px off the lane)" % Game.distance_to_lanes(tp))
+	await _wait(2.6 * 5)
+	var mine: int = 0
+	for tr2: Dictionary in game.traps:
+		mine += 1 if tr2["tower"] == t else 0
+	check(mine == int(Balance.TOWERS["cds"]["max_traps"]), "At most 4 traps out at once (%d)" % mine)
+	var gap_ok: bool = true
+	for i in game.traps.size():
+		for j in range(i + 1, game.traps.size()):
+			gap_ok = gap_ok and (game.traps[i]["pos"] as Vector2).distance_to(game.traps[j]["pos"]) >= float(Balance.TOWERS["cds"]["trap_gap"]) - 0.1
+	check(gap_ok, "Traps keep their spacing")
+	t.attack_timer = 9999.0   # no more throws: the checks below follow one trap
+	# three foes step on the same trap: 12 each, then it is spent
+	tr = game.traps[0]
+	tp = tr["pos"]
+	var foes: Array[Enemy] = []
+	for k2 in 3:
+		var e: Enemy = _frozen_at("grunt", tp, 500.0)
+		foes.append(e)
+		await _wait(0.05)
+	var hit_all: bool = true
+	for e2: Enemy in foes:
+		hit_all = hit_all and e2.hp < 500.0
+	check(hit_all and int(tr["hits"]) == 0, "A trap hits 3 foes, then it is spent (%d left)" % int(tr["hits"]))
+	var e4: Enemy = _frozen_at("grunt", tp, 500.0)
+	await _wait(0.1)
+	check(is_equal_approx(e4.hp, 500.0), "A spent trap does nothing")
+	for e3: Enemy in foes:
+		e3.dead = true
+	e4.dead = true
+	await _wait(0.05)
+	p.position = tp
+	await _wait(0.1)
+	check(int(tr["hits"]) == int(Balance.TOWERS["cds"]["trap_hits"]) and (tr["uids"] as Array).is_empty(), "Running over a spent trap re-arms it")
+	p.position = Vector2(600, 40)
+	# flyers pass over traps until Skyhook Nets
+	var fl: Enemy = _frozen_at("darter", tp, 500.0)
+	await _wait(0.1)
+	check(is_equal_approx(fl.hp, 500.0), "Flyers ignore traps")
+	t.set_level(1, 1)
+	(tr["uids"] as Array).clear()
+	await _wait(0.1)
+	check(fl.hp < 500.0 and fl.held_t > 0.0, "Skyhook Nets: traps snag flyers (held %.1fs)" % fl.held_t)
+	fl.dead = true
+	t.set_level(1, 0)
+	# Serrated Spikes: 5 hits, bleed
+	t.set_level(0, 1)
+	tr["hits"] = 0
+	p.position = tp
+	await _wait(0.05)
+	p.position = Vector2(600, 40)
+	check(int(tr["hits"]) == 5, "Serrated Spikes: traps hit 5 times (%d)" % int(tr["hits"]))
+	var e5: Enemy = _frozen_at("heavy", tp, 900.0)
+	await _wait(0.1)
+	check(e5.bleed_t > 0.0, "Serrated Spikes: hits bleed")
+	e5.dead = true
+	# Minefield: 6 traps, the last hit blows up
+	t.set_level(0, 2)
+	check(game.cds_max_traps(t) == 6, "Minefield: up to 6 traps")
+	tr["hits"] = 1
+	(tr["uids"] as Array).clear()
+	var side: Enemy = _frozen_at("grunt", tp + Vector2(14, 0), 500.0)
+	var e6: Enemy = _frozen_at("grunt", tp, 500.0)
+	await _wait(0.1)
+	check(int(tr["hits"]) == 0 and side.hp < 500.0, "Minefield: the last hit blows up nearby foes (%.0f)" % (500.0 - side.hp))
+	side.dead = true
+	e6.dead = true
+	t.set_level(0, 0)
+	# Tripwire
+	t.cooldown = 0.0
+	game.trigger_special(t)
+	check(game.wires.size() == 1, "Tripwire strings one wire")
+	var w: Dictionary = game.wires[0]
+	var wp: Vector2 = w["pos"]
+	var g1: Enemy = _frozen_at("grunt", wp, 900.0)
+	g1.stun_t = 0.0
+	var el: Enemy = _frozen_at("grunt", wp, 900.0, true)
+	el.stun_t = 0.0
+	await _wait(0.1)
+	check(g1.hp < 900.0 - 50.0 and g1.held_t > 0.0, "Tripwire: crossing foes take 60 and are rooted (%.0f, %.1fs)" % [900.0 - g1.hp, g1.held_t])
+	check(el.hp < 900.0 and el.held_t <= 0.0, "Tripwire: elites are hit but not held")
+	var hp1: float = g1.hp
+	await _wait(0.3)
+	check(is_equal_approx(g1.hp, hp1) or g1.bleed_t > 0.0, "Tripwire: hits each foe once")
+	g1.dead = true
+	el.dead = true
+	# Snag Line: elites too, held foes take +50%
+	t.set_level(1, 2)
+	(w["uids"] as Array).clear()
+	var el2: Enemy = _frozen_at("grunt", wp, 900.0, true)
+	el2.stun_t = 0.0
+	await _wait(0.1)
+	check(el2.held_t > 0.0 and is_equal_approx(el2.held_mult, 1.5), "Snag Line: elites are held, held foes take +50%")
+	el2.dead = true
+	# Gallows Net: the biggest foe, the boss included
+	t.set_level(0, 0)
+	t.set_level(1, 3)
+	var boss: Enemy = _frozen_at("breaker", Vector2(600, 300), 5.0e7)
+	t.cooldown = 0.0
+	game.trigger_special(t)
+	check(boss.held_t > 0.0 and is_equal_approx(boss.held_mult, 2.0), "Gallows Net: the boss is netted (held %.1fs, x%.1f)" % [boss.held_t, boss.held_mult])
+	var bd: float = game.damage_enemy(boss, 50.0, false, boss.position, "tower", t)
+	check(is_equal_approx(bd, 100.0 - boss.armor()), "Gallows Net: netted foes take double damage (%.0f)" % bd)
+	boss.dead = true
+	# Killing Floor: wires on every stretch in range, each dropping traps
+	t.set_level(1, 0)
+	t.set_level(0, 3)
+	game.wires.clear()
+	t.cooldown = 0.0
+	game.trigger_special(t)
+	check(game.wires.size() >= 2, "Killing Floor: a wire on every lane stretch in range (%d)" % game.wires.size())
+	var n0: int = game.traps.size()
+	await _wait(1.3)
+	var temp: int = 0
+	for tr3: Dictionary in game.traps:
+		temp += 1 if float(tr3["life"]) >= 0.0 else 0
+	check(temp >= game.wires.size(), "Killing Floor: each wire drops a trap every second (%d)" % temp)
+	dummy.stun_t = 0.0
+	for e7: Enemy in game.enemies.duplicate():
+		if not e7.dead:
+			game.damage_enemy(e7, 1.0e9, false, e7.position, "test")
+	await _wait(1.0)
+	check(game.state != Game.State.WAVE, "The wave ends normally")
+	check(game.traps.is_empty() and game.wires.is_empty(), "Traps and wires are cleared at wave end")
+
+
+## 0.17 screenshots: placement markers, the C.D.S. panel, traps / wires / nets in a wave.
+func _test_cdsshots() -> void:
+	game.forced_augment = "-"
+	SaveGame.erase()
+	game.gold = 4000
+	for id: String in ["lane_watch", "close_quarters", "far_flung", "hermit", "twin_towers"]:
+		game.aug.add(id)
+	var t1: Tower = _cds_tower(160.0)
+	var t2: Tower = game._create_tower("ballista", Vector2(440, 120))
+	game.selected_kind = "ballista"
+	await _wait(0.2)
+	await _mouse(Vector2(470, 150))
+	await _wait(0.2)
+	await _shot("p17_markers_twin")
+	game.selected_kind = "cds"
+	await _mouse(Game.lane_point(0, 260.0)[0] + Vector2(0, 40))
+	await _wait(0.2)
+	await _shot("p17_markers_lane")
+	await _mouse(Balance.CORE_POS + Vector2(60, 40))
+	await _wait(0.2)
+	await _shot("p17_markers_core")
+	await _mouse(Vector2(320, 348))
+	await _wait(0.2)
+	await _shot("p17_build_bar")
+	game.selected_tower = t1
+	for k in 2:
+		game.try_upgrade(t1, 1)
+	game.try_upgrade(t1, 0)
+	await _wait(0.2)
+	await _shot("p17_cds_panel")
+	game.selected_tower = null
+	game.aug.owned.clear()
+	game.player.position = Vector2(560, 60)
+	var dummy: Enemy = _empty_wave()
+	await _wait(11.0)
+	await _shot("p17_cds_traps")
+	for k2 in 5:
+		game._spawn("grunt", 0)
+		await _wait(0.6)
+	await _wait(4.0)
+	t1.cooldown = 0.0
+	game.trigger_special(t1)
+	await _wait(0.4)
+	await _shot("p17_cds_wave")
+	t1.fire_t = 0.15
+	await _wait(0.01)
+	await _shot("p17_cds_dispense")
+	dummy.dead = true

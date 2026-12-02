@@ -34,6 +34,8 @@ var aug: Augments
 var kit: Kit                        # 0.13: the runner's character kit
 var character: String = ""          # 0.13: id in data/characters.tres ("" = no kit, older tests)
 var augment_options: Array[String] = []
+var traps: Array[Dictionary] = []    # 0.17 C.D.S. cage traps on the lane
+var wires: Array[Dictionary] = []    # 0.17 C.D.S. Tripwires
 var hot_tower: Tower = null           # 0.17 Hot Spot: this wave's golden zone
 var lure_still: float = 0.0           # 0.17 Lure: time the runner stood still outside zones
 var lure_cd: float = 0.0
@@ -795,6 +797,8 @@ func start_wave() -> void:
 	for t5: Tower in towers:
 		t5.wave_specials = 0
 		t5.ghost_inside = false
+	traps.clear()
+	wires.clear()
 	hot_tower = null
 	if has_upgrade("hot_spot") and not towers.is_empty():
 		hot_tower = towers[rng.randi_range(0, towers.size() - 1)]
@@ -857,6 +861,8 @@ func _wave_cleared() -> void:
 	Sfx.play("wave_clear")
 	coins.collect_all()
 	bolts_clear()
+	traps.clear()
+	wires.clear()
 	fx.clear()
 	ground.clear()
 	kegs.clear()
@@ -1267,7 +1273,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed("pause"):
 				open_menu("pause")   # 0.7: settings, save and quit are reachable during a draft
 				return
-			for i in mini(4, augment_options.size()):
+			for i in mini(5, augment_options.size()):
 				if event.is_action_pressed("slot_%d" % (i + 1)):
 					pick_augment(i)
 					return
@@ -1319,7 +1325,7 @@ func _build_input(event: InputEvent) -> void:
 	if event.is_action_pressed("start"):
 		start_wave()
 		return
-	for i in 4:
+	for i in mini(5, Balance.TOWER_ORDER.size()):
 		if event.is_action_pressed("slot_%d" % (i + 1)):
 			selected_kind = Balance.TOWER_ORDER[i]
 			# keyboard: 1-4 picks the tower type (0.16: build where you stand with Place)
@@ -1358,7 +1364,7 @@ func _build_input(event: InputEvent) -> void:
 					request_sell(ft2)
 					return
 			else:
-				for i in 4:
+				for i in Balance.TOWER_ORDER.size():
 					if hud.build_card_rect(i).has_point(mp):
 						selected_kind = Balance.TOWER_ORDER[i]
 						Sfx.play("place", 1.5)
@@ -1743,6 +1749,7 @@ func _update_wave(dt: float) -> void:
 	aug.update(dt, player_in_zone)
 	_update_memes(dt)
 	_update_017(dt)
+	_update_cds(dt)
 	for t: Tower in towers:
 		t.update(dt)
 	for e: Enemy in enemies:
@@ -2172,6 +2179,7 @@ func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) ->
 
 func _fire_special(t: Tower, power: float) -> void:
 	match t.kind:
+		"cds": _special_cds(t, power)
 		"ballista": _special_ballista(t, power)
 		"bell":
 			_special_bell(t, power)
@@ -2618,6 +2626,8 @@ func tower_basic_attack(t: Tower) -> bool:
 			s.setup(self, t, t.position + t.muzzle(), best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, aoe_b, false)
 			Sfx.play("lob", 1.0, 0.1)
 			return true
+		"cds":
+			return _cds_throw(t)
 		"coil":
 			var target2: Enemy = _nearest_enemy(t.position, float(d["range"]) * range_mult(t), false)
 			if target2 == null:
@@ -3248,3 +3258,238 @@ func _update_017(dt: float) -> void:
 				fx.text(t.position + Vector2(0, -40), "GHOST", Color("c8d8ff"), 7, 0.9)
 				trigger_special(t, false, aug.v("ghost_runner", "power"))
 			t.ghost_inside = inside
+
+
+# ================================================================ 0.17 Cockcage Distribution System
+## Traps: {pos, from, fly, fly_total, hits, uids, tower, life (< 0 = stays), spent_t}.
+## Wires: {pos, a, b, lane, dist, t, tower, power, uids, drop_t}.
+
+func cds_max_traps(t: Tower) -> int:
+	return int(t.tv(0, 2, "max_traps")) if t.lvl(0) >= 2 else int(t.def["max_traps"])
+
+
+func cds_trap_hits(t: Tower) -> int:
+	return int(t.tv(0, 1, "trap_hits")) if t.lvl(0) >= 1 else int(t.def["trap_hits"])
+
+
+func _lane_length(li: int) -> float:
+	var path: Array = Balance.LANES[li]
+	var l: float = 0.0
+	for i in path.size() - 1:
+		l += (path[i] as Vector2).distance_to(path[i + 1])
+	return l
+
+
+func _lane_dir(li: int, dist: float) -> Vector2:
+	var a: Vector2 = Game.lane_point(li, maxf(0.0, dist - 3.0))[0]
+	var b: Vector2 = Game.lane_point(li, dist + 3.0)[0]
+	return (b - a).normalized() if a.distance_to(b) > 0.1 else Vector2.RIGHT
+
+
+## Lane points in range of the tower: [[pos, lane, dist], ...], sampled every `step` px.
+func _lane_points_in_range(t: Tower, step: float) -> Array:
+	var out: Array = []
+	var r: float = t.attack_range()
+	for li in Balance.LANES.size():
+		var total: float = _lane_length(li)
+		var d: float = 12.0
+		while d < total - 14.0:
+			var q: Vector2 = Game.lane_point(li, d)[0]
+			if q.distance_to(t.position) <= r:
+				out.append([q, li, d])
+			d += step
+	return out
+
+
+## Basic attack: throw a cage onto the nearest free lane spot in range.
+func _cds_throw(t: Tower) -> bool:
+	var mine: Array[Dictionary] = []
+	for tr: Dictionary in traps:
+		if tr["tower"] == t and float(tr["life"]) < 0.0:
+			mine.append(tr)
+	var gap: float = float(t.def["trap_gap"])
+	var best: Vector2 = Vector2.INF
+	var bd: float = INF
+	for c: Array in _lane_points_in_range(t, 6.0):
+		var q: Vector2 = c[0]
+		var free: bool = true
+		for tr2: Dictionary in traps:
+			if (tr2["pos"] as Vector2).distance_to(q) < gap and int(tr2["hits"]) > 0:
+				free = false
+				break
+		var dd: float = q.distance_to(t.position)
+		if free and dd < bd:
+			bd = dd
+			best = q
+	if best == Vector2.INF:
+		return false
+	if mine.size() >= cds_max_traps(t):
+		# full: the oldest spent trap is swept up and thrown again
+		var old: Dictionary = {}
+		for tr3: Dictionary in mine:
+			if int(tr3["hits"]) <= 0:
+				old = tr3
+				break
+		if old.is_empty():
+			return false
+		traps.erase(old)
+	_add_trap(t, t.position + t.muzzle(), best, float(t.def["throw_time"]), -1.0)
+	Sfx.play("lob", 1.5, 0.1)
+	return true
+
+
+func _add_trap(t: Tower, from: Vector2, to: Vector2, fly: float, life: float) -> void:
+	traps.append({"pos": to, "from": from, "fly": fly, "fly_total": maxf(fly, 0.01), "hits": cds_trap_hits(t),
+		"uids": [], "tower": t, "life": life, "spent_t": 0.0, "pop": 0.0})
+
+
+## Tripwire: a wire across the lane at the point nearest the tower (Killing Floor: every stretch in range).
+func _special_cds(t: Tower, power: float) -> void:
+	var d: Dictionary = t.def
+	var spots: Array = []
+	if t.lvl(0) >= 3:
+		var gap: float = t.tv(0, 3, "wire_gap")
+		for c: Array in _lane_points_in_range(t, 6.0):
+			var ok: bool = true
+			for s0: Array in spots:
+				if int(s0[1]) == int(c[1]) and absf(float(s0[2]) - float(c[2])) < gap:
+					ok = false
+					break
+			if ok:
+				spots.append(c)
+	if spots.is_empty():
+		var best: Array = []
+		var bd: float = INF
+		for li in Balance.LANES.size():
+			var total: float = _lane_length(li)
+			var dd: float = 12.0
+			while dd < total - 14.0:
+				var q: Vector2 = Game.lane_point(li, dd)[0]
+				if q.distance_to(t.position) < bd:
+					bd = q.distance_to(t.position)
+					best = [q, li, dd]
+				dd += 4.0
+		if not best.is_empty():
+			spots.append(best)
+	var half: float = float(d["wire_half"])
+	for sp: Array in spots:
+		var q2: Vector2 = sp[0]
+		var dir: Vector2 = _lane_dir(int(sp[1]), float(sp[2]))
+		var n: Vector2 = dir.orthogonal()
+		wires.append({"pos": q2, "a": q2 + n * half, "b": q2 - n * half, "lane": int(sp[1]), "dist": float(sp[2]),
+			"t": float(d["wire_time"]), "total": float(d["wire_time"]), "tower": t, "power": power, "uids": [],
+			"drop_t": t.tv(0, 3, "drop_every") if t.lvl(0) >= 3 else 0.0})
+		fx.lightning([t.position + t.muzzle(), q2] as Array[Vector2], t.color().lightened(0.3), 0.2)
+		fx.dust(q2, 4, 6.0)
+	# Gallows Net: the biggest foe on the map (the boss too) is netted
+	if t.lvl(1) >= 3:
+		var big: Enemy = null
+		for e: Enemy in enemies:
+			if not e.dead and not e.is_phased() and (big == null or e.hp > big.hp):
+				big = e
+		if big != null:
+			big.hold(t.tv(1, 3, "net_time"), t.tv(1, 3, "net_mult"))
+			fx.ring(big.position, big.radius + 14.0, big.radius + 2.0, 0.35, Balance.path_color("cds", 1), 2.0)
+			fx.text(big.position + Vector2(0, -22), "NETTED", Balance.path_color("cds", 1).lightened(0.3), 8, 1.2)
+	Sfx.play("bash", 0.8)
+
+
+func _cds_hold_mult(t: Tower) -> float:
+	return t.tv(1, 2, "held_mult") if t.lvl(1) >= 2 else 1.0
+
+
+func _update_cds(dt: float) -> void:
+	if traps.is_empty() and wires.is_empty():
+		return
+	var p: Player = player
+	for i in range(traps.size() - 1, -1, -1):
+		var tr: Dictionary = traps[i]
+		var tw: Tower = tr["tower"]
+		if not is_instance_valid(tw) or not towers.has(tw):
+			traps.remove_at(i)
+			continue
+		tr["pop"] = maxf(0.0, float(tr["pop"]) - dt)
+		if float(tr["fly"]) > 0.0:
+			tr["fly"] = float(tr["fly"]) - dt
+			if float(tr["fly"]) <= 0.0:
+				fx.dust(tr["pos"], 3, 4.0)
+				tr["pop"] = 0.2
+			continue
+		if float(tr["life"]) >= 0.0:
+			tr["life"] = float(tr["life"]) - dt
+			if float(tr["life"]) <= 0.0:
+				traps.remove_at(i)
+				continue
+		var pos: Vector2 = tr["pos"]
+		if int(tr["hits"]) > 0:
+			var uids: Array = tr["uids"]
+			var skyhook: bool = tw.lvl(1) >= 1
+			for e: Enemy in enemies:
+				if e.dead or e.is_phased() or uids.has(e.uid) or (e.is_flying() and not skyhook):
+					continue
+				if e.position.distance_to(pos) > float(tw.def["trap_radius"]) + e.radius * 0.5:
+					continue
+				uids.append(e.uid)
+				tr["hits"] = int(tr["hits"]) - 1
+				tr["pop"] = 0.15
+				if tw.lvl(0) >= 1:
+					e.bleed_dps = tw.tv(0, 1, "bleed_dps")
+					e.bleed_t = tw.tv(0, 1, "bleed_time")
+					e.bleed_tower = tw
+				if e.is_flying():
+					e.hold(tw.tv(1, 1, "flyer_hold"), _cds_hold_mult(tw))
+				damage_enemy(e, float(tw.def["trap_damage"]) * basic_damage_mult(tw), false, pos, "tower", tw)
+				fx.spark(pos, Color("e8e0f0"), 4, 50.0)
+				Sfx.play("hit", 1.3, 0.05)
+				if int(tr["hits"]) <= 0:
+					tr["spent_t"] = 0.0
+					if tw.lvl(0) >= 2:
+						var r: float = tw.tv(0, 2, "blast_radius")
+						for e2: Enemy in enemies:
+							if not e2.dead and not e2.is_phased() and (not e2.is_flying() or skyhook) and e2.position.distance_to(pos) <= r + e2.radius:
+								damage_enemy(e2, tw.tv(0, 2, "blast_damage") * basic_damage_mult(tw), false, pos, "tower", tw)
+						fx.ring(pos, 4.0, r, 0.3, Balance.path_color("cds", 0), 2.0)
+						fx.flash(pos, 8.0, 0.1, Color("ffd8a0"))
+						Sfx.play("boom", 1.3, 0.05)
+					if float(tr["life"]) >= 0.0:
+						traps.remove_at(i)   # Killing Floor drops are gone once spent
+					break
+		else:
+			tr["spent_t"] = float(tr["spent_t"]) + dt
+			# the runner stamps a spent trap back into shape
+			if p.is_active() and p.position.distance_to(pos) <= float(tw.def["rearm_radius"]) + p.radius:
+				tr["hits"] = cds_trap_hits(tw)
+				(tr["uids"] as Array).clear()
+				tr["pop"] = 0.25
+				fx.ring(pos, 2.0, 14.0, 0.25, tw.color().lightened(0.3), 1.5)
+				fx.text(pos + Vector2(0, -10), "RE-ARMED", tw.color().lightened(0.3), 6, 0.6)
+				Sfx.play("ready", 1.6, 0.05)
+				stats["traps_rearmed"] = int(stats.get("traps_rearmed", 0)) + 1
+	for j in range(wires.size() - 1, -1, -1):
+		var w: Dictionary = wires[j]
+		var tw2: Tower = w["tower"]
+		w["t"] = float(w["t"]) - dt
+		if float(w["t"]) <= 0.0 or not is_instance_valid(tw2) or not towers.has(tw2):
+			wires.remove_at(j)
+			continue
+		var wu: Array = w["uids"]
+		var a: Vector2 = w["a"]
+		var b: Vector2 = w["b"]
+		for e3: Enemy in enemies:
+			if e3.dead or e3.is_phased() or e3.is_flying() or wu.has(e3.uid):
+				continue
+			var cp: Vector2 = Geometry2D.get_closest_point_to_segment(e3.position, a, b)
+			if cp.distance_to(e3.position) > float(tw2.def["wire_reach"]) + e3.radius * 0.5:
+				continue
+			wu.append(e3.uid)
+			damage_enemy(e3, float(tw2.def["wire_damage"]) * float(w["power"]), true, e3.position, "tower", tw2)
+			if not e3.dead and not e3.is_boss() and (not e3.elite or tw2.lvl(1) >= 2):
+				e3.hold(float(tw2.def["wire_root"]), _cds_hold_mult(tw2))
+				fx.text(e3.position + Vector2(0, -16), "SNARED", tw2.color().lightened(0.3), 6, 0.6)
+		# Killing Floor: each wire drops a short-lived trap every second
+		if tw2.lvl(0) >= 3:
+			w["drop_t"] = float(w["drop_t"]) - dt
+			if float(w["drop_t"]) <= 0.0:
+				w["drop_t"] = tw2.tv(0, 3, "drop_every")
+				var at: Vector2 = Game.lane_point(int(w["lane"]), maxf(8.0, float(w["dist"]) - randf_range(10.0, 40.0)))[0]
+				_add_trap(tw2, w["pos"], at, 0.25, tw2.tv(0, 3, "drop_life"))

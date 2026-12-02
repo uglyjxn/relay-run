@@ -712,6 +712,19 @@ func _draw() -> void:
 		draw_rect(Rect2(-4, cy - 2, 2, 2), Color("ffd84a"))
 		draw_rect(Rect2(-1, cy - 3, 2, 3), Color("ffd84a"))
 		draw_rect(Rect2(2, cy - 2, 2, 2), Color("ffd84a"))
+	if held_t > 0.0:
+		# 0.17 C.D.S.: a rope net thrown over the foe (corner weights hang down)
+		var nr: float = h * 0.5 + 1.0
+		var nc: Vector2 = off + Vector2(0, -3.0)
+		var rope: Color = Color(0.89, 0.79, 0.54, 0.9)
+		for i2 in 3:
+			var o: float = (i2 - 1) * nr * 0.6
+			draw_line(nc + Vector2(-nr, o - nr * 0.4), nc + Vector2(nr, o + nr * 0.4), rope, 1.0)
+			draw_line(nc + Vector2(-nr, o + nr * 0.4), nc + Vector2(nr, o - nr * 0.4), rope, 1.0)
+		for sx in [-1.0, 1.0]:
+			draw_rect(Rect2(nc + Vector2(sx * nr - 1.0, nr * 0.6), Vector2(2, 2)), Color(0.35, 0.3, 0.3))
+		if held_mult > 1.0:
+			draw_arc(nc, nr + 2.0, 0.0, TAU, 20, Color(0.89, 0.79, 0.54, 0.5 + 0.3 * sin(anim * 8.0)), 1.0)
 	if kind == "mender" and heal_t < 0.4:
 		draw_arc(Vector2(0, -3), r + 3.0 + (0.4 - heal_t) * 10.0, 0.0, TAU, 16, Color(0.55, 0.95, 0.45, heal_t * 2.0), 1.0)
 	if stun_t > 0.0:
