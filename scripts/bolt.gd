@@ -17,6 +17,8 @@ var bleed_time: float = 0.0
 var harpoon_pull: float = 0.0
 var splinter: bool = false   # Splinter Bolts: this bolt is a splinter and cannot split again
 var chalked: bool = false    # 0.13 Chuddy: already split by the chalk trail
+var vis: Vector2 = Vector2.ZERO   # 0.16: drawn offset from the tower's muzzle, fades out in the first 0.12 s
+var age: float = 0.0
 
 
 func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: float, dmg: float, is_special: bool, range_px: float, shared_hits: Array[int] = []) -> void:
@@ -37,17 +39,24 @@ func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: floa
 	harpoon_pull = 0.0
 	splinter = false
 	chalked = false
+	vis = Vector2.ZERO
+	age = 0.0
 	queue_redraw()
 
 
 func update(delta: float) -> void:
 	life -= delta
+	age += delta
 	var before: Vector2 = position
 	position += vel * delta
 	if not chalked and harpoon_pull <= 0.0 and game.kit.chalk_crossed(before, position):
 		game.kit.split_bolt(self)
 	if life <= 0.0 or not Rect2(Vector2(-30, -30), Balance.ARENA + Vector2(60, 60)).has_point(position):
 		dead = true
+		if life <= 0.0 and not special and harpoon_pull <= 0.0 and Rect2(Vector2.ZERO, Balance.ARENA).has_point(position):
+			# 0.16: a miss sticks in the ground for a moment
+			game.fx.stuck_bolt(position, rotation, float(Balance.MOTION.get("stuck_bolt_time", 0.9)))
+			game.fx.dust(position, 2, 1.0, Color(0.78, 0.75, 0.67, 0.5), 1.5)
 		return
 	for e: Enemy in game.enemies:
 		if e.dead or e.is_phased() or hit_ids.has(e.uid):
@@ -60,6 +69,7 @@ func update(delta: float) -> void:
 				e.bleed_t = bleed_time
 				e.bleed_tower = tw
 			game.damage_enemy(e, damage, special, position, "tower", tw if is_instance_valid(tw) else null)
+			game.fx.spark_dir(position, Color("fff1b8") if special else Color("e8c08a"), 8 if special else 5, 70.0, rotation, 0.5)
 			if special and not e.dead and game.has_upgrade("pinning_shot"):
 				e.stun(game.aug.v("pinning_shot", "pin"))
 			if not special and e.dead and not splinter and game.has_upgrade("splinter_bolts"):
@@ -95,11 +105,16 @@ func _draw() -> void:
 		draw_line(Vector2(6, 0), Vector2(1, -4), Color("dfefff"), 1.0)
 		draw_line(Vector2(6, 0), Vector2(1, 4), Color("dfefff"), 1.0)
 		return
-	var len: float = 9.0 if special else 6.0
-	var col: Color = Color("fff1b8") if special else Color("e8c08a")
+	# 0.16: a real bolt (outline, shaft, tip, fletching) with a motion streak; it leaves the muzzle
+	var k: float = maxf(0.0, 1.0 - age / 0.12)
+	var off: Vector2 = (vis * k).rotated(-rotation)
+	var tl: float = 34.0 if special else 16.0
+	var head: Color = Color(1.0, 0.9, 0.55, 0.8) if special else Color(1.0, 0.94, 0.86, 0.45)
 	if bleed_dps > 0.0 and not special:
-		col = Color("f0a0a0")
-	if special:
-		draw_line(Vector2(-len * 2.2, 0), Vector2(0, 0), Color(1, 0.9, 0.5, 0.35), 3.0)
-	draw_line(Vector2(-len, 0), Vector2(len * 0.4, 0), col, 2.0 if special else 1.0)
-	draw_rect(Rect2(len * 0.4 - 1, -1, 2, 2), Color.WHITE)
+		head = Color(1.0, 0.6, 0.6, 0.55)
+	draw_polyline_colors(PackedVector2Array([off + Vector2(-tl, 0), off]), PackedColorArray([Color(head, 0.0), head]), 3.0 if special else 1.5)
+	var sc: float = 1.15 if special else 1.0
+	draw_set_transform(off, 0.0, Vector2(sc, sc))
+	var frost: bool = is_instance_valid(tw) and tw != null and tw.kind == "ballista" and tw.lvl(1) >= 1
+	Fx.bolt_shape(self, special, Color(1.0, 0.75, 0.75) if bleed_dps > 0.0 and not special else Color.WHITE, frost)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

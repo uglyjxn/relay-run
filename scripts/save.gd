@@ -15,7 +15,7 @@ static var _cached: bool = false
 static func snapshot(g: Game) -> Dictionary:
 	var towers: Array = []
 	for t: Tower in g.towers:
-		towers.append({"kind": t.kind, "spot": t.spot, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
+		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
 	return {
 		"version": VERSION,
 		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
@@ -59,7 +59,11 @@ static func apply(g: Game, d: Dictionary) -> void:
 		g.aug.add(String(id))
 	for td: Variant in d.get("towers", []):
 		var tdict: Dictionary = td
-		var t: Tower = g._create_tower(String(tdict["kind"]), int(tdict["spot"]))
+		# 0.16 saves keep the point; older saves name a build spot
+		var at: Vector2 = Vector2(float(tdict.get("x", 0.0)), float(tdict.get("y", 0.0)))
+		if not tdict.has("x"):
+			at = Balance.BUILD_SPOTS[clampi(int(tdict.get("spot", 0)), 0, Balance.BUILD_SPOTS.size() - 1)]
+		var t: Tower = g._create_tower(String(tdict["kind"]), at)
 		t.set_level(0, int(tdict.get("a", 0)))
 		t.set_level(1, int(tdict.get("b", 0)))
 		t.first_path = int(tdict.get("f", t.first_path))

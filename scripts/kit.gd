@@ -210,7 +210,7 @@ func after_special(t: Tower, power: float, from_lantern: bool) -> void:
 				for b: Tower in game.towers:
 					if b.kind == "ballista" and b != t:
 						game._special_ballista(b, power)
-						b.special_flash = 0.25
+						b.special_fired()
 						any = true
 				game.fx.text(t.position + Vector2(0, -34), "GRAND RELAY" if any else "RELAY (no Ballistas)", Color("76e4cc"), 8, 1.2)
 				if game.aug.has("anchor_leg"):

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_swbk1")
-notes = "Switchback (map 2): plain ground (floor \"\" = no background art yet), one entrance top-left, a zigzag lane that ends at the core in the lower middle. Same keys as arena.tres. day_night only drives the music here (no floor art to tint). flyer_spawns is unused since flyers follow the lane."
+notes = "Switchback (map 2): plain ground (floor \"\" = no background art yet), one entrance top-left, a zigzag lane that ends at the core in the lower middle. Same keys as arena.tres (0.16: build_spots are only suggested positions for the autopilot and old saves; towers stand anywhere valid). day_night only drives the music here (no floor art to tint). flyer_spawns is unused since flyers follow the lane."
 data = {
 "arena": Vector2(640, 360),
 "build_spots": [Vector2(200, 120), Vector2(320, 120), Vector2(440, 120), Vector2(60, 120), Vector2(560, 120), Vector2(570, 205), Vector2(70, 205), Vector2(220, 205), Vector2(330, 205), Vector2(440, 205), Vector2(180, 300), Vector2(300, 305), Vector2(420, 290), Vector2(540, 280)],
@@ -80,6 +80,9 @@ data = {
 "speed": 128.0
 },
 "tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 32.0,
 "tower_radius": 10.0,
 "zone_radius": 26.0
 }

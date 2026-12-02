@@ -655,24 +655,38 @@ func _draw_build_bar() -> void:
 		_panel(info)
 		var extra: int = maxi(0, game.towers.size() - (int(Balance.econ("free_towers")) - 1))
 		text(self, info.position + Vector2(5, 9), "Towers %d   next one +%d%% price" % [game.towers.size(), int(Balance.econ("extra_tower_tax") * extra * 100.0)], 7, TXT)
-		text(self, info.position + Vector2(5, 18), "Click spot: buy/select/drag  R-click: sell", 7, DIM)
+		text(self, info.position + Vector2(5, 18), "Click ground: buy  tower: select/drag  R: sell", 7, DIM)
 	_draw_wave_preview()
-	if game.hover_spot >= 0:
-		var p: Vector2 = Balance.BUILD_SPOTS[game.hover_spot]
+	# 0.16: the label over the placement preview (or over the tower under the mouse)
+	if game.hover_on and game.state == Game.State.BUILD and focus_free():
+		var ht: Tower = game.hover_tower if game.drag_tower == null else null
+		var p: Vector2 = ht.position if ht != null else game.hover_pos
 		var tags: Array[String] = []
-		if p.distance_to(Balance.CORE_POS) <= Balance.NEAR_CORE_DIST:
-			tags.append("near core (Close Quarters)")
-		if Game.distance_to_lanes(p) <= Balance.LANE_SIDE_DIST:
-			tags.append("lane side (Lane Watch)")
-		if game.tower_at_spot(game.hover_spot) == null:
-			tags.append("%s %dg" % [Balance.TOWERS[game.selected_kind]["name"], game.tower_cost(game.selected_kind)])
+		var col: Color = Color.WHITE
+		if ht == null and game.hover_block != "":
+			tags.append("can't build: " + game.hover_block)
+			col = Color("ff9a8a")
+		else:
+			if Game.is_near_core(p):
+				tags.append("near core (Close Quarters)")
+			if Game.is_lane_side(p):
+				tags.append("lane side (Lane Watch)")
+			if ht == null and game.drag_tower == null:
+				tags.append("%s %dg" % [Balance.TOWERS[game.selected_kind]["name"], game.tower_cost(game.selected_kind)])
 		var label: String = ", ".join(tags)
-		# keep the label on screen: below the spot near the top bar, clamped at the sides
-		var ly: float = p.y - 16.0 if p.y > 48.0 else p.y + 24.0
+		if label == "":
+			return
+		# keep the label on screen: above the preview, below it near the top bar, clamped at the sides
+		var ly: float = p.y - 30.0 if p.y > 62.0 else p.y + 26.0
 		var lw: float = text_width(label, 8)
 		var lx: float = clampf(p.x, 4.0 + lw / 2.0, 636.0 - lw / 2.0)
 		draw_rect(Rect2(lx - lw / 2.0 - 3.0, ly - 8.0, lw + 6.0, 11.0), Color(0, 0, 0, 0.55))
-		text(self, Vector2(lx, ly), label, 8, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(lx, ly), label, 8, col, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+## 0.16: the hover label shows unless a tower panel is open for a different tower (mouse idle).
+func focus_free() -> bool:
+	return game.hover_by_mouse or game.focus_tower() == null
 
 
 ## One-line explanation of a tower type for the build-card tooltip.
@@ -1090,7 +1104,7 @@ func _wrapped_lines(pos: Vector2, s: String, width: float, size: int, col: Color
 	return y
 
 
-## Small picture of the selected map on the title: lane, entrance, build spots and core.
+## Small picture of the selected map on the title: lane, entrance and core (0.16: no build spots, towers stand anywhere).
 func _draw_map_preview(r: Rect2) -> void:
 	_panel(r)
 	var k: float = minf((r.size.x - 8.0) / Balance.ARENA.x, (r.size.y - 8.0) / Balance.ARENA.y)
@@ -1102,8 +1116,6 @@ func _draw_map_preview(r: Rect2) -> void:
 			pts.append(o + p.clamp(Vector2.ZERO, Balance.ARENA) * k)
 		draw_polyline(pts, Color("8a6c50"), 3.0)
 		draw_circle(pts[0], 2.5, Color("ff5a5a"))
-	for p: Vector2 in Balance.BUILD_SPOTS:
-		draw_rect(Rect2(o + p * k - Vector2(1.5, 1.5), Vector2(3, 3)), Color("d0b0a0"))
 	draw_circle(o + Balance.CORE_POS * k, 3.5, Color("5ad2ff"))
 	text(self, Vector2(r.get_center().x, r.end.y + 10), Balance.map_name(), 8, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -1279,7 +1291,7 @@ func _draw_debug() -> void:
 	for t: Tower in game.towers:
 		var d: float = t.dps(now)
 		total += d
-		text(self, Vector2(r.position.x + 5, y), "%s@%d %d-%d" % [t.def["name"], t.spot, t.lvl(0), t.lvl(1)], 7, t.color())
+		text(self, Vector2(r.position.x + 5, y), "%s@%d,%d %d-%d" % [t.def["name"], int(t.home.x), int(t.home.y), t.lvl(0), t.lvl(1)], 7, t.color())
 		text(self, Vector2(r.position.x + 110, y), "%5.1f dps  %6d total" % [d, int(t.total_damage)], 7, TXT)
 		y += 10.0
 	var pd: float = game.aug.dps(now)

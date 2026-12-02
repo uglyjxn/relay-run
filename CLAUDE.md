@@ -42,6 +42,13 @@ Persistent rules for anyone (human or Claude) working in this folder.
   (coin flights to the purse, low-core edge, edge warnings, draft deal / flip, end screen count-up).
   Ready zones show no READY label in the world any more (the glow and the bottom bar say it).
 
+## Tower motion (0.16, jan 2026-12-02)
+- jan approved the motion mock-up (https://claude.ai/artifact/3HPcWEeL5zC3TKuM9UYhQw). Towers split into base +
+  head (`Art.HEAD_CUT`, RotSprite-style rotation cached in 64 steps; Coil = column + orb); the Ballista head is
+  drawn in code (`Art._ballista_head`, 3 reload frames). Motion is looks only: never delay or move an attack
+  for an animation. Numbers in `towers.tres` → `motion`. A new tower look needs a HEAD_CUT entry; check it
+  with `--test=motionshots`.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
@@ -55,7 +62,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
   (The Breaker) on wave 12.
 - Gold economy: start gold buys about 3 towers, kills and wave bonuses pay gold, gold also buys
   tower upgrades. A soft cap raises the price of every tower beyond the third. Selling refunds 50%.
-- 14 fixed build spots (no free placement). Towers can be moved between waves.
+- 0.16 (jan): free placement replaced the 14 fixed spots. Towers go anywhere off the lane / core / edge,
+  at least `tower_spacing` (22) apart, a little below the 26 px zone radius. Close Quarters / Lane Watch check
+  the tower's position (`near_core_dist`, `lane_side_dist`). `BUILD_SPOTS` stays in data only for the bots
+  and 0.15 saves. Towers can be moved (dragged) between waves.
 - Four towers (Ballista, Bell, Mortar, Coil), each with 2 upgrade paths of 3 tiers that change
   behaviour, not only numbers. One path can reach tier 3 while the other stays at tier 1.
 - Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast

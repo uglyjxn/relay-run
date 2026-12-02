@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_sl6ga")
-notes = "Towers, their upgrade paths and the gold economy."
+notes = "Towers, their upgrade paths and the gold economy. motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
 "economy": {
 "coin_life": 25.0,
@@ -17,6 +17,19 @@ data = {
 "start_gold": 330,
 "wave_bonus_base": 40,
 "wave_bonus_per_wave": 10
+},
+"motion": {
+"bell_swing": 0.32,
+"bell_swing_special": 0.55,
+"coil_wind": 0.12,
+"dim": Color(0.82, 0.83, 0.92, 1),
+"idle_delay": 0.8,
+"idle_sweep": 0.6,
+"mortar_tilt": 0.32,
+"mortar_tilt_dx": 140.0,
+"scorch_time": 2.6,
+"stuck_bolt_time": 0.9,
+"turn_rate": 9.0
 },
 "order": ["ballista", "bell", "mortar", "coil"],
 "towers": {

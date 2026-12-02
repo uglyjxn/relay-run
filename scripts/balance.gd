@@ -29,7 +29,10 @@ var LANES: Array = []
 var LANE_NAMES: Array = []
 var HUNTER_SPAWNS: Array = []
 var FLYER_SPAWNS: Array = []
-var BUILD_SPOTS: Array = []
+var BUILD_SPOTS: Array = []   # 0.16: no longer shown; suggested positions for the autopilot and pre-0.16 saves
+var TOWER_SPACING: float = 22.0   # 0.16 free placement: least distance between two tower centres
+var LANE_CLEAR: float = 22.0      # ... between a tower centre and a lane's centre line
+var CORE_CLEAR: float = 32.0      # ... between a tower centre and the core
 var NEAR_CORE_DIST: float = 110.0
 var LANE_SIDE_DIST: float = 58.0
 var TIGHT_CIRCUIT_DIST: float = 150.0
@@ -44,6 +47,7 @@ var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena
 var TOWER_ORDER: Array = []
 var TOWERS: Dictionary = {}
 var ECONOMY: Dictionary = {}
+var MOTION: Dictionary = {}   # 0.16 tower motion (looks only)
 
 # ---------------------------------------------------------------- enemies & waves
 var ENEMIES: Dictionary = {}
@@ -74,6 +78,7 @@ func _init() -> void:
 	TOWER_ORDER = t["order"]
 	TOWERS = t["towers"]
 	ECONOMY = t["economy"]
+	MOTION = t.get("motion", {})
 	var e: Dictionary = _table("enemies")
 	ENEMIES = e["enemies"]
 	ELITE = e["elite"]
@@ -137,6 +142,9 @@ func select_map(id: String) -> void:
 	HUNTER_SPAWNS = a["hunter_spawns"]
 	FLYER_SPAWNS = a.get("flyer_spawns", [])
 	BUILD_SPOTS = a["build_spots"]
+	TOWER_SPACING = float(a.get("tower_spacing", 22.0))
+	LANE_CLEAR = float(a.get("lane_clear", 22.0))
+	CORE_CLEAR = float(a.get("core_clear", 32.0))
 	NEAR_CORE_DIST = float(a["near_core_dist"])
 	LANE_SIDE_DIST = float(a["lane_side_dist"])
 	TIGHT_CIRCUIT_DIST = float(a["tight_circuit_dist"])

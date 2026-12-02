@@ -615,7 +615,7 @@ data = {
 "tag": "circuit"
 },
 "close_quarters": {
-"desc": "Specials from towers near the core hit +80% harder.",
+"desc": "Specials from towers near the core (the dashed ring) hit +80% harder.",
 "name": "Close Quarters",
 "power": 0.8,
 "rarity": "rare",
@@ -685,7 +685,7 @@ data = {
 "time": 3.0
 },
 "lane_watch": {
-"desc": "Towers beside a lane attack 40% faster and deal +25% basic damage.",
+"desc": "Towers beside a lane (the shaded band) attack 40% faster and deal +25% basic damage.",
 "dmg_mult": 1.25,
 "name": "Lane Watch",
 "rarity": "standard",

@@ -146,6 +146,7 @@ func _run_async(name: String) -> void:
 		"sets": await _test_sets()
 		"save": await _test_save()
 		"maps": await _test_maps()
+		"placement": await _test_placement()
 		"menus": await _test_menus()
 		"pool": await _test_pool()
 		"juice": await _test_juice()
@@ -157,6 +158,8 @@ func _run_async(name: String) -> void:
 		"anim": await _test_anim()
 		"daynight": await _test_daynight()
 		"uishots": await _test_uishots()
+		"motionshots": await _test_motionshots()
+		"motion": await _test_motion()
 		"qol": await _test_qol()
 
 		"audio": await _test_audio()
@@ -501,7 +504,7 @@ func _autopilot(delta: float) -> void:
 				var td: float = float(game.stats["tower_damage"])
 				_log("    player damage %.0f vs towers %.0f (%.1f%% of all damage)" % [pd, td, 100.0 * pd / maxf(1.0, pd + td)])
 				for tw: Tower in game.towers:
-					_log("    %s@%d %d-%d fired %d specials, dealt %d" % [tw.kind, tw.spot, tw.lvl(0), tw.lvl(1), tw.specials_fired, int(tw.total_damage)])
+					_log("    %s@%s %d-%d fired %d specials, dealt %d" % [tw.kind, str(tw.home), tw.lvl(0), tw.lvl(1), tw.specials_fired, int(tw.total_damage)])
 				carried["won"] = won
 				step = 1
 				t = 0.0
@@ -1470,6 +1473,77 @@ func _test_save() -> void:
 	check(not SaveGame.exists(), "Save can be deleted")
 
 
+# ------------------------------------------------------------ 0.16 free placement
+func _test_placement() -> void:
+	SaveGame.erase()
+	game.gold = 5000
+	check(Balance.TOWER_SPACING < Balance.ZONE_RADIUS and Balance.TOWER_SPACING >= Balance.ZONE_RADIUS * 0.75, "Tower spacing %d is a little under the zone radius %d" % [int(Balance.TOWER_SPACING), int(Balance.ZONE_RADIUS)])
+	for id: String in ["alpha", "switchback"]:
+		Balance.select_map(id)
+		var bad: Array[int] = []
+		for i in Balance.BUILD_SPOTS.size():
+			if game.placement_block(Balance.BUILD_SPOTS[i]) != "":
+				bad.append(i)
+		check(bad.is_empty(), "%s: every old build spot is still a valid place %s" % [id, str(bad)])
+	Balance.select_map("alpha")
+	# a free point that never was a build spot
+	var p: Vector2 = Vector2(220, 180)
+	var far: bool = true
+	for sp: Vector2 in Balance.BUILD_SPOTS:
+		far = far and sp.distance_to(p) > 30.0
+	check(far and game.placement_block(p) == "", "Open ground away from the old spots is buildable")
+	var g0: int = game.gold
+	check(game.place_tower_at("ballista", p) and game.towers.size() == 1 and game.towers[0].home == p, "A tower stands where it was put (%s)" % str(game.towers[0].home if not game.towers.is_empty() else Vector2.ZERO))
+	var t1: Tower = game.towers[0]
+	check(game.gold < g0, "Free placement still costs gold")
+	var g1: int = game.gold
+	check(game.placement_block(p + Vector2(Balance.TOWER_SPACING - 1.0, 0)) == "too close to a tower" and not game.place_tower_at("bell", p + Vector2(15, 0)) and game.gold == g1, "Too close to another tower is refused, no gold taken")
+	check(game.place_tower_at("bell", p + Vector2(Balance.TOWER_SPACING, 0)), "Exactly the spacing apart is fine")
+	var t2: Tower = game.towers[1]
+	check(game.placement_block(Vector2(300, 280)) == "on the lane", "The lane is refused")
+	check(game.placement_block(Balance.CORE_POS + Vector2(12, 0)) == "too close to the core", "The core is refused")
+	check(game.placement_block(Vector2(300, Hud.BUILD_BAR_Y - 4.0)) != "" and game.placement_block(Vector2(4, 200)) != "", "The build bar and the arena edge are refused")
+	# Close Quarters / Lane Watch read the position
+	check(t1.near_core and Game.is_near_core(p) and not Game.is_lane_side(p) and not t1.lane_side, "A tower 100 px from the core counts as near the core, not lane side")
+	game.place_tower_at("coil", Vector2(300, 250))
+	var t3: Tower = game.towers[2]
+	check(t3.lane_side, "A tower 30 px from the lane counts as lane side")
+	game.aug.add("lane_watch")
+	check(game.attack_interval_mult(t3) < game.attack_interval_mult(t1) and game.basic_damage_mult(t3) > game.basic_damage_mult(t1), "Lane Watch speeds up the lane-side tower only")
+	game.aug.owned.erase("lane_watch")
+	# moving: refused, free, swap
+	check(not game.move_tower_to(t1, Vector2(300, 280)) and t1.home == p and t1.position == p, "A move onto the lane is refused and the tower goes back")
+	check(game.move_tower_to(t1, Vector2(560, 60)) and t1.home == Vector2(560, 60) and not t1.near_core, "A tower moves anywhere valid; near-core follows the new place")
+	var h2: Vector2 = t2.home
+	check(game.move_tower_to(t1, h2) and t1.home == h2 and t2.home == Vector2(560, 60), "Dropping a tower on another swaps them")
+	# keyboard / controller: build where the runner stands
+	game.player.position = Vector2(520, 120)
+	var n0: int = game.towers.size()
+	game.mouse_idle = 99.0
+	await get_tree().process_frame
+	check(not game.hover_by_mouse and game.hover_pos == game.runner_build_pos(), "With the mouse resting, the preview follows the runner")
+	await _press("place")
+	check(game.towers.size() == n0 + 1 and game.towers[n0].home == Vector2(520, 120), "Place builds where the runner stands")
+	check(game.player.position.distance_to(Vector2(520, 120)) >= Balance.TOWER_RADIUS + game.player.radius, "The runner steps off the new tower")
+	game.player.position = Vector2(520, 125)
+	await _press("place")
+	check(game.towers.size() == n0 + 1, "Place next to a tower is refused")
+	# save keeps the points; a pre-0.16 save still loads its spots
+	var before: Array = []
+	for t: Tower in game.towers:
+		before.append([t.kind, t.home])
+	var snap: Dictionary = SaveGame.snapshot(game)
+	SaveGame.apply(game, snap)
+	var after: Array = []
+	for t: Tower in game.towers:
+		after.append([t.kind, t.home])
+	check(before == after, "Save and load keep every tower's place")
+	snap["towers"] = [{"kind": "mortar", "spot": 2, "a": 1, "b": 0, "invested": 100, "f": 0}]
+	SaveGame.apply(game, snap)
+	check(game.towers.size() == 1 and game.towers[0].home == Balance.BUILD_SPOTS[2] and game.towers[0].kind == "mortar", "An old save's build spot loads as a place")
+	SaveGame.erase()
+
+
 # ------------------------------------------------------------ maps (map selector, Switchback)
 func _test_maps() -> void:
 	var map0: String = Settings.map
@@ -2010,7 +2084,7 @@ func _test_looks() -> void:
 			for st in [1, 2]:
 				var key: String = "%s_%d_%d" % [kind, p, st]
 				check(Art.tex.has(key), "Sprite loaded: " + key)
-	var t: Tower = game._create_tower("ballista", 2)
+	var t: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[2])
 	check(t.look_key() == "ballista", "No upgrades: base look")
 	t.set_level(0, 1)
 	check(t.look_key() == "ballista_0_1", "Path 1 tier 1: stage I look")
@@ -2020,7 +2094,7 @@ func _test_looks() -> void:
 	check(t.look_key() == "ballista_0_2", "Path 1 tier 3: stage II look")
 	t.set_level(1, 1)
 	check(t.look_key() == "ballista_0_2", "Crosspath tier 1 keeps the main path's look")
-	var b: Tower = game._create_tower("coil", 4)
+	var b: Tower = game._create_tower("coil", Balance.BUILD_SPOTS[4])
 	b.set_level(1, 1)
 	b.set_level(0, 1)
 	check(b.look_key() == "coil_1_1", "Tie 1/1: the path bought first decides the look")
@@ -2042,7 +2116,7 @@ func _test_looks() -> void:
 				spot_i += 1
 			if spot_i >= Balance.BUILD_SPOTS.size():
 				break
-			var x: Tower = game._create_tower(String(sp[0]), spot_i)
+			var x: Tower = game._create_tower(String(sp[0]), Balance.BUILD_SPOTS[spot_i])
 			x.set_level(int(sp[1]), int(sp[2]))
 			spot_i += 1
 		await _wait(0.3)
@@ -2189,6 +2263,126 @@ func _mouse(p: Vector2) -> void:
 	ev.global_position = wp
 	Input.parse_input_event(ev)
 	await get_tree().process_frame
+
+
+## 0.16: pictures of every tower look turning, firing and recharging (needs a window).
+func _test_motionshots() -> void:
+	game.forced_augment = "-"
+	SaveGame.erase()
+	game.gold = 99999
+	var spots: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+	for i in 12:
+		var kind: String = Balance.TOWER_ORDER[i % 4]
+		var t: Tower = game._create_tower(kind, Balance.BUILD_SPOTS[spots[i]])
+		var look: int = i / 4
+		if look == 1:
+			t.set_level(0, 3)
+		elif look == 2:
+			t.set_level(1, 3)
+	await _wait(0.3)
+	await _shot("motion_build")
+	game.wave_index = 5
+	game.start_wave()
+	for k in 8:
+		await _wait(1.6)
+		await _shot("motion_wave_%d" % k)
+		if k == 2 or k == 6:
+			await _zoom_shots("motion_zoom%d_" % k)
+		if k == 3:
+			for t: Tower in game.towers:
+				if t.is_ready():
+					game.trigger_special(t)
+			await _wait(0.1)
+			await _shot("motion_special_a")
+			await _zoom_shots("motion_zoomspec_")
+			await _wait(0.15)
+			await _shot("motion_special_b")
+			await _wait(0.3)
+			await _shot("motion_special_c")
+
+
+func _zoom_shots(tag: String) -> void:
+	game.paused = true
+	for j: int in [0, 3, 6, 9]:
+		if j >= game.towers.size():
+			continue
+		game._cam.zoom = Vector2(3, 3)
+		game._cam.position = game.towers[j].position - Vector2(107, 60)
+		await get_tree().process_frame
+		await _shot(tag + str(j))
+	game._cam.zoom = Vector2.ONE
+	game._cam.position = Vector2.ZERO
+	game.paused = false
+
+
+## 0.16: tower motion is looks only: heads track their foe, recoil and swing, nothing changes balance.
+func _test_motion() -> void:
+	game.forced_augment = "-"
+	game.gold = 99999
+	for key: String in Art.HEAD_CUT.keys():
+		var P: Dictionary = Art.tower_parts(key)
+		check(not P.is_empty() and (P.has("heads") or P.has("orb")), "tower look %s splits into base and head/orb" % key)
+		if P.has("heads"):
+			var R: Dictionary = Art.head_tex(key, 0.7, 2)
+			check(not R.is_empty() and int(R["n"]) > 20, "%s head turns (rotated texture %d texels)" % [key, int(R.get("n", 0))])
+	check(Art.head_tex("ballista", 0.0, 0)["tex"] != Art.head_tex("ballista", 0.0, 2)["tex"], "ballista head has reload frames")
+	var b: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[3])
+	var m: Tower = game._create_tower("mortar", Balance.BUILD_SPOTS[6])
+	var c: Tower = game._create_tower("coil", Balance.BUILD_SPOTS[8])
+	var bl: Tower = game._create_tower("bell", Balance.BUILD_SPOTS[9])
+	var a0: float = b.head_angle
+	await _wait(2.5)
+	check(absf(angle_difference(a0, b.head_angle)) > 0.05, "idle ballista sweeps its head (%.2f -> %.2f)" % [a0, b.head_angle])
+	game.start_wave()
+	var tracked: bool = false
+	var turned: bool = false
+	var fired_b: bool = false
+	var muzzle_ok: bool = false
+	var tilted: bool = false
+	for i in 900:
+		await get_tree().process_frame
+		if b.track != null:
+			tracked = true
+			var want: float = (b.track.body() - b.position - b.head_pivot()).angle()
+			if absf(angle_difference(b.head_angle, want)) < 0.35:
+				turned = true
+		if b.fire_t < 0.02:
+			fired_b = true
+		if absf(m.tilt()) > 0.05:
+			tilted = true
+		if c.muzzle().y < -10.0 and m.muzzle().y < -8.0 and b.muzzle().distance_to(b.head_pivot()) > 9.0:
+			muzzle_ok = true
+		if tracked and turned and fired_b and tilted and i > 300:
+			break
+	check(tracked and turned, "ballista head follows its foe")
+	check(fired_b, "ballista fires and plays its reload frames")
+	check(tilted, "mortar tilts toward its target")
+	check(muzzle_ok, "muzzles sit up on the sprites (coil orb, mortar mouth, bolt tip)")
+	# specials: swing, squash, effects
+	bl.cooldown = 0.0
+	game.trigger_special(bl)
+	check(bl.spec_t < 0.05 and bl.swing_a > 0.5 and bl.special_flash > 0.0, "bell special swings the bell hard")
+	var flashes0: int = game.fx.flashes.size()
+	m.cooldown = 0.0
+	game.trigger_special(m)
+	check(game.fx.flashes.size() > flashes0, "mortar special flashes at the barrel")
+	# a shell blast leaves flash, debris and a scorch mark
+	var s: Shell = game.new_shell()
+	s.setup(game, m, m.position + m.muzzle(), Vector2(300, 200), 0.2, 0.0, 30.0, false)
+	await _wait(0.3)
+	var dz: bool = false
+	for d: Dictionary in game.fx.sparks:
+		if d.has("vz"):
+			dz = true
+	var sc: bool = false
+	for d2: Dictionary in game.fx.decals:
+		if d2["kind"] == "scorch":
+			sc = true
+	check(dz and sc, "shell blast throws debris and scorches the floor")
+	# looks only: firing timing is the plain interval (no wind-up delay)
+	var t0: float = c.attack_timer
+	check(t0 <= float(c.def["interval"]) + 0.01, "coil attack timer is not delayed by its wind-up (%.2f)" % t0)
+	check(Balance.MOTION.has("turn_rate") and Balance.MOTION.has("dim"), "motion numbers live in towers.tres")
 
 
 func _test_uishots() -> void:
@@ -2522,8 +2716,8 @@ func _test_characters() -> void:
 	# ---- Chuddy
 	game.set_character("chuddy")
 	check(is_equal_approx(game.zone_radius(), Balance.ZONE_RADIUS * 1.2), "Chuddy: zones 20%% bigger (%.1f)" % game.zone_radius())
-	var b1: Tower = game._create_tower("ballista", 2)
-	var b2: Tower = game._create_tower("ballista", 8)
+	var b1: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[2])
+	var b2: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[8])
 	var dummy: Enemy = _empty_wave()
 	await _wait(0.2)
 	game.kit.chalk.clear()
@@ -2558,7 +2752,7 @@ func _test_characters() -> void:
 		game.remove_tower(tw)
 	check(game.towers.is_empty(), "(towers cleared between kit checks)")
 	game.set_character("kestrel")
-	var coil: Tower = game._create_tower("coil", 2)
+	var coil: Tower = game._create_tower("coil", Balance.BUILD_SPOTS[2])
 	dummy = _empty_wave()
 	game.bot_move = Vector2.RIGHT
 	game.player.position = Vector2(120, 60)
@@ -2593,8 +2787,8 @@ func _test_characters() -> void:
 		game.remove_tower(tw)
 	check(game.towers.is_empty(), "(towers cleared between kit checks)")
 	game.set_character("lamplighter")
-	var bell: Tower = game._create_tower("bell", 2)
-	var lb: Tower = game._create_tower("ballista", 8)
+	var bell: Tower = game._create_tower("bell", Balance.BUILD_SPOTS[2])
+	var lb: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[8])
 	dummy = _empty_wave()
 	await _wait(0.1)
 	game.player.position = Vector2(100, 300)
@@ -2641,7 +2835,7 @@ func _test_characters() -> void:
 		game.remove_tower(tw)
 	check(game.towers.is_empty(), "(towers cleared between kit checks)")
 	game.set_character("warden")
-	var mortar: Tower = game._create_tower("mortar", 2)
+	var mortar: Tower = game._create_tower("mortar", Balance.BUILD_SPOTS[2])
 	dummy = _empty_wave()
 	var walker: Enemy = game.spawn_on_lane("grunt", 0, 160.0)
 	walker.max_hp = 1.0e6
@@ -3000,7 +3194,7 @@ func _test_polish() -> void:
 	game.aug.add("baton_pass")
 	check(is_equal_approx(game.kit.n("handoff_ready_frac"), 0.5), "Baton Pass: Hot Hand-off from 50% recharge")
 	game.gold = 5000
-	var b1: Tower = game._create_tower("ballista", 2)
+	var b1: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[2])
 	var dummy: Enemy = _empty_wave()
 	await _wait(0.2)
 	# chalk dust slows foes on the chalk
@@ -3117,7 +3311,7 @@ func _test_polish() -> void:
 	game.aug.add("supercell")
 	check(int(game.kit.n("thunder_fills")) == 2 and is_equal_approx(game.kit.n("thunder_time"), 8.0), "Supercell: Thunder Run after 2 fills, lasts 8s")
 	game.aug.add("capacitor")
-	var coil: Tower = game._create_tower("coil", 2)
+	var coil: Tower = game._create_tower("coil", Balance.BUILD_SPOTS[2])
 	_empty_wave()
 	await _wait(0.1)
 	var sp_a: float = game.player.move_speed()
@@ -3146,7 +3340,7 @@ func _test_polish() -> void:
 	check(int(game.kit.n("lantern_max")) == 4 and is_equal_approx(game.kit.n("lantern_radius"), 65.0) and int(game.kit.n("festival_every")) == 3,
 		"Spare Wick 4 lanterns, Long Wick radius 65, Lantern Parade every 3rd")
 	game.aug.add("beacon")
-	var bell: Tower = game._create_tower("bell", 2)
+	var bell: Tower = game._create_tower("bell", Balance.BUILD_SPOTS[2])
 	_empty_wave()
 	await _wait(0.1)
 	check(is_equal_approx(game.cooldown_rate(bell), 1.0), "Beacon: no lantern, normal recharge")
@@ -3168,7 +3362,7 @@ func _test_polish() -> void:
 	check(is_equal_approx(game.player.dash_cooldown(), 1.8 * game.aug.set_value("stride", "dash_cd_mult", 1.0)) and int(game.kit.n("siege_every")) == 2 and is_equal_approx(game.kit.n("bash_knockback"), 64.0),
 		"Iron Rim 1.8s bash, Shove Off knockback 64, Siege Master every 2nd")
 	game.aug.add("field_glasses")
-	game._create_tower("mortar", 2)
+	game._create_tower("mortar", Balance.BUILD_SPOTS[2])
 	_empty_wave()
 	await _wait(0.1)
 	game.player.position = Vector2(320, 300)

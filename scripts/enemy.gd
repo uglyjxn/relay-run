@@ -154,6 +154,11 @@ func is_flying() -> bool:
 	return bool(def.get("flying", false))
 
 
+## 0.16: the middle of the sprite (where bolts, lightning and tower heads aim).
+func body() -> Vector2:
+	return position + Vector2(0, -3.0 - (7.0 if is_flying() else 0.0))
+
+
 func is_boss() -> bool:
 	return role == "boss"
 
@@ -586,6 +591,9 @@ func _draw() -> void:
 	# shadow (flyers cast a small one further down)
 	draw_set_transform(Vector2(0, r * 0.7 + (4.0 if fly else 0.0)), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, r * (0.7 if fly else 1.0), Color(0, 0, 0, 0.25 if fly else 0.35))
+	if slow_amt > 0.0 and slow_t > 0.0:
+		# 0.16: a frost ring turns under slowed foes
+		draw_arc(Vector2.ZERO, r * (0.7 if fly else 1.0) + 2.0, anim * 4.0, anim * 4.0 + 4.5, 16, Color(0.6, 0.87, 1.0, 0.85), 1.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if elite:
 		var ga: float = 0.18 + 0.08 * sin(anim * 4.0)

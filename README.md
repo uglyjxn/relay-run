@@ -1,10 +1,50 @@
-# chud-run (alpha 0.15)
+# chud-run (alpha 0.16)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
-Between waves you buy, upgrade and arrange towers on marked spots, which plans the route you will run.
+Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Tower motion and bigger effects (0.16)
+
+jan approved the motion mock-up; it is now in the game. All of it is looks only: towers fire at exactly the
+same moments and places as in 0.15.
+
+- **Towers are split into a base and a moving head** (the Coil into a column and an orb), rotated with a
+  pixel-art-safe rotation so the pixels stay clean. Upgraded looks move too.
+- **Ballista**: redrawn top-down crossbow head that turns to follow its target (and slowly sweeps when idle).
+  It kicks back on every shot and reloads in three frames (string straight, half drawn, loaded with its bolts).
+  Bolts are real little bolts with a motion streak, throw splinters on a hit and stick in the ground on a miss.
+- **Mortar**: the barrel tilts toward its target, the tower squashes and springs back, muzzle flash and smoke.
+  A lit fuse shows while the special is ready, smoke curls up while it recharges. Shells trail smoke, cast a
+  shadow that grows as they fall and have a blinking landing marker. Blasts flash white, throw a fireball, a flat
+  shock ring and bouncing debris, leave smoke and a scorch mark, and give a small screen shake.
+- **Coil**: a charge light climbs the column just before each zap, the orb flashes, and the lightning is layered
+  (glow, colour, white core) with forks and flickers. While recharging the orb goes dark and fills up from the
+  bottom; when ready, sparks circle it.
+- **Bell**: swings when it rings (much harder on the special), with double rings and sound-wave arcs.
+  Slowed foes get a turning frost ring under their feet.
+- Recharging towers are tinted cool instead of grey, and a ready tower glints. All motion numbers are in
+  `data/towers.tres` under `motion`.
+
+## Free tower placement (0.16)
+
+- **No more fixed build spots.** Towers go anywhere on open ground: not on the lane, not on the core,
+  not at the screen edge, and at least 22 px from the next tower (centre to centre, a little less than the
+  26 px activation zone, so zones may overlap a bit but towers never stack). The numbers are
+  `tower_spacing`, `lane_clear` and `core_clear` in `data/arena.tres` (and `arena_switchback.tres`).
+- **Preview.** In the build phase a ghost of the selected tower follows the mouse (or the runner, once the
+  mouse has been still for 2.5 s, and always with a controller). It shows the activation zone, the attack
+  range, the spacing rings of nearby towers (red when too close) and a red X when it cannot go there.
+  The label above it names the reason, or the price and whether the point counts as near core / lane side.
+- **Close Quarters / Lane Watch** now check the position: within 110 px of the core counts as near core,
+  within 58 px of a lane counts as lane side (`near_core_dist`, `lane_side_dist`). While you own one of
+  them the build phase draws its area (a dashed ring round the core, a shaded band along the lane).
+- **Moving** a tower: drag it anywhere valid. Dropping it on another tower swaps them; an invalid drop puts
+  it back. Keys 1-4 now only choose the type; F / A builds where the runner stands.
+- The stone planters in the Old Town Square art are now just decoration.
+- Saves keep each tower's position; saves from 0.15 put towers on the old spots.
 
 ## Polish pass and 22 new augments (0.15)
 
@@ -22,7 +62,7 @@ jan picked every item from the 0.15 polish plan except screen fades (the title f
   counts into the purse during the draft.
 - **Core:** shakes and throws shards when hit. Below 30% the screen edge pulses red with a heartbeat.
 - **Readability:** build spots show small icons (core gem = near core, lane chevron = lane side) instead of
-  C / L letters; hover names the augment that uses them. Set badges in the top bar show pips up to the top
+  C / L letters (0.16 replaces them with the placement preview). Set badges in the top bar show pips up to the top
   tier; hover lists each tier. Flyers and elites entering get a blinking edge arrow with their icon, and the
   wave preview tags waves with flyers.
 - **Draft:** cards deal in one by one, flip over on a reroll, lift when focused, carry an emblem in the set's
@@ -117,12 +157,12 @@ jan picked three of the eight enemy mock-ups. All three push you to change your 
   Windows file info. Godot stores settings and the saved run in a folder named after the game, so on the
   first start chud-run copies `settings.cfg` and `run_save.json` over from the old "Relay Run" folder.
 - **Map selector** on the title screen: the *Map* row (arrows, click, right-click to go back) switches
-  between the maps and shows a small picture of the lane, build spots and core next to the menu.
+  between the maps and shows a small picture of the lane and core next to the menu.
   The pick is remembered in settings.cfg. A saved run remembers its map, and *Continue* loads it
   (saves from before 0.10 are Alpha Map runs).
 - **Alpha Map** is the map from 0.9 (Old Town Square, day to night, The Breaker on wave 12), unchanged.
 - **Switchback** (new): plain ground (no background art yet), one entrance at the top left and a long
-  zigzag lane (right, back left, down, right into the core in the lower middle). 14 build spots sit
+  zigzag lane (right, back left, down, right into the core in the lower middle). Towers go
   between the rows, so the routes you run go up and down between the lane's switchbacks.
   Its 12 waves are modelled on the early rounds of the big lane-TD games: one long, steady stream of a
   single foe type at first (20 Grunts, then 35 Grunts, then 25 Grunts with 5 Darters at the end), and
@@ -165,12 +205,13 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Space / Shift | A / right trigger | Dash (short, invulnerable). Lamplighter: plant a lantern. Warden: Shield Bash |
 | Walk into a zone | Walk into a zone | Fire that tower's special (only when it shows READY) |
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
-| Build: left-click an empty spot | Stand on a spot + A | Buy the selected tower type there |
-| Build: 1–4, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type (1–4 also buys if you stand on a spot) |
+| Build: left-click open ground | | Buy the selected tower type there (the ghost shows if it fits) |
+| Build: F | A | Buy the selected tower type where the runner stands |
+| Build: 1–4, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
 | Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2 |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
-| Build: drag a tower | | Move it to another spot (swaps if that spot is taken) |
+| Build: drag a tower | | Move it anywhere valid (drop on another tower to swap; Esc cancels) |
 | Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
 | Enter | Back | Start the next wave |
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
@@ -226,7 +267,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
   still on the floor when the wave is cleared are collected for you. Each cleared wave pays a bonus (40 + 10 per wave). Gold buys towers and tower upgrades between waves.
   The first three towers cost their base price; every tower after that costs +50% more each (soft cap).
   Selling refunds 50% of everything spent on the tower, or 100% if you bought it in the same build phase.
-- **Build spots.** 14 marked spots around the lane. **C** = near the core, **L** = lane side (some augments care).
+- **Placement.** Anywhere off the lane, at least 22 px apart. Near the core (110 px) and lane side (58 px) matter to some augments.
   The top-right card shows which foes the next wave brings and how many elites.
 - **Elites** (every wave from 6 on) are bigger, have ×3 HP and +2 armour, glow gold and wear a crown.
 - **Wave 12** brings **The Breaker**: it slams the ground every 7 s and *jams* nearby towers
@@ -443,6 +484,9 @@ godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sappe
 godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
 godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, runner-only drafts, new sounds, merged numbers, corpses, coins to purse, warnings
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
+godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
+godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
+godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
@@ -509,18 +553,19 @@ waiting for a tower, on the way when a coin is within 70 px):
 
 - Balance comes from bot runs. The bot follows a fixed shopping list and keeps unspent gold late in
   the run, so a human who spends everything should find the later waves easier than the numbers suggest.
-- Towers have no firing animation frames yet (they flash when they fire).
 - The older 24 px art tools (tools/sprites.py, shade.py, animate.py, tower_stages.py) still describe the
   0.3-0.6 art; tools/hd/ is what builds the current art.
 - At the 1280x720 fallback window and at 1080p fullscreen the HD pixels are not an exact multiple.
 - The in-game UI uses Jersey 20 (since 0.15 the floating combat numbers too, with an outline); the title screen still uses Godot's default font.
 - Buying several upgrades on one tower in quick succession stacks their name pop-ups on top of each other.
+- 0.16 tower motion was checked in screenshots, not by playing on the target PC; with many towers firing at
+  once (Copium Tank, Grand Tour) the screen gets very busy.
 - 0.15 polish (dust, recoil, corpses, coin flights, stingers) was tuned from screenshots and headless runs;
   tell Claude if anything feels too busy or too quiet in play. "Desaturate" on a knock-out is a grey-blue wash,
   not a true colour filter.
 - With many sets owned, the top-bar set badges fall back to 3-letter names to fit.
-- With a controller, A both dashes and places a tower (standing on an empty spot in the build phase).
-- Controller buttons cannot be rebound (keyboard keys can). With a controller you build by standing on spots.
+- With a controller, A both dashes and places a tower where the runner stands (build phase).
+- Controller buttons cannot be rebound (keyboard keys can). With a controller you build where the runner stands.
 - Save and quit during a wave restarts that wave on Continue.
 - Switchback has no floor art yet (plain colour on purpose) and is easy for the bot.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.

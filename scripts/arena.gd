@@ -176,39 +176,9 @@ func _draw_lane_and_ground() -> void:
 
 
 func _draw_spots_and_core() -> void:
-	var art: bool = floor_tex != null
-	# build spots (with floor art the planters are in the art; only build-mode outlines are drawn)
-	for i in Balance.BUILD_SPOTS.size():
-		var p: Vector2 = Balance.BUILD_SPOTS[i]
-		var occupied: bool = game.tower_at_spot(i) != null
-		var building: bool = game.state == Game.State.BUILD
-		var col: Color = Color("96786e") if not building else Color("d0b0a0")
-		if building and game.hover_spot == i:
-			col = Color("ffffff")
-		if art:
-			if building:
-				var w: float = 2.0 if game.hover_spot == i else 1.0
-				draw_set_transform(p + Vector2(0, -1), 0.0, Vector2(1.0, 0.72))
-				draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 32, Color(col, 0.9), w)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
-			var pts: PackedVector2Array = PackedVector2Array([p + Vector2(0, -11), p + Vector2(13, 0), p + Vector2(0, 11), p + Vector2(-13, 0), p + Vector2(0, -11)])
-			draw_colored_polygon(pts, Color(0.16, 0.12, 0.15, 0.9))
-			draw_polyline(pts, col, 1.0)
-			if not occupied:
-				draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), col)
-		if building:
-			# 0.15: spot hints as small icons under the spot (hover names them):
-			# a core gem = near core (Close Quarters), a lane chevron = lane side (Lane Watch)
-			var icons: Array[String] = []
-			if p.distance_to(Balance.CORE_POS) <= Balance.NEAR_CORE_DIST:
-				icons.append("core")
-			if Game.distance_to_lanes(p) <= Balance.LANE_SIDE_DIST:
-				icons.append("lane")
-			var ix: float = p.x - (icons.size() - 1) * 5.0
-			for ic: String in icons:
-				_spot_icon(Vector2(ix, p.y + 18.0), ic)
-				ix += 10.0
+	# 0.16: no fixed build spots; in the build phase the placement preview is drawn instead
+	if game.state == Game.State.BUILD:
+		_draw_placement()
 	# core
 	var cp: Vector2 = Balance.CORE_POS
 	draw_circle(cp, Balance.CORE_RADIUS + 3.0, Color(0.2, 0.6, 0.9, 0.12 + 0.05 * sin(anim * 3.0)))
@@ -234,6 +204,64 @@ func _point_on(pts: PackedVector2Array, dist: float) -> Array:
 			return [pts[i] + dir * d, dir]
 		d -= l
 	return [pts[pts.size() - 1], Vector2.RIGHT]
+
+
+## 0.16 free placement preview: the areas Close Quarters / Lane Watch reward (when owned), the
+## spacing rings of nearby towers, and a ghost of the next tower with its zone (red = can't build).
+func _draw_placement() -> void:
+	if game.has_upgrade("close_quarters"):
+		_dashed_ring(Balance.CORE_POS, Balance.NEAR_CORE_DIST, Color(0.35, 0.82, 1.0, 0.45), 40)
+	if game.has_upgrade("lane_watch"):
+		for lane: Array in Balance.LANES:
+			draw_polyline(PackedVector2Array(lane), Color(0.88, 0.48, 0.35, 0.07), Balance.LANE_SIDE_DIST * 2.0)
+	if not game.hover_on:
+		return
+	var p: Vector2 = game.hover_pos
+	var moving: Tower = game.drag_tower
+	var over: Tower = game.hover_tower if moving == null else null
+	if over != null:
+		# pointing at a tower: it is the one a click selects or drags
+		draw_arc(over.position, Balance.TOWER_RADIUS + 5.0, 0.0, TAU, 28, Color(1, 1, 1, 0.8), 1.0)
+		return
+	var ok: bool = game.hover_block == ""
+	var kind: String = moving.kind if moving != null else game.selected_kind
+	var c: Color = Color(Balance.TOWERS[kind]["color"]) if ok else Color("ff5a5a")
+	# spacing rings of the towers around the preview
+	for t: Tower in game.towers:
+		if t == moving:
+			continue
+		var d: float = t.home.distance_to(p)
+		if d < Balance.TOWER_SPACING * 2.2:
+			var close: bool = d < Balance.TOWER_SPACING
+			draw_arc(t.home, Balance.TOWER_SPACING, 0.0, TAU, 32, Color(1, 0.35, 0.35, 0.8) if close else Color(1, 1, 1, 0.22), 1.0)
+	draw_circle(p, Balance.ZONE_RADIUS, Color(c, 0.1))
+	_dashed_ring(p, Balance.ZONE_RADIUS, Color(c, 0.85), 18)
+	if moving == null:
+		var rng: float = float(Balance.TOWERS[kind].get("range", 0.0))
+		if ok and kind != "bell" and rng > 0.0:
+			draw_arc(p, rng, 0.0, TAU, 64, Color(c, 0.18), 1.0)
+		var key: String = kind
+		Art.draw_sprite(self, key, p + Vector2(0, 4.0 - Art.height(key) * 0.5), false, false, Color(1, 1, 1, 0.5) if ok else Color(1, 0.45, 0.45, 0.45), Art.WORLD)
+	if not ok:
+		draw_line(p + Vector2(-4, -4), p + Vector2(4, 4), Color("ff5a5a"), 2.0)
+		draw_line(p + Vector2(-4, 4), p + Vector2(4, -4), Color("ff5a5a"), 2.0)
+		return
+	# a core gem = near core (Close Quarters), a lane chevron = lane side (Lane Watch)
+	var icons: Array[String] = []
+	if Game.is_near_core(p):
+		icons.append("core")
+	if Game.is_lane_side(p):
+		icons.append("lane")
+	var ix: float = p.x - (icons.size() - 1) * 5.0
+	for ic: String in icons:
+		_spot_icon(Vector2(ix, p.y + 18.0), ic)
+		ix += 10.0
+
+
+func _dashed_ring(c: Vector2, r: float, col: Color, segments: int) -> void:
+	for i in segments:
+		var a0: float = i * TAU / segments + anim * 0.6
+		draw_arc(c, r, a0, a0 + TAU / segments * 0.5, 4, col, 1.0)
 
 
 ## 0.15: tiny build-spot hint icons (dark backing so they read on stone and at night).

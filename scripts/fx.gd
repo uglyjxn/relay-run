@@ -10,6 +10,10 @@ var sparks: Array[Dictionary] = []
 var bolts: Array[Dictionary] = []
 var corpses: Array[Dictionary] = []   # 0.15: foes squash, tip over and fade instead of vanishing
 var puffs: Array[Dictionary] = []     # 0.15: dust from feet, dashes and specials
+var flashes: Array[Dictionary] = []   # 0.16: muzzle flashes and blast cores (filled, fading discs)
+var waves: Array[Dictionary] = []     # 0.16: sound-wave arcs off a ringing Bell
+var decals: Array[Dictionary] = []    # 0.16: scorch marks and stuck bolts, drawn under the actors
+var _floor: Node2D = null
 ## 0.15: screen band (y from, y to) that floating text must avoid while a banner is up. ZERO = none.
 var band: Vector2 = Vector2.ZERO
 
@@ -19,10 +23,15 @@ const CORPSE_TIME := 0.34
 
 func _ready() -> void:
 	z_index = 6
+	_floor = Node2D.new()
+	_floor.z_as_relative = false
+	_floor.z_index = -5
+	add_child(_floor)
+	_floor.draw.connect(_draw_floor)
 
 
-func ring(pos: Vector2, r0: float, r1: float, dur: float, col: Color, width: float = 2.0) -> void:
-	rings.append({"pos": pos, "r0": r0, "r1": r1, "t": 0.0, "dur": dur, "col": col, "w": width})
+func ring(pos: Vector2, r0: float, r1: float, dur: float, col: Color, width: float = 2.0, flat: float = 1.0) -> void:
+	rings.append({"pos": pos, "r0": r0, "r1": r1, "t": 0.0, "dur": dur, "col": col, "w": width, "flat": flat})
 
 
 func text(pos: Vector2, s: String, col: Color, size: int = 8, dur: float = 0.7, rise: float = 24.0) -> void:
@@ -81,30 +90,101 @@ func corpse(key: String, feet: Vector2, lift: float, flip: bool, scale_k: float,
 	corpses.append({"key": key, "pos": feet, "lift": lift, "flip": flip, "scale": scale_k, "dir": tip_dir, "t": 0.0})
 
 
+## 0.16: lightning keeps its control points and re-jags every 35 ms with two forks, drawn as a
+## soft glow, a coloured arc and a white core.
 func lightning(points: Array[Vector2], col: Color, dur: float = 0.22) -> void:
+	if points.size() < 2:
+		return
+	var d: Dictionary = {"ctrl": points.duplicate(), "t": 0.0, "dur": dur, "col": col, "jt": 0.0}
+	_jag(d)
+	bolts.append(d)
+
+
+func _jag(d: Dictionary) -> void:
+	var points: Array[Vector2] = d["ctrl"]
 	var jagged: Array[Vector2] = []
 	for i in points.size() - 1:
 		var a: Vector2 = points[i]
 		var b: Vector2 = points[i + 1]
 		var n: Vector2 = (b - a).orthogonal().normalized()
-		var segs: int = maxi(2, int(a.distance_to(b) / 10.0))
+		var segs: int = maxi(2, int(a.distance_to(b) / 7.0))
 		for s in segs:
 			var k: float = float(s) / segs
-			var off: float = 0.0 if s == 0 else randf_range(-4.0, 4.0)
+			var off: float = 0.0 if s == 0 else randf_range(-5.0, 5.0)
 			jagged.append(a.lerp(b, k) + n * off)
-	if not points.is_empty():
-		jagged.append(points[points.size() - 1])
-	bolts.append({"pts": jagged, "t": 0.0, "dur": dur, "col": col})
+	jagged.append(points[points.size() - 1])
+	d["pts"] = jagged
+	var forks: Array = []
+	if jagged.size() > 2:
+		for i in 2:
+			var j: int = randi_range(1, jagged.size() - 2)
+			var p: Vector2 = jagged[j]
+			var ang: float = (jagged[j + 1] - p).angle() + randf_range(-1.1, 1.1)
+			var l: float = randf_range(5.0, 10.0)
+			forks.append(PackedVector2Array([p, p + Vector2.from_angle(ang) * l * 0.5 + Vector2(randf_range(-2, 2), randf_range(-2, 2)), p + Vector2.from_angle(ang) * l]))
+	d["forks"] = forks
+
+
+func flash(pos: Vector2, r: float, dur: float, col: Color) -> void:
+	flashes.append({"pos": pos, "r": r, "t": 0.0, "dur": dur, "col": col})
+
+
+## Sparks flying out along `dir` (within +-cone). z_up > 0 throws them up so they bounce (debris).
+func spark_dir(pos: Vector2, col: Color, count: int, speed: float, dir: float, cone: float, dur: float = 0.35, size: float = 1.5) -> void:
+	for i in count:
+		var v: Vector2 = Vector2.from_angle(dir + randf_range(-cone, cone)) * randf_range(speed * 0.4, speed)
+		sparks.append({"pos": pos, "vel": v, "t": 0.0, "dur": dur * randf_range(0.7, 1.2), "col": col, "size": size})
+
+
+## Blast debris: chunks thrown up that fall and bounce on the floor.
+func debris(pos: Vector2, count: int, speed: float, cols: Array[Color]) -> void:
+	for i in count:
+		var a: float = randf() * TAU
+		var v: float = randf_range(speed * 0.4, speed)
+		sparks.append({"pos": pos, "vel": Vector2(cos(a) * v, sin(a) * v * 0.5), "drag": 0.97, "z": 1.0, "vz": randf_range(60.0, 120.0),
+			"t": 0.0, "dur": randf_range(0.5, 0.8), "col": cols[i % cols.size()], "size": 1.5})
+
+
+## Rising smoke (slow, soft puffs).
+func smoke(pos: Vector2, count: int, col: Color, spread: float, rise: float, size: float, dur: float) -> void:
+	for i in count:
+		var a: float = randf() * TAU
+		puffs.append({"pos": pos + Vector2(cos(a), sin(a) * 0.6) * randf_range(0.0, spread),
+			"vel": Vector2(cos(a) * randf_range(4.0, 14.0), sin(a) * randf_range(2.0, 8.0) - rise), "drag": 0.94,
+			"t": 0.0, "dur": dur * randf_range(0.8, 1.25), "col": col, "size": size * randf_range(0.8, 1.3)})
+
+
+func sound_waves(pos: Vector2, dur: float, col: Color) -> void:
+	waves.append({"pos": pos, "t": 0.0, "dur": dur, "col": col})
+
+
+## Floor marks: a scorch where a shell landed, a bolt stuck in the ground after a miss.
+func scorch(pos: Vector2, r: float, dur: float) -> void:
+	decals.append({"kind": "scorch", "pos": pos, "r": r, "t": 0.0, "dur": dur})
+
+
+func stuck_bolt(pos: Vector2, ang: float, dur: float) -> void:
+	decals.append({"kind": "stuck", "pos": pos, "a": ang, "t": 0.0, "dur": dur})
 
 
 func update(delta: float) -> void:
-	for arr: Array[Dictionary] in [rings, texts, sparks, bolts, puffs]:
+	for arr: Array[Dictionary] in [rings, texts, sparks, bolts, puffs, flashes, waves, decals]:
 		for i in range(arr.size() - 1, -1, -1):
 			var d: Dictionary = arr[i]
 			d["t"] = float(d["t"]) + delta
 			if d.has("vel"):
 				d["pos"] = (d["pos"] as Vector2) + (d["vel"] as Vector2) * delta
-				d["vel"] = (d["vel"] as Vector2) * 0.9
+				d["vel"] = (d["vel"] as Vector2) * float(d.get("drag", 0.9))
+			if d.has("vz"):
+				d["z"] = float(d["z"]) + float(d["vz"]) * delta
+				d["vz"] = float(d["vz"]) - 260.0 * delta
+				if float(d["z"]) < 0.0:
+					d["z"] = 0.0
+					d["vz"] = float(d["vz"]) * -0.35
+					d["vel"] = (d["vel"] as Vector2) * 0.6
+			if d.has("ctrl") and float(d["t"]) - float(d["jt"]) > 0.035:
+				d["jt"] = d["t"]
+				_jag(d)
 			if d.has("pop"):
 				d["pop"] = maxf(0.0, float(d["pop"]) - delta)
 			if float(d["t"]) >= float(d["dur"]):
@@ -114,6 +194,7 @@ func update(delta: float) -> void:
 		if float(corpses[i]["t"]) >= CORPSE_TIME:
 			corpses.remove_at(i)
 	queue_redraw()
+	_floor.queue_redraw()
 
 
 func clear() -> void:
@@ -123,6 +204,9 @@ func clear() -> void:
 	bolts.clear()
 	corpses.clear()
 	puffs.clear()
+	flashes.clear()
+	waves.clear()
+	decals.clear()
 
 
 ## Text with a 1 px dark outline so it reads on the light stone floor and at night alike.
@@ -144,18 +228,42 @@ func _draw() -> void:
 		var k: float = float(d["t"]) / float(d["dur"])
 		var r: float = lerpf(float(d["r0"]), float(d["r1"]), 1.0 - pow(1.0 - k, 2.0))
 		var c: Color = d["col"]
-		draw_arc(d["pos"], r, 0.0, TAU, 40, Color(c, c.a * (1.0 - k)), float(d["w"]))
+		var flat: float = float(d.get("flat", 1.0))
+		if flat < 1.0:
+			draw_set_transform(d["pos"], 0.0, Vector2(1.0, flat))
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(c, c.a * (1.0 - k)), float(d["w"]) * (1.0 - k * 0.5))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			draw_arc(d["pos"], r, 0.0, TAU, 40, Color(c, c.a * (1.0 - k)), float(d["w"]))
+	for d: Dictionary in flashes:
+		var k: float = float(d["t"]) / float(d["dur"])
+		var c: Color = d["col"]
+		draw_circle(d["pos"], float(d["r"]) * (0.7 + 0.5 * k), Color(c, c.a * (1.0 - k)))
+	for d: Dictionary in waves:
+		var k: float = float(d["t"]) / float(d["dur"])
+		var c: Color = d["col"]
+		for side in [-1.0, 1.0]:
+			for i in 2:
+				var wr: float = 8.0 + k * 16.0 + i * 5.0
+				var a0: float = PI - 0.6 if side < 0.0 else -0.6
+				draw_arc(d["pos"], wr, a0, a0 + 1.2, 8, Color(c, 0.8 * (1.0 - k)), 1.2)
 	for d: Dictionary in sparks:
 		var k: float = float(d["t"]) / float(d["dur"])
 		var c: Color = d["col"]
-		draw_rect(Rect2((d["pos"] as Vector2) - Vector2(1, 1), Vector2(2, 2)), Color(c, 1.0 - k))
+		var sz: float = float(d.get("size", 2.0))
+		draw_rect(Rect2((d["pos"] as Vector2) - Vector2(sz, sz) * 0.5 - Vector2(0, float(d.get("z", 0.0))), Vector2(sz, sz)), Color(c, 1.0 - k * (0.6 if d.has("size") else 1.0)))
 	for d: Dictionary in bolts:
 		var k: float = float(d["t"]) / float(d["dur"])
 		var c: Color = d["col"]
 		var pts: PackedVector2Array = PackedVector2Array(d["pts"] as Array[Vector2])
+		var al: float = 1.0 if k < 0.6 else (1.0 - k) / 0.4
 		if pts.size() >= 2:
-			draw_polyline(pts, Color(c, 0.35 * (1.0 - k)), 4.0)
-			draw_polyline(pts, Color(1, 1, 1, 1.0 - k), 1.0)
+			draw_polyline(pts, Color(c, 0.22 * al), 6.0)
+			for f: PackedVector2Array in d.get("forks", []):
+				draw_polyline(f, Color(c, 0.22 * al), 4.0)
+				draw_polyline(f, Color(c, 0.95 * al), 1.2)
+			draw_polyline(pts, Color(c, 0.95 * al), 2.2)
+			draw_polyline(pts, Color(1, 1, 1, al), 0.9)
 	var pushed: int = 0
 	for d: Dictionary in texts:
 		var k: float = float(d["t"]) / float(d["dur"])
@@ -169,6 +277,36 @@ func _draw() -> void:
 		if float(d.get("pop", 0.0)) > 0.0:
 			size += 2   # a merged hit pops the number for a moment
 		Fx.outlined(self, pos, d["s"], size, c, a)
+
+
+func _draw_floor() -> void:
+	for d: Dictionary in decals:
+		var k: float = float(d["t"]) / float(d["dur"])
+		var a: float = (1.0 - k) * (k / 0.1 if k < 0.1 else 1.0)
+		if d["kind"] == "scorch":
+			_floor.draw_set_transform(d["pos"], 0.0, Vector2(1.0, 0.55))
+			_floor.draw_circle(Vector2.ZERO, float(d["r"]), Color(0.08, 0.05, 0.07, 0.45 * a))
+			_floor.draw_circle(Vector2.ZERO, float(d["r"]) * 0.55, Color(0.24, 0.12, 0.08, 0.35 * a))
+		else:
+			_floor.draw_set_transform(d["pos"], float(d["a"]), Vector2(0.7, 0.7))
+			Fx.bolt_shape(_floor, false, Color(1, 1, 1, a))
+	_floor.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## 0.16: a Ballista bolt pointing along +x (outline, shaft, steel tip, fletching), in world units.
+static func bolt_shape(ci: CanvasItem, glow: bool, mod: Color = Color.WHITE, frost: bool = false) -> void:
+	var ol: Color = Color("1a1424") * mod
+	if glow:
+		ci.draw_rect(Rect2(-9, -2.2, 14, 4.4), Color(1.0, 0.9, 0.55, 0.35) * mod)
+	ci.draw_rect(Rect2(-7.5, -1.2, 12, 2.4), ol)
+	ci.draw_rect(Rect2(-6.75, -0.45, 9, 0.9), (Color("fff1b8") if glow else Color("d9a868")) * mod)
+	ci.draw_rect(Rect2(1.5, -1.9, 3, 3.8), ol)
+	var tip: Color = Color("ffffff") if glow else (Color("b1e2fa") if frost else Color("e4e8f0"))
+	ci.draw_rect(Rect2(2.25, -1.1, 1.5, 2.2), tip * mod)
+	ci.draw_rect(Rect2(3.75, -0.45, 0.9, 0.9), tip * mod)
+	var fl: Color = (Color("ffd84a") if glow else Color("f08a3c")) * mod
+	ci.draw_rect(Rect2(-7.5, -2.1, 2.25, 1.2), fl)
+	ci.draw_rect(Rect2(-7.5, 0.9, 2.25, 1.2), fl)
 
 
 func _draw_corpse(d: Dictionary) -> void:

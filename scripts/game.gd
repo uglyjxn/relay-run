@@ -61,7 +61,14 @@ var hunter_spawn_i: int = 0
 
 var selected_kind: String = "ballista"
 var selected_tower: Tower = null
-var hover_spot: int = -1
+## 0.16 free placement: where the next tower would go (mouse, or the runner when the mouse rests),
+## the tower under that point, and why it cannot be built there ("" = it can).
+var hover_on: bool = false
+var hover_pos: Vector2 = Vector2.ZERO
+var hover_tower: Tower = null
+var hover_block: String = ""
+var hover_by_mouse: bool = true
+var mouse_idle: float = 99.0
 var drag_tower: Tower = null
 var drag_start: Vector2 = Vector2.ZERO
 var drag_moved: bool = false
@@ -264,11 +271,43 @@ func has_upgrade(id: String) -> bool:
 	return aug.has(id)
 
 
-func tower_at_spot(i: int) -> Tower:
+## The tower whose base covers point p (nearest within r), or null.
+func tower_at(p: Vector2, r: float = 14.0) -> Tower:
+	var best: Tower = null
+	var bd: float = r
 	for t: Tower in towers:
-		if t.spot == i:
-			return t
-	return null
+		var d: float = t.position.distance_to(p)
+		if d <= bd:
+			bd = d
+			best = t
+	return best
+
+
+## Pre-0.16 helper (tests, autopilot): the tower standing on suggested position i.
+func tower_at_spot(i: int) -> Tower:
+	return tower_at(Balance.BUILD_SPOTS[i], 2.0)
+
+
+## 0.16 free placement: why a tower cannot stand at p ("" = it can). `ignore` is the tower being moved.
+func placement_block(p: Vector2, ignore: Tower = null) -> String:
+	if p.x < 14.0 or p.x > Balance.ARENA.x - 14.0 or p.y < Balance.PLAY_TOP + 10.0 or p.y > Hud.BUILD_BAR_Y - 14.0:
+		return "too close to the edge"
+	if p.distance_to(Balance.CORE_POS) < Balance.CORE_CLEAR:
+		return "too close to the core"
+	if distance_to_lanes(p) < Balance.LANE_CLEAR:
+		return "on the lane"
+	for t: Tower in towers:
+		if t != ignore and t.position.distance_to(p) < Balance.TOWER_SPACING:
+			return "too close to a tower"
+	return ""
+
+
+static func is_near_core(p: Vector2) -> bool:
+	return p.distance_to(Balance.CORE_POS) <= Balance.NEAR_CORE_DIST
+
+
+static func is_lane_side(p: Vector2) -> bool:
+	return distance_to_lanes(p) <= Balance.LANE_SIDE_DIST
 
 
 func get_move_input() -> Vector2:
@@ -930,22 +969,27 @@ func new_shell() -> Shell:
 
 
 # ================================================================ build phase
-func _create_tower(kind: String, spot: int) -> Tower:
+func _create_tower(kind: String, at: Vector2) -> Tower:
 	var t: Tower = Tower.new()
-	t.setup(self, kind, spot)
+	t.setup(self, kind, at)
 	world.add_child(t)
 	towers.append(t)
 	return t
 
 
-## Buy a tower of `kind` on an empty spot. Returns true on success.
+## Pre-0.16 entry point (tests, autopilot): buy a tower on suggested position `spot`.
 func place_tower(kind: String, spot: int) -> bool:
-	if tower_at_spot(spot) != null:
+	return place_tower_at(kind, Balance.BUILD_SPOTS[spot])
+
+
+## 0.16: buy a tower of `kind` at point p, if a tower may stand there. Returns true on success.
+func place_tower_at(kind: String, p: Vector2) -> bool:
+	if placement_block(p) != "":
 		return false
 	var cost: int = tower_cost(kind)
 	if not spend(cost, "card:" + kind):
 		return false
-	var t: Tower = _create_tower(kind, spot)
+	var t: Tower = _create_tower(kind, p)
 	t.pop_t = Tower.POP_TIME   # 0.15: the new tower pops in with a sparkle
 	fx.spark(t.position + Vector2(0, -8), t.color().lightened(0.4), 10, 70.0)
 	fx.dust_ring(t.position + Vector2(0, 5), 10.0, 8)
@@ -1029,16 +1073,41 @@ func remove_tower(t: Tower) -> void:
 	sell_tower(t)
 
 
-func move_tower(t: Tower, spot: int) -> void:
-	var other: Tower = tower_at_spot(spot)
+## Pre-0.16 entry point: move (or swap) a tower onto suggested position `spot`.
+func move_tower(t: Tower, spot: int) -> bool:
+	return move_tower_to(t, Balance.BUILD_SPOTS[spot])
+
+
+## 0.16: move a tower to point p between waves. Dropping it on another tower swaps the two;
+## a point where it may not stand is refused and the tower goes back. Returns true if it moved.
+func move_tower_to(t: Tower, p: Vector2) -> bool:
+	var other: Tower = tower_at(p)
 	if other == t:
-		return
+		t.return_home()
+		return false
 	if other != null:
-		other.move_to_spot(t.spot)
-	t.move_to_spot(spot)
+		var from: Vector2 = t.home
+		t.move_to(other.home)
+		other.move_to(from)
+		other.fresh_paint = true
+	else:
+		var why: String = placement_block(p, t)
+		if why != "":
+			t.return_home()
+			refuse_place(p, why)
+			return false
+		t.move_to(p)
 	t.fresh_paint = true
 	Sfx.play("place")
 	_unstick_player()
+	return true
+
+
+## A refused build or move: a red X and the reason where it was tried.
+func refuse_place(p: Vector2, why: String) -> void:
+	Sfx.play("denied")
+	fx.text(p + Vector2(0, -16), why.to_upper(), Color("ff7a6a"), 7, 0.9)
+	fx.ring(p, 10.0, 4.0, 0.25, Color("ff5a5a"))
 
 
 func _unstick_player() -> void:
@@ -1047,11 +1116,27 @@ func _unstick_player() -> void:
 			player.position = t.position + Vector2(0, Balance.TOWER_RADIUS + player.radius + 2.0)
 
 
-func _spot_at(p: Vector2, r: float = 14.0) -> int:
-	for i in Balance.BUILD_SPOTS.size():
-		if p.distance_to(Balance.BUILD_SPOTS[i]) <= r:
-			return i
-	return -1
+## 0.16: where the runner would build with the keyboard / controller: where they stand.
+func runner_build_pos() -> Vector2:
+	return player.position.round()
+
+
+## 0.16: refresh the placement preview (called every frame in the build phase).
+func _update_hover(dt: float) -> void:
+	mouse_idle += dt
+	if state != State.BUILD or paused:
+		hover_on = false
+		hover_tower = null
+		return
+	var mp: Vector2 = get_global_mouse_position()
+	hover_by_mouse = mouse_idle < 2.5 or drag_tower != null
+	hover_pos = mp.round() if hover_by_mouse else runner_build_pos()
+	hover_on = hover_pos.y < Hud.BUILD_BAR_Y and hover_pos.y > 0.0 and hover_pos.x >= 0.0 and hover_pos.x <= Balance.ARENA.x
+	hover_tower = tower_at(hover_pos) if hover_by_mouse else null
+	if drag_tower != null:
+		hover_block = "" if tower_at(hover_pos) not in [null, drag_tower] else placement_block(hover_pos, drag_tower)
+	else:
+		hover_block = placement_block(hover_pos)
 
 
 ## The tower the build panel talks about: the clicked one, or the one the runner stands next to.
@@ -1133,7 +1218,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if state == State.BUILD and (selected_tower != null or drag_tower != null):
 					# first Esc closes the tower panel (0.7)
 					if drag_tower != null:
-						drag_tower.move_to_spot(drag_tower.spot)
+						drag_tower.return_home()
 						drag_tower = null
 					selected_tower = null
 					sell_armed = null
@@ -1160,20 +1245,20 @@ func _build_input(event: InputEvent) -> void:
 	for i in 4:
 		if event.is_action_pressed("slot_%d" % (i + 1)):
 			selected_kind = Balance.TOWER_ORDER[i]
-			# keyboard placement: stand on an empty spot and press 1-4
-			var ps: int = _spot_at(player.position, 18.0)
-			if ps >= 0 and tower_at_spot(ps) == null:
-				place_tower(selected_kind, ps)
-			else:
-				Sfx.play("place", 1.5)
+			# keyboard: 1-4 picks the tower type (0.16: build where you stand with Place)
+			Sfx.play("place", 1.5)
 	if event.is_action_pressed("prev_tower"):
 		_cycle_kind(-1)
 	if event.is_action_pressed("next_tower"):
 		_cycle_kind(1)
 	if event.is_action_pressed("place"):
-		var ps1: int = _spot_at(player.position, 18.0)
-		if ps1 >= 0 and tower_at_spot(ps1) == null:
-			place_tower(selected_kind, ps1)
+		# 0.16: build where the runner stands (the runner steps off the new tower)
+		var rp: Vector2 = runner_build_pos()
+		var why0: String = placement_block(rp)
+		if why0 != "":
+			refuse_place(rp, why0)
+		else:
+			place_tower_at(selected_kind, rp)
 	if event.is_action_pressed("upgrade_1"):
 		try_upgrade(focus_tower(), 0)
 	if event.is_action_pressed("upgrade_2"):
@@ -1203,37 +1288,37 @@ func _build_input(event: InputEvent) -> void:
 						return
 			if mp.y >= Hud.BUILD_BAR_Y:
 				return
-			var s: int = _spot_at(mp)
-			if s >= 0:
-				var t: Tower = tower_at_spot(s)
-				if t != null:
-					drag_tower = t
-					drag_start = mp
-					drag_moved = false
-				else:
-					selected_tower = null
-					place_tower(selected_kind, s)
+			mouse_idle = 0.0
+			var t: Tower = tower_at(mp)
+			if t != null:
+				drag_tower = t
+				drag_start = mp
+				drag_moved = false
+			elif selected_tower != null:
+				selected_tower = null   # first click on open ground closes the tower panel
 			else:
-				selected_tower = null
-		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and drag_tower != null:
-			var s2: int = _spot_at(mp)
-			if drag_moved:
-				if s2 >= 0 and s2 != drag_tower.spot:
-					move_tower(drag_tower, s2)
+				var why: String = placement_block(mp.round())
+				if why != "":
+					refuse_place(mp.round(), why)
 				else:
-					drag_tower.move_to_spot(drag_tower.spot)
+					place_tower_at(selected_kind, mp.round())
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and drag_tower != null:
+			if drag_moved:
+				move_tower_to(drag_tower, mp.round())
 			else:
 				selected_tower = drag_tower
 				Sfx.play("place", 1.8)
 			drag_tower = null
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			var s3: int = _spot_at(mp)
-			if s3 >= 0 and tower_at_spot(s3) != null:
-				request_sell(tower_at_spot(s3))
+			var t3: Tower = tower_at(mp)
+			if t3 != null:
+				request_sell(t3)
 			else:
 				selected_tower = null
 		elif mb.pressed and (mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			_cycle_kind(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+	if event is InputEventMouseMotion:
+		mouse_idle = 0.0
 	if event is InputEventMouseMotion and drag_tower != null:
 		var mp2: Vector2 = get_global_mouse_position()
 		if mp2.distance_to(drag_start) > 4.0:
@@ -1534,10 +1619,7 @@ func _process(delta: float) -> void:
 		_cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
 	else:
 		_cam.offset = Vector2.ZERO
-	if state == State.BUILD and not paused:
-		hover_spot = _spot_at(get_global_mouse_position())
-	else:
-		hover_spot = -1
+	_update_hover(delta)
 	match state:
 		State.VICTORY, State.DEFEAT:
 			end_t += dt
@@ -1552,6 +1634,7 @@ func _process(delta: float) -> void:
 		player.update(dt)
 		for t: Tower in towers:
 			t.pop_t = maxf(0.0, t.pop_t - dt)
+			t.motion(dt)   # 0.16: idle heads sweep between waves too
 			t.queue_redraw()
 		fx.update(dt)
 		return
@@ -1942,7 +2025,7 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 	t.cooldown = cd
 	t.cooldown_total = maxf(cd, 0.01)
 	t.ready_wait = 0.0
-	t.special_flash = 0.25
+	t.special_fired()
 	fx.dust_ring(t.position + Vector2(0, 5), 12.0, 10)   # 0.15: the special kicks up dust at the base
 	player.on_special()
 	if has_upgrade("overdrive"):
@@ -1979,7 +2062,7 @@ func trigger_special(t: Tower, from_lantern: bool = false) -> void:
 				var ccd: float = float(c.def["special_cd"]) * special_cooldown_mult(c)
 				c.cooldown = ccd
 				c.cooldown_total = ccd
-				c.special_flash = 0.25
+				c.special_fired()
 				fx.text(c.position + Vector2(0, -26), "RELAY!", Color("ffe066"), 8, 1.0)
 				_relaying = false
 
@@ -2049,15 +2132,18 @@ func _special_ballista(t: Tower, power: float) -> void:
 		# Hawkeye tier 3: a single harpoon that crosses the map and drags lane foes back
 		var hdir: Vector2 = _volley_aim(t, 900.0, 0.12)
 		t.aim = hdir
+		t.snap_aim()
 		var hits: Array[int] = []
 		var hb: Bolt = new_bolt()
 		hb.setup(self, t, t.position + hdir * 8.0, hdir, t.tv(1, 3, "harpoon_speed"), t.tv(1, 3, "harpoon_damage") * power, true, 900.0, hits)
 		hb.harpoon_pull = t.tv(1, 3, "harpoon_pull")
+		hb.vis = t.position + t.muzzle() - hb.position
 		hb.pierce_left = 999
 		Sfx.play("special_ballista", 0.7)
 		return
 	var dir: Vector2 = _volley_aim(t, reach, half_fan)
 	t.aim = dir
+	t.snap_aim()
 	var waves: int = 1
 	var gap: float = 0.0
 	if t.lvl(0) >= 3:
@@ -2080,6 +2166,7 @@ func _volley(t: Tower, dir: Vector2, power: float) -> void:
 		var a: float = (i - (n - 1) * 0.5) * spread
 		var b: Bolt = new_bolt()
 		b.setup(self, t, t.position + dir * 8.0, dir.rotated(a), float(d["volley_speed"]), float(d["volley_damage"]) * power, true, 520.0, volley_hits)
+		b.vis = t.position + t.muzzle() - b.position
 		if t.lvl(1) >= 2:
 			b.bleed_dps = t.tv(1, 2, "bleed_dps")
 			b.bleed_time = t.tv(1, 2, "bleed_time")
@@ -2279,7 +2366,7 @@ func _special_coil(t: Tower, power: float) -> void:
 	var dmg: float = float(d["chain_damage"]) * power
 	var origin: Vector2 = kit.special_origin()
 	var first: Enemy = _nearest_enemy(origin, start_range, false)
-	var pts: Array[Vector2] = [t.position, origin]
+	var pts: Array[Vector2] = [t.position + t.muzzle(), origin]
 	if t.lvl(0) >= 3:
 		cloak_t = t.tv(0, 3, "cloak_time")
 		cloak_tick = 0.0
@@ -2288,9 +2375,9 @@ func _special_coil(t: Tower, power: float) -> void:
 		# Capacitor tier 2 (Ground Rod): every other tower fires a basic attack at once
 		for o: Tower in towers:
 			if o != t:
-				fx.lightning([t.position + Vector2(0, -9), o.position + Vector2(0, -9)] as Array[Vector2], Color("ffe066"), 0.25)
+				fx.lightning([t.position + t.muzzle(), o.position + o.muzzle()] as Array[Vector2], Color("ffe066"), 0.25)
 				if tower_basic_attack(o):
-					o.fire_flash = 0.12
+					o.fired()
 	if first == null:
 		fx.ring(origin, 6.0, start_range, 0.4, Color("5ad2ff"), 1.0)
 		fx.lightning(pts, Color("5ad2ff"))
@@ -2299,7 +2386,8 @@ func _special_coil(t: Tower, power: float) -> void:
 		return
 	var hit: Array[Enemy] = _chain_from(first, jumps, float(d["chain_range"]))
 	for e: Enemy in hit:
-		pts.append(e.position)
+		pts.append(e.body())
+		fx.spark(e.body(), Color("9ff0ff"), 8, 70.0)
 	for e: Enemy in hit:
 		damage_enemy(e, dmg, true, e.position, "tower", t)
 	fx.lightning(pts, Color("5ad2ff"), 0.35)
@@ -2342,6 +2430,8 @@ func tower_basic_attack(t: Tower) -> bool:
 				return false
 			var dir: Vector2 = (target.position + target.vel * 0.15 - t.position).normalized()
 			t.aim = dir
+			t.snap_aim()
+			var muzzle: Vector2 = t.position + t.muzzle()
 			var dmg: float = (float(d["damage"]) + (t.tv(0, 1, "damage_add") if t.lvl(0) >= 1 else 0.0)) * dmg_mult
 			var shots: Array[float] = [0.0]
 			if t.lvl(0) >= 2:
@@ -2350,6 +2440,7 @@ func tower_basic_attack(t: Tower) -> bool:
 			for a: float in shots:
 				var b: Bolt = new_bolt()
 				b.setup(self, t, t.position + dir * 6.0, dir.rotated(a), float(d["bolt_speed"]), dmg, false, rng_px + 20.0)
+				b.vis = muzzle - b.position
 				if t.lvl(0) >= 1:
 					b.pierce_left = int(t.tv(0, 1, "pierce"))
 				if t.lvl(1) >= 2:
@@ -2370,6 +2461,7 @@ func tower_basic_attack(t: Tower) -> bool:
 					var dir2: Vector2 = (t2.position + t2.vel * 0.15 - t.position).normalized()
 					var b2: Bolt = new_bolt()
 					b2.setup(self, t, t.position + dir2 * 6.0, dir2, float(d["bolt_speed"]), dmg, false, rng_px + 20.0)
+					b2.vis = muzzle - b2.position
 					if t.lvl(0) >= 1:
 						b2.pierce_left = int(t.tv(0, 1, "pierce"))
 			Sfx.play("shoot", randf_range(0.95, 1.05), 0.06)
@@ -2416,7 +2508,7 @@ func tower_basic_attack(t: Tower) -> bool:
 			var lead: Vector2 = best.vel * float(d["flight"]) * 0.8 if not best.at_core else Vector2.ZERO
 			var s: Shell = new_shell()
 			var aoe_b: float = float(d["aoe"]) * (aug.v("big_payload", "aoe_mult") if has_upgrade("big_payload") else 1.0)
-			s.setup(self, t, t.position, best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, aoe_b, false)
+			s.setup(self, t, t.position + t.muzzle(), best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, aoe_b, false)
 			Sfx.play("lob", 1.0, 0.1)
 			return true
 		"coil":
@@ -2436,9 +2528,11 @@ func tower_basic_attack(t: Tower) -> bool:
 				fx.text(target2.position + Vector2(0, -16), "OVERLOAD", Color("9ff0ff"), 7, 0.7)
 			if jumps > 1:
 				hits = _chain_from(target2, jumps, float(Balance.TOWERS["coil"]["chain_range"]))
-			var pts: Array[Vector2] = [t.position + Vector2(0, -9)]
+			var pts: Array[Vector2] = [t.position + t.muzzle()]
 			for e: Enemy in hits:
-				pts.append(e.position)
+				pts.append(e.body())
+				fx.spark(e.body(), Color("9ff0ff"), 6, 55.0)
+				fx.ring(e.body(), 1.0, 7.0, 0.18, Color("c8f4ff"), 1.0)
 			for e: Enemy in hits:
 				damage_enemy(e, cdmg, false, e.position, "tower", t)
 				if has_upgrade("grounded") and not e.dead:
@@ -2448,6 +2542,36 @@ func tower_basic_attack(t: Tower) -> bool:
 			Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
 			return true
 	return false
+
+
+## 0.16: which foe a tower's head follows between shots (looks only; same picks as its attack).
+func track_target(t: Tower) -> Enemy:
+	match t.kind:
+		"ballista":
+			var r: float = t.attack_range()
+			var e: Enemy = null
+			if t.lvl(1) >= 1:
+				e = _nearest_enemy(t.position, r, false, true)
+			if e == null:
+				e = _furthest_lane_enemy(t.position, r)
+			if e == null:
+				e = _nearest_enemy(t.position, r, false)
+			return e
+		"mortar":
+			var flyers: bool = t.lvl(1) >= 1
+			var best: Enemy = null
+			var bd: float = INF
+			for e2: Enemy in enemies:
+				if e2.dead or e2.is_phased() or (e2.is_flying() and not flyers):
+					continue
+				var dd: float = e2.position.distance_to(t.position)
+				if dd <= float(t.def["range"]) and dd >= float(t.def["min_range"]) and dd < bd:
+					bd = dd
+					best = e2
+			return best
+		"coil":
+			return _nearest_enemy(t.position, float(t.def["range"]), false)
+	return null
 
 
 func _nearest_enemy(p: Vector2, max_range: float, lane_only: bool, flyers_only: bool = false) -> Enemy:
@@ -2674,6 +2798,17 @@ func explode_shell(s: Shell) -> void:
 				if e.on_lane():
 					e.pull_back(tw.tv(1, 2, "pushback"))
 	fx.ring(s.target, 4.0, s.aoe, 0.35, Color("ff9a5a") if not s.ghost else Color("9ff0ff"), 3.0 if s.special else 2.0)
+	if not s.ghost:
+		# 0.16: white flash, fireball, flat shock ring, bouncing debris, smoke and a scorch mark
+		var big: bool = not s.small
+		fx.flash(s.target + Vector2(0, -3), s.aoe * 0.55, 0.09, Color("fff6e0"))
+		fx.flash(s.target + Vector2(0, -4), s.aoe * 0.42, 0.22, Color("ff8a3c"))
+		fx.ring(s.target, 4.0, s.aoe, 0.3, Color("ffd0a0"), 2.0, 0.55)
+		fx.debris(s.target, 12 if big else 4, 75.0 if big else 45.0, [Color("6e4a2a"), Color("ffb070"), Color("6e4a2a")] as Array[Color])
+		fx.smoke(s.target + Vector2(0, -2), 9 if big else 3, Color(0.47, 0.43, 0.47, 0.55), s.aoe * 0.4, 12.0, 4.0 if big else 2.5, 1.0)
+		fx.scorch(s.target, s.aoe * (0.55 if big else 0.4), float(Balance.MOTION.get("scorch_time", 2.6)))
+		if big and not s.special:
+			add_shake(juice("shake_boom") * 0.25)
 	fx.spark(s.target, Color("ff9a5a"), 14 if s.special else 6, 120.0 if s.special else 60.0)
 	if tw != null and not s.child:
 		if tw.lvl(0) >= 1 and not s.special:
@@ -2865,5 +3000,5 @@ func _copium() -> void:
 	Sfx.play("relay")
 	for t: Tower in towers:
 		_fire_special(t, 1.0)
-		t.special_flash = 0.25
+		t.special_fired()
 		fx.ring(t.position, zone_radius(), zone_radius() + 14.0, 0.35, t.color(), 2.0)
