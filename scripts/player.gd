@@ -22,6 +22,7 @@ var dash_charges: int = 1         # Double Dash: dashes stored
 var slingshot_t: float = 0.0      # Slingshot: speed boost after a dash
 var tailwind_t: float = 0.0       # Tailwind: speed boost after specials
 var tailwind_stacks: int = 0
+var wind_t: float = 0.0           # 0.17 Second Wind: speed boost after getting back up
 var blink_ready: bool = false     # Blink Relay: the next dash goes further
 var _was_dashing: bool = false
 var ko_pos: Vector2 = Vector2.ZERO   # 0.15: where the runner went down
@@ -60,8 +61,6 @@ func base_hp() -> int:
 ## Re-read stats that augments change (extra hearts).
 func refresh_stats() -> void:
 	var want: int = base_hp()
-	if game.aug.has("second_wind"):
-		want += int(game.aug.v("second_wind", "hearts"))
 	if game.aug.has("iron_shins"):
 		want += int(game.aug.v("iron_shins", "hearts"))
 	want += game.skill_issue_hearts
@@ -79,6 +78,8 @@ func move_speed() -> float:
 		s *= game.aug.v("slingshot", "speed_mult")
 	if tailwind_t > 0.0 and tailwind_stacks > 0 and game.aug.has("tailwind"):
 		s *= 1.0 + game.aug.v("tailwind", "per_stack") * tailwind_stacks
+	if wind_t > 0.0 and game.aug.has("second_wind"):
+		s *= game.aug.v("second_wind", "speed_mult")
 	if game.aug.has("average_enjoyer"):
 		s *= game.aug.v("average_enjoyer", "mult")
 	if game.aug.has("gigachad"):
@@ -108,7 +109,7 @@ func max_dash_charges() -> int:
 ## Tailwind: a special was fired.
 func on_special() -> void:
 	if game.aug.has("tailwind"):
-		tailwind_stacks = mini(tailwind_stacks + 1, int(game.aug.v("tailwind", "max_stacks")))
+		tailwind_stacks += 1
 		tailwind_t = game.aug.v("tailwind", "time")
 	if game.aug.has("blink_relay"):
 		dash_charges = max_dash_charges()
@@ -120,6 +121,7 @@ func reset_wave() -> void:
 	slingshot_t = 0.0
 	tailwind_t = 0.0
 	tailwind_stacks = 0
+	wind_t = 0.0
 	blink_ready = false
 	dash_charges = max_dash_charges()
 	dash_cd = 0.0
@@ -147,6 +149,7 @@ func update(delta: float) -> void:
 			dash_cd = dash_cooldown()
 	slingshot_t = maxf(0.0, slingshot_t - delta)
 	tailwind_t = maxf(0.0, tailwind_t - delta)
+	wind_t = maxf(0.0, wind_t - delta)
 	if tailwind_t <= 0.0:
 		tailwind_stacks = 0
 	hurt_flash = maxf(0.0, hurt_flash - delta)
@@ -158,6 +161,11 @@ func update(delta: float) -> void:
 			vel = Vector2.ZERO
 			hp = max_hp
 			iframe_t = 1.5
+			if game.aug.has("second_wind"):
+				dash_charges = max_dash_charges()   # 0.17 Second Wind
+				dash_cd = 0.0
+				wind_t = game.aug.v("second_wind", "time")
+				game.fx.text(position + Vector2(0, -18), "SECOND WIND", Color("9ff0ff"), 8, 1.0)
 			game.fx.ring(position, 4.0, 30.0, 0.4, Color("3ec1d3"))
 		queue_redraw()
 		return

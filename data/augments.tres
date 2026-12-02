@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
 data = {
 "augments": {
 "thick_chalk": {
@@ -177,9 +177,10 @@ data = {
 "tag": "bastion"
 },
 "all_in": {
-"desc": "Towers deal +40% damage, but every later draft gives 1 reroll in total instead of 1 per card.",
-"mult": 1.4,
+"desc": "Specials are 50% stronger. RISK: every later draft shows only 2 cards.",
+"draft_size": 2,
 "name": "All In",
+"power": 0.5,
 "rarity": "mythic",
 "tag": "wager"
 },
@@ -217,8 +218,7 @@ data = {
 "tag": "greentext"
 },
 "skill_issue": {
-"desc": "Each time you get knocked out, +1 max heart for the rest of the run (max +3).",
-"max": 3,
+"desc": "Each time you get knocked out, +1 max heart for the rest of the run.",
 "name": "Skill Issue",
 "rarity": "standard",
 "tag": "greentext"
@@ -238,8 +238,7 @@ data = {
 "tag": "greentext"
 },
 "mald": {
-"desc": "Each heart you lose makes specials +20% stronger for the rest of the wave (max +80%).",
-"max": 0.8,
+"desc": "Each heart you lose makes specials +20% stronger for the rest of the wave.",
 "name": "Mald",
 "per_heart": 0.2,
 "rarity": "rare",
@@ -318,16 +317,14 @@ data = {
 "tag": "bastion"
 },
 "pickpocket": {
-"desc": "Coin pickup radius +60%, and dropped coins last twice as long.",
-"life_mult": 2.0,
-"name": "Pickpocket",
-"radius_mult": 1.6,
+"desc": "Magnet Dash: every dash pulls in all coins within 120px.",
+"name": "Magnet Dash",
+"radius": 120.0,
 "rarity": "standard",
 "tag": "salvage"
 },
 "detour": {
-"desc": "Entering a zone you have not entered this wave: +15% move speed for 4s (stacks 3x).",
-"max_stacks": 3,
+"desc": "Entering a zone you have not entered this wave: +15% move speed for 4s (stacks without limit).",
 "name": "Detour",
 "per_stack": 0.15,
 "rarity": "standard",
@@ -430,8 +427,7 @@ data = {
 "tag": "stride"
 },
 "tailwind": {
-"desc": "Every special you fire gives +20% move speed for 3s (stacks twice).",
-"max_stacks": 2,
+"desc": "Every special you fire gives +20% move speed for 3s (stacks without limit).",
 "name": "Tailwind",
 "per_stack": 0.2,
 "rarity": "rare",
@@ -453,8 +449,8 @@ data = {
 "tag": "salvage"
 },
 "coupon": {
-"desc": "Your first upgrade in each build phase costs 40% less.",
-"discount": 0.4,
+"desc": "Every 3rd upgrade you buy is free.",
+"every": 3,
 "name": "Coupon",
 "rarity": "standard",
 "tag": "salvage"
@@ -542,8 +538,7 @@ data = {
 "tower": "coil"
 },
 "battery_pack": {
-"desc": "Each second a Coil special waits while ready adds 1 chain jump (max +8).",
-"max": 8,
+"desc": "Each second a Coil special waits while ready adds 1 chain jump.",
 "name": "Battery Pack",
 "per_second": 1.0,
 "rarity": "rare",
@@ -702,16 +697,14 @@ data = {
 "targets": 3
 },
 "long_haul": {
-"desc": "Specials gain +15% per 100px you ran since your last special (max +90%).",
-"max": 0.9,
+"desc": "Specials gain +15% per 100px you ran since your last special.",
 "name": "Long Haul",
 "per_100px": 0.15,
 "rarity": "rare",
 "tag": "circuit"
 },
 "momentum": {
-"desc": "Fire specials within 3s of each other: +20% power per link (max +80%).",
-"max": 0.8,
+"desc": "Fire specials within 3s of each other: +20% power per link.",
 "name": "Momentum",
 "per_link": 0.2,
 "rarity": "mythic",
@@ -719,9 +712,10 @@ data = {
 "window": 3.0
 },
 "overclock": {
-"desc": "The first special you fire each wave goes off without a cooldown.",
-"name": "Overclock",
+"desc": "Underdog: towers that have fired their special fewer times this wave than your busiest tower recharge 50% faster.",
+"name": "Underdog",
 "rarity": "rare",
+"rate": 1.5,
 "tag": "circuit"
 },
 "return_trip": {
@@ -747,8 +741,7 @@ data = {
 "tag": "salvage"
 },
 "savings_vault": {
-"desc": "At the end of each wave gain 12% of your unspent gold (max 60).",
-"max": 60,
+"desc": "At the end of each wave gain 12% of your unspent gold.",
 "name": "Savings Vault",
 "rarity": "rare",
 "rate": 0.12,
@@ -763,12 +756,12 @@ data = {
 "tag": "salvage"
 },
 "second_wind": {
-"desc": "+2 hearts. Being knocked out costs the core only 4.",
-"hearts": 2,
-"ko_core_damage": 4.0,
+"desc": "Getting knocked out refills your dash and gives +40% move speed for 4s after you get back up.",
 "name": "Second Wind",
 "rarity": "rare",
-"tag": "stride"
+"speed_mult": 1.4,
+"tag": "stride",
+"time": 4.0
 },
 "shoulder_check": {
 "cooldown": 3.0,
@@ -797,8 +790,7 @@ data = {
 },
 "static_step": {
 "damage_per_charge": 10.0,
-"desc": "Every 10 steps stores a charge (max 3). Your next dash releases them as a shock.",
-"max_charges": 3,
+"desc": "Every 10 steps stores a charge. Your next dash releases them as a shock.",
 "name": "Static Step",
 "radius": 46.0,
 "rarity": "rare",
@@ -824,6 +816,152 @@ data = {
 "spacing": 9.0,
 "tag": "stride",
 "tick": 0.45
+},
+"hot_spot": {
+"desc": "At the start of each wave one tower's zone glows gold. Its specials this wave are +80% and pay 10 gold each.",
+"gold": 10,
+"name": "Hot Spot",
+"power": 0.8,
+"rarity": "rare",
+"tag": "salvage"
+},
+"lure": {
+"cooldown": 3.0,
+"desc": "Stand still for 1.5s outside every zone: lane foes within 90px step off the lane toward you for 2s (not the boss).",
+"name": "Lure",
+"radius": 90.0,
+"rarity": "mythic",
+"still_time": 1.5,
+"tag": "bastion",
+"time": 2.0
+},
+"hit_and_run": {
+"desc": "Coins you pick up while dashing count double.",
+"mult": 2.0,
+"name": "Hit and Run",
+"rarity": "standard",
+"tag": "salvage"
+},
+"ghost_runner": {
+"delay": 3.0,
+"desc": "A ghost copies your path 3s behind you. Ready zones it enters fire at 50%.",
+"name": "Ghost Runner",
+"power": 0.5,
+"rarity": "mythic",
+"tag": "stride"
+},
+"far_flung": {
+"desc": "Specials are +6% for every 50px the tower stands from the core.",
+"name": "Far Flung",
+"per_50px": 0.06,
+"rarity": "rare",
+"tag": "circuit"
+},
+"hermit": {
+"damage_mult": 1.15,
+"desc": "Towers with no other tower within 120px get +30% range and +15% damage.",
+"name": "Hermit",
+"radius": 120.0,
+"range_mult": 1.3,
+"rarity": "standard",
+"tag": "bastion"
+},
+"twin_towers": {
+"desc": "Two towers of the same type within 80px share one zone: entering it fires both at 70%.",
+"name": "Twin Towers",
+"power": 0.7,
+"radius": 80.0,
+"rarity": "rare",
+"tag": "circuit"
+},
+"rent_control": {
+"desc": "A tower you haven't moved for 3 waves pays 15 gold after every wave.",
+"gold": 15,
+"name": "Rent Control",
+"rarity": "rare",
+"tag": "salvage",
+"waves": 3
+},
+"lightning_rod": {
+"damage_per_tower": 0.1,
+"desc": "Coil chains can jump through your towers. Each tower in the chain adds 1 jump and +10% chain damage.",
+"jumps_per_tower": 1,
+"name": "Lightning Rod",
+"rarity": "rare",
+"tag": "circuit",
+"tower": "coil"
+},
+"bank_shot": {
+"desc": "Ballista bolts that fly past another tower bounce off it toward a new foe.",
+"name": "Bank Shot",
+"rarity": "rare",
+"reach": 12.0,
+"tag": "bastion",
+"tower": "ballista"
+},
+"hoarder": {
+"cost_mult": 1.2,
+"desc": "Towers get +1% damage for every 10 unspent gold. RISK: towers cost 20% more.",
+"name": "Hoarder",
+"per_10_gold": 0.01,
+"rarity": "mythic",
+"tag": "wager"
+},
+"layaway": {
+"desc": "You can buy a tower without enough gold. The debt is paid from the gold you earn, and you keep nothing until it is paid off.",
+"name": "Layaway",
+"rarity": "rare",
+"tag": "salvage"
+},
+"speedrun": {
+"bonus_mult": 1.5,
+"desc": "Kill the last foe within 20s of the wave's last spawn: wave bonus +50%. RISK: foes move 10% faster.",
+"name": "Speedrun",
+"rarity": "rare",
+"speed_mult": 1.1,
+"tag": "wager",
+"window": 20.0
+},
+"sharpened_heads": {
+"desc": "Ballista basic damage +20%.",
+"mult": 1.2,
+"name": "Sharpened Heads",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "ballista"
+},
+"brass_tongue": {
+"desc": "Bell pulse is 25% wider and slows 10% more.",
+"name": "Brass Tongue",
+"radius_mult": 1.25,
+"rarity": "standard",
+"slow_add": 0.1,
+"tag": "circuit",
+"tower": "bell"
+},
+"heavy_charge": {
+"desc": "Mortar shells deal +20% damage.",
+"mult": 1.2,
+"name": "Heavy Charge",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "mortar"
+},
+"copper_coil": {
+"desc": "Coil range +25%.",
+"name": "Copper Coil",
+"range_mult": 1.25,
+"rarity": "standard",
+"tag": "circuit",
+"tower": "coil"
+},
+"lucky_coin": {
+"chance": 0.08,
+"desc": "8% of kills pay triple gold.",
+"mult": 3.0,
+"name": "Lucky Coin",
+"rarity": "standard",
+"tag": "salvage"
 }
 },
 "choices": 3,

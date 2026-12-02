@@ -173,6 +173,87 @@ func _draw_lane_and_ground() -> void:
 		Art.draw_sprite(self, "keg", kp)
 		if fmod(anim * 12.0, 2.0) > 1.0:
 			draw_rect(Rect2(kp + Vector2(1, -10), Vector2(2, 2)), Color("fff0a0"))
+	_draw_cds()
+	_draw_ghost()
+
+
+## 0.17 C.D.S.: cage traps on the lane (spent ones say "run over me") and Tripwires.
+func _draw_cds() -> void:
+	for w: Dictionary in game.wires:
+		var k: float = clampf(float(w["t"]) / 0.6, 0.0, 1.0)
+		var a: Vector2 = w["a"]
+		var b: Vector2 = w["b"]
+		var col: Color = Color(0.9, 0.86, 0.95, 0.9 * k)
+		draw_line(a + Vector2(0, 1), b + Vector2(0, 1), Color(0, 0, 0, 0.35 * k), 1.0)
+		draw_line(a, b, col, 1.0)
+		var g: float = fmod(anim * 0.8, 1.0)
+		draw_rect(Rect2(a.lerp(b, g) - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.8 * k))
+		for e: Vector2 in [a, b]:
+			draw_rect(Rect2(e + Vector2(-1.5, -4), Vector2(3, 5)), Color(0.18, 0.12, 0.1, k))
+			draw_rect(Rect2(e + Vector2(-1.5, -4), Vector2(3, 1)), Color(0.78, 0.63, 0.98, k))
+	for tr: Dictionary in game.traps:
+		var tw: Tower = tr["tower"]
+		if not is_instance_valid(tw):
+			continue
+		var pos: Vector2 = tr["pos"]
+		var alpha: float = 1.0
+		if float(tr["life"]) >= 0.0:
+			alpha = clampf(float(tr["life"]) / 0.8, 0.0, 1.0)
+		var fly: float = float(tr["fly"])
+		if fly > 0.0:
+			var k2: float = 1.0 - fly / float(tr["fly_total"])
+			var at: Vector2 = (tr["from"] as Vector2).lerp(pos, k2) + Vector2(0, -sin(k2 * PI) * 18.0)
+			draw_set_transform(pos.lerp(tr["from"], 1.0 - k2) + Vector2(0, 3), 0.0, Vector2(1.0, 0.4))
+			draw_circle(Vector2.ZERO, 3.0, Color(0, 0, 0, 0.3))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_cage(at, tw, true, 1.0, k2 * 6.0)
+			continue
+		var armed: bool = int(tr["hits"]) > 0
+		if not armed:
+			# pulsing "stamp me" ring in the runner's colour, like a Sapper keg
+			var pr: float = float(tw.def["rearm_radius"]) + sin(anim * 6.0 + pos.x) * 1.2
+			draw_arc(pos, pr, 0.0, TAU, 20, Color(0.62, 0.94, 1.0, 0.55 * alpha), 1.0)
+		var pk: float = float(tr["pop"])
+		_cage(pos + Vector2(0, -pk * 8.0), tw, armed, alpha, 0.0)
+		if armed:
+			for h in int(tr["hits"]):
+				draw_rect(Rect2(pos + Vector2(-0.5 * int(tr["hits"]) * 2.0 + h * 2.0, 4.5), Vector2(1, 1)), Color(tw.color().lightened(0.4), alpha))
+
+
+## A small padlocked cage: armed it stands up with spikes, spent it lies flat and dull.
+func _cage(c: Vector2, tw: Tower, armed: bool, alpha: float, spin: float) -> void:
+	var dark: Color = Color(0.12, 0.08, 0.1, alpha)
+	if armed:
+		draw_set_transform(c, spin, Vector2(1.25, 1.25))
+		draw_rect(Rect2(-4.5, -4.0, 9, 7), dark)
+		draw_rect(Rect2(-3.5, -3.0, 7, 5), Color(0.29, 0.24, 0.32, alpha))
+		for x in [-2.5, -0.5, 1.5]:
+			draw_rect(Rect2(x, -3.0, 1, 5), Color(0.9, 0.86, 0.92, alpha))
+		draw_rect(Rect2(-3.5, -3.0, 7, 1), Color(0.78, 0.63, 0.98, alpha))
+		var spikes: bool = tw.lvl(0) >= 1
+		for x2 in [-3.0, 0.0, 3.0]:
+			draw_colored_polygon(PackedVector2Array([Vector2(x2 - 1.0, -4.0), Vector2(x2, -6.5 if spikes else -5.5), Vector2(x2 + 1.0, -4.0)]),
+				Color(1.0, 0.5, 0.38, alpha) if spikes else Color(0.85, 0.85, 0.9, alpha))
+		draw_rect(Rect2(2.0, 0.0, 2, 2), Color(1.0, 0.85, 0.3, alpha))
+		if tw.lvl(1) >= 1:
+			draw_line(Vector2(-4, 3), Vector2(4, -4), Color(0.89, 0.79, 0.54, 0.8 * alpha), 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		# spent: the cage lies squashed flat, door open
+		draw_rect(Rect2(c + Vector2(-6, -1.5), Vector2(12, 5)), Color(dark, 0.75 * alpha))
+		draw_rect(Rect2(c + Vector2(-5, -0.5), Vector2(10, 3)), Color(0.45, 0.42, 0.48, alpha))
+		for x3 in [-4, -2, 0, 2, 4]:
+			draw_rect(Rect2(c + Vector2(x3, -0.5), Vector2(1, 3)), Color(0.62, 0.6, 0.66, alpha))
+		draw_line(c + Vector2(5, -1), c + Vector2(8, -4), Color(0.62, 0.6, 0.66, alpha), 1.0)
+
+
+## 0.17 Ghost Runner: a see-through copy of the runner, 3 s behind.
+func _draw_ghost() -> void:
+	if game.state != Game.State.WAVE or game.ghost_pos == Vector2.INF:
+		return
+	var key: String = game.character if Art.tex.has(game.character) else "player"
+	var bob: float = sin(anim * 6.0) * 1.0
+	Art.draw_sprite(self, key, game.ghost_pos + Vector2(0, -6 + bob), false, false, Color(0.7, 0.85, 1.0, 0.38), Art.WORLD)
 
 
 func _draw_spots_and_core() -> void:
@@ -209,11 +290,22 @@ func _point_on(pts: PackedVector2Array, dist: float) -> Array:
 ## 0.16 free placement preview: the areas Close Quarters / Lane Watch reward (when owned), the
 ## spacing rings of nearby towers, and a ghost of the next tower with its zone (red = can't build).
 func _draw_placement() -> void:
+	# 0.17: the zones that position augments care about, brighter while the preview is inside them
+	var hp: Vector2 = game.hover_pos
+	var hov: bool = game.hover_on and game.hover_tower == null or game.drag_tower != null
+	if game.has_upgrade("far_flung"):
+		# Far Flung: shading grows with distance from the core (one band per 50 px)
+		for k in range(1, 9):
+			draw_arc(Balance.CORE_POS, 50.0 * k, 0.0, TAU, 72, Color(1.0, 0.82, 0.35, 0.03 + 0.025 * k), 1.0)
 	if game.has_upgrade("close_quarters"):
-		_dashed_ring(Balance.CORE_POS, Balance.NEAR_CORE_DIST, Color(0.35, 0.82, 1.0, 0.45), 40)
+		var inside_c: bool = hov and Game.is_near_core(hp)
+		if inside_c:
+			draw_circle(Balance.CORE_POS, Balance.NEAR_CORE_DIST, Color(0.35, 0.82, 1.0, 0.08))
+		_dashed_ring(Balance.CORE_POS, Balance.NEAR_CORE_DIST, Color(0.35, 0.82, 1.0, 0.85 if inside_c else 0.45), 40)
 	if game.has_upgrade("lane_watch"):
+		var inside_l: bool = hov and Game.is_lane_side(hp)
 		for lane: Array in Balance.LANES:
-			draw_polyline(PackedVector2Array(lane), Color(0.88, 0.48, 0.35, 0.07), Balance.LANE_SIDE_DIST * 2.0)
+			draw_polyline(PackedVector2Array(lane), Color(0.88, 0.48, 0.35, 0.16 if inside_l else 0.07), Balance.LANE_SIDE_DIST * 2.0)
 	if not game.hover_on:
 		return
 	var p: Vector2 = game.hover_pos
@@ -246,6 +338,25 @@ func _draw_placement() -> void:
 		draw_line(p + Vector2(-4, -4), p + Vector2(4, 4), Color("ff5a5a"), 2.0)
 		draw_line(p + Vector2(-4, 4), p + Vector2(4, -4), Color("ff5a5a"), 2.0)
 		return
+	# 0.17 Hermit: its 120 px ring, red while another tower stands inside
+	if game.has_upgrade("hermit"):
+		var lonely: bool = game.hermit_free(p, moving)
+		_dashed_ring(p, game.aug.v("hermit", "radius"), Color(0.47, 0.8, 0.29, 0.7) if lonely else Color(1, 0.35, 0.35, 0.7), 36)
+		if not lonely:
+			for t2: Tower in game.towers:
+				if t2 != moving and t2.position.distance_to(p) <= game.aug.v("hermit", "radius"):
+					draw_arc(t2.position, Balance.TOWER_RADIUS + 3.0, 0.0, TAU, 20, Color(1, 0.35, 0.35, 0.8), 1.0)
+	# 0.17 Twin Towers: a link to the same-type partner within reach
+	if game.has_upgrade("twin_towers"):
+		var mate: Tower = game.twin_partner_at(kind, p, moving)
+		draw_arc(p, game.aug.v("twin_towers", "radius"), 0.0, TAU, 48, Color(c, 0.2), 1.0)
+		if mate != null:
+			var mid: Vector2 = (p + mate.position) * 0.5
+			for i in 10:
+				var a: Vector2 = p.lerp(mate.position, i / 10.0)
+				var b: Vector2 = p.lerp(mate.position, (i + 0.5) / 10.0)
+				draw_line(a, b, Color(c.lightened(0.3), 0.9), 2.0)
+			draw_circle(mid, 2.5, Color(c.lightened(0.5)))
 	# a core gem = near core (Close Quarters), a lane chevron = lane side (Lane Watch)
 	var icons: Array[String] = []
 	if Game.is_near_core(p):

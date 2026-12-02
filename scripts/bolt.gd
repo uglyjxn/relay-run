@@ -19,6 +19,7 @@ var splinter: bool = false   # Splinter Bolts: this bolt is a splinter and canno
 var chalked: bool = false    # 0.13 Chuddy: already split by the chalk trail
 var vis: Vector2 = Vector2.ZERO   # 0.16: drawn offset from the tower's muzzle, fades out in the first 0.12 s
 var age: float = 0.0
+var banked: bool = false   # 0.17 Bank Shot: already bounced off a tower
 
 
 func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: float, dmg: float, is_special: bool, range_px: float, shared_hits: Array[int] = []) -> void:
@@ -41,6 +42,7 @@ func setup(g: Game, owner_tower: Tower, from: Vector2, dir: Vector2, speed: floa
 	chalked = false
 	vis = Vector2.ZERO
 	age = 0.0
+	banked = false
 	queue_redraw()
 
 
@@ -58,6 +60,8 @@ func update(delta: float) -> void:
 			game.fx.stuck_bolt(position, rotation, float(Balance.MOTION.get("stuck_bolt_time", 0.9)))
 			game.fx.dust(position, 2, 1.0, Color(0.78, 0.75, 0.67, 0.5), 1.5)
 		return
+	if not banked and not special and harpoon_pull <= 0.0 and age > 0.05 and game.has_upgrade("bank_shot"):
+		_bank()
 	for e: Enemy in game.enemies:
 		if e.dead or e.is_phased() or hit_ids.has(e.uid):
 			continue
@@ -82,6 +86,32 @@ func update(delta: float) -> void:
 				return
 			pierce_left -= 1
 	queue_redraw()
+
+
+## 0.17 Bank Shot: flying past another tower turns the bolt toward the nearest foe it can reach.
+func _bank() -> void:
+	for o: Tower in game.towers:
+		if o == tw or position.distance_to(o.position) > game.aug.v("bank_shot", "reach"):
+			continue
+		var best: Enemy = null
+		var bd: float = 9999.0
+		var reach: float = vel.length() * maxf(life, 0.0) + 60.0
+		for e: Enemy in game.enemies:
+			if e.dead or e.is_phased() or hit_ids.has(e.uid):
+				continue
+			var dd: float = e.position.distance_to(position)
+			if dd < bd and dd <= reach:
+				bd = dd
+				best = e
+		if best == null:
+			return
+		banked = true
+		vel = (best.position - position).normalized() * vel.length()
+		rotation = vel.angle()
+		life = maxf(life, bd / vel.length() + 0.1)
+		game.fx.spark(position, Color("fff1b8"), 5, 60.0)
+		Sfx.play("hit", 1.5, 0.06)
+		return
 
 
 ## Splinter Bolts: a killing basic bolt bursts into weaker bolts that fly on.

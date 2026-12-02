@@ -29,6 +29,9 @@ var rested: bool = false          # 0.15 Rest Stop: used this wave
 var pop_t: float = 0.0            # 0.15: bought or upgraded: the sprite bounces
 const POP_TIME := 0.35
 var specials_fired: int = 0
+var wave_specials: int = 0
+var ghost_inside: bool = false     # 0.17 Ghost Runner
+var unmoved_waves: int = 0         # 0.17 Rent Control: waves cleared since placed or moved        # 0.17 Underdog: specials fired this wave
 var shock_count: int = 0          # Coil Overload counter
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
 var fresh_paint: bool = false     # 0.14 Fresh Paint: placed or moved this build phase
@@ -89,6 +92,8 @@ func attack_range() -> float:
 	var r: float = float(def.get("range", 0.0))
 	if kind == "ballista" and lvl(1) >= 1:
 		r *= tv(1, 1, "range_mult")
+	if game != null:
+		r *= game.range_mult(self)
 	return r
 
 
@@ -239,6 +244,8 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 12.0, Color(0.04, 0.02, 0.08, 0.38))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var key: String = look_key()
+	if kind == "cds":
+		key = dispense_key(key)
 	var P: Dictionary = Art.tower_parts(key)
 	# 0.16: firing squashes the tower on its base (the Mortar squashes hard and springs back);
 	# a special squashes harder. Buying or upgrading makes it bounce (pop_t).
@@ -277,6 +284,16 @@ func _draw() -> void:
 		Hud.text(self, Vector2(0, -26), str(ceili(cooldown)), 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and is_ready() and player_inside:
 		Fx.outlined(self, Vector2(0, -28), "STEP OUT", 7, c.lightened(0.3), 0.95)
+
+
+## 0.17 C.D.S.: the 4-frame dispense (cage drops out, a new one slides in) after each throw.
+func dispense_key(key: String) -> String:
+	var step: float = float(Balance.MOTION.get("cds_frame", 0.15))
+	var f: int = 0
+	if fire_t < step * 3.0:
+		f = 1 + int(fire_t / step)
+	var k: String = "%s@%d" % [key, f]
+	return k if Art.tex.has(k) else key
 
 
 func _dashed_circle(r: float, col: Color, segments: int) -> void:
@@ -351,6 +368,8 @@ func fired() -> void:
 			fx.dust(position + Vector2(0, 4), 5, 10.0)
 		"coil":
 			fx.flash(m, 3.5, 0.08, Color("e0fbff"))
+		"cds":
+			fx.dust(position + Vector2(0, 4), 3, 6.0)
 		"bell":
 			swing_t = 0.0
 			swing_a = _mv("bell_swing", 0.32)
@@ -377,6 +396,9 @@ func special_fired() -> void:
 		"coil":
 			fx.flash(m, 9.0, 0.18, Color("e0fbff"))
 			fx.ring(m, 2.0, 16.0, 0.3, Color("9ff0ff"), 1.5)
+		"cds":
+			fx.dust(position + Vector2(0, 4), 6, 10.0)
+			fx.spark(m, color().lightened(0.4), 6, 50.0)
 		"bell":
 			swing_t = 0.0
 			swing_a = _mv("bell_swing_special", 0.55)

@@ -142,7 +142,7 @@ func dps(now: float, window: float = 5.0) -> float:
 func status_chips() -> Array:
 	var out: Array = []
 	if has("mald") and game.mald_stacks > 0:
-		out.append(["Mald +%d%%" % int(minf(v("mald", "max"), v("mald", "per_heart") * game.mald_stacks) * 100.0), Color("78cc4a")])
+		out.append(["Mald +%d%%" % int(v("mald", "per_heart") * game.mald_stacks * 100.0), Color("78cc4a")])
 	if has("greentext_saga") and game.state == Game.State.WAVE:
 		out.append([">saga %d/%d" % [mini(game.saga_lines, int(v("greentext_saga", "lines"))), int(v("greentext_saga", "lines"))], Color("78cc4a")])
 	if has("two_more_weeks") and game.held_bonus > 0:
@@ -154,7 +154,7 @@ func status_chips() -> Array:
 	if has("copium_tank") and not game.copium_used:
 		out.append(["Copium", Color("78cc4a")])
 	if has("static_step"):
-		out.append(["Static %d/%d" % [charges, int(v("static_step", "max_charges"))], Color("9ff0ff")])
+		out.append(["Static %d" % charges, Color("9ff0ff")])
 	if has("shoulder_check"):
 		out.append(["Check " + ("READY" if shoulder_cd <= 0.0 else "%.0fs" % ceilf(shoulder_cd)), Color("9ff0ff")])
 	if has("dead_run"):
@@ -168,8 +168,13 @@ func status_chips() -> Array:
 		out.append(["Trip %d/2" % game.trip_others.size(), Color("8cf06b")])
 	if has("momentum") and game.momentum_links > 0 and game.run_time - game.last_special_t <= v("momentum", "window"):
 		out.append(["Momentum x%d" % game.momentum_links, Color("ffb050")])
-	if has("overclock") and not game.overclock_used and game.state == Game.State.WAVE:
-		out.append(["Overclock", Color("ffb050")])
+	if has("overclock") and game.state == Game.State.WAVE:
+		var n_ud: int = 0
+		for t: Tower in game.towers:
+			if game.is_underdog(t):
+				n_ud += 1
+		if n_ud > 0:
+			out.append(["Underdog x%d" % n_ud, Color("ffb050")])
 	if has("double_dash"):
 		out.append(["Dash %d/%d" % [game.player.dash_charges, game.player.max_dash_charges()], Color("9ff0ff")])
 	if has("tailwind") and game.player.tailwind_stacks > 0:
@@ -177,14 +182,14 @@ func status_chips() -> Array:
 	if has("blink_relay") and game.player.blink_ready:
 		out.append(["Blink READY", Color("9ff0ff")])
 	if has("coupon") and game.state == Game.State.BUILD:
-		out.append(["Coupon " + ("used" if game.coupon_used else "-40%"), Color("ffd84a")])
+		out.append(["Coupon FREE" if game.coupon_free_next() else "Coupon %d/%d" % [game.coupon_count % int(v("coupon", "every")), int(v("coupon", "every"))], Color("ffd84a")])
 	if has("scrapyard") and game.scrap_discount and game.state == Game.State.BUILD:
 		out.append(["Scrap -25%", Color("ffd84a")])
 	if has("battery_pack") and game.state == Game.State.WAVE:
 		var best: int = 0
 		for t: Tower in game.towers:
 			if t.kind == "coil" and t.is_ready():
-				best = maxi(best, mini(int(v("battery_pack", "max")), int(floor(t.ready_wait * v("battery_pack", "per_second")))))
+				best = maxi(best, int(floor(t.ready_wait * v("battery_pack", "per_second"))))
 		if best > 0:
 			out.append(["Battery +%d" % best, Color("5ad2ff")])
 	return out
@@ -208,6 +213,8 @@ func on_dash_start(from: Vector2) -> void:
 		s.setup(game, null, from, from, v("afterimage", "delay"), v("afterimage", "damage"), v("afterimage", "radius"), false)
 		s.ghost = true
 		s.source = "player"
+	if has("pickpocket"):
+		game.coins.magnet(from, v("pickpocket", "radius"))   # 0.17 Magnet Dash
 	if has("static_step") and charges > 0:
 		var r: float = v("static_step", "radius")
 		var dmg: float = v("static_step", "damage_per_charge") * charges
@@ -273,12 +280,11 @@ func update(delta: float, player_in_zone: bool) -> void:
 		step_accum += p.distance_moved
 		while step_accum >= v("static_step", "step_px"):
 			step_accum -= v("static_step", "step_px")
-			if charges < int(v("static_step", "max_charges")):
-				steps += 1
-				if steps >= int(v("static_step", "steps_per_charge")):
-					steps = 0
-					charges += 1
-					game.fx.text(p.position + Vector2(0, -16), "CHARGE %d" % charges, Color("9ff0ff"), 7, 0.6)
+			steps += 1
+			if steps >= int(v("static_step", "steps_per_charge")):
+				steps = 0
+				charges += 1
+				game.fx.text(p.position + Vector2(0, -16), "CHARGE %d" % charges, Color("9ff0ff"), 7, 0.6)
 	if has("wake_trail"):
 		_update_trail(delta, player_in_zone)
 	if has("drag_line"):
