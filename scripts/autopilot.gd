@@ -187,6 +187,7 @@ func _run_async(name: String) -> void:
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
 		"towercap": await _test_towercap()
+		"performance": _test_performance()
 		"augments5": await _test_augments5()
 		"drafts": await _test_drafts()
 		_:
@@ -4576,12 +4577,15 @@ func _test_endless() -> void:
 		var f: Enemy = game._spawn("grunt", 0)
 		f.stun_t = 999.0
 	var q0: float = float(game.spawn_queue[0]["t"])
+	var clock_before_cap: float = game.spawn_clock
 	await _wait(0.5)
-	check(float(game.spawn_queue[0]["t"]) > q0 + 0.3 and game.enemies.size() <= cap + 2, "At %d foes on the field the rest of the Endless wave waits" % cap)
+	check(is_equal_approx(float(game.spawn_queue[0]["t"]), q0) and is_equal_approx(game.spawn_clock, clock_before_cap) and game.enemies.size() <= cap, "At %d foes on the field the rest of the Endless wave waits" % cap)
 	# ---- Endless defeat
 	# a windowed run can lose focus here, which opens the pause menu: close it first
 	while not game.menu_stack.is_empty():
 		game.close_menu()
+	# Exercise defeat after a possible Copium Tank rescue has been spent.
+	game.copium_used = true
 	game.core_hp = 0.0
 	for i in 60:
 		if game.state == Game.State.DEFEAT:
@@ -4710,3 +4714,54 @@ func _hp_left(arr: Array[Enemy]) -> float:
 	for e: Enemy in arr:
 		h += maxf(0.0, e.hp)
 	return h
+
+
+func _test_performance() -> void:
+	var window := DamageWindow.new()
+	for i: int in 20000:
+		window.add(i * 0.01, 1.0)
+	check(is_equal_approx(window.dps(200.0), 100.0), "DPS retains only the recent five seconds")
+	check(is_zero_approx(window.dps(206.0)), "DPS clears after a period without damage")
+
+	var grid := EnemyGrid.new()
+	var foes: Array[Enemy] = []
+	for i: int in 14:
+		var foe: Enemy = game._spawn("grunt", 0)
+		foe.position = Vector2(192, 220) if i > 1 else Vector2(31 + 2 * i, 80)
+		foes.append(foe)
+	grid.begin()
+	var point := Vector2(32, 80)
+	var nearby: Array[Enemy] = grid.query(foes, point, point, 2.0, 1.0)
+	check(nearby == [foes[0], foes[1]], "Grid preserves live-array hit order across cell edges")
+	var addition: Enemy = game._spawn("mite", 0)
+	addition.position = point
+	foes.append(addition)
+	grid.spawned(addition)
+	check(nearby.back() == addition, "Spawns during collision are visited after existing candidates")
+	foes[0].dead = true
+	foes[1].position = Vector2(200, 150)
+	grid.dirty = true
+	check(grid.query(foes, point, point, 2.0, 1.0) == [addition], "Grid reflects deaths and relocated enemies")
+	grid.end()
+	game._cleanup()
+
+	game.endless = true
+	game.wave_index = game.normal_waves()
+	game._create_tower("ballista", Balance.BUILD_SPOTS[0])
+	game.start_wave()
+	check(game.state == Game.State.WAVE, "Performance fixture starts the Endless wave")
+	game.wave_alive_cap = game.enemies.size() + 1
+	game.spawn_queue.clear()
+	for i: int in 5:
+		game.spawn_queue.append({"t": 0.0, "type": "grunt", "lane": 0, "elite": false})
+	game._update_wave(0.001)
+	check(game.enemies.size() == game.wave_alive_cap and game.spawn_queue.size() == 4, "An already-due spawn batch respects the live cap")
+	var held_time: float = game.spawn_clock
+	var delayed: Enemy = game.spawn_on_lane("mite", 0, 75.0, 0.25)
+	check(delayed == null and game.pending_summons.size() == 1, "An at-cap split or summon waits for space")
+	game._update_wave(0.001)
+	check(is_equal_approx(game.spawn_clock, held_time), "Spawn clock pauses at capacity")
+	game.enemies[0].dead = true
+	game._cleanup()
+	game._update_wave(0.001)
+	check(game.pending_summons.is_empty() and game.enemies.back().kind == "mite", "A deferred summon resumes before the regular queue")

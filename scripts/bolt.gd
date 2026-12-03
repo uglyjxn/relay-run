@@ -64,11 +64,11 @@ func update(delta: float) -> void:
 		return
 	if not banked and not special and harpoon_pull <= 0.0 and age > 0.05 and game.has_upgrade("bank_shot"):
 		_bank()
-	for e: Enemy in game.enemies:
-		if e.dead or e.is_phased() or hit_ids.has(e.uid):
+	var reach: float = (4.0 if special else 2.0) + (4.0 if harpoon_pull > 0.0 else 0.0)
+	for e: Enemy in game.collision_candidates(position, position, reach):
+		if e.dead:
 			continue
-		var reach: float = e.radius + (4.0 if special else 2.0) + (4.0 if harpoon_pull > 0.0 else 0.0)
-		if position.distance_to(e.position) <= reach:
+		if position.distance_to(e.position) <= e.radius + reach and not e.is_phased() and not hit_ids.has(e.uid):
 			hit_ids.append(e.uid)
 			if bleed_dps > 0.0:
 				e.bleed_dps = bleed_dps

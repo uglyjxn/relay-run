@@ -233,6 +233,7 @@ func place_on_lane(li: int, dist: float) -> void:
 	path_i = int(info[1])
 	progress = maxf(0.0, dist)
 	at_core = path_i >= path.size()
+	game.enemy_relocated()
 
 
 ## Push a lane walker back down its lane (Harpoon, Concussion).

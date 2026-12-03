@@ -52,8 +52,11 @@ var swing_t: float = 9.0
 var swing_a: float = 0.0
 var glint_t: float = 0.0
 var smoke_t: float = 0.0
+var lane_sample_pos: Vector2 = Vector2.INF
+var lane_sample_range: float = 0.0
+var lane_samples: Array = []
 var total_damage: float = 0.0
-var dmg_log: Array[Vector2] = []  # (time, damage) for the debug DPS overlay
+var _damage_window := DamageWindow.new()
 
 
 func setup(g: Game, k: String, at: Vector2) -> void:
@@ -135,17 +138,12 @@ func color() -> Color:
 
 func log_damage(amount: float, t: float) -> void:
 	total_damage += amount
-	dmg_log.append(Vector2(t, amount))
+	_damage_window.add(t, amount)
 
 
 ## Damage per second over the last `window` seconds of wave time.
-func dps(now: float, window: float = 5.0) -> float:
-	while not dmg_log.is_empty() and dmg_log[0].x < now - window:
-		dmg_log.pop_front()
-	var s: float = 0.0
-	for v: Vector2 in dmg_log:
-		s += v.y
-	return s / window
+func dps(now: float) -> float:
+	return _damage_window.dps(now)
 
 
 func update(delta: float) -> void:
@@ -167,7 +165,7 @@ func update(delta: float) -> void:
 			# 0.15: a little sparkle burst on the zone edge when it becomes ready
 			for i in 10:
 				var sa: float = i * TAU / 10.0
-				game.fx.sparks.append({"pos": position + Vector2.from_angle(sa) * game.zone_radius(), "vel": Vector2.from_angle(sa) * 30.0,
+				game.fx.add_spark({"pos": position + Vector2.from_angle(sa) * game.zone_radius(), "vel": Vector2.from_angle(sa) * 30.0,
 					"t": 0.0, "dur": 0.45, "col": color().lightened(0.5)})
 			Sfx.play("ready", 1.0 + 0.1 * Balance.TOWER_ORDER.find(kind), 0.1)
 	attack_timer -= delta
@@ -408,7 +406,7 @@ func special_fired() -> void:
 			fx.sound_waves(position + Vector2(0, -12), 0.6, Color("ffd84a"))
 			for i in 10:
 				var a: float = randf() * TAU
-				fx.sparks.append({"pos": position + Vector2(cos(a) * 20.0, sin(a) * 14.0 - 6.0), "vel": Vector2(cos(a) * 26.0, sin(a) * 18.0 - 14.0),
+				fx.add_spark({"pos": position + Vector2(cos(a) * 20.0, sin(a) * 14.0 - 6.0), "vel": Vector2(cos(a) * 26.0, sin(a) * 18.0 - 14.0),
 					"drag": 0.94, "t": 0.0, "dur": 0.8, "col": Color("ffd84a") if i % 2 == 1 else Color.WHITE, "size": 1.5})
 
 
@@ -448,12 +446,12 @@ func motion(delta: float) -> void:
 	var m: Vector2 = position + muzzle()
 	if kind == "mortar" and not is_ready():
 		smoke_t = 0.18
-		game.fx.puffs.append({"pos": m + Vector2(randf_range(-1, 1), 0), "vel": Vector2(randf_range(-2, 2), -10), "drag": 0.98,
+		game.fx.add_puff({"pos": m + Vector2(randf_range(-1, 1), 0), "vel": Vector2(randf_range(-2, 2), -10), "drag": 0.98,
 			"t": 0.0, "dur": 1.0, "col": Color(0.59, 0.57, 0.63, 0.5), "size": 1.4})
 	elif kind == "coil":
 		smoke_t = randf_range(0.06, 0.16) if is_ready() else randf_range(0.3, 0.6)
 		var a: float = randf() * TAU
-		game.fx.sparks.append({"pos": m + Vector2.from_angle(a) * 4.0, "vel": Vector2.from_angle(a) * 8.0 + Vector2(0, -4),
+		game.fx.add_spark({"pos": m + Vector2.from_angle(a) * 4.0, "vel": Vector2.from_angle(a) * 8.0 + Vector2(0, -4),
 			"t": 0.0, "dur": 0.25, "col": Color("c8f4ff") if is_ready() else Color("5a8aa0"), "size": 1.0})
 
 

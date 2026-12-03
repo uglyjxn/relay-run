@@ -104,6 +104,9 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
+var _combat_redraw_t: float = 0.0
+
+
 func _process(delta: float) -> void:
 	anim += delta
 	gold_pulse = maxf(0.0, gold_pulse - delta * 3.0)
@@ -130,6 +133,14 @@ func _process(delta: float) -> void:
 		_last_gold = shown
 		_track_draft(delta)
 		_hover_tick()
+	# The combat bar and text can reuse their canvas commands between refreshes.
+	if game != null and game.state == Game.State.WAVE and not game.paused and not Settings.debug_overlay:
+		_combat_redraw_t += delta
+		if _combat_redraw_t < 1.0 / 30.0:
+			return
+		_combat_redraw_t = fmod(_combat_redraw_t, 1.0 / 30.0)
+	else:
+		_combat_redraw_t = 0.0
 	queue_redraw()
 
 
@@ -896,7 +907,7 @@ func _draw_wave_bar() -> void:
 			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(1, 1, 1, 0.18))
 			Ornate.gem(self, Vector2(r.end.x - 5, r.get_center().y), c if t.is_ready() else Color(c, 0.35), 2.0)
 		x += cw + 4.0
-	var remaining: int = game.enemies.size() + game.spawn_queue.size()
+	var remaining: int = game.enemies.size() + game.spawn_queue.size() + game.pending_summons.size()
 	var loose: int = game.coins.value_on_field()
 	var fs: String = "foes %d" % remaining
 	text(self, Vector2(634, 353), fs, 8, DIM, HORIZONTAL_ALIGNMENT_RIGHT)

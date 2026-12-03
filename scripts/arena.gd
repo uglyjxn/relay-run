@@ -91,9 +91,20 @@ func _update_day_night(delta: float) -> void:
 	lanterns = lerpf(float(f["lanterns"]), float(to["lanterns"]), k)
 
 
+var _combat_redraw_t: float = 1.0 / 60.0
+
+
 func _process(delta: float) -> void:
 	anim += delta
 	_update_day_night(delta)
+	# Reuse canvas commands while the arena is calm. Keep the impact animation at full refresh.
+	if game.state == Game.State.WAVE and not game.paused and game.core_jolt <= 0.0:
+		_combat_redraw_t += delta
+		if _combat_redraw_t < 1.0 / 30.0:
+			return
+		_combat_redraw_t = fmod(_combat_redraw_t, 1.0 / 30.0)
+	else:
+		_combat_redraw_t = 1.0 / 60.0
 	queue_redraw()
 
 
@@ -240,15 +251,19 @@ func _draw_lane_and_ground() -> void:
 		var total: float = 0.0
 		for i in pts.size() - 1:
 			total += pts[i].distance_to(pts[i + 1])
+		var lines: PackedVector2Array = PackedVector2Array()
 		var d: float = fmod(anim * 14.0, 24.0)
 		while d < total:
 			var info: Array = _point_on(pts, d)
 			var pos: Vector2 = info[0]
 			var dir: Vector2 = info[1]
 			var n: Vector2 = dir.orthogonal()
-			draw_line(pos - dir * 3.0 + n * 3.0, pos, chev, 1.0)
-			draw_line(pos - dir * 3.0 - n * 3.0, pos, chev, 1.0)
+			lines.append(pos - dir * 3.0 + n * 3.0)
+			lines.append(pos)
+			lines.append(pos - dir * 3.0 - n * 3.0)
+			lines.append(pos)
 			d += 24.0
+		draw_multiline(lines, chev, 1.0)
 		# lane entrance marker, just inside the arena where the lane comes in
 		var in_dir: Vector2 = (pts[1] - pts[0]).normalized()
 		var start: Vector2 = pts[0].clamp(Vector2.ZERO, Balance.ARENA) + in_dir * 26.0
@@ -334,29 +349,15 @@ func _draw_cds() -> void:
 
 ## A small padlocked cage: armed it stands up with spikes, spent it lies flat and dull.
 func _cage(c: Vector2, tw: Tower, armed: bool, alpha: float, spin: float) -> void:
-	var dark: Color = Color(0.12, 0.08, 0.1, alpha)
 	if armed:
+		var i: int = int(tw.lvl(0) >= 1) + 2 * int(tw.lvl(1) >= 1)
 		draw_set_transform(c, spin, Vector2(1.25, 1.25))
-		draw_rect(Rect2(-4.5, -4.0, 9, 7), dark)
-		draw_rect(Rect2(-3.5, -3.0, 7, 5), Color(0.29, 0.24, 0.32, alpha))
-		for x in [-2.5, -0.5, 1.5]:
-			draw_rect(Rect2(x, -3.0, 1, 5), Color(0.9, 0.86, 0.92, alpha))
-		draw_rect(Rect2(-3.5, -3.0, 7, 1), Color(0.78, 0.63, 0.98, alpha))
-		var spikes: bool = tw.lvl(0) >= 1
-		for x2 in [-3.0, 0.0, 3.0]:
-			draw_colored_polygon(PackedVector2Array([Vector2(x2 - 1.0, -4.0), Vector2(x2, -6.5 if spikes else -5.5), Vector2(x2 + 1.0, -4.0)]),
-				Color(1.0, 0.5, 0.38, alpha) if spikes else Color(0.85, 0.85, 0.9, alpha))
-		draw_rect(Rect2(2.0, 0.0, 2, 2), Color(1.0, 0.85, 0.3, alpha))
-		if tw.lvl(1) >= 1:
-			draw_line(Vector2(-4, 3), Vector2(4, -4), Color(0.89, 0.79, 0.54, 0.8 * alpha), 1.0)
+		draw_texture_rect(Art.combat_shapes.cages[i], CombatShapes.CAGE_RECT, false, Color(1, 1, 1, alpha))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		# spent: the cage lies squashed flat, door open
-		draw_rect(Rect2(c + Vector2(-6, -1.5), Vector2(12, 5)), Color(dark, 0.75 * alpha))
-		draw_rect(Rect2(c + Vector2(-5, -0.5), Vector2(10, 3)), Color(0.45, 0.42, 0.48, alpha))
-		for x3 in [-4, -2, 0, 2, 4]:
-			draw_rect(Rect2(c + Vector2(x3, -0.5), Vector2(1, 3)), Color(0.62, 0.6, 0.66, alpha))
-		draw_line(c + Vector2(5, -1), c + Vector2(8, -4), Color(0.62, 0.6, 0.66, alpha), 1.0)
+		var rect: Rect2 = CombatShapes.CAGE_RECT
+		rect.position += c
+		draw_texture_rect(Art.combat_shapes.cages[4], rect, false, Color(1, 1, 1, alpha))
 
 
 ## 0.17 Ghost Runner: a see-through copy of the runner, 3 s behind.

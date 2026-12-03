@@ -10,7 +10,7 @@ var owned: Array[String] = []
 var anim: float = 0.0
 var last_unlock: String = ""        # set tag whose bonus the last add() unlocked
 var last_unlock_desc: String = ""
-var dmg_log: Array[Vector2] = []    # runner damage, for the debug overlay
+var _damage_window := DamageWindow.new()
 var total_damage: float = 0.0
 
 # Dash Strike / Ricochet Dash: foes already hit during the current dash
@@ -126,16 +126,11 @@ func set_value(tag: String, key: String, default: float) -> float:
 
 func log_damage(amount: float, t: float) -> void:
 	total_damage += amount
-	dmg_log.append(Vector2(t, amount))
+	_damage_window.add(t, amount)
 
 
-func dps(now: float, window: float = 5.0) -> float:
-	while not dmg_log.is_empty() and dmg_log[0].x < now - window:
-		dmg_log.pop_front()
-	var s: float = 0.0
-	for d: Vector2 in dmg_log:
-		s += d.y
-	return s / window
+func dps(now: float) -> float:
+	return _damage_window.dps(now)
 
 
 ## Short live-state chips for the HUD: [text, colour]

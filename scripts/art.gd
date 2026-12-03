@@ -199,6 +199,7 @@ const ANIMATED: Dictionary = {"player": 4, "player_dash": 2, "grunt": 4, "hunter
 	"kestrel": 4, "kestrel_dash": 2, "lamplighter": 4, "warden": 4, "warden_dash": 2,
 	"cds": 4, "cds_0_1": 4, "cds_0_2": 4, "cds_1_1": 4, "cds_1_2": 4}   # 0.17 C.D.S. dispense
 
+var combat_shapes := CombatShapes.new()
 var tex := {}
 var flash := {}
 ## 0.8 HD art: PNG sprites are drawn at 32 px per 24 world units, so one texel = 0.75 world units.
@@ -209,6 +210,7 @@ var src_img := {}   # 0.16: source Images of the PNG sprites (textures cannot be
 
 
 func _ready() -> void:
+	combat_shapes.bake()
 	for key in SPRITES.keys():
 		var rows: Array = SPRITES[key]
 		var w := 0
@@ -255,6 +257,10 @@ func _ready() -> void:
 		src_img[key] = src
 		flash[key] = ImageTexture.create_from_image(white)
 		tex_scale[key] = HD_TEXEL
+	for key: String in HEAD_CUT:
+		var path: String = "res://art/tower_heads/%s.png" % key
+		if ResourceLoader.exists(path):
+			_head_atlases[key] = load(path) as Texture2D
 
 
 ## Key of animation frame `t` (in frames, any float) for `key`, or the still sprite.
@@ -319,6 +325,7 @@ const HEAD_CUT: Dictionary = {
 }
 const ROT_STEPS := 64
 var _parts: Dictionary = {}
+var _head_atlases: Dictionary[String, Texture2D] = {}
 
 
 ## Base / head / orb pieces of a tower look, built on first use.
@@ -405,13 +412,39 @@ func head_tex(key: String, ang: float, frame: int = 0) -> Dictionary:
 	var heads: Array = P.get("heads", [])
 	if heads.is_empty():
 		return {}
-	var H: Dictionary = heads[clampi(frame, 0, heads.size() - 1)]
+	frame = clampi(frame, 0, heads.size() - 1)
+	var H: Dictionary = heads[frame]
 	var step: int = posmod(roundi(ang / TAU * ROT_STEPS), ROT_STEPS)
 	if not H.has("rot"):
 		H["rot"] = {}
 	var cache: Dictionary = H["rot"]
 	if cache.has(step):
 		return cache[step]
+	var n: int = head_frame_size(H)
+	var atlas: Texture2D = _head_atlases.get(key)
+	var texture: Texture2D
+	if atlas != null:
+		var region := AtlasTexture.new()
+		region.atlas = atlas
+		region.region = head_region(n, step, frame)
+		region.filter_clip = true
+		texture = region
+	else:
+		texture = ImageTexture.create_from_image(make_head_image(H, step))
+	var res: Dictionary = {"tex": texture, "n": n}
+	cache[step] = res
+	return res
+
+
+static func head_frame_size(head: Dictionary) -> int:
+	return int(ceil(maxf(float(head["w"]), float(head["h"])) * 2.0)) + 2
+
+
+static func head_region(n: int, step: int, frame: int) -> Rect2i:
+	return Rect2i((step % 8) * n, (step / 8 + frame * 8) * n, n, n)
+
+
+func make_head_image(H: Dictionary, step: int) -> Image:
 	if not H.has("big"):
 		var d: PackedInt32Array = H["data"]
 		var bw: int = int(H["w"])
@@ -428,7 +461,7 @@ func head_tex(key: String, ang: float, frame: int = 0) -> Dictionary:
 	var ca: float = cos(a)
 	var sa: float = sin(a)
 	var pv: Vector2 = H["pivot"]
-	var n: int = int(ceil(maxf(float(H["w"]), float(H["h"])) * 2.0)) + 2
+	var n: int = head_frame_size(H)
 	var out: PackedInt32Array = PackedInt32Array()
 	out.resize(n * n)
 	var half: float = n * 0.5
@@ -440,9 +473,7 @@ func head_tex(key: String, ang: float, frame: int = 0) -> Dictionary:
 			var iy: int = int(floor((-dx * sa + dy * ca + pv.y) * 8.0))
 			if ix >= 0 and iy >= 0 and ix < BW and iy < BH:
 				out[oy * n + ox] = big[iy * BW + ix]
-	var res: Dictionary = {"tex": _tex_from(n, n, out), "n": n}
-	cache[step] = res
-	return res
+	return Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, out.to_byte_array())
 
 
 static func _scale2x(w: int, h: int, s: PackedInt32Array) -> PackedInt32Array:

@@ -64,6 +64,10 @@ var enemies: Array[Enemy] = []
 var bolts: Array[Bolt] = []
 var shells: Array[Shell] = []
 var spawn_queue: Array[Dictionary] = []
+var spawn_clock: float = 0.0
+var wave_alive_cap: int = 0
+var pending_summons: Array[Dictionary] = []
+var _enemy_grid := EnemyGrid.new()
 var ground: Array[Dictionary] = []      # burning ground and craters
 var kegs: Array[Dictionary] = []        # 0.12: Sapper powder kegs burning next to towers
 var timers: Array[Dictionary] = []      # delayed actions inside a wave (volley waves, carpet shells)
@@ -904,6 +908,9 @@ func start_wave() -> void:
 	selected_tower = null
 	drag_tower = null
 	var w: Dictionary = wave_def()
+	wave_alive_cap = int(w.get("max_alive", 0))
+	spawn_clock = 0.0
+	pending_summons.clear()
 	for g: Dictionary in w["groups"]:
 		# Wave scripts name lane 0, 1 or 2 (= both). With a single entrance every group walks
 		# lane 0, and a "both" group still sends its foes twice, half a gap apart.
@@ -1935,21 +1942,25 @@ func _process(delta: float) -> void:
 		if hitstop_t > 0.0:
 			hitstop_t -= dt
 			continue
-		_update_wave(dt)
+		_update_wave(dt, game_speed > 1)
+	if game_speed > 1:
+		fx.flush_ambient()
 
 
-func _update_wave(dt: float) -> void:
+func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 	run_time += dt
 	wave_time += dt
-	# 0.19: Endless keeps the crowd readable: at the alive cap the rest of the wave waits
-	var cap: int = int(wave_def().get("max_alive", 0))
-	if cap > 0 and enemies.size() >= cap:
-		for q: Dictionary in spawn_queue:
-			q["t"] = float(q["t"]) + dt
-	while not spawn_queue.is_empty() and float(spawn_queue[0]["t"]) <= wave_time:
-		var e: Dictionary = spawn_queue.pop_front()
-		_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)))
-		last_spawn_t = wave_time
+	while not pending_summons.is_empty() and enemies.size() < wave_alive_cap:
+		var summon: Dictionary = pending_summons.pop_front()
+		spawn_on_lane(summon["type"], summon["lane"], summon["dist"], summon["stun"])
+	if wave_alive_cap == 0 or enemies.size() < wave_alive_cap:
+		spawn_clock += dt
+		while not spawn_queue.is_empty() and float(spawn_queue[0]["t"]) <= spawn_clock:
+			if wave_alive_cap > 0 and enemies.size() >= wave_alive_cap:
+				break
+			var e: Dictionary = spawn_queue.pop_front()
+			_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)))
+			last_spawn_t = wave_time
 	for i in range(timers.size() - 1, -1, -1):
 		timers[i]["t"] = float(timers[i]["t"]) - dt
 		if float(timers[i]["t"]) <= 0.0:
@@ -1962,7 +1973,9 @@ func _update_wave(dt: float) -> void:
 	aug.update(dt, player_in_zone)
 	_update_memes(dt)
 	_update_017(dt)
+	_enemy_grid.begin()
 	_update_cds(dt)
+	_enemy_grid.end()
 	for t: Tower in towers:
 		t.update(dt)
 	for e: Enemy in enemies:
@@ -1971,14 +1984,16 @@ func _update_wave(dt: float) -> void:
 	_update_ground(dt)
 	_update_kegs(dt)
 	_update_cloak(dt)
+	_enemy_grid.begin()
 	for b: Bolt in bolts:
 		if not b.dead:
 			b.update(dt)
+	_enemy_grid.end()
 	for s: Shell in shells:
 		if not s.dead:
 			s.update(dt)
 	coins.update(dt)
-	fx.update(dt)
+	fx.update(dt, defer_ambient)
 	# 0.15: below the low-core line a heartbeat thumps (the HUD edge pulses with it)
 	if core_hp > 0.0 and core_hp / core_max() < Hud.LOW_CORE:
 		heartbeat_t -= dt
@@ -1992,7 +2007,7 @@ func _update_wave(dt: float) -> void:
 		core_hp = 0.0
 		_end(false)
 		return
-	if spawn_queue.is_empty() and enemies.is_empty() and timers.is_empty():
+	if spawn_queue.is_empty() and pending_summons.is_empty() and enemies.is_empty() and timers.is_empty():
 		_wave_cleared()
 
 
@@ -2029,6 +2044,7 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 			e.max_hp *= float(wd.get("elite_hp_mult", 1.0))   # 0.19: Endless crowns get tougher too
 		e.hp = e.max_hp
 	enemies.append(e)
+	_enemy_grid.spawned(e)
 	if role == "boss":
 		boss = e
 		banner(String(Balance.ENEMIES[kind]["name"]).to_upper() + " APPROACHES", 3.0)
@@ -2048,11 +2064,28 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 
 
 ## Spawn a lane walker part-way down a lane (boss summons).
-func spawn_on_lane(kind: String, lane: int, dist: float) -> Enemy:
+func spawn_on_lane(kind: String, lane: int, dist: float, stun: float = 0.0) -> Enemy:
+	if wave_alive_cap > 0 and enemies.size() >= wave_alive_cap:
+		var alive: int = 0
+		for foe: Enemy in enemies:
+			if not foe.dead:
+				alive += 1
+		if alive >= wave_alive_cap:
+			pending_summons.append({"type": kind, "lane": lane, "dist": dist, "stun": stun})
+			return null
 	lane = clampi(lane, 0, Balance.LANES.size() - 1)
 	var e: Enemy = _spawn(kind, lane)
 	e.place_on_lane(lane, dist)
+	e.stun_t = stun
 	return e
+
+
+func collision_candidates(a: Vector2, b: Vector2, reach: float, radius_factor: float = 1.0) -> Array[Enemy]:
+	return _enemy_grid.query(enemies, a, b, reach, radius_factor)
+
+
+func enemy_relocated() -> void:
+	_enemy_grid.dirty = true
 
 
 # ================================================================ Sapper kegs (0.12)
@@ -2686,14 +2719,41 @@ func _carpet_bomb(t: Tower, power: float, aoe: float) -> void:
 ## Greedy pick of the densest enemy clusters, at least one blast radius apart.
 func bombard_targets(count: int, aoe: float, flyers: bool = false) -> Array[Vector2]:
 	var scored: Array[Array] = []
+	var positions: PackedVector2Array = PackedVector2Array()
+	var by_axis: Array[int] = []
+	var low: Vector2 = Vector2.INF
+	var high: Vector2 = -Vector2.INF
 	for e: Enemy in enemies:
 		if e.dead or (e.is_flying() and not flyers):
 			continue
-		var n: int = 0
-		for o: Enemy in enemies:
-			if not o.dead and (flyers or not o.is_flying()) and o.position.distance_to(e.position) <= aoe:
-				n += 1
-		scored.append([n, e])
+		by_axis.append(positions.size())
+		positions.append(e.position)
+		low = low.min(e.position)
+		high = high.max(e.position)
+		scored.append([0, e])
+
+	# Score each nearby pair once. Sweep the wider axis to skip distant groups.
+	# Keep the scored rows in enemy order so the existing sort resolves ties as before.
+	var span: Vector2 = high - low
+	var axis: int = 0 if span.x >= span.y else 1
+	by_axis.sort_custom(func(a: int, b: int) -> bool: return positions[a][axis] < positions[b][axis])
+	var scores: PackedInt32Array = PackedInt32Array()
+	scores.resize(positions.size())
+	scores.fill(int(aoe >= 0.0))  # Each eligible enemy counts itself.
+	var broad_reach: float = aoe + EnemyGrid.EDGE_PADDING
+	for i: int in by_axis.size():
+		var a: int = by_axis[i]
+		var point: Vector2 = positions[a]
+		for j: int in range(i + 1, by_axis.size()):
+			var b: int = by_axis[j]
+			var other: Vector2 = positions[b]
+			if other[axis] - point[axis] > broad_reach:
+				break
+			if point.distance_to(other) <= aoe:
+				scores[a] += 1
+				scores[b] += 1
+	for i: int in scores.size():
+		scored[i][0] = scores[i]
 	scored.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
 	var picked: Array[Vector2] = []
 	for entry: Array in scored:
@@ -3245,8 +3305,8 @@ func _split_brood(e: Enemy) -> void:
 	var n: int = int(e.def["split_elite"] if e.elite else e.def["split"])
 	var spread: float = float(e.def["split_spread"])
 	for i in n:
-		var m: Enemy = spawn_on_lane(String(e.def["split_type"]), e.lane, maxf(0.0, e.progress + (i - (n - 1) * 0.5) * spread))
-		m.stun_t = 0.25   # a beat to read the burst before they scatter
+		# A beat to read the burst before the mites scatter, even on a deferred spawn.
+		spawn_on_lane(String(e.def["split_type"]), e.lane, maxf(0.0, e.progress + (i - (n - 1) * 0.5) * spread), 0.25)
 	fx.ring(e.position, 4.0, e.radius + 14.0, 0.3, Color("f0b0cc"), 2.0)
 	fx.spark(e.position, Color("ff9ae0"), 12, 90.0)
 	Sfx.play("brood_pop", randf_range(0.95, 1.05), 0.05)
@@ -3698,9 +3758,11 @@ func _lane_dir(li: int, dist: float) -> Vector2:
 
 
 ## Lane points in range of the tower: [[pos, lane, dist], ...], sampled every `step` px.
-func _lane_points_in_range(t: Tower, step: float) -> Array:
-	var out: Array = []
+func _lane_points_in_range(t: Tower) -> Array:
 	var r: float = t.attack_range()
+	if t.lane_sample_pos == t.position and t.lane_sample_range == r:
+		return t.lane_samples
+	var out: Array = []
 	for li in Balance.LANES.size():
 		var total: float = _lane_length(li)
 		var d: float = 12.0
@@ -3708,42 +3770,45 @@ func _lane_points_in_range(t: Tower, step: float) -> Array:
 			var q: Vector2 = Game.lane_point(li, d)[0]
 			if q.distance_to(t.position) <= r:
 				out.append([q, li, d])
-			d += step
+			d += 6.0
+	t.lane_sample_pos = t.position
+	t.lane_sample_range = r
+	t.lane_samples = out
 	return out
 
 
 ## Basic attack: throw a cage onto the nearest free lane spot in range.
 func _cds_throw(t: Tower) -> bool:
-	var mine: Array[Dictionary] = []
+	var count: int = 0
+	var oldest: Dictionary = {}
 	for tr: Dictionary in traps:
 		if tr["tower"] == t and float(tr["life"]) < 0.0:
-			mine.append(tr)
+			count += 1
+			if oldest.is_empty() and int(tr["hits"]) <= 0:
+				oldest = tr
+	var full: bool = count >= cds_max_traps(t)
+	if full and oldest.is_empty():
+		return false
 	var gap: float = float(t.def["trap_gap"])
 	var best: Vector2 = Vector2.INF
 	var bd: float = INF
-	for c: Array in _lane_points_in_range(t, 6.0):
+	for c: Array in _lane_points_in_range(t):
 		var q: Vector2 = c[0]
+		var dd: float = q.distance_to(t.position)
+		if dd >= bd:
+			continue
 		var free: bool = true
 		for tr2: Dictionary in traps:
-			if (tr2["pos"] as Vector2).distance_to(q) < gap and int(tr2["hits"]) > 0:
+			if int(tr2["hits"]) > 0 and (tr2["pos"] as Vector2).distance_to(q) < gap:
 				free = false
 				break
-		var dd: float = q.distance_to(t.position)
-		if free and dd < bd:
+		if free:
 			bd = dd
 			best = q
 	if best == Vector2.INF:
 		return false
-	if mine.size() >= cds_max_traps(t):
-		# full: the oldest spent trap is swept up and thrown again
-		var old: Dictionary = {}
-		for tr3: Dictionary in mine:
-			if int(tr3["hits"]) <= 0:
-				old = tr3
-				break
-		if old.is_empty():
-			return false
-		traps.erase(old)
+	if full:
+		traps.erase(oldest)
 	_add_trap(t, t.position + t.muzzle(), best, float(t.def["throw_time"]), -1.0)
 	Sfx.play("lob", 1.5, 0.1)
 	return true
@@ -3760,7 +3825,7 @@ func _special_cds(t: Tower, power: float) -> void:
 	var spots: Array = []
 	if t.lvl(0) >= 3:
 		var gap: float = t.tv(0, 3, "wire_gap")
-		for c: Array in _lane_points_in_range(t, 6.0):
+		for c: Array in _lane_points_in_range(t):
 			var ok: bool = true
 			for s0: Array in spots:
 				if int(s0[1]) == int(c[1]) and absf(float(s0[2]) - float(c[2])) < gap:
@@ -3838,10 +3903,9 @@ func _update_cds(dt: float) -> void:
 		if int(tr["hits"]) > 0:
 			var uids: Array = tr["uids"]
 			var skyhook: bool = tw.lvl(1) >= 1
-			for e: Enemy in enemies:
-				if e.dead or e.is_phased() or uids.has(e.uid) or (e.is_flying() and not skyhook):
-					continue
-				if e.position.distance_to(pos) > float(tw.def["trap_radius"]) + e.radius * 0.5:
+			var reach: float = float(tw.def["trap_radius"])
+			for e: Enemy in collision_candidates(pos, pos, reach, 0.5):
+				if e.dead or e.position.distance_to(pos) > reach + e.radius * 0.5 or e.is_phased() or uids.has(e.uid) or (e.is_flying() and not skyhook):
 					continue
 				uids.append(e.uid)
 				tr["hits"] = int(tr["hits"]) - 1
@@ -3899,11 +3963,12 @@ func _update_cds(dt: float) -> void:
 		var wu: Array = w["uids"]
 		var a: Vector2 = w["a"]
 		var b: Vector2 = w["b"]
-		for e3: Enemy in enemies:
-			if e3.dead or e3.is_phased() or e3.is_flying() or wu.has(e3.uid):
+		var reach: float = float(tw2.def["wire_reach"])
+		for e3: Enemy in collision_candidates(a, b, reach, 0.5):
+			if e3.dead or e3.is_flying():
 				continue
 			var cp: Vector2 = Geometry2D.get_closest_point_to_segment(e3.position, a, b)
-			if cp.distance_to(e3.position) > float(tw2.def["wire_reach"]) + e3.radius * 0.5:
+			if cp.distance_to(e3.position) > reach + e3.radius * 0.5 or e3.is_phased() or wu.has(e3.uid):
 				continue
 			wu.append(e3.uid)
 			e3.trap_t = aug.v("cage_fee", "window") if has_upgrade("cage_fee") else 0.0

@@ -19,6 +19,10 @@ var band: Vector2 = Vector2.ZERO
 
 const MERGE_TIME := 0.3     # hits on one foe within this time add up into one number
 const CORPSE_TIME := 0.34
+const MAX_SPARKS: int = 180
+const MAX_DUST: int = 48
+var _damage_texts: Dictionary[int, Dictionary] = {}
+var _ambient_time: float = 0.0
 
 
 func _ready() -> void:
@@ -41,25 +45,32 @@ func text(pos: Vector2, s: String, col: Color, size: int = 8, dur: float = 0.7, 
 ## 0.15: a damage number. Quick hits on the same foe merge into one rolling number that pops
 ## a little each time it grows, so "29 29 29" becomes one "87".
 func damage(uid: int, pos: Vector2, amount: float, col: Color, size: int, dur: float) -> void:
-	for d: Dictionary in texts:
-		if int(d.get("uid", -1)) == uid and float(d["t"]) < MERGE_TIME:
-			d["val"] = float(d["val"]) + amount
-			d["s"] = str(roundi(float(d["val"])))
-			d["size"] = maxi(int(d["size"]), size)
-			if size >= int(d["size"]):
-				d["col"] = col
-			d["t"] = 0.0
-			d["pop"] = 0.12
-			d["dur"] = maxf(float(d["dur"]), dur)
-			return
-	texts.append({"pos": pos + Vector2(randf_range(-3, 3), 0), "s": str(roundi(amount)), "col": col, "size": size,
-		"t": 0.0, "dur": dur, "rise": 22.0, "uid": uid, "val": amount, "pop": 0.12})
+	var d: Dictionary = _damage_texts.get(uid, {})
+	if not d.is_empty() and float(d["t"]) < MERGE_TIME:
+		d["val"] = float(d["val"]) + amount
+		d["s"] = str(roundi(float(d["val"])))
+		d["size"] = maxi(int(d["size"]), size)
+		if size >= int(d["size"]):
+			d["col"] = col
+		d["t"] = 0.0
+		d["pop"] = 0.12
+		d["dur"] = maxf(float(d["dur"]), dur)
+		return
+	d = {"pos": pos + Vector2(randf_range(-3, 3), 0), "s": str(roundi(amount)), "col": col, "size": size,
+		"t": 0.0, "dur": dur, "rise": 22.0, "uid": uid, "val": amount, "pop": 0.12}
+	_damage_texts[uid] = d
+	texts.append(d)
 
 
 func spark(pos: Vector2, col: Color, count: int = 4, speed: float = 60.0) -> void:
 	for i in count:
 		var v: Vector2 = Vector2.from_angle(randf() * TAU) * randf_range(speed * 0.4, speed)
-		sparks.append({"pos": pos, "vel": v, "t": 0.0, "dur": randf_range(0.2, 0.4), "col": col})
+		add_spark({"pos": pos, "vel": v, "t": 0.0, "dur": randf_range(0.2, 0.4), "col": col})
+
+
+func add_spark(particle: Dictionary) -> void:
+	if sparks.size() < MAX_SPARKS:
+		sparks.append(particle)
 
 
 func puff(pos: Vector2, col: Color) -> void:
@@ -70,7 +81,7 @@ func puff(pos: Vector2, col: Color) -> void:
 func dust(pos: Vector2, count: int = 1, spread: float = 3.0, col: Color = Color(0.86, 0.8, 0.7, 0.55), size: float = 2.5) -> void:
 	for i in count:
 		var dir: Vector2 = Vector2.from_angle(randf() * TAU)
-		puffs.append({"pos": pos + dir * randf_range(0.0, spread), "vel": dir * randf_range(6.0, 16.0) + Vector2(0, -6),
+		add_puff({"pos": pos + dir * randf_range(0.0, spread), "vel": dir * randf_range(6.0, 16.0) + Vector2(0, -6),
 			"t": 0.0, "dur": randf_range(0.3, 0.5), "col": col, "size": size * randf_range(0.8, 1.2)})
 
 
@@ -78,12 +89,17 @@ func dust(pos: Vector2, count: int = 1, spread: float = 3.0, col: Color = Color(
 func dust_ring(pos: Vector2, radius: float, count: int, col: Color = Color(0.86, 0.8, 0.7, 0.6)) -> void:
 	for i in count:
 		var dir: Vector2 = Vector2.from_angle(i * TAU / count + randf_range(-0.2, 0.2))
-		puffs.append({"pos": pos + Vector2(dir.x, dir.y * 0.5) * radius, "vel": Vector2(dir.x, dir.y * 0.5) * randf_range(20.0, 34.0),
+		add_puff({"pos": pos + Vector2(dir.x, dir.y * 0.5) * radius, "vel": Vector2(dir.x, dir.y * 0.5) * randf_range(20.0, 34.0),
 			"t": 0.0, "dur": randf_range(0.35, 0.55), "col": col, "size": randf_range(2.5, 3.5)})
 
 
 ## 0.15: a defeated foe: a white flash, a squash, then it tips over and fades.
 ## `feet` is the point the sprite stands on, `key` the frame it showed when it died.
+func add_puff(particle: Dictionary) -> void:
+	if puffs.size() < MAX_DUST:
+		puffs.append(particle)
+
+
 func corpse(key: String, feet: Vector2, lift: float, flip: bool, scale_k: float, tip_dir: float) -> void:
 	if not Art.tex.has(key):
 		return
@@ -133,7 +149,7 @@ func flash(pos: Vector2, r: float, dur: float, col: Color) -> void:
 func spark_dir(pos: Vector2, col: Color, count: int, speed: float, dir: float, cone: float, dur: float = 0.35, size: float = 1.5) -> void:
 	for i in count:
 		var v: Vector2 = Vector2.from_angle(dir + randf_range(-cone, cone)) * randf_range(speed * 0.4, speed)
-		sparks.append({"pos": pos, "vel": v, "t": 0.0, "dur": dur * randf_range(0.7, 1.2), "col": col, "size": size})
+		add_spark({"pos": pos, "vel": v, "t": 0.0, "dur": dur * randf_range(0.7, 1.2), "col": col, "size": size})
 
 
 ## Blast debris: chunks thrown up that fall and bounce on the floor.
@@ -141,7 +157,7 @@ func debris(pos: Vector2, count: int, speed: float, cols: Array[Color]) -> void:
 	for i in count:
 		var a: float = randf() * TAU
 		var v: float = randf_range(speed * 0.4, speed)
-		sparks.append({"pos": pos, "vel": Vector2(cos(a) * v, sin(a) * v * 0.5), "drag": 0.97, "z": 1.0, "vz": randf_range(60.0, 120.0),
+		add_spark({"pos": pos, "vel": Vector2(cos(a) * v, sin(a) * v * 0.5), "drag": 0.97, "z": 1.0, "vz": randf_range(60.0, 120.0),
 			"t": 0.0, "dur": randf_range(0.5, 0.8), "col": cols[i % cols.size()], "size": 1.5})
 
 
@@ -149,7 +165,7 @@ func debris(pos: Vector2, count: int, speed: float, cols: Array[Color]) -> void:
 func smoke(pos: Vector2, count: int, col: Color, spread: float, rise: float, size: float, dur: float) -> void:
 	for i in count:
 		var a: float = randf() * TAU
-		puffs.append({"pos": pos + Vector2(cos(a), sin(a) * 0.6) * randf_range(0.0, spread),
+		add_puff({"pos": pos + Vector2(cos(a), sin(a) * 0.6) * randf_range(0.0, spread),
 			"vel": Vector2(cos(a) * randf_range(4.0, 14.0), sin(a) * randf_range(2.0, 8.0) - rise), "drag": 0.94,
 			"t": 0.0, "dur": dur * randf_range(0.8, 1.25), "col": col, "size": size * randf_range(0.8, 1.3)})
 
@@ -167,37 +183,58 @@ func stuck_bolt(pos: Vector2, ang: float, dur: float) -> void:
 	decals.append({"kind": "stuck", "pos": pos, "a": ang, "t": 0.0, "dur": dur})
 
 
-func update(delta: float) -> void:
-	for arr: Array[Dictionary] in [rings, texts, sparks, bolts, puffs, flashes, waves, decals]:
+func update(delta: float, defer_ambient: bool = false) -> void:
+	_ambient_time += delta
+	for arr: Array[Dictionary] in [rings, texts, bolts, flashes, waves, decals]:
 		for i in range(arr.size() - 1, -1, -1):
 			var d: Dictionary = arr[i]
 			d["t"] = float(d["t"]) + delta
-			if d.has("vel"):
-				d["pos"] = (d["pos"] as Vector2) + (d["vel"] as Vector2) * delta
-				d["vel"] = (d["vel"] as Vector2) * float(d.get("drag", 0.9))
-			if d.has("vz"):
-				d["z"] = float(d["z"]) + float(d["vz"]) * delta
-				d["vz"] = float(d["vz"]) - 260.0 * delta
-				if float(d["z"]) < 0.0:
-					d["z"] = 0.0
-					d["vz"] = float(d["vz"]) * -0.35
-					d["vel"] = (d["vel"] as Vector2) * 0.6
 			if d.has("ctrl") and float(d["t"]) - float(d["jt"]) > 0.035:
 				d["jt"] = d["t"]
 				_jag(d)
 			if d.has("pop"):
 				d["pop"] = maxf(0.0, float(d["pop"]) - delta)
 			if float(d["t"]) >= float(d["dur"]):
+				if d.has("uid") and is_same(_damage_texts.get(int(d["uid"])), d):
+					_damage_texts.erase(int(d["uid"]))
 				arr.remove_at(i)
 	for i in range(corpses.size() - 1, -1, -1):
 		corpses[i]["t"] = float(corpses[i]["t"]) + delta
 		if float(corpses[i]["t"]) >= CORPSE_TIME:
 			corpses.remove_at(i)
+	if not defer_ambient:
+		flush_ambient()
 	queue_redraw()
 	_floor.queue_redraw()
 
 
+func flush_ambient() -> void:
+	if _ambient_time <= 0.0:
+		return
+	var dt: float = _ambient_time
+	_ambient_time = 0.0
+	for arr: Array[Dictionary] in [sparks, puffs]:
+		for i: int in range(arr.size() - 1, -1, -1):
+			var d: Dictionary = arr[i]
+			d["t"] = float(d["t"]) + dt
+			if float(d["t"]) >= float(d["dur"]):
+				arr.remove_at(i)
+				continue
+			var velocity: Vector2 = d["vel"]
+			d["pos"] = (d["pos"] as Vector2) + velocity * dt
+			d["vel"] = velocity * pow(float(d.get("drag", 0.9)), dt * 60.0)
+			if d.has("vz"):
+				d["z"] = float(d["z"]) + float(d["vz"]) * dt
+				d["vz"] = float(d["vz"]) - 260.0 * dt
+				if float(d["z"]) < 0.0:
+					d["z"] = 0.0
+					d["vz"] = float(d["vz"]) * -0.35
+					d["vel"] = (d["vel"] as Vector2) * 0.6
+
+
 func clear() -> void:
+	_ambient_time = 0.0
+	_damage_texts.clear()
 	rings.clear()
 	texts.clear()
 	sparks.clear()
@@ -212,9 +249,11 @@ func clear() -> void:
 ## Text with a 1 px dark outline so it reads on the light stone floor and at night alike.
 static func outlined(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Color, a: float) -> void:
 	var dark: Color = Color(0.08, 0.05, 0.08, a * 0.9)
-	for o: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
-		Hud.text(ci, pos + o, s, size, dark, HORIZONTAL_ALIGNMENT_CENTER)
-	Hud.text(ci, pos, s, size, Color(col, a), HORIZONTAL_ALIGNMENT_CENTER)
+	var font: Font = Hud.ui_font()
+	var font_size: int = Hud.fs(size)
+	var origin: Vector2 = pos - Vector2(320, 0)
+	ci.draw_string_outline(font, origin, s, HORIZONTAL_ALIGNMENT_CENTER, 640.0, font_size, 1, dark)
+	ci.draw_string(font, origin, s, HORIZONTAL_ALIGNMENT_CENTER, 640.0, font_size, Color(col, a))
 
 
 func _draw() -> void:
@@ -295,18 +334,8 @@ func _draw_floor() -> void:
 
 ## 0.16: a Ballista bolt pointing along +x (outline, shaft, steel tip, fletching), in world units.
 static func bolt_shape(ci: CanvasItem, glow: bool, mod: Color = Color.WHITE, frost: bool = false) -> void:
-	var ol: Color = Color("1a1424") * mod
-	if glow:
-		ci.draw_rect(Rect2(-9, -2.2, 14, 4.4), Color(1.0, 0.9, 0.55, 0.35) * mod)
-	ci.draw_rect(Rect2(-7.5, -1.2, 12, 2.4), ol)
-	ci.draw_rect(Rect2(-6.75, -0.45, 9, 0.9), (Color("fff1b8") if glow else Color("d9a868")) * mod)
-	ci.draw_rect(Rect2(1.5, -1.9, 3, 3.8), ol)
-	var tip: Color = Color("ffffff") if glow else (Color("b1e2fa") if frost else Color("e4e8f0"))
-	ci.draw_rect(Rect2(2.25, -1.1, 1.5, 2.2), tip * mod)
-	ci.draw_rect(Rect2(3.75, -0.45, 0.9, 0.9), tip * mod)
-	var fl: Color = (Color("ffd84a") if glow else Color("f08a3c")) * mod
-	ci.draw_rect(Rect2(-7.5, -2.1, 2.25, 1.2), fl)
-	ci.draw_rect(Rect2(-7.5, 0.9, 2.25, 1.2), fl)
+	var i: int = 2 if glow else (1 if frost else 0)
+	ci.draw_texture_rect(Art.combat_shapes.bolts[i], CombatShapes.BOLT_RECT, false, mod)
 
 
 func _draw_corpse(d: Dictionary) -> void:

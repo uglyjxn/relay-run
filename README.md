@@ -678,6 +678,12 @@ waiting for a tower, on the way when a coin is within 70 px):
   (3x as many dives). Then HP x0.5 and Darter core hit 2 still lost 11 of 12 to Darters.
   Darter hit 1 and HP x0.5 won 12 of 12, so HP went up to x0.6.
 
+## Combat performance
+
+- Bolt and C.D.S. collision checks use a spatial grid. Endless pauses its spawn clock at the live cap and defers overflow summons until slots open.
+- Tower rotations use baked atlases with the same pixel-art rotation algorithm. Regenerate them with the muted headless command documented in tools/bake_tower_heads.gd.
+- Run the grid, DPS window, and Endless cap regressions with godot --headless --audio-driver Dummy --fixed-fps 60 -- --test=performance.
+
 ## Known issues / alpha limits
 
 - Balance comes from bot runs. The bot follows a fixed shopping list and keeps unspent gold late in
