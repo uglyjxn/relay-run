@@ -165,8 +165,6 @@ func _end_phase() -> void:
 func _finish(problem: String) -> void:
 	running = false
 	done = true
-	if _vsync >= 0:
-		DisplayServer.window_set_vsync_mode(_vsync as DisplayServer.VSyncMode)
 	game.bot_active = false
 	game.bot_move = Vector2.ZERO
 	game.paused = true
@@ -179,6 +177,8 @@ func _finish(problem: String) -> void:
 	for s: Dictionary in summary:
 		head.append("%s: avg %.1f fps, 1%% low %.1f fps, frame avg %.2f ms, p95 %.2f ms, worst %.2f ms, peak %d bolts / %d foes" % [s["name"], s["fps"], s["low1"], s["avg"], s["p95"], s["worst"], s["bolts"], s["foes"]])
 	report_path = Prof.save_report("benchmark", mini(frame - measure_from, Prof.HIST), "\n".join(head) + "\n\n" + extra, "benchmark")
+	if _vsync >= 0:   # after the report, so it says v-sync was off for the measurement
+		DisplayServer.window_set_vsync_mode(_vsync as DisplayServer.VSyncMode)
 	if quit_when_done:
 		get_tree().quit(0 if problem == "" else 1)
 
