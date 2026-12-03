@@ -35,6 +35,7 @@ var unmoved_waves: int = 0         # 0.17 Rent Control: waves cleared since plac
 var shock_count: int = 0          # Coil Overload counter
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
 var fresh_paint: bool = false     # 0.14 Fresh Paint: placed or moved this build phase
+var keg_boost: bool = false       # 0.20 Keg Stand: a keg by this tower was stamped out
 var anim: float = 0.0
 var aim: Vector2 = Vector2.RIGHT
 # 0.16 motion (looks only): head turn, tracked foe, recoil and swing clocks

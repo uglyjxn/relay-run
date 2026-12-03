@@ -76,6 +76,9 @@ var lure_back: float = 0.0    # lane distance to return to
 var held_t: float = 0.0       # 0.17 C.D.S.: held in place by a net or wire (works on the boss too)
 var held_mult: float = 1.0    # tower damage taken while held
 var snared: Array = []        # 0.17 C.D.S.: traps / wires that already hit this foe
+var trap_t: float = 0.0       # 0.20 Cage Fee: just hit by a trap or wire
+var static_t: float = 0.0     # 0.20 Static Cling: shocked by a Coil
+var glow_t: float = 0.0       # 0.20 Afterglow: a Glimmer kept visible
 
 static var _next_uid: int = 1
 
@@ -142,6 +145,9 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	held_t = 0.0
 	held_mult = 1.0
 	snared = []
+	trap_t = 0.0
+	static_t = 0.0
+	glow_t = 0.0
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
@@ -199,7 +205,7 @@ func held_by_runner() -> bool:
 
 ## Faded out: towers cannot target or hit it.
 func is_phased() -> bool:
-	return not dead and in_fade_window() and not held_by_runner()
+	return not dead and in_fade_window() and not held_by_runner() and glow_t <= 0.0
 
 
 func is_marked() -> bool:
@@ -253,6 +259,9 @@ func update(delta: float) -> void:
 	bump_t = maxf(0.0, bump_t - delta)
 	attack_anim = maxf(0.0, attack_anim - delta)
 	armor_break_t = maxf(0.0, armor_break_t - delta)
+	trap_t = maxf(0.0, trap_t - delta)
+	static_t = maxf(0.0, static_t - delta)
+	glow_t = maxf(0.0, glow_t - delta)
 	_update_dots(delta)
 	if dead:
 		return

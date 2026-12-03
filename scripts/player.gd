@@ -88,6 +88,10 @@ func move_speed() -> float:
 		s *= 1.0 + game.aug.v("detour", "per_stack") * game.detour_stacks
 	if game.aug.has("capacitor") and game.kit.static_full():
 		s *= game.aug.v("capacitor", "speed_mult")   # 0.15
+	if game.aug.has("trappers_stride"):
+		s *= 1.0 + game.aug.v("trappers_stride", "speed") * game.trapper_stacks()   # 0.20
+	if game.aug.has("faraday_suit") and game.cloak_t > 0.0:
+		s *= game.aug.v("faraday_suit", "speed_mult")   # 0.20
 	return s
 
 

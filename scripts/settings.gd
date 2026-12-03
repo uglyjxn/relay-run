@@ -33,6 +33,7 @@ const ACTIONS := [
 	{"id": "prev_tower", "label": "Build: previous tower type", "keys": [KEY_Z], "joy": [JOY_BUTTON_LEFT_SHOULDER], "axes": []},
 	{"id": "next_tower", "label": "Build: next tower type", "keys": [KEY_C, KEY_TAB], "joy": [JOY_BUTTON_RIGHT_SHOULDER], "axes": []},
 	{"id": "reroll", "label": "Augments: reroll", "keys": [KEY_R], "joy": [JOY_BUTTON_Y], "axes": []},
+	{"id": "freeze", "label": "Augments: freeze card", "keys": [KEY_F], "joy": [JOY_BUTTON_X], "axes": []},
 	{"id": "speed", "label": "Game speed x1 / x2", "keys": [KEY_G], "joy": [JOY_BUTTON_RIGHT_STICK], "axes": []},
 	{"id": "pause", "label": "Pause / menu", "keys": [KEY_ESCAPE, KEY_P], "joy": [JOY_BUTTON_START], "axes": []},
 	{"id": "mute", "label": "Mute", "keys": [KEY_M], "joy": [], "axes": []},
@@ -90,7 +91,7 @@ func key_hint(id: String) -> String:
 static func _context(id: String) -> String:
 	if id in ["place", "upgrade_1", "upgrade_2", "sell", "prev_tower", "next_tower", "start"]:
 		return "build"
-	if id == "reroll":
+	if id == "reroll" or id == "freeze":
 		return "draft"
 	return "any"
 

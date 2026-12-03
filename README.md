@@ -6,6 +6,16 @@ Between waves you buy, upgrade and place towers anywhere off the lane, which pla
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
 
+## 23 new augments, 2 rerolls, drafts every second wave, Freeze (0.20)
+
+- **143 augments.** The 23 from Augment Workshop 2 fill the parts of the game that had none: the C.D.S. (Spring Steel,
+  Long Reach, Trapper's Stride, Cage Fee, Snare Drum, Spring Cleaning), the Bell's Ward path (Choir Practice, Bare
+  Steel, Vigil), Mortar Firebed / Flak (Napalm, Flak Screen), Storm Cloak (Faraday Suit), Coil + Ballista (Static
+  Cling), stuns and holds (Kick 'Em While Down), the crosspath rule (Cross-Training: 3-2 and 2-3 builds), tier 3
+  (Masterwork), unupgraded towers (Proving Ground), the tower cap (Full Roster, Mixed Bag, Franchise), Endless
+  (Overtime, only offered once the run is in Endless), Glimmers (Afterglow) and Sapper kegs (Keg Stand).
+- **Drafts:** 2 rerolls per card, a draft after every second wave, and a Freeze button under every card.
+
 ## Max 5 towers per type (0.20)
 
 - **At most 5 towers of each type** stand on the field at once (`economy.max_per_kind` in `data/towers.tres`).
@@ -297,7 +307,8 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
 | Enter | Back | Start the next wave |
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
-| Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (1 reroll per card, every draft) |
+| Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per card, every draft) |
+| Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft, in one of its slots (press again to unfreeze) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
 | Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
 | New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
@@ -406,11 +417,13 @@ Combo: trigger the Bell, then run to the Ballista. The volley cashes every mark 
 
 ### Augments
 
-You pick **1 of 3** at the start of the run (Standard only) and after every wave. Since 0.14 every
+You pick **1 of 3** at the start of the run (Standard only) and, since 0.20, after every second wave (waves 1, 3, 5 ... 15,
+then every second Endless wave; `draft_every` in augments.tres). Waves without a draft go straight to the build phase. Since 0.14 every
 card of a draft has the same rarity; later waves roll **Rare** and **Mythic** drafts more often. Each
 augment carries one of six tags; owning 2 or 4 of
-a tag unlocks its set bonus. **Rerolls:** every card in a draft has its own reroll, one per card, and they
-reset every draft (unused rerolls do not carry over).
+a tag unlocks its set bonus. **Rerolls:** every card in a draft has its own rerolls, two per card since 0.20, and they
+reset every draft (unused rerolls do not carry over). **Freeze (0.20):** one card per draft can be frozen; it comes back
+in the next draft and takes one of its slots (it keeps its own rarity). Rerolling or picking it ends the freeze.
 
 | Set | 2 augments | 4 augments |
 | --- | --- | --- |
@@ -579,6 +592,8 @@ godot --fixed-fps 60 -- --test=ambienceshots --shots=DIR  # needs a window: both
 godot --headless --fixed-fps 60 -- --test=endless   # 0.19: 15 waves, Endless offer, Endless waves past the cap, saves in both modes, old saves, alive cap, defeat
 godot --fixed-fps 60 -- --test=endlessshots --shots=DIR  # needs a window: victory offer, Endless build / wave, Endless defeat screen
 godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (tower special, direct-damage augment, buff augment, DoT, no overkill, save)
+godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
+godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"

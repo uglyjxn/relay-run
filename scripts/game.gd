@@ -54,6 +54,7 @@ var layaway_debt: int = 0          # 0.17 Layaway: gold still owed for towers bo
 var coupon_count: int = 0          # 0.17 Coupon: upgrades bought since taking it (every 3rd is free)
 var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
 var slot_rerolls: Array[int] = []   # rerolls left on each draft card (reset every draft)
+var frozen_id: String = ""   # 0.20 Freeze: this draft card comes back in the next draft
 var draft_rarity: String = "standard"  # 0.14: every card of a draft (and its rerolls) shares this rarity
 var forced_augment: String = "-"   # tests: "-" = normal pick, "" = none, or an augment id
 var player_in_zone: bool = false
@@ -142,6 +143,7 @@ var last_special_t: float = -99.0
 var cloak_t: float = 0.0
 var cloak_tick: float = 0.0
 var cloak_tower: Tower = null
+var trapper_until: Array[float] = []   # 0.20 Trapper's Stride: run_time each speed stack runs out
 var _relaying: bool = false
 
 var stats: Dictionary = {"kills": 0, "specials": 0, "marks_cashed": 0, "ko": 0, "hits_taken": 0, "relays": 0,
@@ -389,8 +391,19 @@ func discount_mult() -> float:
 
 
 ## 0.20 (jan): at most economy.max_per_kind towers of each type stand on the field.
-func kind_cap() -> int:
-	return int(Balance.ECONOMY.get("max_per_kind", 5))
+func kind_cap(kind: String = "") -> int:
+	var cap: int = int(Balance.ECONOMY.get("max_per_kind", 5))
+	if kind != "" and has_upgrade("franchise"):
+		# 0.20 Franchise (RISK): the runner's own tower type gets more room, every other type less
+		cap = int(aug.v("franchise", "own_cap")) if kind == runner_tower() else int(aug.v("franchise", "other_cap"))
+	return cap
+
+
+## The tower type the chosen runner pairs with ("" without a runner).
+func runner_tower() -> String:
+	if character == "" or not Balance.CHARACTERS.has(character):
+		return ""
+	return String(Balance.CHARACTERS[character].get("tower", ""))
 
 
 func kind_count(kind: String) -> int:
@@ -402,7 +415,7 @@ func kind_count(kind: String) -> int:
 
 
 func kind_full(kind: String) -> bool:
-	return kind_count(kind) >= kind_cap()
+	return kind_count(kind) >= kind_cap(kind)
 
 
 func tower_cost(kind: String) -> int:
@@ -433,7 +446,8 @@ func upgrade_block_reason(t: Tower, path: int) -> String:
 	if Balance.tier(t.kind, path, next).is_empty():
 		return "MAX"
 	var other: int = t.lvl(1 - path)
-	if next > int(Balance.econ("max_secondary_tier")) and other > int(Balance.econ("max_secondary_tier")):
+	var sec: int = int(Balance.econ("max_secondary_tier")) + (int(aug.v("cross_training", "tiers")) if has_upgrade("cross_training") else 0)
+	if next > sec and other > sec:
 		return "LOCKED"
 	return ""
 
@@ -491,7 +505,23 @@ func cooldown_rate(t: Tower) -> float:
 		r *= aug.v("beacon", "rate")
 	if is_underdog(t):
 		r *= aug.v("overclock", "rate")
+	if has_upgrade("choir_practice") and quickening_bell(t) != null:
+		r *= aug.v("choir_practice", "rate")
+	if has_upgrade("masterwork") and (t.lvl(0) >= 3 or t.lvl(1) >= 3):
+		r *= aug.v("masterwork", "rate")
 	return r
+
+
+## 0.20: the Bell (Ward tier 1, Quickening) whose aura covers tower t, or null. Choir Practice widens it.
+func quickening_bell(t: Tower) -> Tower:
+	for b: Tower in towers:
+		if b != t and b.kind == "bell" and b.lvl(1) >= 1 and b.position.distance_to(t.position) <= quickening_range(b):
+			return b
+	return null
+
+
+func quickening_range(b: Tower) -> float:
+	return b.tv(1, 1, "aura_range") * (aug.v("choir_practice", "range_mult") if has_upgrade("choir_practice") else 1.0)
 
 
 ## 0.17 Underdog (id overclock): this tower fired fewer specials this wave than the busiest one.
@@ -580,6 +610,7 @@ func _start_run() -> void:
 	wave_index = 0
 	endless = false   # 0.19: every new run starts in Normal
 	victory_offer = false
+	frozen_id = ""
 	endless_wave = {}
 	endless_seed = absi(hash("%d:%s" % [rng.seed, Balance.MAP_ID])) % 1000000007
 	gold = int(Balance.econ("start_gold"))
@@ -615,6 +646,10 @@ func _roll_augments(start: bool) -> void:
 	slot_rerolls.clear()
 	# 0.14 (jan): one rarity per draft, so all cards (and their rerolls) share it
 	draft_rarity = _draft_rarity("standard" if start else _roll_rarity())
+	# 0.20 Freeze: last draft's frozen card takes the first slot (it may be another rarity)
+	if frozen_id != "" and Balance.AUGMENTS.has(frozen_id) and not aug.has(frozen_id) and kit.allows_augment(frozen_id):
+		augment_options.append(frozen_id)
+	frozen_id = ""
 	var tries: int = 0
 	while augment_options.size() < draft_size() and tries < 40:
 		tries += 1
@@ -626,6 +661,33 @@ func _roll_augments(start: bool) -> void:
 	var rr: int = Balance.REROLLS_PER_SLOT + (int(aug.v("bump", "rerolls")) if has_upgrade("bump") else 0)
 	for i in augment_options.size():
 		slot_rerolls.append(rr)
+
+
+## 0.20: is there a draft after the wave just cleared (wave_index = waves cleared)?
+func draft_due() -> bool:
+	return (wave_index - 1) % Balance.DRAFT_EVERY == 0
+
+
+## The wave whose clear brings the next draft.
+func next_draft_wave() -> int:
+	var w: int = wave_index + 1
+	while (w - 1) % Balance.DRAFT_EVERY != 0:
+		w += 1
+	return w
+
+
+## 0.20 Freeze: keep draft card i for the next draft (press again to unfreeze). One card at a time.
+func toggle_freeze(i: int) -> void:
+	if (state != State.AUGMENT and state != State.DRAFT) or i < 0 or i >= augment_options.size():
+		return
+	var id: String = augment_options[i]
+	frozen_id = "" if frozen_id == id else id
+	Sfx.play("pick", 1.6 if frozen_id != "" else 1.2)
+	hud.card_flip(i)
+
+
+func is_frozen(i: int) -> bool:
+	return i >= 0 and i < augment_options.size() and frozen_id != "" and augment_options[i] == frozen_id
 
 
 ## Number of cards in a draft (Bounty Hunter adds one).
@@ -642,6 +704,8 @@ func _rarity_pool(rarity: String) -> Array[String]:
 	for id: String in Balance.AUGMENTS.keys():
 		if aug.has(id) or augment_options.has(id) or not kit.allows_augment(id):
 			continue
+		if bool(Balance.AUGMENTS[id].get("endless", false)) and not endless:
+			continue   # 0.20: Endless cards only show up once the run goes on into Endless
 		if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
 			pool.append(id)
 	return pool
@@ -699,6 +763,8 @@ func reroll_slot(i: int) -> void:
 		return
 	var old: String = augment_options[i]
 	var id: String = _roll_one(state == State.AUGMENT)
+	if id != "" and old == frozen_id:
+		frozen_id = ""   # a rerolled card cannot stay frozen
 	if id == "":
 		Sfx.play("denied")
 		return
@@ -726,6 +792,8 @@ func pick_augment(i: int) -> void:
 		return
 	var id: String = augment_options[i]
 	var first: bool = state == State.AUGMENT
+	if id == frozen_id:
+		frozen_id = ""
 	aug.add(id)
 	if id == "crowned_core":
 		core_hp += aug.v("crowned_core", "core_hp")
@@ -899,6 +967,7 @@ func start_wave() -> void:
 	momentum_links = 0
 	last_special_t = -99.0
 	cloak_t = 0.0
+	trapper_until.clear()
 	ground.clear()
 	kegs.clear()
 	timers.clear()
@@ -950,6 +1019,7 @@ func _wave_cleared() -> void:
 	kegs.clear()
 	timers.clear()
 	cloak_t = 0.0
+	trapper_until.clear()
 	core_shield = 0.0
 	boss = null
 	kit.reset_wave()
@@ -1001,6 +1071,10 @@ func _wave_cleared() -> void:
 		return
 	if endless:
 		wave_def()   # roll the next Endless wave now, so the draft save holds it
+	if not draft_due():
+		# 0.20 (jan): augments only every second wave
+		_enter_build("Wave %d cleared (+%d gold). Next augment after wave %d. Press %s" % [wave_index, bonus, next_draft_wave(), Settings.key_hint("start")])
+		return
 	_roll_augments(false)
 	state = State.DRAFT
 	banner_t = 0.0
@@ -1094,6 +1168,7 @@ func continue_run() -> void:
 	if sid != Balance.MAP_ID or Settings.map != sid:
 		set_map(sid)
 	SaveGame.apply(self, data)
+	frozen_id = String(data.get("frozen", ""))
 	Settings.character = character
 	Settings.save_settings()
 	if bool(data.get("victory_offer", false)):
@@ -1180,7 +1255,7 @@ func place_tower_at(kind: String, p: Vector2) -> bool:
 	if placement_block(p) != "":
 		return false
 	if kind_full(kind):
-		refuse_place(p, "max %d %s" % [kind_cap(), Balance.TOWERS[kind].get("card_name", Balance.TOWERS[kind]["name"])])
+		refuse_place(p, "max %d %s" % [kind_cap(kind), Balance.TOWERS[kind].get("card_name", Balance.TOWERS[kind]["name"])])
 		hud.deny("card:" + kind)
 		return false
 	var cost: int = tower_cost(kind)
@@ -1343,7 +1418,7 @@ func _update_hover(dt: float) -> void:
 	else:
 		hover_block = placement_block(hover_pos)
 		if hover_block == "" and hover_tower == null and kind_full(selected_kind):
-			hover_block = "max %d %s" % [kind_cap(), Balance.TOWERS[selected_kind].get("card_name", Balance.TOWERS[selected_kind]["name"])]
+			hover_block = "max %d %s" % [kind_cap(selected_kind), Balance.TOWERS[selected_kind].get("card_name", Balance.TOWERS[selected_kind]["name"])]
 
 
 ## The tower the build panel talks about: the clicked one, or the one the runner stands next to.
@@ -1407,6 +1482,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			if event.is_action_pressed("reroll"):
 				reroll_augments()
 				return
+			if event.is_action_pressed("freeze"):
+				toggle_freeze(hud.card_focus)
+				return
 			if event.is_action_pressed("ui_left"):
 				hud.card_focus = posmod(hud.card_focus - 1, maxi(1, augment_options.size()))
 			elif event.is_action_pressed("ui_right"):
@@ -1422,6 +1500,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				for i in augment_options.size():
 					if hud.reroll_rect(i).has_point(mp):
 						reroll_slot(i)
+						return
+					if hud.freeze_rect(i).has_point(mp):
+						toggle_freeze(i)
 						return
 		State.BUILD, State.WAVE:
 			if event.is_action_pressed("pause"):
@@ -2013,6 +2094,10 @@ func _update_kegs(dt: float) -> void:
 		if player.is_active() and player.position.distance_to(kp) <= float(k["r"]) + player.radius:
 			kegs.remove_at(i)
 			stats["kegs_stamped"] = int(stats.get("kegs_stamped", 0)) + 1
+			var kt: Tower = k["tower"]
+			if has_upgrade("keg_stand") and is_instance_valid(kt) and towers.has(kt) and not kt.keg_boost:
+				kt.keg_boost = true   # 0.20 Keg Stand: that tower's next special is stronger
+				fx.text(kt.position + Vector2(0, -28), "KEG STAND!", Color("78cc4a"), 8, 1.2)
 			fx.text(kp + Vector2(0, -12), "STAMPED", Color("9ff0ff"), 8, 1.0)
 			fx.spark(kp, Color("c8b89a"), 8, 60.0)
 			Sfx.play("thump", 1.2, 0.05)
@@ -2049,6 +2134,9 @@ func _update_ground(dt: float) -> void:
 			if e.dead or e.is_flying() or e.position.distance_to(pos) > r + e.radius:
 				continue
 			if g["kind"] == "fire":
+				if has_upgrade("napalm"):
+					e.slow_amt = maxf(e.slow_amt, aug.v("napalm", "slow"))
+					e.slow_t = maxf(e.slow_t, 0.2)
 				if e.fire_cd <= 0.0:
 					e.fire_cd = 0.5
 					var tw: Tower = g["tw"] if is_instance_valid(g["tw"]) else null
@@ -2150,10 +2238,12 @@ func attack_interval_mult(t: Tower) -> float:
 	if has_upgrade("lane_watch") and t.lane_side:
 		m *= aug.v("lane_watch", "rate_mult")
 	# Bell Ward tier 1 (Quickening): nearby towers attack faster
-	for b: Tower in towers:
-		if b != t and b.kind == "bell" and b.lvl(1) >= 1 and b.position.distance_to(t.position) <= b.tv(1, 1, "aura_range"):
-			m *= b.tv(1, 1, "aura_rate")
-			break
+	var qb: Tower = quickening_bell(t)
+	if qb != null:
+		m *= qb.tv(1, 1, "aura_rate")
+	# 0.20 Full Roster: a type with all of its towers out attacks faster
+	if has_upgrade("full_roster") and kind_count(t.kind) >= int(aug.v("full_roster", "count")):
+		m *= aug.v("full_roster", "rate_mult")
 	return m
 
 
@@ -2192,6 +2282,15 @@ func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) ->
 			tags.append("GREENTEXT +%d%%" % int(aug.v("greentext_saga", "power") * 100.0))
 			banner(" ".join(lines), 3.0)
 	var dashed: bool = player.is_dashing()
+	if has_upgrade("mixed_bag"):
+		var mbb: float = mixed_bag_bonus()
+		power += mbb
+		tags.append("MIXED BAG +%d%%" % int(mbb * 100.0))
+	if t.keg_boost:
+		t.keg_boost = false
+		if has_upgrade("keg_stand"):
+			power += aug.v("keg_stand", "power")
+			tags.append("KEG STAND")
 	if has_upgrade("close_quarters") and t.near_core:
 		power += aug.v("close_quarters", "power")
 		tags.append("CLOSE QUARTERS")
@@ -2455,7 +2554,23 @@ func _special_bell(t: Tower, power: float) -> void:
 			near.ready_pop = 0.5
 			fx.lightning([t.position + Vector2(0, -10), near.position + Vector2(0, -10)] as Array[Vector2], Color("a0f0a0"), 0.4)
 			fx.text(near.position + Vector2(0, -20), "SANCTUARY", Color("a0f0a0"), 8, 1.0)
+		if has_upgrade("vigil") and near != null:
+			# 0.20 Vigil: Sanctuary also readies the next nearest tower
+			var near2: Tower = null
+			var nd2: float = INF
+			for o2: Tower in towers:
+				if o2 != t and o2 != near and o2.position.distance_to(t.position) < nd2:
+					nd2 = o2.position.distance_to(t.position)
+					near2 = o2
+			if near2 != null and not near2.is_ready():
+				near2.cooldown = 0.0
+				near2.ready_pop = 0.5
+				fx.lightning([t.position + Vector2(0, -10), near2.position + Vector2(0, -10)] as Array[Vector2], Color("a0f0a0"), 0.4)
+				fx.text(near2.position + Vector2(0, -20), "VIGIL", Color("a0f0a0"), 8, 1.0)
 		core_hp = minf(core_max(), core_hp + t.tv(1, 3, "heal"))
+	if has_upgrade("vigil"):
+		core_hp = minf(core_max(), core_hp + aug.v("vigil", "heal"))
+		fx.text(Balance.CORE_POS + Vector2(0, -30), "+%d" % int(aug.v("vigil", "heal")), Color("a0f0a0"), 8, 0.9)
 	Sfx.play("special_bell")
 
 
@@ -2463,7 +2578,7 @@ func _special_bell(t: Tower, power: float) -> void:
 func _special_bombard(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var aoe: float = float(d["bombard_aoe"]) * (1.0 + 0.2 * (power - 1.0))
-	var flyers: bool = t.lvl(1) >= 1
+	var flyers: bool = mortar_flyers(t)
 	if has_upgrade("danger_close"):
 		_danger_close(t, power, aoe, flyers)
 	# 0.13 Warden: Siege Order shells every spotted foe; spotted foes are bombarded first
@@ -2614,7 +2729,7 @@ func _special_coil(t: Tower, power: float) -> void:
 	var first: Enemy = _nearest_enemy(origin, start_range, false)
 	var pts: Array[Vector2] = [t.position + t.muzzle(), origin]
 	if t.lvl(0) >= 3:
-		cloak_t = t.tv(0, 3, "cloak_time")
+		cloak_t = t.tv(0, 3, "cloak_time") + (aug.v("faraday_suit", "time") if has_upgrade("faraday_suit") else 0.0)
 		cloak_tick = 0.0
 		cloak_tower = t
 	if t.lvl(1) >= 2:
@@ -2727,6 +2842,8 @@ func tower_basic_attack(t: Tower) -> bool:
 						e.mark_mult = t.tv(0, 1, "pulse_mark_mult")
 					if t.lvl(1) >= 2:
 						e.armor_break_t = t.tv(1, 2, "shatter_time")
+					if e.role == "phaser" and has_upgrade("afterglow"):
+						e.glow_t = aug.v("afterglow", "time")
 					any = true
 			if any:
 				fx.ring(t.position, 6.0, bell_radius(t), 0.5, Color("f4d24a", 0.7), 1.0)
@@ -2735,7 +2852,7 @@ func tower_basic_attack(t: Tower) -> bool:
 				Sfx.play("pulse", 1.0, 0.2)
 			return any
 		"mortar":
-			var flyers: bool = t.lvl(1) >= 1
+			var flyers: bool = mortar_flyers(t)
 			var best: Enemy = null
 			var best_n: int = 0
 			for e: Enemy in enemies:
@@ -2814,7 +2931,7 @@ func track_target(t: Tower) -> Enemy:
 				e = _nearest_enemy(t.position, r, false)
 			return e
 		"mortar":
-			var flyers: bool = t.lvl(1) >= 1
+			var flyers: bool = mortar_flyers(t)
 			var best: Enemy = null
 			var bd: float = INF
 			for e2: Enemy in enemies:
@@ -2907,6 +3024,7 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		dmg *= meme_tower_mult(e, tw)
 		if has_upgrade("glass_engine"):
 			dmg *= aug.v("glass_engine", "mult")
+		dmg *= aug_tower_mult(e, tw)
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
@@ -2944,6 +3062,11 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		if e.is_chaser():
 			e.vel += (e.position - at).normalized() * (80.0 if special else 25.0)
 		Sfx.play("hit", randf_range(0.85, 1.15), 0.04)
+	if tw != null and is_instance_valid(tw) and tw.kind == "coil" and not e.dead:
+		if has_upgrade("static_cling"):
+			e.static_t = aug.v("static_cling", "time")
+		if e.role == "phaser" and has_upgrade("afterglow"):
+			e.glow_t = aug.v("afterglow", "time")
 	# on-hit status from towers (basic hits only, so specials stay bursty)
 	if not special and source == "tower" and has_upgrade("kindling") and not (flags & DMG_QUIET):
 		e.burn_dps = aug.v("kindling", "dps")
@@ -3047,6 +3170,9 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		g += aug.v("scrap_collector", "per_elite") if e.elite else aug.v("scrap_collector", "per_kill")
 	if was_marked and has_upgrade("toll_for_gold"):
 		g += aug.v("toll_for_gold", "gold")
+	if has_upgrade("cage_fee") and (e.held_t > 0.0 or e.trap_t > 0.0):
+		g += aug.v("cage_fee", "gold") / maxf(0.01, Balance.econ("kill_gold_mult"))   # paid in full, like Based
+		fx.text(e.position + Vector2(0, -18), "CAGE FEE", Color("ffd84a"), 7, 0.9)
 	g += aug.set_value("greentext", "kill_gold_add", 0.0)
 	if by_special and has_upgrade("midas_touch"):
 		g *= aug.v("midas_touch", "mult")
@@ -3128,7 +3254,7 @@ func _split_brood(e: Enemy) -> void:
 
 func explode_shell(s: Shell) -> void:
 	var tw: Tower = s.tw if is_instance_valid(s.tw) else null
-	var flyers: bool = s.ghost or (tw != null and tw.lvl(1) >= 1)
+	var flyers: bool = s.ghost or (tw != null and mortar_flyers(tw))
 	for e: Enemy in enemies:
 		if e.dead or (e.is_flying() and not flyers):
 			continue
@@ -3169,7 +3295,8 @@ func explode_shell(s: Shell) -> void:
 				c.drop = true
 				c.small = true
 		if tw.lvl(0) >= 2:
-			add_ground("fire", s.target, tw.tv(0, 2, "fire_radius"), tw.tv(0, 2, "fire_time"), tw.tv(0, 2, "fire_dps"), tw)
+			var flife: float = tw.tv(0, 2, "fire_time") * (aug.v("napalm", "life_mult") if has_upgrade("napalm") else 1.0)
+			add_ground("fire", s.target, tw.tv(0, 2, "fire_radius"), flife, tw.tv(0, 2, "fire_dps"), tw)
 		if s.special and tw.lvl(1) >= 3:
 			add_ground("crater", s.target, tw.tv(1, 3, "crater_radius"), tw.tv(1, 3, "crater_time"), tw.tv(1, 3, "crater_slow"), tw)
 	if s.special:
@@ -3369,6 +3496,53 @@ func hermit_free(p: Vector2, ignore: Tower = null) -> bool:
 
 
 ## Attack range multiplier for a tower (Hermit, Copper Coil).
+## 0.20 Flak Screen: Mortar shells can hit flyers without Airburst.
+func mortar_flyers(t: Tower) -> bool:
+	return t.lvl(1) >= 1 or has_upgrade("flak_screen")
+
+
+## 0.20 Trapper's Stride stacks still running.
+func trapper_stacks() -> int:
+	var n: int = 0
+	for u: float in trapper_until:
+		if u > run_time:
+			n += 1
+	return n
+
+
+## 0.20: tower damage multipliers from the Workshop 2 augments (inside damage_enemy, tower hits only).
+func aug_tower_mult(e: Enemy, tw: Tower) -> float:
+	var m: float = 1.0
+	var has_tw: bool = tw != null and is_instance_valid(tw)
+	if has_upgrade("bare_steel") and e.armor_break_t > 0.0:
+		m *= aug.v("bare_steel", "mult")
+	if has_upgrade("kick_em") and (e.stun_t > 0.0 or e.held_t > 0.0):
+		m *= aug.v("kick_em", "mult")
+	if has_tw and has_upgrade("static_cling") and tw.kind == "ballista" and e.static_t > 0.0:
+		m *= aug.v("static_cling", "mult")
+	if has_tw and has_upgrade("proving_ground") and tw.lvl(0) == 0 and tw.lvl(1) == 0:
+		m *= aug.v("proving_ground", "mult")
+	if has_tw and tw.kind == "mortar" and e.is_flying() and has_upgrade("flak_screen"):
+		m *= aug.v("flak_screen", "air_mult") if tw.lvl(1) >= 1 else aug.v("flak_screen", "plain_mult")
+	if has_upgrade("overtime"):
+		m *= 1.0 + aug.v("overtime", "per_wave") * overtime_waves()
+	return m
+
+
+## 0.20 Mixed Bag: special power for each tower type on the field.
+func mixed_bag_bonus() -> float:
+	var kinds: int = 0
+	for k: String in Balance.TOWER_ORDER:
+		if kind_count(k) > 0:
+			kinds += 1
+	return aug.v("mixed_bag", "per_type") * kinds
+
+
+## 0.20 Overtime: Endless waves cleared so far.
+func overtime_waves() -> int:
+	return maxi(0, wave_index - normal_waves()) if endless else 0
+
+
 func range_mult(t: Tower) -> float:
 	var m: float = 1.0
 	if is_hermit(t):
@@ -3488,7 +3662,25 @@ func cds_max_traps(t: Tower) -> int:
 
 
 func cds_trap_hits(t: Tower) -> int:
-	return int(t.tv(0, 1, "trap_hits")) if t.lvl(0) >= 1 else int(t.def["trap_hits"])
+	var n: int = int(t.tv(0, 1, "trap_hits")) if t.lvl(0) >= 1 else int(t.def["trap_hits"])
+	return n + (int(aug.v("spring_steel", "hits")) if has_upgrade("spring_steel") else 0)
+
+
+## 0.20 Spring Cleaning: re-arm every trap on the field; each one's next hit is stronger.
+func spring_clean() -> int:
+	var n: int = 0
+	for tr: Dictionary in traps:
+		var tw: Tower = tr["tower"]
+		if not is_instance_valid(tw) or float(tr["fly"]) > 0.0:
+			continue
+		if int(tr["hits"]) < cds_trap_hits(tw):
+			n += 1
+		tr["hits"] = cds_trap_hits(tw)
+		(tr["uids"] as Array).clear()
+		tr["boost"] = aug.v("spring_cleaning", "mult")
+		tr["pop"] = 0.25
+		fx.ring(tr["pos"], 2.0, 14.0, 0.25, Color("ffe680"), 1.5)
+	return n
 
 
 func _lane_length(li: int) -> float:
@@ -3559,7 +3751,7 @@ func _cds_throw(t: Tower) -> bool:
 
 func _add_trap(t: Tower, from: Vector2, to: Vector2, fly: float, life: float) -> void:
 	traps.append({"pos": to, "from": from, "fly": fly, "fly_total": maxf(fly, 0.01), "hits": cds_trap_hits(t),
-		"uids": [], "tower": t, "life": life, "spent_t": 0.0, "pop": 0.0})
+		"uids": [], "tower": t, "life": life, "spent_t": 0.0, "pop": 0.0, "boost": 1.0})
 
 
 ## Tripwire: a wire across the lane at the point nearest the tower (Killing Floor: every stretch in range).
@@ -3590,6 +3782,9 @@ func _special_cds(t: Tower, power: float) -> void:
 				dd += 4.0
 		if not best.is_empty():
 			spots.append(best)
+	if has_upgrade("spring_cleaning"):
+		var nre: int = spring_clean()
+		fx.text(t.position + Vector2(0, -34), "SPRING CLEANING (%d)" % nre, Color("ffe680"), 7, 1.1)
 	var half: float = float(d["wire_half"])
 	for sp: Array in spots:
 		var q2: Vector2 = sp[0]
@@ -3658,7 +3853,13 @@ func _update_cds(dt: float) -> void:
 					e.bleed_credit = Game.tower_credit(tw)
 				if e.is_flying():
 					e.hold(tw.tv(1, 1, "flyer_hold"), _cds_hold_mult(tw))
-				damage_enemy(e, float(tw.def["trap_damage"]) * basic_damage_mult(tw), false, pos, "tower", tw)
+				e.trap_t = aug.v("cage_fee", "window") if has_upgrade("cage_fee") else 0.0
+				if has_upgrade("snare_drum") and (e.mark_t <= 0.0 or e.mark_mult <= aug.v("snare_drum", "mark_mult")):
+					e.mark_t = maxf(e.mark_t, aug.v("snare_drum", "time"))
+					e.mark_mult = aug.v("snare_drum", "mark_mult")
+				var boost: float = float(tr.get("boost", 1.0))
+				tr["boost"] = 1.0
+				damage_enemy(e, float(tw.def["trap_damage"]) * basic_damage_mult(tw) * boost, false, pos, "tower", tw)
 				fx.spark(pos, Color("e8e0f0"), 4, 50.0)
 				Sfx.play("hit", 1.3, 0.05)
 				if int(tr["hits"]) <= 0:
@@ -3677,7 +3878,8 @@ func _update_cds(dt: float) -> void:
 		else:
 			tr["spent_t"] = float(tr["spent_t"]) + dt
 			# the runner stamps a spent trap back into shape
-			if p.is_active() and p.position.distance_to(pos) <= float(tw.def["rearm_radius"]) + p.radius:
+			var rr: float = float(tw.def["rearm_radius"]) * (aug.v("long_reach", "radius_mult") if has_upgrade("long_reach") else 1.0)
+			if p.is_active() and p.position.distance_to(pos) <= rr + p.radius:
 				tr["hits"] = cds_trap_hits(tw)
 				(tr["uids"] as Array).clear()
 				tr["pop"] = 0.25
@@ -3685,6 +3887,8 @@ func _update_cds(dt: float) -> void:
 				fx.text(pos + Vector2(0, -10), "RE-ARMED", tw.color().lightened(0.3), 6, 0.6)
 				Sfx.play("ready", 1.6, 0.05)
 				stats["traps_rearmed"] = int(stats.get("traps_rearmed", 0)) + 1
+				if has_upgrade("trappers_stride"):
+					trapper_until.append(run_time + aug.v("trappers_stride", "time"))
 	for j in range(wires.size() - 1, -1, -1):
 		var w: Dictionary = wires[j]
 		var tw2: Tower = w["tower"]
@@ -3702,6 +3906,7 @@ func _update_cds(dt: float) -> void:
 			if cp.distance_to(e3.position) > float(tw2.def["wire_reach"]) + e3.radius * 0.5:
 				continue
 			wu.append(e3.uid)
+			e3.trap_t = aug.v("cage_fee", "window") if has_upgrade("cage_fee") else 0.0
 			damage_enemy(e3, float(tw2.def["wire_damage"]) * float(w["power"]), true, e3.position, "tower", tw2)
 			if not e3.dead and not e3.is_boss() and (not e3.elite or tw2.lvl(1) >= 2):
 				e3.hold(float(tw2.def["wire_root"]), _cds_hold_mult(tw2))
