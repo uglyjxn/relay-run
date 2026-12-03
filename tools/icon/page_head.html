@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hunter icon pick</title>
+<style>
+:root{--bg:#1c1720;--panel:#2a2230;--ink:#f3ead8;--dim:#b8ab98;--gold:#e3b44e;--line:#4a3c48}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,Segoe UI,sans-serif}
+header{padding:28px 24px 8px;max-width:1180px;margin:auto}
+h1{margin:0 0 6px;font-size:26px;color:var(--gold)}
+header p{margin:4px 0;color:var(--dim);max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;padding:16px 24px 120px;max-width:1180px;margin:auto}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s}
+.card.on{border-color:var(--gold);box-shadow:0 0 0 2px #e3b44e44}
+.top{display:flex;gap:12px;align-items:center}
+.big{width:128px;height:128px;flex:none;border-radius:6px;background:repeating-conic-gradient(#3a3040 0 25%,#332a38 0 50%) 0 0/16px 16px;display:grid;place-items:center}
+.big img{width:128px;height:128px}
+.px img{image-rendering:pixelated}
+.meta h2{margin:0;font-size:17px}
+.meta .tag{font-size:12px;color:var(--gold);letter-spacing:.04em}
+.meta p{margin:4px 0 0;color:var(--dim);font-size:13.5px}
+.sizes{display:flex;gap:8px}
+.strip{flex:1;display:flex;align-items:center;justify-content:space-around;padding:8px 6px;border-radius:6px}
+.strip.dark{background:#101014}.strip.light{background:#e9eef3}
+.strip span{font-size:10px;color:#888;display:block;text-align:center}
+.pick{display:flex;align-items:center;gap:8px;font-weight:600}
+.pick input{width:20px;height:20px;accent-color:var(--gold)}
+textarea{width:100%;background:#1f1924;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px;font:13px system-ui;resize:vertical;min-height:34px}
+footer{position:fixed;left:0;right:0;bottom:0;background:#120e15ee;border-top:2px solid var(--gold);padding:10px 24px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+footer .sum{flex:1;min-width:240px;color:var(--dim)}
+button{background:var(--gold);color:#241a10;border:0;border-radius:6px;padding:9px 16px;font-weight:700;cursor:pointer}
+button.alt{background:#3a2f40;color:var(--ink)}
+#out{width:100%;display:none;min-height:70px}
+</style></head><body>
+<header>
+<h1>Hunter icon: pick a look</h1>
+<p>Nineteen takes on the Hunter for the Windows .exe icon (taskbar, desktop, Explorer). New: three cute ones (N to P) and three chud ones (Q to S) at the end. Each card shows it big, then at real icon sizes (48, 32 and 16 px) on a dark and a light taskbar. Only looks change: the Hunter in the game stays as it is.</p>
+<p>Tick the one you want (or a few if you can't decide), add a note if something should change, then press <b>Copy my picks</b> and paste the text into the thread.</p>
+</header>
+<div class="grid" id="grid"></div>
+<footer><div class="sum" id="sum">Nothing ticked yet.</div><button id="copy">Copy my picks</button><button class="alt" id="clear">Clear</button><textarea id="out" readonly></textarea></footer>
+<script>

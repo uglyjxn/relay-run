@@ -285,7 +285,11 @@ Regenerate the art with `sh tools/hd/make_hd_art.sh` (Python 3 + Pillow).
   Windows SmartScreen may warn because the exe is unsigned: choose *More info → Run anyway*.
 - **From source:** open this folder in Godot 4.4 or newer (the standard build, not .NET), then press F5.
 - **Re-export:** in Godot use *Project → Export → Windows Desktop*. The preset already writes to
-  `builds/windows/RelayRun.exe`. You need the matching export templates installed.
+  `builds/windows/chud-run.exe`. You need the matching export templates installed.
+- **Exe icon:** the cute 16 px Hunter (jan's pick from the icon page), in `art/icon/hunter.ico` (16 to 256 px) and
+  `art/icon/hunter_256.png` (project icon). The designs live in `tools/icon/icons.js`; rebuild the icon with
+  `node tools/icon/make_ico.js cutepix art/icon/hunter.ico art/icon/hunter_256.png` (any pixel design id works).
+  Windows caches icons: if Explorer still shows the old one after a rebuild, rename or move the exe once.
 
 ## Controls
 

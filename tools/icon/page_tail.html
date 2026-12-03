@@ -1,0 +1,44 @@
+</script>
+<script>
+const KEY = "hunter-icon-picks-v1";
+let st={};try{st=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const url = s => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(s);
+const grid = document.getElementById("grid");
+HUNTER_ICONS.forEach((d, i) => {
+  const L = String.fromCharCode(65 + i);
+  d.letter = L;
+  const c = document.createElement("div");
+  c.className = "card" + (d.pixel ? " px" : "");
+  const u = url(d.svg);
+  const strip = cls => `<div class="strip ${cls}">${[48, 32, 16].map(s => `<div><img src="${u}" width="${s}" height="${s}" alt=""><span>${s}</span></div>`).join("")}</div>`;
+  c.innerHTML = `<div class="top"><div class="big"><img src="${u}" alt="${d.name}"></div>
+<div class="meta"><div class="tag">${L} · ${d.group ? "NEW · " + d.group.toUpperCase() + " · " : ""}${d.pixel ? "PIXEL" : "VECTOR"}</div><h2>${d.name}</h2><p>${d.style}</p></div></div>
+<div class="sizes">${strip("dark")}${strip("light")}</div>
+<label class="pick"><input type="checkbox"> Pick ${L}: ${d.name}</label>
+<textarea placeholder="Note (optional): what to change"></textarea>`;
+  const cb = c.querySelector("input"), ta = c.querySelector("textarea");
+  const s = st[d.id] || {};
+  cb.checked = !!s.on; ta.value = s.note || "";
+  const save = () => { st[d.id] = { on: cb.checked, note: ta.value }; try{localStorage.setItem(KEY, JSON.stringify(st))}catch(e){} c.classList.toggle("on", cb.checked); sum(); };
+  cb.onchange = save; ta.oninput = save;
+  ta.onclick = e => e.stopPropagation();
+  c.onclick = e => { if (e.target.tagName !== "INPUT" && e.target.tagName !== "LABEL") { cb.checked = !cb.checked; save(); } };
+  c.classList.toggle("on", cb.checked);
+  grid.appendChild(c);
+});
+function text() {
+  const on = HUNTER_ICONS.filter(d => (st[d.id] || {}).on);
+  const notes = HUNTER_ICONS.filter(d => (st[d.id] || {}).note && !(st[d.id] || {}).on);
+  let t = on.length ? "Hunter icon picks: " + on.map(d => `${d.letter} ${d.name}` + (st[d.id].note ? ` (note: ${st[d.id].note})` : "")).join("; ") : "Hunter icon picks: none";
+  if (notes.length) t += ". Other notes: " + notes.map(d => `${d.letter} ${d.name}: ${st[d.id].note}`).join("; ");
+  return t;
+}
+function sum() { const on = HUNTER_ICONS.filter(d => (st[d.id] || {}).on); document.getElementById("sum").textContent = on.length ? "Ticked: " + on.map(d => d.letter + " " + d.name).join(", ") : "Nothing ticked yet."; }
+sum();
+document.getElementById("copy").onclick = async () => {
+  const o = document.getElementById("out"); o.value = text(); o.style.display = "block";
+  try { await navigator.clipboard.writeText(o.value); document.getElementById("copy").textContent = "Copied!"; } catch (e) { o.select(); document.getElementById("copy").textContent = "Select + copy below"; }
+  setTimeout(() => document.getElementById("copy").textContent = "Copy my picks", 2500);
+};
+let armed=false;const cb2=document.getElementById("clear");cb2.onclick=()=>{if(!armed){armed=true;cb2.textContent="Press again to clear";setTimeout(()=>{armed=false;cb2.textContent="Clear"},3000);return;}try{localStorage.removeItem(KEY)}catch(e){}location.reload();};
+</script></body></html>

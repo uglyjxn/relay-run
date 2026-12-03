@@ -97,6 +97,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Arena `_draw` uses the global `randf` for the core jolt, so redraw rate can shift seeded bot results; keep new draw
   code off the global RNG.
 
+## Exe icon (jan 2026-12-03)
+- jan picked the cute 16 px Hunter (`cutepix` in `tools/icon/icons.js`, pick page
+  https://claude.ai/artifact/KthS2KtdnCz15xFd28A1YT). `tools/icon/make_ico.js` writes `art/icon/hunter.ico` + `hunter_256.png`;
+  the export preset needs `application/modify_resources=true` for the icon to be embedded.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
