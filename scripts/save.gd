@@ -36,6 +36,7 @@ static func snapshot(g: Game) -> Dictionary:
 		"draft": g.augment_options.duplicate() if g.state == Game.State.DRAFT else [],
 		"draft_rerolls": g.slot_rerolls.duplicate() if g.state == Game.State.DRAFT else [],
 		"last_wave_bonus": g.last_wave_bonus,
+		"frozen": g.frozen_id,   # 0.20 Freeze
 		# 0.14 augments that keep state for the whole run
 		"skill_issue_hearts": g.skill_issue_hearts,
 		"copium_used": g.copium_used,

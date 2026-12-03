@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
 data = {
 "augments": {
 "thick_chalk": {
@@ -962,6 +962,192 @@ data = {
 "name": "Lucky Coin",
 "rarity": "standard",
 "tag": "salvage"
+},
+"spring_steel": {
+"desc": "Every C.D.S. trap takes 2 more hits before it needs re-arming.",
+"hits": 2,
+"name": "Spring Steel",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "cds"
+},
+"long_reach": {
+"desc": "You re-arm C.D.S. traps from twice as far away.",
+"name": "Long Reach",
+"radius_mult": 2.0,
+"rarity": "standard",
+"tag": "stride",
+"tower": "cds"
+},
+"trappers_stride": {
+"desc": "Each trap you re-arm gives +20% move speed for 2s (stacks without limit).",
+"name": "Trapper's Stride",
+"rarity": "rare",
+"speed": 0.2,
+"tag": "stride",
+"time": 2.0,
+"tower": "cds"
+},
+"cage_fee": {
+"desc": "Foes that die while held by a net or Tripwire, or right after a trap hit, drop +4 gold.",
+"gold": 4.0,
+"name": "Cage Fee",
+"rarity": "rare",
+"tag": "salvage",
+"tower": "cds",
+"window": 1.5
+},
+"snare_drum": {
+"desc": "A foe caught by a C.D.S. trap is marked (x1.5) for 3s, even with no Bell nearby.",
+"mark_mult": 1.5,
+"name": "Snare Drum",
+"rarity": "rare",
+"tag": "circuit",
+"time": 3.0,
+"tower": "cds"
+},
+"spring_cleaning": {
+"desc": "Firing the Tripwire re-arms every trap on the field, and each trap's next hit deals double.",
+"mult": 2.0,
+"name": "Spring Cleaning",
+"rarity": "mythic",
+"tag": "circuit",
+"tower": "cds"
+},
+"choir_practice": {
+"desc": "Quickening's aura reaches 40% further, and towers in it also recharge specials 10% faster.",
+"name": "Choir Practice",
+"range_mult": 1.4,
+"rarity": "standard",
+"rate": 1.1,
+"tag": "circuit",
+"tower": "bell"
+},
+"bare_steel": {
+"desc": "Foes whose armour was stripped by Shatter Pulse take +30% from every tower.",
+"mult": 1.3,
+"name": "Bare Steel",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "bell"
+},
+"vigil": {
+"desc": "Bell specials heal the core 3 HP. With Sanctuary, the special readies the 2 nearest towers.",
+"heal": 3.0,
+"name": "Vigil",
+"rarity": "rare",
+"ready": 2,
+"tag": "bastion",
+"tower": "bell"
+},
+"napalm": {
+"desc": "Burning ground lasts twice as long and slows foes standing in it by 25%.",
+"life_mult": 2.0,
+"name": "Napalm",
+"rarity": "standard",
+"slow": 0.25,
+"tag": "bastion",
+"tower": "mortar"
+},
+"flak_screen": {
+"air_mult": 1.4,
+"desc": "Mortar shells hit flyers for half damage even without Airburst. With Airburst: +40% to flyers.",
+"name": "Flak Screen",
+"plain_mult": 0.5,
+"rarity": "rare",
+"tag": "bastion",
+"tower": "mortar"
+},
+"faraday_suit": {
+"desc": "Storm Cloak lasts 2s longer, and you run 20% faster while it is on.",
+"name": "Faraday Suit",
+"rarity": "standard",
+"speed_mult": 1.2,
+"tag": "stride",
+"time": 2.0,
+"tower": "coil"
+},
+"static_cling": {
+"desc": "Foes shocked by a Coil take +20% from Ballista bolts for 2s.",
+"mult": 1.2,
+"name": "Static Cling",
+"rarity": "standard",
+"tag": "circuit",
+"time": 2.0,
+"tower": "coil"
+},
+"kick_em": {
+"desc": "Stunned, pinned or held foes take +35% from towers.",
+"mult": 1.35,
+"name": "Kick 'Em While Down",
+"rarity": "rare",
+"tag": "bastion"
+},
+"cross_training": {
+"desc": "A tower's second upgrade path can go to tier 2 (was tier 1).",
+"name": "Cross-Training",
+"rarity": "mythic",
+"tag": "circuit",
+"tiers": 1
+},
+"masterwork": {
+"desc": "A tower with a tier-3 path recharges its special 20% faster.",
+"name": "Masterwork",
+"rarity": "rare",
+"rate": 1.2,
+"tag": "circuit"
+},
+"proving_ground": {
+"desc": "A tower with no upgrades deals +40% damage.",
+"mult": 1.4,
+"name": "Proving Ground",
+"rarity": "standard",
+"tag": "bastion"
+},
+"full_roster": {
+"count": 5,
+"desc": "A tower type with 5 on the field: those towers attack 15% faster.",
+"name": "Full Roster",
+"rarity": "rare",
+"rate_mult": 0.87,
+"tag": "bastion"
+},
+"mixed_bag": {
+"desc": "Specials +5% for each tower type you have on the field (all 5 types: +25%).",
+"name": "Mixed Bag",
+"per_type": 0.05,
+"rarity": "rare",
+"tag": "circuit"
+},
+"franchise": {
+"desc": "Your runner's tower type can have 7 on the field. RISK: every other type is capped at 3.",
+"name": "Franchise",
+"other_cap": 3,
+"own_cap": 7,
+"rarity": "mythic",
+"tag": "wager"
+},
+"overtime": {
+"desc": "Each Endless wave you clear: +3% tower damage for the rest of the run.",
+"endless": true,
+"name": "Overtime",
+"per_wave": 0.03,
+"rarity": "rare",
+"tag": "salvage"
+},
+"afterglow": {
+"desc": "Glimmers hit by a Bell pulse or a Coil shock stay visible for 3s.",
+"name": "Afterglow",
+"rarity": "standard",
+"tag": "circuit",
+"time": 3.0
+},
+"keg_stand": {
+"desc": "Stamping out a Sapper keg makes that tower's next special +60%.",
+"name": "Keg Stand",
+"power": 0.6,
+"rarity": "rare",
+"tag": "greentext"
 }
 },
 "choices": 3,
@@ -988,7 +1174,8 @@ data = {
 "start": 70.0
 }
 },
-"rerolls_per_slot": 1,
+"rerolls_per_slot": 2,
+"draft_every": 2,
 "sets": {
 "greentext": {
 "color": Color(0.470588, 0.8, 0.290196, 1),

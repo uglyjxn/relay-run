@@ -35,6 +35,7 @@ const EDGE := Color("6e5856")
 const TXT := Color("faece0")
 const DIM := Color("b09a94")
 const ACCENT := Color("3ec1d3")
+const ICE := Color("8fd8ff")   # 0.20: frozen draft cards
 const GOLD := Color("ffd84a")
 const ENDLESS_COL := Color("ff9ae0")   # 0.19: Endless labels
 
@@ -217,6 +218,8 @@ func _button_under_mouse() -> String:
 					return "card%d" % i
 				if reroll_rect(i).has_point(mp):
 					return "reroll%d" % i
+				if freeze_rect(i).has_point(mp):
+					return "freeze%d" % i
 		Game.State.BUILD:
 			if not game.menu_stack.is_empty():
 				return ""
@@ -288,10 +291,16 @@ func draft_card_rect(i: int) -> Rect2:
 	return Rect2(x0 + i * step, 104, step - 16.0, 156)
 
 
-## The reroll button under draft card i.
+## The reroll button under draft card i (0.20: left half; Freeze is the right half).
 func reroll_rect(i: int) -> Rect2:
 	var r: Rect2 = draft_card_rect(i)
-	return Rect2(r.position.x + 14, 266, r.size.x - 28, 16)
+	var w: float = (r.size.x - 20.0) * 0.5
+	return Rect2(r.position.x + 8, 266, w, 16)
+
+
+func freeze_rect(i: int) -> Rect2:
+	var rr: Rect2 = reroll_rect(i)
+	return Rect2(rr.end.x + 4, rr.position.y, rr.size.x, rr.size.y)
 
 
 func menu_item_rect(i: int, n: int) -> Rect2:
@@ -644,21 +653,33 @@ func _draw_build_bar() -> void:
 			r.position += _press_off(r)
 			var sel: bool = game.selected_kind == kind
 			var cost: int = game.tower_cost(kind)
+			var full: bool = game.kind_full(kind)   # 0.20: 5 of this type already stand
 			var afford: bool = cost <= game.gold
 			if r.has_point(get_global_mouse_position()):
 				hovered = i
 			_panel(r, d["color"] if sel else EDGE)
 			if sel:
 				draw_rect(r.grow(-1), Color(d["color"], 0.12))
-			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford else Color(0.6, 0.6, 0.6), 0.6)
+			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford and not full else Color(0.6, 0.6, 0.6), 0.6)
 			text(self, r.position + Vector2(19, 9), "%d %s" % [i + 1, d.get("card_name", d["name"])], 7, d["color"])
 			var dx: float = _deny_off("card:" + kind)
 			_coin(r.position + Vector2(r.size.x - 26 + dx, 6))
 			text(self, r.position + Vector2(r.size.x - 20 + dx, 9), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
-			text(self, r.position + Vector2(19, 18), String(d["short"]), 7, DIM)
+			# 0.20: how many of this type stand, out of the cap; a full type greys out and says so
+			var cnt: String = "%d/%d" % [game.kind_count(kind), game.kind_cap(kind)]
+			if full:
+				draw_rect(r.grow(-1), Color(0, 0, 0, 0.4))
+				text(self, r.position + Vector2(19, 18), "FULL " + cnt, 7, Color("ff7a6a"))
+			else:
+				text(self, r.position + Vector2(19, 18), String(d["short"]), 7, DIM)
+				# a small count badge on the icon, like a stack count
+				var bw: float = text_width(cnt, 7) + 3.0
+				draw_rect(Rect2(r.position + Vector2(2, 13), Vector2(bw, 7)), Color(0, 0, 0, 0.6))
+				text(self, r.position + Vector2(3.5, 19), cnt, 7, TXT if game.kind_count(kind) > 0 else DIM)
 		if hovered >= 0:
 			var hk: String = Balance.TOWER_ORDER[hovered]
-			_tooltip(build_card_rect(hovered), "%s (%dg). %s" % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), _tower_blurb(hk)])
+			var cap_note: String = ("  All %d built: sell one to build another." % game.kind_cap(hk)) if game.kind_full(hk) else ""
+			_tooltip(build_card_rect(hovered), "%s (%dg, %d/%d built). %s%s" % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), game.kind_count(hk), game.kind_cap(hk), _tower_blurb(hk), cap_note])
 		var info: Rect2 = Rect2(458, by + 2, 178, 21)
 		_panel(info)
 		var extra: int = maxi(0, game.towers.size() - (int(Balance.econ("free_towers")) - 1))
@@ -954,7 +975,8 @@ func _draw_augment_pick() -> void:
 			draw_colored_polygon(PackedVector2Array([r.position + Vector2(3, 0), Vector2(r.end.x - 3, r.position.y), Vector2(r.end.x, r.position.y + 3), Vector2(r.end.x, r.end.y - 3), Vector2(r.end.x - 3, r.end.y), Vector2(r.position.x + 3, r.end.y), Vector2(r.position.x, r.end.y - 3), Vector2(r.position.x, r.position.y + 3)]), Color(0, 0, 0, 0.18))
 		var head: String = "%d  %s" % [i + 1, String(rar["name"]).to_upper()]
 		if a.has("tower"):
-			head += "  " + String(Balance.TOWERS[String(a["tower"])]["name"]).to_upper()
+			var atd: Dictionary = Balance.TOWERS[String(a["tower"])]
+			head += "  " + String(atd.get("card_name", atd["name"])).to_upper()
 		if a.has("runner"):
 			head += "  " + String(Balance.character(String(a["runner"])).get("name", "")).to_upper()
 		text(self, r.position + Vector2(12, 12), head, 7, rc)
@@ -994,6 +1016,16 @@ func _draw_augment_pick() -> void:
 				var bot: Vector2 = Vector2(x0 - 30.0, r.end.y - 3.0)
 				if top.x < r.end.x - 3.0 and bot.x > r.position.x + 3.0 and top.x > r.position.x + 3.0 and bot.x < r.end.x - 3.0:
 					draw_line(top, bot, Color(1, 1, 1, (0.16 if lvl == 3 else 0.1) * (1.0 - w * 0.3)), 2.0)
+		if game.is_frozen(i):
+			# 0.20 Freeze: an icy tint and a FROZEN tag; the card comes back next draft
+			draw_rect(r.grow(-3), Color(ICE, 0.16))
+			draw_rect(r.grow(-2), Color(ICE, 0.8), false, 1.0)
+			var ft: String = "FROZEN: back next draft"
+			var fw: float = text_width(ft, 7) + 10.0
+			var tab: Rect2 = Rect2(r.get_center().x - fw / 2.0, r.end.y - 8.0, fw, 11.0)
+			draw_rect(tab, Color("1a2a38"))
+			draw_rect(tab, ICE, false, 1.0)
+			text(self, tab.position + Vector2(0, 8.5), ft, 7, ICE.lightened(0.4), HORIZONTAL_ALIGNMENT_CENTER, tab.size.x)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in game.augment_options.size():
 		if draft_t < 0.3 + i * 0.12:
@@ -1003,10 +1035,20 @@ func _draw_augment_pick() -> void:
 		var hot: bool = can and (rr.has_point(get_global_mouse_position()) or i == card_focus)
 		rr.position += _press_off(rr)
 		Ornate.button(self, rr, Balance.RARITIES[String(Balance.AUGMENTS[game.augment_options[i]]["rarity"])]["color"], hot)
-		var lbl: String = ("Reroll" if can else "Rerolled")
+		var lbl: String = ("Reroll %d" % game.rerolls_on(i) if can else "Rerolled")
 		if can and i == card_focus:
-			lbl = "%s: reroll" % Settings.key_hint("reroll")
+			lbl = "%s: reroll %d" % [Settings.key_hint("reroll"), game.rerolls_on(i)]
 		text(self, rr.position + Vector2(0, 11), lbl, 8, TXT if can else DIM, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
+		# 0.20 Freeze: keep this card for the next draft
+		var fr: Rect2 = freeze_rect(i)
+		var frozen: bool = game.is_frozen(i)
+		var fhot: bool = fr.has_point(get_global_mouse_position()) or (i == card_focus and not frozen)
+		fr.position += _press_off(fr)
+		Ornate.button(self, fr, ICE if frozen else Balance.RARITIES[String(Balance.AUGMENTS[game.augment_options[i]]["rarity"])]["color"], fhot or frozen)
+		var flbl: String = "Frozen" if frozen else "Freeze"
+		if i == card_focus:
+			flbl = "%s: %s" % [Settings.key_hint("freeze"), "unfreeze" if frozen else "freeze"]
+		text(self, fr.position + Vector2(0, 11), flbl, 8, ICE.lightened(0.4) if frozen else TXT, HORIZONTAL_ALIGNMENT_CENTER, fr.size.x)
 	_draw_owned_line(300)
 
 

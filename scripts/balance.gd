@@ -67,6 +67,7 @@ var WAVE_GAP_MULT: float = 1.0
 var WAVE_HP_SCALE: float = 1.0
 
 # ---------------------------------------------------------------- runners (data/characters.tres, 0.13)
+var DRAFT_EVERY: int = 1   # 0.20: a draft after waves 1, 1 + n, 1 + 2n, ...
 var CHARACTER_ORDER: Array = []
 var CHARACTERS: Dictionary = {}
 var DEFAULT_CHARACTER: String = "chuddy"
@@ -88,6 +89,7 @@ func _init() -> void:
 	AUGMENTS = g["augments"]
 	AUGMENT_CHOICES = int(g["choices"])
 	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
+	DRAFT_EVERY = maxi(1, int(g.get("draft_every", 1)))
 	RARITIES = g["rarities"]
 	SETS = g["sets"]
 	var ch: Dictionary = _table("characters")

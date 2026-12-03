@@ -76,6 +76,18 @@ Persistent rules for anyone (human or Claude) working in this folder.
   deal damage themselves (pass the credit), `runner` for kit hits. Buff augments add to the tower's row. Anything
   new that deals damage must pass a credit or a tower, and a pooled projectile must reset `credit` in setup().
 
+## Tower cap (0.20, jan 2026-12-03)
+- At most `economy.max_per_kind` (5) towers of each type on the field (jan's answer to maxed builds coasting with
+  surplus gold). `Game.kind_full()` guards `place_tower_at`; the build cards show "n/5" and FULL. Any future augment
+  or kit that creates, copies or converts towers must respect the cap (check `kind_full`). `--test=towercap`.
+
+## Drafts and Workshop 2 (0.20, jan 2026-12-03)
+- 143 augments: jan picked 23 of the 32 Workshop 2 cards (https://claude.ai/artifact/RJWbUgMCH2dYjbtg5g52Ct). Cards with
+  `endless: true` (Overtime) are only offered in Endless. Franchise changes the per-type cap (`Game.kind_cap(kind)`).
+- Drafts: the start draft, then after waves 1, 3, 5 ... (`draft_every` 2; the Normal victory still offers Endless with a draft).
+  One card per draft can be frozen (`Game.frozen_id`, saved): it takes a slot in the next draft. jan: test that cards
+  work, no balance passes for this change.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
@@ -98,9 +110,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
   flyers), The Breaker (boss), and since 0.12 (jan's picks): Broodsack (bursts into Mites), Sapper
   (plants a keg by a tower, the runner stamps it out), Glimmer (flyer that fades unless the runner is near). The Mortar cannot hit flyers without its Airburst upgrade.
-- Augments: 120 (0.17; 16 of them runner-only, 4 per runner, field `runner` in augments.tres, kit numbers changed via `kit`), 1 of 3 at the start and after every wave, 3 rarities, 6 synergy sets (incl. Wager =
+- Augments: 120 (0.17; 16 of them runner-only, 4 per runner, field `runner` in augments.tres, kit numbers changed via `kit`; 143 since 0.20), 1 of 3 at the start and after every wave (every second wave since 0.20), 3 rarities, 6 synergy sets (incl. Wager =
   risky high-reward, Greentext = jan's joke augments: chud / imageboard meme humour, kept self-deprecating
-  and absurd, no slurs or jokes about real groups). One reroll per card in every draft, reset each draft,
+  and absurd, no slurs or jokes about real groups). Two rerolls per card (0.20; one before) in every draft, reset each draft,
   no carry-over. Since 0.14 every draft rolls ONE rarity for all its cards (jan).
 - Towers (0.4): base damage +30% over 0.3, special cooldowns and special effects both x2. Wave
   difficulty unchanged.

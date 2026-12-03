@@ -186,6 +186,9 @@ func _run_async(name: String) -> void:
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
+		"towercap": await _test_towercap()
+		"augments5": await _test_augments5()
+		"drafts": await _test_drafts()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -547,6 +550,11 @@ func _autopilot(delta: float) -> void:
 						step = 0
 						return
 					game.end_run_after_victory()
+					step = 2   # 0.20: give the end buttons a moment (R needs end_t > 0.8), like a player would
+					t = 0.0
+					return
+				_press_restart()
+			elif step == 2 and t > 0.3:
 				_press_restart()
 
 
@@ -1480,10 +1488,11 @@ func _test_sets() -> void:
 	# reroll
 	game.state = Game.State.DRAFT
 	game._roll_augments(false)
-	check(str(game.slot_rerolls) == "[1, 1, 1]", "Every draft card starts with 1 reroll %s" % str(game.slot_rerolls))
+	check(str(game.slot_rerolls) == "[2, 2, 2]", "Every draft card starts with 2 rerolls (0.20) %s" % str(game.slot_rerolls))
+	game.reroll_slot(1)
 	var before: Array[String] = game.augment_options.duplicate()
 	game.reroll_slot(1)
-	check(str(game.slot_rerolls) == "[1, 0, 1]" and game.augment_options.size() == 3, "Rerolling card 2 uses only its reroll")
+	check(str(game.slot_rerolls) == "[2, 0, 2]" and game.augment_options.size() == 3, "Rerolling card 2 uses only its rerolls")
 	check(game.augment_options[0] == before[0] and game.augment_options[2] == before[2] and game.augment_options[1] != before[1], "Only card 2 changes on its reroll")
 	check(not before.has(game.augment_options[1]), "The new card is not a duplicate of the offer")
 	var still: String = game.augment_options[1]
@@ -1491,9 +1500,9 @@ func _test_sets() -> void:
 	check(game.augment_options[1] == still and game.slot_rerolls[1] == 0, "Card 2 has no rerolls left: refused")
 	game.reroll_slot(0)
 	game.reroll_slot(2)
-	check(str(game.slot_rerolls) == "[0, 0, 0]", "Cards 1 and 3 can still reroll once each")
+	check(str(game.slot_rerolls) == "[1, 0, 1]", "Cards 1 and 3 can still reroll")
 	game._roll_augments(false)
-	check(str(game.slot_rerolls) == "[1, 1, 1]", "The next draft resets every card to 1 reroll (no carry-over)")
+	check(str(game.slot_rerolls) == "[2, 2, 2]", "The next draft resets every card to 2 rerolls (no carry-over)")
 	game.pick_augment(0)
 	check(game.state == Game.State.BUILD and game.aug.owned.size() == 5, "Picking an augment returns to the build phase")
 	# chain reaction, golden route
@@ -1907,7 +1916,7 @@ func _test_new_augments() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() >= 120, "At least 120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	check(Balance.SETS.has("wager"), "Wager set exists")
 	game.gold = 5000
 	# --- movement
@@ -3151,7 +3160,7 @@ func _test_augments3() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() >= 120, "At least 120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	var jokes: int = 0
 	var rar: Dictionary = {}
 	for id: String in Balance.AUGMENTS.keys():
@@ -3159,8 +3168,8 @@ func _test_augments3() -> void:
 		rar[String(a["rarity"])] = int(rar.get(String(a["rarity"]), 0)) + 1
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
-	check(jokes == 16 and Balance.SETS.has("greentext"), "16 joke augments in the Greentext set")
-	check(int(rar["standard"]) == 50 and int(rar["rare"]) == 43 and int(rar["mythic"]) == 27, "Rarities 50 / 43 / 27 (0.17: incl. 16 runner-only) %s" % str(rar))
+	check(jokes == 17 and Balance.SETS.has("greentext"), "17 joke augments in the Greentext set (0.20: + Keg Stand)")
+	check(int(rar["standard"]) == 59 and int(rar["rare"]) == 54 and int(rar["mythic"]) == 30, "Rarities 59 / 54 / 30 (0.20: incl. 16 runner-only) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -3254,7 +3263,7 @@ func _test_augments3() -> void:
 	# Bump
 	game.aug.add("bump")
 	game._roll_augments(false)
-	check(str(game.slot_rerolls) == "[2, 2, 2]", "Bump: 2 rerolls per card %s" % str(game.slot_rerolls))
+	check(str(game.slot_rerolls) == "[3, 3, 3]", "Bump: one more reroll per card %s" % str(game.slot_rerolls))
 	game.augment_options.clear()
 	_reset_augs()
 	# Greentext Saga
@@ -3387,7 +3396,7 @@ func _test_polish() -> void:
 	SaveGame.erase()
 	game.instant_coins = false
 	# ---- data: 102 augments, 16 runner-only (4 per runner), offered to that runner alone
-	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() >= 120, "At least 120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	var per: Dictionary = {}
 	for id: String in Balance.AUGMENTS.keys():
 		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
@@ -3600,6 +3609,342 @@ func _test_polish() -> void:
 
 # ------------------------------------------------------------ 0.17: 18 new augments, reworks, fresh drafts
 ## First buildable point at least `min_gap` px from every tower, scanning from `from`.
+# ------------------------------------------------------------ 0.20 Workshop 2 augments
+func _test_augments5() -> void:
+	SaveGame.erase()
+	game.instant_coins = true
+	game.forced_augment = "-"
+	game.gold = 20000
+	var p: Player = game.player
+	check(Balance.AUGMENTS.size() == 143, "143 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
+		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
+	# ---- C.D.S.
+	var t: Tower = _cds_tower(160.0)
+	var h0: int = game.cds_trap_hits(t)
+	game.aug.add("spring_steel")
+	check(game.cds_trap_hits(t) == h0 + 2, "Spring Steel: traps take 2 more hits (%d -> %d)" % [h0, game.cds_trap_hits(t)])
+	p.position = Vector2(600, 40)
+	var dummy: Enemy = _empty_wave()
+	t.attack_timer = 9999.0
+	await _wait(0.1)
+	var tp: Vector2 = Game.lane_point(0, 160.0)[0]
+	game._add_trap(t, tp, tp, 0.0, -1.0)
+	var tr: Dictionary = game.traps[game.traps.size() - 1]
+	tr["hits"] = 0
+	var rr: float = float(t.def["rearm_radius"])
+	p.position = tp + Vector2(0, rr * 1.6 + p.radius)
+	await _wait(0.1)
+	check(int(tr["hits"]) == 0, "Without Long Reach a trap 1.6x the radius away stays spent")
+	game.aug.add("long_reach")
+	game.aug.add("trappers_stride")
+	var sp0: float = p.move_speed()
+	await _wait(0.1)
+	check(int(tr["hits"]) == game.cds_trap_hits(t), "Long Reach: re-armed from twice as far")
+	check(game.trapper_stacks() == 1 and p.move_speed() > sp0 * 1.15, "Trapper's Stride: +20%% move speed per re-arm (%.0f -> %.0f)" % [sp0, p.move_speed()])
+	await _wait(2.2)
+	check(game.trapper_stacks() == 0, "Trapper's Stride: the stack runs out after 2 s")
+	p.position = Vector2(600, 40)
+	# Snare Drum + Cage Fee
+	game.aug.add("snare_drum")
+	game.aug.add("cage_fee")
+	var g1: Enemy = _frozen_at("grunt", tp, 500.0)
+	await _wait(0.1)
+	check(g1.hp < 500.0 and g1.mark_t > 0.0 and is_equal_approx(g1.mark_mult, 1.5), "Snare Drum: a trap hit marks the foe x1.5 (%.1fs)" % g1.mark_t)
+	check(g1.trap_t > 0.0, "Cage Fee: a trap hit opens the gold window")
+	var gold0: int = game.gold
+	game.damage_enemy(g1, 9999.0, false, g1.position, "tower", t)
+	await _wait(0.1)
+	check(game.gold - gold0 >= 4, "Cage Fee: the kill pays +4 gold (%d)" % (game.gold - gold0))
+	# Spring Cleaning
+	tr["hits"] = 0
+	game.aug.add("spring_cleaning")
+	game._special_cds(t, 1.0)
+	check(int(tr["hits"]) == game.cds_trap_hits(t) and is_equal_approx(float(tr["boost"]), 2.0), "Spring Cleaning: the Tripwire re-arms every trap, next hit x2")
+	game.wires.clear()
+	var g2: Enemy = _frozen_at("grunt", tp, 500.0)
+	await _wait(0.1)
+	var g3: Enemy = _frozen_at("grunt", tp, 500.0)
+	await _wait(0.1)
+	check(is_equal_approx(500.0 - g2.hp, 2.0 * (500.0 - g3.hp)) and is_equal_approx(float(tr["boost"]), 1.0), "Spring Cleaning: the first hit deals double (%.0f vs %.0f)" % [500.0 - g2.hp, 500.0 - g3.hp])
+	g2.dead = true
+	g3.dead = true
+	_clear_towers()
+	game.traps.clear()
+	# ---- Bell Ward
+	var bell: Tower = game._create_tower("bell", _free_point(Vector2(160, 120), 40.0))
+	bell.set_level(1, 1)
+	var ar: float = bell.tv(1, 1, "aura_range")
+	var far: Tower = game._create_tower("ballista", _free_point(bell.position + Vector2(ar * 1.2, 0), 1.0))
+	var far_d: float = far.position.distance_to(bell.position)
+	check(far_d > ar and far_d < ar * 1.4, "(a Ballista %.0f px from the Bell, aura %.0f)" % [far_d, ar])
+	check(is_equal_approx(game.attack_interval_mult(far), 1.0), "Without Choir Practice the Ballista is outside Quickening")
+	game.aug.add("choir_practice")
+	check(game.attack_interval_mult(far) < 1.0 and is_equal_approx(game.cooldown_rate(far), 1.1), "Choir Practice: aura 40%% wider, and specials recharge 10%% faster in it")
+	var e5: Enemy = _frozen_at("heavy", Vector2(300, 300), 500.0)
+	var m0: float = game.aug_tower_mult(e5, far)
+	e5.armor_break_t = 2.0
+	game.aug.add("bare_steel")
+	check(is_equal_approx(game.aug_tower_mult(e5, far) / m0, 1.3), "Bare Steel: stripped foes take +30%")
+	e5.dead = true
+	game.aug.add("vigil")
+	game.core_hp = 100.0
+	game._special_bell(bell, 1.0)
+	check(is_equal_approx(game.core_hp, 103.0), "Vigil: a Bell special heals the core 3 (%.0f)" % game.core_hp)
+	bell.set_level(1, 3)
+	var o2: Tower = game._create_tower("coil", _free_point(bell.position + Vector2(0, 60), 30.0))
+	far.cooldown = 10.0
+	o2.cooldown = 10.0
+	game._special_bell(bell, 1.0)
+	check(far.is_ready() and o2.is_ready(), "Vigil + Sanctuary: the 2 nearest towers are readied")
+	_clear_towers()
+	# ---- Mortar
+	var mo: Tower = game._create_tower("mortar", _free_point(Vector2(160, 120), 40.0))
+	check(not game.mortar_flyers(mo), "A plain Mortar cannot hit flyers")
+	game.aug.add("flak_screen")
+	var dar: Enemy = _frozen_at("darter", Vector2(300, 300), 500.0)
+	check(game.mortar_flyers(mo) and is_equal_approx(game.aug_tower_mult(dar, mo) / game.aug_tower_mult(dar, null), 0.5), "Flak Screen: flyers can be hit, for half damage")
+	mo.set_level(1, 1)
+	check(is_equal_approx(game.aug_tower_mult(dar, mo) / game.aug_tower_mult(dar, null), 1.4), "Flak Screen + Airburst: +40% to flyers")
+	dar.dead = true
+	mo.set_level(1, 0)
+	mo.set_level(0, 2)
+	game.aug.add("napalm")
+	var s: Shell = game.new_shell()
+	s.setup(game, mo, mo.position, Vector2(300, 250), 0.1, 1.0, 10.0, false)
+	game.ground.clear()
+	game.explode_shell(s)
+	var fire: Dictionary = {}
+	for gr: Dictionary in game.ground:
+		if gr["kind"] == "fire":
+			fire = gr
+	check(not fire.is_empty() and is_equal_approx(float(fire["life"]), mo.tv(0, 2, "fire_time") * 2.0), "Napalm: burning ground lasts twice as long")
+	var gf: Enemy = _frozen_at("grunt", Vector2(300, 250), 500.0)
+	await _wait(0.1)
+	check(gf.slow_amt >= 0.25, "Napalm: foes in the fire are slowed 25%% (%.2f)" % gf.slow_amt)
+	gf.dead = true
+	game.ground.clear()
+	_clear_towers()
+	# ---- Coil
+	var coil: Tower = game._create_tower("coil", _free_point(Vector2(160, 120), 40.0))
+	coil.set_level(0, 3)
+	game.aug.add("faraday_suit")
+	var sp1: float = p.move_speed()
+	game._special_coil(coil, 1.0)
+	check(is_equal_approx(game.cloak_t, coil.tv(0, 3, "cloak_time") + 2.0) and p.move_speed() > sp1 * 1.15, "Faraday Suit: cloak 2 s longer and 20% faster while it is on")
+	game.cloak_t = 0.0
+	game.aug.add("static_cling")
+	var gs: Enemy = _frozen_at("grunt", Vector2(300, 300), 500.0)
+	game.damage_enemy(gs, 1.0, false, gs.position, "tower", coil)
+	var lb: Tower = game._create_tower("ballista", _free_point(Vector2(420, 120), 40.0))
+	check(gs.static_t > 0.0 and is_equal_approx(game.aug_tower_mult(gs, lb) / game.aug_tower_mult(gs, coil), 1.2), "Static Cling: Coil-shocked foes take +20% from Ballistas")
+	# Afterglow
+	game.aug.add("afterglow")
+	var gl: Enemy = _frozen_at("glimmer", Vector2(500, 300), 500.0)
+	gl.phase_t = float(gl.def["phase_cycle"]) - 0.1
+	p.position = Vector2(40, 40)
+	check(gl.is_phased(), "A Glimmer in its fade window is phased")
+	gl.phase_t = 0.0
+	game.damage_enemy(gl, 1.0, false, gl.position, "tower", coil)
+	gl.phase_t = float(gl.def["phase_cycle"]) - 0.1
+	check(not gl.is_phased() and gl.glow_t > 0.0, "Afterglow: a shocked Glimmer stays visible for 3 s")
+	gl.dead = true
+	# ---- status / upgrades
+	game.aug.add("kick_em")
+	gs.stun_t = 0.0
+	var k0: float = game.aug_tower_mult(gs, coil)
+	gs.stun_t = 1.0
+	check(is_equal_approx(game.aug_tower_mult(gs, coil) / k0, 1.35), "Kick 'Em While Down: stunned foes take +35%")
+	gs.stun_t = 0.0
+	gs.held_t = 1.0
+	check(is_equal_approx(game.aug_tower_mult(gs, coil) / k0, 1.35), "... held foes too")
+	gs.dead = true
+	var u: Tower = game._create_tower("bell", _free_point(Vector2(420, 260), 40.0))
+	u.set_level(0, 2)
+	u.set_level(1, 1)
+	check(game.upgrade_block_reason(u, 1) == "LOCKED", "Without Cross-Training the 2nd path stops at tier 1")
+	game.aug.add("cross_training")
+	check(game.upgrade_block_reason(u, 1) == "", "Cross-Training: the 2nd path can go to tier 2")
+	u.set_level(1, 2)
+	check(game.upgrade_block_reason(u, 1) == "", "... so 2-3 and 3-2 builds open up")
+	u.set_level(0, 3)
+	check(game.upgrade_block_reason(u, 1) == "LOCKED", "... but never 3-3")
+	u.set_level(1, 1)
+	game.aug.add("masterwork")
+	u.set_level(0, 3)
+	check(is_equal_approx(game.cooldown_rate(u), 1.2), "Masterwork: a tier-3 tower recharges 20%% faster (%.2f)" % game.cooldown_rate(u))
+	game.aug.add("proving_ground")
+	var ge: Enemy = _frozen_at("grunt", Vector2(300, 300), 500.0)
+	check(is_equal_approx(game.aug_tower_mult(ge, lb) / game.aug_tower_mult(ge, u), 1.4), "Proving Ground: an unupgraded tower deals +40%")
+	ge.dead = true
+	_clear_towers()
+	# ---- cap
+	game.aug.add("full_roster")
+	var bs: Array[Tower] = []
+	for i in 5:
+		bs.append(game._create_tower("ballista", _free_point(Vector2(90 + 60 * i, 110), 30.0)))
+	var one: Tower = game._create_tower("bell", _free_point(Vector2(400, 260), 30.0))
+	check(is_equal_approx(game.attack_interval_mult(bs[0]) / game.attack_interval_mult(one), 0.87), "Full Roster: 5 of a type attack 15% faster, others don't")
+	game.aug.add("mixed_bag")
+	check(is_equal_approx(game.mixed_bag_bonus(), 0.10), "Mixed Bag: +5%% per type on the field (2 types: %.2f)" % game.mixed_bag_bonus())
+	game.character = "warden"
+	game.aug.add("franchise")
+	check(game.kind_cap("mortar") == 7 and game.kind_cap("ballista") == 3 and game.kind_full("ballista"), "Franchise: the runner's type can have 7, others 3")
+	game.character = ""
+	# ---- Endless only
+	game.augment_options.clear()
+	check(not game._rarity_pool("rare").has("overtime"), "Overtime is not offered in Normal")
+	game.endless = true
+	check(game._rarity_pool("rare").has("overtime"), "... but is offered in Endless")
+	game.aug.add("overtime")
+	game.wave_index = game.normal_waves()
+	var go: Enemy = _frozen_at("grunt", Vector2(300, 300), 500.0)
+	var ot0: float = game.aug_tower_mult(go, null)
+	game.wave_index = game.normal_waves() + 4
+	check(is_equal_approx(game.aug_tower_mult(go, null) / ot0, 1.12), "Overtime: +3%% per Endless wave cleared (4 -> x%.2f)" % (game.aug_tower_mult(go, null) / ot0))
+	go.dead = true
+	game.endless = false
+	game.wave_index = 0
+	# ---- Keg Stand
+	game.aug.add("keg_stand")
+	var sap: Enemy = _frozen_at("sapper", Vector2(300, 300), 500.0)
+	game.plant_keg(sap, one)
+	sap.dead = true
+	p.position = game.kegs[0]["pos"]
+	await _wait(0.1)
+	check(one.keg_boost, "Keg Stand: stamping a keg primes that tower")
+	one.cooldown = 0.0
+	game.trigger_special(one)
+	check(not one.keg_boost, "... and its next special uses it")
+	dummy.dead = true
+	SaveGame.erase()
+
+
+func _clear_towers() -> void:
+	for tw: Tower in game.towers.duplicate():
+		game.towers.erase(tw)
+		tw.queue_free()
+
+
+## 0.20 (jan): 2 rerolls, drafts every second wave, Freeze carries a card into the next draft.
+func _test_drafts() -> void:
+	SaveGame.erase()
+	game.forced_augment = "-"
+	check(Balance.REROLLS_PER_SLOT == 2 and Balance.DRAFT_EVERY == 2, "2 rerolls per card, a draft every 2nd wave")
+	var due: Array[int] = []
+	for w in range(1, 16):
+		game.wave_index = w
+		if game.draft_due():
+			due.append(w)
+	check(str(due) == "[1, 3, 5, 7, 9, 11, 13, 15]", "Drafts after waves %s" % str(due))
+	game.wave_index = 1
+	check(game.next_draft_wave() == 3, "After wave 1 the next draft is after wave 3")
+	# a wave with no draft goes straight to the build phase and saves
+	game.wave_index = 1
+	game.state = Game.State.WAVE
+	game._wave_cleared()
+	check(game.state == Game.State.BUILD and game.wave_index == 2, "Wave 2 cleared: no draft, build phase")
+	check(SaveGame.exists() and (SaveGame.read().get("draft", []) as Array).is_empty(), "... and the run is saved without a draft")
+	game.state = Game.State.WAVE
+	game._wave_cleared()
+	check(game.state == Game.State.DRAFT and game.wave_index == 3, "Wave 3 cleared: draft")
+	# Freeze
+	var opts: Array[String] = game.augment_options.duplicate()
+	game.toggle_freeze(1)
+	check(game.frozen_id == opts[1] and game.is_frozen(1) and not game.is_frozen(0), "Freeze marks card 2")
+	game.toggle_freeze(1)
+	check(game.frozen_id == "", "Pressing Freeze again unfreezes it")
+	game.toggle_freeze(2)
+	game.toggle_freeze(1)
+	check(game.frozen_id == opts[1], "Only one card is frozen at a time")
+	SaveGame.write(SaveGame.snapshot(game))
+	check(String(SaveGame.read().get("frozen", "")) == opts[1], "The save keeps the frozen card")
+	game.pick_augment(0)
+	check(game.aug.has(opts[0]) and game.frozen_id == opts[1], "Picking another card keeps the freeze")
+	game.wave_index = 4
+	game.state = Game.State.WAVE
+	game._wave_cleared()
+	check(game.state == Game.State.DRAFT and game.augment_options[0] == opts[1] and game.augment_options.size() == game.draft_size(), "Next draft: the frozen card takes one of the %d slots %s" % [game.draft_size(), str(game.augment_options)])
+	check(game.frozen_id == "" and game.augment_options.count(opts[1]) == 1, "The freeze is used up; the card is there once")
+	game.toggle_freeze(0)
+	game.slot_rerolls[0] = 1
+	game.reroll_slot(0)
+	check(game.frozen_id == "", "Rerolling a frozen card unfreezes it")
+	game.toggle_freeze(1)
+	var kept: String = game.augment_options[1]
+	game.pick_augment(1)
+	check(game.frozen_id == "" and game.aug.has(kept), "Picking the frozen card itself ends the freeze")
+	# Continue restores a freeze from the save
+	game.wave_index = 6
+	game.state = Game.State.WAVE
+	game._wave_cleared()
+	var fz: String = game.augment_options[2]
+	game.toggle_freeze(2)
+	SaveGame.write(SaveGame.snapshot(game))
+	game.frozen_id = ""
+	game.continue_run()
+	check(game.state == Game.State.DRAFT and game.frozen_id == fz and game.is_frozen(2), "Continue keeps the frozen card")
+	game.hud.card_focus = 1
+	await _wait(1.5)
+	await _shot("ui_draft_frozen")
+	game._start_run()
+	check(game.frozen_id == "", "A new run starts with nothing frozen")
+	SaveGame.erase()
+
+
+## 0.20: at most economy.max_per_kind towers of each type (jan: 5).
+func _test_towercap() -> void:
+	SaveGame.erase()
+	game.forced_augment = "-"
+	game.gold = 20000
+	var cap: int = game.kind_cap()
+	check(cap == 5, "The cap is 5 per tower type (%d)" % cap)
+	var at: Array[Vector2] = []
+	for i in cap:
+		var q: Vector2 = _free_point(Vector2(90 + 60 * i, 110), Balance.TOWER_SPACING)
+		at.append(q)
+		check(game.place_tower_at("ballista", q), "Ballista %d of %d is built" % [i + 1, cap])
+	check(game.kind_count("ballista") == cap and game.kind_full("ballista"), "%d Ballistas: the type is full" % cap)
+	var g0: int = game.gold
+	var q6: Vector2 = _free_point(Vector2(400, 260), Balance.TOWER_SPACING)
+	check(not game.place_tower_at("ballista", q6) and game.gold == g0 and game.kind_count("ballista") == cap, "A 6th Ballista is refused and costs nothing")
+	game.aug.add("layaway")
+	game.gold = 0
+	check(not game.place_tower_at("ballista", q6) and game.layaway_debt == 0, "Layaway cannot buy past the cap either")
+	game.gold = 20000
+	check(game.place_tower_at("bell", q6) and game.kind_count("bell") == 1, "Other types can still be built")
+	game.selected_kind = "ballista"
+	if DisplayServer.get_name() != "headless":   # the mouse only moves under a real window
+		await _mouse(_free_point(Vector2(440, 160), Balance.TOWER_SPACING))
+		await _wait(0.2)
+		check(game.hover_block.begins_with("max %d" % cap), "The placement preview says the type is full (%s)" % game.hover_block)
+		await _shot("ui_towercap")
+		await _mouse(game.hud.build_card_rect(0).get_center())
+		await _wait(0.2)
+		await _shot("ui_towercap_tip")
+	# moving and swapping keep the count
+	var b0: Tower = null
+	for t: Tower in game.towers:
+		if t.kind == "ballista":
+			b0 = t
+			break
+	var bell: Tower = game.towers[game.towers.size() - 1]
+	game.move_tower_to(b0, bell.home)
+	check(game.kind_count("ballista") == cap and game.kind_count("bell") == 1, "Swapping two towers keeps the counts")
+	game.sell_tower(b0)
+	check(game.kind_count("ballista") == cap - 1 and not game.kind_full("ballista"), "Selling one frees a slot")
+	check(game.place_tower_at("ballista", _free_point(Vector2(500, 120), Balance.TOWER_SPACING)), "Then a new Ballista can be built")
+	# the count survives save + continue
+	SaveGame.write(SaveGame.snapshot(game))
+	for t: Tower in game.towers.duplicate():
+		game.sell_tower(t)
+	check(game.towers.is_empty(), "All towers sold before the reload")
+	game.continue_run()
+	await _wait(0.2)
+	check(game.kind_count("ballista") == cap and game.kind_full("ballista") and game.kind_count("bell") == 1, "After continue the field still holds %d Ballistas (%d)" % [cap, game.kind_count("ballista")])
+	SaveGame.erase()
+
+
 func _free_point(from: Vector2, min_gap: float = 0.0) -> Vector2:
 	for r in range(0, 400, 6):
 		for k in 24:
@@ -3619,7 +3964,7 @@ func _test_augments4() -> void:
 	game.instant_coins = true
 	Balance.ECONOMY["kill_gold_mult"] = 1.0
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 120, "120 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() >= 120, "At least 120 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	for id: String in ["hot_spot", "lure", "hit_and_run", "ghost_runner", "far_flung", "hermit", "twin_towers", "rent_control",
 			"lightning_rod", "bank_shot", "hoarder", "layaway", "speedrun", "sharpened_heads", "brass_tongue", "heavy_charge",
 			"copper_coil", "lucky_coin"]:
@@ -4197,8 +4542,10 @@ func _test_endless() -> void:
 		for e2: Enemy in game.enemies:
 			e2.dead = true
 		await _wait(1.0)
-		check(game.state == Game.State.DRAFT and game.wave_index == game.normal_waves() + wv + 1, "Endless wave cleared -> draft, wave %d next" % (game.wave_index + 1))
-		game.pick_augment(0)
+		var want: Game.State = Game.State.DRAFT if game.draft_due() else Game.State.BUILD   # 0.20: every 2nd wave
+		check(game.state == want and game.wave_index == game.normal_waves() + wv + 1, "Endless wave cleared -> %s, wave %d next" % ["draft" if want == Game.State.DRAFT else "build (no draft this wave)", game.wave_index + 1])
+		if game.state == Game.State.DRAFT:
+			game.pick_augment(0)
 	check(game.wave_index - game.normal_waves() == 4, "Four Endless waves cleared past the Normal cap (%s)" % ", ".join(names))
 	# ---- save and continue in Endless: the generated wave comes back exactly
 	var before: String = JSON.stringify(game.wave_def())
