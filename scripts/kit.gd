@@ -510,6 +510,12 @@ func chips() -> Array:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw kit")
+	_draw_body()
+	Prof.end(&"draw kit")
+
+
+func _draw_body() -> void:
 	if game == null or game.state != Game.State.WAVE:
 		return
 	match id:

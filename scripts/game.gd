@@ -173,6 +173,10 @@ func _ready() -> void:
 	for a0: String in user_args:
 		if a0.begins_with("--map="):
 			map_id = a0.split("=")[1]
+		if a0 == "--bench":
+			Bench.pending = true   # 0.23: start the benchmark straight away (exe or headless)
+	if Bench.pending:
+		map_id = Balance.default_map()
 	Balance.select_map(map_id)
 	core_hp = Balance.CORE_HP
 	world = Node2D.new()
@@ -207,6 +211,9 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.game = self
 	layer.add_child(hud)
+	var prof: Prof = Prof.new()   # 0.23: F9 profiler overlay, F10 report
+	prof.game = self
+	add_child(prof)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	for a: String in args:
 		if a.begins_with("--autopilot") or a.begins_with("--test"):
@@ -222,6 +229,12 @@ func _ready() -> void:
 	if not bot_active:
 		game_speed = clampi(Settings.game_speed, 1, 2)
 	get_tree().auto_accept_quit = true
+	if Bench.pending:
+		var bench: Bench = Bench.new()
+		bench.game = self
+		add_child(bench)
+		bench.start()
+		return
 	if skip_title or (bot_active and not "--test=title" in args and not "--test=menus" in args and not "--test=qol" in args):
 		_start_run()
 	else:
@@ -230,6 +243,8 @@ func _ready() -> void:
 
 ## 0.13: the runner for this run. Bots: --char=<id> (autopilot default Chuddy, tests no kit).
 func _pick_character() -> String:
+	if Bench.pending:
+		return "chuddy"
 	var id: String = Settings.character if Balance.CHARACTERS.has(Settings.character) else Balance.DEFAULT_CHARACTER
 	for a0: String in OS.get_cmdline_user_args():
 		if a0.begins_with("--test"):
@@ -1458,6 +1473,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug"):
 		Settings.debug_overlay = not Settings.debug_overlay
 		Settings.save_settings()
+	if event.is_action_pressed("profiler"):
+		Prof.overlay = not Prof.overlay
+	if event.is_action_pressed("profiler_report"):
+		var path: String = Prof.save_report("F10 in game (last 10 s)", Prof.frames_in(Prof.REPORT_MS))
+		banner("Profiler report saved and copied", 2.0)
+		print("profiler report: " + path)
 	if not menu_stack.is_empty():
 		_menu_input(event)
 		return
@@ -1689,6 +1710,7 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
+			items.append({"id": "bench", "label": "Benchmark", "value": "40 s stress test"})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
 		"character":
 			for cid: Variant in Balance.CHARACTER_ORDER:
@@ -1795,6 +1817,11 @@ func menu_activate(id: String, dir: int) -> void:
 		"controls":
 			if dir == 0:
 				open_menu("controls")
+		"bench":
+			if dir == 0:
+				Bench.pending = true
+				Game.skip_title = true
+				get_tree().reload_current_scene()
 		"quit":
 			if dir == 0:
 				save_for_quit()
@@ -1948,6 +1975,7 @@ func _process(delta: float) -> void:
 
 
 func _update_wave(dt: float, defer_ambient: bool = false) -> void:
+	Prof.begin(&"spawns + timers")
 	run_time += dt
 	wave_time += dt
 	while not pending_summons.is_empty() and enemies.size() < wave_alive_cap:
@@ -1967,40 +1995,59 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			var f: Callable = timers[i]["f"]
 			timers.remove_at(i)
 			f.call()
+	Prof.end(&"spawns + timers")
+	Prof.begin(&"runner + kit")
 	player.update(dt)
 	kit.update(dt)
+	Prof.end(&"runner + kit")
+	Prof.begin(&"zones + augments")
 	_update_zones(dt)
 	aug.update(dt, player_in_zone)
 	_update_memes(dt)
 	_update_017(dt)
+	Prof.end(&"zones + augments")
+	Prof.begin(&"cds traps")
 	_enemy_grid.begin()
 	_update_cds(dt)
 	_enemy_grid.end()
+	Prof.end(&"cds traps")
+	Prof.begin(&"towers")
 	for t: Tower in towers:
 		t.update(dt)
+	Prof.end(&"towers")
+	Prof.begin(&"foes")
 	for e: Enemy in enemies:
 		if not e.dead:
 			e.update(dt)
 	_update_ground(dt)
 	_update_kegs(dt)
 	_update_cloak(dt)
+	Prof.end(&"foes")
+	Prof.begin(&"bolts")
 	_enemy_grid.begin()
 	for b: Bolt in bolts:
 		if not b.dead:
 			b.update(dt)
 	_enemy_grid.end()
+	Prof.end(&"bolts")
+	Prof.begin(&"shells")
 	for s: Shell in shells:
 		if not s.dead:
 			s.update(dt)
+	Prof.end(&"shells")
+	Prof.begin(&"coins + fx")
 	coins.update(dt)
 	fx.update(dt, defer_ambient)
+	Prof.end(&"coins + fx")
 	# 0.15: below the low-core line a heartbeat thumps (the HUD edge pulses with it)
 	if core_hp > 0.0 and core_hp / core_max() < Hud.LOW_CORE:
 		heartbeat_t -= dt
 		if heartbeat_t <= 0.0:
 			heartbeat_t = 1.15
 			Sfx.play("heartbeat")
+	Prof.begin(&"cleanup")
 	_cleanup()
+	Prof.end(&"cleanup")
 	if core_hp <= 0.0 and has_upgrade("copium_tank") and not copium_used:
 		_copium()
 	if core_hp <= 0.0:

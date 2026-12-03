@@ -38,6 +38,8 @@ const ACTIONS := [
 	{"id": "pause", "label": "Pause / menu", "keys": [KEY_ESCAPE, KEY_P], "joy": [JOY_BUTTON_START], "axes": []},
 	{"id": "mute", "label": "Mute", "keys": [KEY_M], "joy": [], "axes": []},
 	{"id": "debug", "label": "Debug overlay", "keys": [KEY_F3], "joy": [], "axes": []},
+	{"id": "profiler", "label": "Profiler overlay", "keys": [KEY_F9], "joy": [], "axes": []},
+	{"id": "profiler_report", "label": "Profiler: save report", "keys": [KEY_F10], "joy": [], "axes": []},
 ]
 ## Fixed (not rebindable) actions.
 const FIXED := {

@@ -365,6 +365,12 @@ func _ornate() -> bool:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw hud")
+	_draw_body()
+	Prof.end(&"draw hud")
+
+
+func _draw_body() -> void:
 	Hud.font_live = game.state != Game.State.TITLE
 	match game.state:
 		Game.State.TITLE:

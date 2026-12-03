@@ -650,6 +650,12 @@ func leave_corpse(fx: Fx) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw foes")
+	_draw_body()
+	Prof.end(&"draw foes")
+
+
+func _draw_body() -> void:
 	var r: float = radius
 	var fly: bool = is_flying()
 	var lift: float = 0.0

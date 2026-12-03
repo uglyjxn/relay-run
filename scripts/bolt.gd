@@ -133,6 +133,12 @@ func _split(victim: Enemy) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw bolts")
+	_draw_body()
+	Prof.end(&"draw bolts")
+
+
+func _draw_body() -> void:
 	if harpoon_pull > 0.0:
 		draw_line(Vector2(-26, 0), Vector2(0, 0), Color(0.55, 0.8, 1.0, 0.35), 5.0)
 		draw_line(Vector2(-16, 0), Vector2(6, 0), Color("dfefff"), 2.0)

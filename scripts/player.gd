@@ -291,6 +291,12 @@ func hurt(amount: int, from: Vector2) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw runner")
+	_draw_body()
+	Prof.end(&"draw runner")
+
+
+func _draw_body() -> void:
 	if ko_t > 0.0:
 		_draw_knocked_out()
 		return

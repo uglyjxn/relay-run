@@ -119,6 +119,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw arena")
+	_draw_body()
+	Prof.end(&"draw arena")
+
+
+func _draw_body() -> void:
 	if floor_tex != null:
 		_draw_art_floor()
 	else:

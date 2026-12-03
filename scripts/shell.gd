@@ -70,6 +70,12 @@ func update(delta: float) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw shells")
+	_draw_body()
+	Prof.end(&"draw shells")
+
+
+func _draw_body() -> void:
 	var k: float = clampf(t / flight, 0.0, 1.0)
 	var col: Color = Color("ff7a5a") if special else Color("e8665a")
 	if ghost:

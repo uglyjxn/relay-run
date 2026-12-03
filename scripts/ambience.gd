@@ -246,6 +246,12 @@ func _update_bugs(dt: float) -> void:
 # ---------------------------------------------------------------- drawing
 
 func _draw() -> void:
+	Prof.begin(&"draw ambience")
+	_draw_body()
+	Prof.end(&"draw ambience")
+
+
+func _draw_body() -> void:
 	var dim: Color = game.arena.tint if game.arena.floor_tex != null else Color(1, 1, 1).lerp(Color(0.55, 0.58, 0.8), night)
 	for l: Dictionary in leaves:
 		var p: Vector2 = l["pos"]

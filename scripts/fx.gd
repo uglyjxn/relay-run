@@ -257,6 +257,12 @@ static func outlined(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Co
 
 
 func _draw() -> void:
+	Prof.begin(&"draw fx")
+	_draw_body()
+	Prof.end(&"draw fx")
+
+
+func _draw_body() -> void:
 	for d: Dictionary in puffs:
 		var k: float = float(d["t"]) / float(d["dur"])
 		var c: Color = d["col"]

@@ -8,6 +8,7 @@ extends RefCounted
 const PATH := "user://run_save.json"
 const VERSION := 3
 
+static var disabled: bool = false   # 0.23: the benchmark never touches the run save
 static var _cache: Dictionary = {}
 static var _cached: bool = false
 
@@ -104,6 +105,8 @@ static func apply(g: Game, d: Dictionary) -> void:
 
 
 static func write(d: Dictionary) -> void:
+	if disabled:
+		return
 	var f: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("could not write save")
@@ -136,6 +139,8 @@ static func exists() -> bool:
 
 
 static func erase() -> void:
+	if disabled:
+		return
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	_cached = false

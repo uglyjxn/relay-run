@@ -98,6 +98,12 @@ func _collect(c: Dictionary, at: Vector2) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw coins")
+	_draw_body()
+	Prof.end(&"draw coins")
+
+
+func _draw_body() -> void:
 	var life: float = Balance.econ("coin_life") * game.coin_life_mult()
 	for c: Dictionary in items:
 		var t: float = float(c["t"])

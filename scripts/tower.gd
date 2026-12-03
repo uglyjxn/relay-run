@@ -181,6 +181,12 @@ func update(delta: float) -> void:
 
 
 func _draw() -> void:
+	Prof.begin(&"draw towers")
+	_draw_body()
+	Prof.end(&"draw towers")
+
+
+func _draw_body() -> void:
 	var zr: float = game.zone_radius()
 	var c: Color = color()
 	var in_wave: bool = game.state == Game.State.WAVE
