@@ -644,21 +644,33 @@ func _draw_build_bar() -> void:
 			r.position += _press_off(r)
 			var sel: bool = game.selected_kind == kind
 			var cost: int = game.tower_cost(kind)
+			var full: bool = game.kind_full(kind)   # 0.20: 5 of this type already stand
 			var afford: bool = cost <= game.gold
 			if r.has_point(get_global_mouse_position()):
 				hovered = i
 			_panel(r, d["color"] if sel else EDGE)
 			if sel:
 				draw_rect(r.grow(-1), Color(d["color"], 0.12))
-			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford else Color(0.6, 0.6, 0.6), 0.6)
+			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford and not full else Color(0.6, 0.6, 0.6), 0.6)
 			text(self, r.position + Vector2(19, 9), "%d %s" % [i + 1, d.get("card_name", d["name"])], 7, d["color"])
 			var dx: float = _deny_off("card:" + kind)
 			_coin(r.position + Vector2(r.size.x - 26 + dx, 6))
 			text(self, r.position + Vector2(r.size.x - 20 + dx, 9), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
-			text(self, r.position + Vector2(19, 18), String(d["short"]), 7, DIM)
+			# 0.20: how many of this type stand, out of the cap; a full type greys out and says so
+			var cnt: String = "%d/%d" % [game.kind_count(kind), game.kind_cap()]
+			if full:
+				draw_rect(r.grow(-1), Color(0, 0, 0, 0.4))
+				text(self, r.position + Vector2(19, 18), "FULL " + cnt, 7, Color("ff7a6a"))
+			else:
+				text(self, r.position + Vector2(19, 18), String(d["short"]), 7, DIM)
+				# a small count badge on the icon, like a stack count
+				var bw: float = text_width(cnt, 7) + 3.0
+				draw_rect(Rect2(r.position + Vector2(2, 13), Vector2(bw, 7)), Color(0, 0, 0, 0.6))
+				text(self, r.position + Vector2(3.5, 19), cnt, 7, TXT if game.kind_count(kind) > 0 else DIM)
 		if hovered >= 0:
 			var hk: String = Balance.TOWER_ORDER[hovered]
-			_tooltip(build_card_rect(hovered), "%s (%dg). %s" % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), _tower_blurb(hk)])
+			var cap_note: String = ("  All %d built: sell one to build another." % game.kind_cap()) if game.kind_full(hk) else ""
+			_tooltip(build_card_rect(hovered), "%s (%dg, %d/%d built). %s%s" % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), game.kind_count(hk), game.kind_cap(), _tower_blurb(hk), cap_note])
 		var info: Rect2 = Rect2(458, by + 2, 178, 21)
 		_panel(info)
 		var extra: int = maxi(0, game.towers.size() - (int(Balance.econ("free_towers")) - 1))

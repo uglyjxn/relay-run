@@ -186,6 +186,7 @@ func _run_async(name: String) -> void:
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
+		"towercap": await _test_towercap()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -547,6 +548,11 @@ func _autopilot(delta: float) -> void:
 						step = 0
 						return
 					game.end_run_after_victory()
+					step = 2   # 0.20: give the end buttons a moment (R needs end_t > 0.8), like a player would
+					t = 0.0
+					return
+				_press_restart()
+			elif step == 2 and t > 0.3:
 				_press_restart()
 
 
@@ -3600,6 +3606,59 @@ func _test_polish() -> void:
 
 # ------------------------------------------------------------ 0.17: 18 new augments, reworks, fresh drafts
 ## First buildable point at least `min_gap` px from every tower, scanning from `from`.
+## 0.20: at most economy.max_per_kind towers of each type (jan: 5).
+func _test_towercap() -> void:
+	SaveGame.erase()
+	game.forced_augment = "-"
+	game.gold = 20000
+	var cap: int = game.kind_cap()
+	check(cap == 5, "The cap is 5 per tower type (%d)" % cap)
+	var at: Array[Vector2] = []
+	for i in cap:
+		var q: Vector2 = _free_point(Vector2(90 + 60 * i, 110), Balance.TOWER_SPACING)
+		at.append(q)
+		check(game.place_tower_at("ballista", q), "Ballista %d of %d is built" % [i + 1, cap])
+	check(game.kind_count("ballista") == cap and game.kind_full("ballista"), "%d Ballistas: the type is full" % cap)
+	var g0: int = game.gold
+	var q6: Vector2 = _free_point(Vector2(400, 260), Balance.TOWER_SPACING)
+	check(not game.place_tower_at("ballista", q6) and game.gold == g0 and game.kind_count("ballista") == cap, "A 6th Ballista is refused and costs nothing")
+	game.aug.add("layaway")
+	game.gold = 0
+	check(not game.place_tower_at("ballista", q6) and game.layaway_debt == 0, "Layaway cannot buy past the cap either")
+	game.gold = 20000
+	check(game.place_tower_at("bell", q6) and game.kind_count("bell") == 1, "Other types can still be built")
+	game.selected_kind = "ballista"
+	if DisplayServer.get_name() != "headless":   # the mouse only moves under a real window
+		await _mouse(_free_point(Vector2(440, 160), Balance.TOWER_SPACING))
+		await _wait(0.2)
+		check(game.hover_block.begins_with("max %d" % cap), "The placement preview says the type is full (%s)" % game.hover_block)
+		await _shot("ui_towercap")
+		await _mouse(game.hud.build_card_rect(0).get_center())
+		await _wait(0.2)
+		await _shot("ui_towercap_tip")
+	# moving and swapping keep the count
+	var b0: Tower = null
+	for t: Tower in game.towers:
+		if t.kind == "ballista":
+			b0 = t
+			break
+	var bell: Tower = game.towers[game.towers.size() - 1]
+	game.move_tower_to(b0, bell.home)
+	check(game.kind_count("ballista") == cap and game.kind_count("bell") == 1, "Swapping two towers keeps the counts")
+	game.sell_tower(b0)
+	check(game.kind_count("ballista") == cap - 1 and not game.kind_full("ballista"), "Selling one frees a slot")
+	check(game.place_tower_at("ballista", _free_point(Vector2(500, 120), Balance.TOWER_SPACING)), "Then a new Ballista can be built")
+	# the count survives save + continue
+	SaveGame.write(SaveGame.snapshot(game))
+	for t: Tower in game.towers.duplicate():
+		game.sell_tower(t)
+	check(game.towers.is_empty(), "All towers sold before the reload")
+	game.continue_run()
+	await _wait(0.2)
+	check(game.kind_count("ballista") == cap and game.kind_full("ballista") and game.kind_count("bell") == 1, "After continue the field still holds %d Ballistas (%d)" % [cap, game.kind_count("ballista")])
+	SaveGame.erase()
+
+
 func _free_point(from: Vector2, min_gap: float = 0.0) -> Vector2:
 	for r in range(0, 400, 6):
 		for k in 24:

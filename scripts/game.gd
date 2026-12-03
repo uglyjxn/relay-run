@@ -388,6 +388,23 @@ func discount_mult() -> float:
 	return 1.0 - (aug.v("contractor", "discount") if has_upgrade("contractor") else 0.0)
 
 
+## 0.20 (jan): at most economy.max_per_kind towers of each type stand on the field.
+func kind_cap() -> int:
+	return int(Balance.ECONOMY.get("max_per_kind", 5))
+
+
+func kind_count(kind: String) -> int:
+	var n: int = 0
+	for t: Tower in towers:
+		if t.kind == kind:
+			n += 1
+	return n
+
+
+func kind_full(kind: String) -> bool:
+	return kind_count(kind) >= kind_cap()
+
+
 func tower_cost(kind: String) -> int:
 	var base: float = float(Balance.TOWERS[kind]["cost"])
 	var extra: int = maxi(0, towers.size() - (int(Balance.econ("free_towers")) - 1))
@@ -1162,6 +1179,10 @@ func place_tower(kind: String, spot: int) -> bool:
 func place_tower_at(kind: String, p: Vector2) -> bool:
 	if placement_block(p) != "":
 		return false
+	if kind_full(kind):
+		refuse_place(p, "max %d %s" % [kind_cap(), Balance.TOWERS[kind].get("card_name", Balance.TOWERS[kind]["name"])])
+		hud.deny("card:" + kind)
+		return false
 	var cost: int = tower_cost(kind)
 	if cost > gold and has_upgrade("layaway"):
 		layaway_debt += cost - gold   # 0.17 Layaway: buy now, pay from later gold
@@ -1321,6 +1342,8 @@ func _update_hover(dt: float) -> void:
 		hover_block = "" if tower_at(hover_pos) not in [null, drag_tower] else placement_block(hover_pos, drag_tower)
 	else:
 		hover_block = placement_block(hover_pos)
+		if hover_block == "" and hover_tower == null and kind_full(selected_kind):
+			hover_block = "max %d %s" % [kind_cap(), Balance.TOWERS[selected_kind].get("card_name", Balance.TOWERS[selected_kind]["name"])]
 
 
 ## The tower the build panel talks about: the clicked one, or the one the runner stands next to.

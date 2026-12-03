@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_sl6ga")
-notes = "0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
+notes = "0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
 "economy": {
 "coin_life": 25.0,
@@ -13,6 +13,7 @@ data = {
 "extra_tower_tax": 0.5,
 "free_towers": 3,
 "max_secondary_tier": 1,
+"max_per_kind": 5,
 "sell_refund": 0.5,
 "start_gold": 330,
 "wave_bonus_base": 40,

@@ -76,6 +76,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
   deal damage themselves (pass the credit), `runner` for kit hits. Buff augments add to the tower's row. Anything
   new that deals damage must pass a credit or a tower, and a pooled projectile must reset `credit` in setup().
 
+## Tower cap (0.20, jan 2026-12-03)
+- At most `economy.max_per_kind` (5) towers of each type on the field (jan's answer to maxed builds coasting with
+  surplus gold). `Game.kind_full()` guards `place_tower_at`; the build cards show "n/5" and FULL. Any future augment
+  or kit that creates, copies or converts towers must respect the cap (check `kind_full`). `--test=towercap`.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
