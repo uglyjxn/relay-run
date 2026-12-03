@@ -97,6 +97,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Arena `_draw` uses the global `randf` for the core jolt, so redraw rate can shift seeded bot results; keep new draw
   code off the global RNG.
 
+## Profiler and benchmark (0.23, jan 2026-12-03)
+- jan asked for an in-game profiler to show what goes wrong: F9 overlay, F10 report (user://profiler/, clipboard), title
+  menu Benchmark (`scripts/bench.gd`, also `-- --bench`). New systems that run per frame get `Prof.begin/end` sections;
+  new world nodes with a `_draw` keep the `_draw` -> `_draw_body` wrapper so draw time shows up.
+- Performance changes must keep gameplay identical: compare the headless `--bench --bench-quit --bench-log` checksum
+  before / after, and keep the benchmark scenario fixed (change SEED or the scenario only on purpose, and say so).
+- Chalk Line crossing uses a grid (`Kit._chalk_grid`); per-point or per-bolt reads of `Kit.n()` / augment values in hot
+  loops are expensive with many augments: read them once outside the loop.
+
 ## Exe icon (jan 2026-12-03)
 - jan picked the cute 16 px Hunter (`cutepix` in `tools/icon/icons.js`, pick page
   https://claude.ai/artifact/KthS2KtdnCz15xFd28A1YT). `tools/icon/make_ico.js` writes `art/icon/hunter.ico` + `hunter_256.png`;

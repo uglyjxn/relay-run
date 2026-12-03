@@ -14,6 +14,9 @@ var def: Dictionary = {}
 # Chuddy
 var chalk: Array[Vector2] = []
 var chalk_age: Array[float] = []
+const CHALK_CELL: float = 16.0
+var _chalk_cells: Dictionary = {}          # 0.23: Vector2i cell -> chalk points in it (see chalk_crossed)
+var _chalk_sig: Vector3i = Vector3i(-1, 0, 0)
 var relay_count: int = 0
 # Kestrel
 var static_k: float = 0.0
@@ -238,13 +241,40 @@ func siege_order(t: Tower) -> bool:
 
 # ================================================================ Chuddy: chalk
 ## A bolt moved from a to b this frame: did it cross the chalk trail?
+## Does the segment a-b (a bolt's move this frame) pass within the chalk width of a chalk point?
+## 0.23: only the chalk points in the grid cells around the segment are tested, and the width is
+## read once (it was read per point, and with augments each read walks the owned list): same answer,
+## a fraction of the work with many bolts.
 func chalk_crossed(a: Vector2, b: Vector2) -> bool:
 	if id != "chuddy" or chalk.is_empty():
 		return false
-	for c: Vector2 in chalk:
-		if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= n("chalk_width", 3.5):
-			return true
+	_chalk_grid()
+	var w: float = n("chalk_width", 3.5)
+	var lo: Vector2i = Vector2i(floori((minf(a.x, b.x) - w) / CHALK_CELL), floori((minf(a.y, b.y) - w) / CHALK_CELL))
+	var hi: Vector2i = Vector2i(floori((maxf(a.x, b.x) + w) / CHALK_CELL), floori((maxf(a.y, b.y) + w) / CHALK_CELL))
+	for cy in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			var cell: Variant = _chalk_cells.get(Vector2i(cx, cy))
+			if cell == null:
+				continue
+			for c: Vector2 in (cell as PackedVector2Array):
+				if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) <= w:
+					return true
 	return false
+
+
+## Rebuild the chalk grid when the trail changed (new point, faded point, or a test editing it).
+func _chalk_grid() -> void:
+	var sig: Vector3i = Vector3i(chalk.size(), hash(chalk[0]), hash(chalk.back()))
+	if sig == _chalk_sig:
+		return
+	_chalk_sig = sig
+	_chalk_cells.clear()
+	for c: Vector2 in chalk:
+		var k: Vector2i = Vector2i(floori(c.x / CHALK_CELL), floori(c.y / CHALK_CELL))
+		var cell: PackedVector2Array = _chalk_cells.get(k, PackedVector2Array())
+		cell.append(c)
+		_chalk_cells[k] = cell
 
 
 func split_bolt(b: Bolt) -> void:

@@ -88,7 +88,10 @@ func update(delta: float) -> void:
 				dead = true
 				return
 			pierce_left -= 1
-	queue_redraw()
+	# 0.23: the drawing only changes while the bolt leaves the muzzle (first 0.12 s); after that the
+	# node's own position / rotation move it, so its canvas commands are kept instead of re-recorded
+	if age - delta < 0.12:
+		queue_redraw()
 
 
 ## 0.17 Bank Shot: flying past another tower turns the bolt toward the nearest foe it can reach.

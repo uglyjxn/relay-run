@@ -1,10 +1,30 @@
-# chud-run (alpha 0.20)
+# chud-run (alpha 0.23)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+## Profiler, benchmark and smoother Chalk Line volleys (0.23)
+
+- **Profiler (F9):** an overlay with FPS, a frame-time graph (green under 16.7 ms, yellow under 33 ms, red above),
+  average / p95 / worst frame time, the 1% low, live counts (foes, bolts, shells, sparks, dust, numbers, decals, chalk
+  points, nodes, draw calls) and the milliseconds each game system took in the last 2 seconds.
+- **Profiler report (F10):** writes the last 10 seconds (frame times, every system, peak counts, your towers, augments,
+  settings, GPU / CPU) to `%APPDATA%Godotapp_userdatachud-runprofilereport_<time>.txt` and copies it to the clipboard,
+  so you can paste it straight into a chat. Works any time, also when the overlay is closed.
+- **Benchmark (title menu):** a 40 s scripted test of the case that lagged: Chuddy runs a loop through five maxed
+  Ballistas (Storm Volley 3 + path 2 tier 1) laying chalk, against a steady stream of tough foes. Phase 1 is towers +
+  Chalk Line, phase 2 adds Splinter Bolts, Hail of Bolts and Thick Chalk. V-sync is off while it runs; the last
+  10 s of each phase are measured. The result shows on screen, is saved as `benchmark_<time>.txt` next to the reports
+  and copied to the clipboard. It never touches your saved run. From a shell: `chud-run.exe -- --bench`.
+- **The lag fix:** every bolt tested every chalk point every frame, and read the chalk width (which walks your augment
+  list) once per point. With 150+ bolts and a long trail that took up to 15 ms a frame. Bolts now test only the chalk
+  in the grid cells around them, and read the width once. Bolts also stop redrawing themselves after they leave the
+  muzzle. Gameplay is unchanged: the seeded benchmark replays to the same state, frame for frame.
+- Benchmark on the dev PC (Ryzen 7 5700X, RX 9060 XT, window 1708x960), phase 2: 1% low 30 -> about 100 fps,
+  worst frame 38-42 ms -> 13-15 ms, average 128 -> 187 fps.
 
 ## 23 new augments, 2 rerolls, drafts every second wave, Freeze (0.20)
 
@@ -318,6 +338,8 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
+| F9 | | Profiler overlay: FPS, frame-time graph, 1% low, counts, ms per game system (0.23) |
+| F10 | | Save a profiler report of the last 10 s and copy it to the clipboard (0.23) |
 | M | | Mute (sound and music) |
 
 ## UI and quality-of-life pass (0.7)
@@ -599,6 +621,8 @@ godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (to
 godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
+godot --headless --fixed-fps 60 -- --bench --bench-quit --bench-log   # 0.23: the Benchmark; prints a state line every second
+                                                                     #   and a checksum (same build + same flags = same checksum)
 godot --headless --fixed-fps 60 -- --autopilot=A --seed=1   # full run with the bot, layout "Core Ring"
 godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the bot, layout "Lane Split"
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
@@ -683,6 +707,13 @@ waiting for a tower, on the way when a coin is within 70 px):
   Darter hit 1 and HP x0.5 won 12 of 12, so HP went up to x0.6.
 
 ## Combat performance
+
+- 0.23: F9 / F10 and the Benchmark (see the 0.23 notes at the top). Code times a system with
+  `Prof.begin(&"name")` / `Prof.end(&"name")` (scripts/prof.gd); every `_draw` of the world nodes is timed as "draw ...".
+  To check a performance change keeps gameplay identical, compare `--bench --bench-quit --bench-log` checksums
+  (headless, `--fixed-fps 60`) before and after. `--bench-log` mutes the sound: the sound variants draw from the
+  global random generator at wall-clock-throttled times, which would make two runs differ.
+- Chalk Line: `Kit.chalk_crossed` keeps the chalk points in a 16 px grid (rebuilt when the trail changes).
 
 - Bolt and C.D.S. collision checks use a spatial grid. Endless pauses its spawn clock at the live cap and defers overflow summons until slots open.
 - Tower rotations use baked atlases with the same pixel-art rotation algorithm. Regenerate them with the muted headless command documented in tools/bake_tower_heads.gd.

@@ -7,6 +7,11 @@ extends Node2D
 var game: Game
 var items: Array[Dictionary] = []   # {pos, value, t, fly, vel}
 var anim: float = 0.0
+## 0.23: colours parsed once (they were parsed from strings for every coin every frame)
+const COIN_RIM: Color = Color("5a3a08")
+const COIN_GOLD: Color = Color("ffd84a")
+const COIN_SHINE: Color = Color("fff4b0")
+const COIN_SHADOW: Color = Color(0.04, 0.02, 0.08, 0.35)
 
 
 func _ready() -> void:
@@ -114,13 +119,13 @@ func _draw_body() -> void:
 		var r: float = 2.5 if v < 4 else (3.5 if v < 10 else 4.5)
 		var bob: float = 0.0 if bool(c["fly"]) else roundf(sin(anim * 4.0 + pos.x) * 1.0)
 		draw_set_transform(pos + Vector2(0, 3), 0.0, Vector2(1.0, 0.45))
-		draw_circle(Vector2.ZERO, r, Color(0.04, 0.02, 0.08, 0.35))
+		draw_circle(Vector2.ZERO, r, COIN_SHADOW)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var spin: float = absf(cos(anim * 3.0 + pos.y * 0.1))
 		var w: float = maxf(1.0, r * spin)
 		var cp: Vector2 = pos + Vector2(0, -2 + bob)
 		draw_set_transform(cp, 0.0, Vector2(w / r, 1.0))
-		draw_circle(Vector2.ZERO, r + 1.0, Color("5a3a08"))
-		draw_circle(Vector2.ZERO, r, Color("ffd84a"))
-		draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.45, Color("fff4b0"))
+		draw_circle(Vector2.ZERO, r + 1.0, COIN_RIM)
+		draw_circle(Vector2.ZERO, r, COIN_GOLD)
+		draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.45, COIN_SHINE)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
