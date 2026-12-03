@@ -683,6 +683,11 @@ waiting for a tower, on the way when a coin is within 70 px):
 - Bolt and C.D.S. collision checks use a spatial grid. Endless pauses its spawn clock at the live cap and defers overflow summons until slots open.
 - Tower rotations use baked atlases with the same pixel-art rotation algorithm. Regenerate them with the muted headless command documented in tools/bake_tower_heads.gd.
 - Run the grid, DPS window, and Endless cap regressions with godot --headless --audio-driver Dummy --fixed-fps 60 -- --test=performance.
+- During a wave the HUD and the arena floor/lane layer redraw at 30 fps. Coins flying to the purse are drawn on
+  their own layer every frame (they looked choppy at 30 fps), and the arena goes back to full rate while a C.D.S.
+  cage is in the air or the Ghost Runner is out.
+- After changing a tower's art or `Art.HEAD_CUT`, re-run `tools/bake_tower_heads.gd`: the game uses the baked
+  atlases in `art/tower_heads/` when they exist, so stale atlases would show the old heads.
 
 ## Known issues / alpha limits
 

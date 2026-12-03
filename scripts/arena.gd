@@ -94,11 +94,21 @@ func _update_day_night(delta: float) -> void:
 var _combat_redraw_t: float = 1.0 / 60.0
 
 
+## 0.21: thrown C.D.S. cages and the Ghost Runner move fast, so they keep the arena at full rate.
+func _moving_art() -> bool:
+	if game.ghost_pos != Vector2.INF:
+		return true
+	for tr: Dictionary in game.traps:
+		if float(tr["fly"]) > 0.0:
+			return true
+	return false
+
+
 func _process(delta: float) -> void:
 	anim += delta
 	_update_day_night(delta)
 	# Reuse canvas commands while the arena is calm. Keep the impact animation at full refresh.
-	if game.state == Game.State.WAVE and not game.paused and game.core_jolt <= 0.0:
+	if game.state == Game.State.WAVE and not game.paused and game.core_jolt <= 0.0 and not _moving_art():
 		_combat_redraw_t += delta
 		if _combat_redraw_t < 1.0 / 30.0:
 			return

@@ -105,9 +105,28 @@ func _ready() -> void:
 
 
 var _combat_redraw_t: float = 0.0
+## 0.21: coins flying to the purse are drawn on their own layer at full frame rate, so they stay
+## smooth while the rest of the combat HUD redraws at 30 fps.
+var _fly_layer: Node2D = null
+
+
+## True while the combat HUD redraws at the reduced rate (the fly layer then draws the coins).
+func combat_throttled() -> bool:
+	return game != null and game.state == Game.State.WAVE and not game.paused and not Settings.debug_overlay \
+		and game.menu_stack.is_empty()
+
+
+func _draw_fly_layer() -> void:
+	if combat_throttled():
+		_draw_flyers(_fly_layer)
 
 
 func _process(delta: float) -> void:
+	if _fly_layer == null:
+		_fly_layer = Node2D.new()
+		_fly_layer.draw.connect(_draw_fly_layer)
+		add_child(_fly_layer)
+	_fly_layer.queue_redraw()
 	anim += delta
 	gold_pulse = maxf(0.0, gold_pulse - delta * 3.0)
 	gold_gain_t = maxf(0.0, gold_gain_t - delta)
@@ -134,7 +153,7 @@ func _process(delta: float) -> void:
 		_track_draft(delta)
 		_hover_tick()
 	# The combat bar and text can reuse their canvas commands between refreshes.
-	if game != null and game.state == Game.State.WAVE and not game.paused and not Settings.debug_overlay:
+	if combat_throttled():
 		_combat_redraw_t += delta
 		if _combat_redraw_t < 1.0 / 30.0:
 			return
@@ -383,7 +402,8 @@ func _draw() -> void:
 	if game.player.hurt_flash > 0.0:
 		var a: float = game.player.hurt_flash * 1.2
 		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(1, 0, 0, a * 0.25))
-	_draw_flyers()
+	if not combat_throttled():
+		_draw_flyers(self)
 	if Settings.debug_overlay:
 		_draw_debug()
 	if game.state == Game.State.DRAFT or game.state == Game.State.AUGMENT:
@@ -562,7 +582,7 @@ func _tooltip_below(anchor: Rect2, s: String) -> void:
 
 
 ## Coins on their way to the purse: an arc from where they were picked up.
-func _draw_flyers() -> void:
+func _draw_flyers(ci: CanvasItem) -> void:
 	for f: Dictionary in flyers:
 		var k: float = (float(f["t"]) - float(f["delay"])) / FLY_TIME
 		if k < 0.0:
@@ -572,7 +592,7 @@ func _draw_flyers() -> void:
 		var c: Vector2 = (a + b) * 0.5 + Vector2(0, -50)
 		var e: float = k * k * (3.0 - 2.0 * k)
 		var p: Vector2 = a.lerp(c, e).lerp(c.lerp(b, e), e)
-		_coin(p.round())
+		_coin(p.round(), ci)
 
 
 ## Low core: the screen edge pulses red in time with the heartbeat.
@@ -625,11 +645,13 @@ func _draw_warnings() -> void:
 		Fx.outlined(self, lp, lbl, 7, col, a)
 
 
-func _coin(c: Vector2) -> void:
-	draw_circle(c, 4.0, Color("1a1424"))
-	draw_circle(c, 3.0, Color("e0a420"))
-	draw_circle(c + Vector2(-0.5, -0.5), 2.0, GOLD)
-	draw_rect(Rect2(c + Vector2(-1, -2), Vector2(1, 2)), Color("fff4c0"))
+func _coin(c: Vector2, ci: CanvasItem = null) -> void:
+	if ci == null:
+		ci = self
+	ci.draw_circle(c, 4.0, Color("1a1424"))
+	ci.draw_circle(c, 3.0, Color("e0a420"))
+	ci.draw_circle(c + Vector2(-0.5, -0.5), 2.0, GOLD)
+	ci.draw_rect(Rect2(c + Vector2(-1, -2), Vector2(1, 2)), Color("fff4c0"))
 
 
 func _draw_boss_bar() -> void:

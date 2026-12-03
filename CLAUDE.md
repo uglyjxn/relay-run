@@ -88,6 +88,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
   One card per draft can be frozen (`Game.frozen_id`, saved): it takes a slot in the next draft. jan: test that cards
   work, no balance passes for this change.
 
+## Performance (0.21, jan 2026-12-03)
+- jan made a performance pass with ChatGPT (enemy grid for bolts / C.D.S., baked tower-head atlases in `art/tower_heads/`,
+  sprite-cached bolts and cages, rolling DPS window, spark / dust caps, Endless cap fix). Keep it.
+- During a wave the HUD and arena redraw at 30 fps. Anything that moves fast must not sit only on those canvases: coin
+  flights have their own layer in `Hud`, and the arena returns to full rate for flying cages / Ghost Runner.
+- Changing tower art or `HEAD_CUT` needs `tools/bake_tower_heads.gd` re-run (stale atlases win over the live rotation).
+- Arena `_draw` uses the global `randf` for the core jolt, so redraw rate can shift seeded bot results; keep new draw
+  code off the global RNG.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,

@@ -61,7 +61,7 @@ func update(delta: float) -> void:
 	if smoke_t <= 0.0 and not ghost and t < flight:
 		smoke_t = 0.07 if small else 0.035
 		var p: Vector3 = _pos()
-		game.fx.puffs.append({"pos": Vector2(p.x + randf_range(-0.6, 0.6), p.y - p.z), "vel": Vector2(randf_range(-3, 3), randf_range(-6, -2)),
+		game.fx.add_puff({"pos": Vector2(p.x + randf_range(-0.6, 0.6), p.y - p.z), "vel": Vector2(randf_range(-3, 3), randf_range(-6, -2)),
 			"drag": 0.95, "t": 0.0, "dur": 0.45, "col": Color(0.78, 0.76, 0.8, 0.5), "size": 1.0 if small else 1.6})
 	if t >= flight:
 		dead = true
