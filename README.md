@@ -6,7 +6,31 @@ Between waves you buy, upgrade and place towers anywhere off the lane, which pla
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
 
-## New art: painted 3D-modelled sprites, animations and lit maps (0.24)
+![Title screen](docs/screenshots/title.png)
+
+| | |
+|---|---|
+| ![Old Town Square at night](docs/screenshots/old-town-night.png) | ![Mountain Pass by day](docs/screenshots/mountain-pass-day.png) |
+| ![A wave in progress](docs/screenshots/wave-combat.png) | ![Augment draft](docs/screenshots/augment-draft.png) |
+
+![Runner select](docs/screenshots/runner-select.png)
+
+## At a glance
+
+- **Two maps:** Alpha Map (Old Town Square, 15 waves, The Breaker on wave 15) and Switchback (Mountain Pass, zigzag lane).
+  Both shift from day to night as the run goes on. Endless mode opens after a Normal victory.
+- **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
+- **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
+  at most five of each type on the field.
+- **Ten foe types** plus crowned elites, a boss, and optional contracts from wave 6.
+- **143 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
+- Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
+
+Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
+
+## What's new in 0.24
+
+### New art: painted 3D-modelled sprites, animations and lit maps (0.24)
 
 jan scrapped the old unit art and picked style **B "Painted"** (no outlines, 8 soft tones, deep shading) from a
 style test, then approved the full set and picked one look per map.
@@ -33,7 +57,7 @@ style test, then approved the full set and picked one look per map.
   Switchback now has floor art and the same day-to-night steps.
 - Title screen, wave preview, build cards and the runner select use the new sprites.
 
-## Harder Normal waves (0.24)
+### Harder Normal waves (0.24)
 
 - Crowned foes keep their existing HP and base elite bonuses. Iron adds 6 armour, Swift moves 40% faster,
   Warded takes half damage from specials, and Brood leaves 3 Grunts on death. The wave preview shows each crown type.
@@ -50,299 +74,6 @@ style test, then approved the full set and picked one look per map.
   Each cleared contract raises the next draft one rarity. A step past Mythic gives four card slots.
 - Save & Continue preserves crown rolls, the countered tower type, the frozen card and its reroll state,
   and accepted contracts or pending rewards. A mid-wave Continue replays the wave.
-
-## Profiler, benchmark and smoother Chalk Line volleys (0.23)
-
-- **Profiler (F9):** an overlay with FPS, a frame-time graph (green under 16.7 ms, yellow under 33 ms, red above),
-  average / p95 / worst frame time, the 1% low, live counts (foes, bolts, shells, sparks, dust, numbers, decals, chalk
-  points, nodes, draw calls) and the milliseconds each game system took in the last 2 seconds.
-- **Profiler report (F10):** writes the last 10 seconds (frame times, every system, peak counts, your towers, augments,
-  settings, GPU / CPU) to `%APPDATA%\Godot\app_userdata\chud-run\profiler\report_<time>.txt` and copies it to the clipboard,
-  so you can paste it straight into a chat. Works any time, also when the overlay is closed.
-- **Benchmark (title menu):** a 40 s scripted test of the case that lagged: Chuddy runs a loop through five maxed
-  Ballistas (Storm Volley 3 + path 2 tier 1) laying chalk, against a steady stream of tough foes. Phase 1 is towers +
-  Chalk Line, phase 2 adds Splinter Bolts, Hail of Bolts and Thick Chalk. V-sync is off while it runs; the last
-  10 s of each phase are measured. The result shows on screen, is saved as `benchmark_<time>.txt` next to the reports
-  and copied to the clipboard. It never touches your saved run. From a shell: `chud-run.exe -- --bench`.
-- **The lag fix:** every bolt tested every chalk point every frame, and read the chalk width (which walks your augment
-  list) once per point. With 150+ bolts and a long trail that took up to 15 ms a frame. Bolts now test only the chalk
-  in the grid cells around them, and read the width once. Bolts also stop redrawing themselves after they leave the
-  muzzle. Gameplay is unchanged: the seeded benchmark replays to the same state, frame for frame.
-- Benchmark on the dev PC (Ryzen 7 5700X, RX 9060 XT, window 1708x960), phase 2: 1% low 30 -> about 100 fps,
-  worst frame 38-42 ms -> 13-15 ms, average 128 -> 187 fps.
-
-## 23 new augments, 2 rerolls, drafts every second wave, Freeze (0.20)
-
-- **143 augments.** The 23 from Augment Workshop 2 fill the parts of the game that had none: the C.D.S. (Spring Steel,
-  Long Reach, Trapper's Stride, Cage Fee, Snare Drum, Spring Cleaning), the Bell's Ward path (Choir Practice, Bare
-  Steel, Vigil), Mortar Firebed / Flak (Napalm, Flak Screen), Storm Cloak (Faraday Suit), Coil + Ballista (Static
-  Cling), stuns and holds (Kick 'Em While Down), the crosspath rule (Cross-Training: 3-2 and 2-3 builds), tier 3
-  (Masterwork), unupgraded towers (Proving Ground), the tower cap (Full Roster, Mixed Bag, Franchise), Endless
-  (Overtime, only offered once the run is in Endless), Glimmers (Afterglow) and Sapper kegs (Keg Stand).
-- **Drafts:** 2 rerolls per card, a draft after every second wave, and a Freeze button under every card.
-
-## Max 5 towers per type (0.20)
-
-- **At most 5 towers of each type** stand on the field at once (`economy.max_per_kind` in `data/towers.tres`).
-  Each build card shows how many you have, e.g. "3/5" on the icon. A full type greys out and says FULL 5/5, the
-  placement preview says "can't build: max 5 Ballista", and buying a 6th is refused without taking gold.
-  Selling one frees the slot; moving and swapping towers do not change the count. Layaway cannot buy past the cap.
-- No augment builds, copies or changes towers, so the cap has no exceptions. Saves from before 0.20 with more
-  than 5 of a type still load as they were; you just cannot add more of that type.
-
-## Harder Normal, Endless and the damage breakdown (0.19)
-
-- **Normal is 15 waves on both maps.** Waves 1-3 stay gentle, then the pressure climbs every wave (no single
-  cliff; 0.17 often died on wave 4). Each wave has one main threat, written in the wave preview before you start
-  it, e.g. "Sappers plant kegs beside your towers ... a tight loop has to leave its route". Waves mix frontline
-  foes, Menders, fast flyers and Hunters; some pull a compact loop off its route (kegs, Glimmers that fade unless
-  you are near), others split the lane so a spread layout must pick which tower to reach first.
-  Elites are tougher (×4 HP, +3 armour). Alpha ends with The Breaker on wave 15; Switchback ends with
-  The Long Night (crowned columns, no boss).
-- **Endless.** Every run starts in Normal. Winning shows the summary with **Continue to Endless** (Enter) or
-  **End Run** (Esc, press twice). Endless keeps towers, upgrades, augments, gold and core HP, and builds new waves
-  without end: themes rotate in a shuffled order, crowned waves come every few waves, the Breaker returns every
-  5 Endless waves on the Alpha Map, and HP, counts and elites keep climbing. Past a spawn budget foes get
-  tougher instead of more, and at `max_alive` foes on the field the rest of the wave waits. The top bar reads
-  ENDLESS N. The defeat screen shows the Endless wave you fell in and the highest wave cleared. Save and quit /
-  Continue work in Endless and replay the same generated wave; saves from 0.18 and older load as Normal.
-- **Damage breakdown** in the pause menu and on the victory and defeat screens: one row per tower type (all
-  towers of that kind, basic attacks, specials, bleed, fire, traps), one row per augment that deals damage
-  itself (Chain Reaction, Live Wire, Kindling burn, ...), and Runner / Other rows. Buff augments (Fresh Paint and
-  friends) count for the tower that hit. Only HP actually removed after armour counts (no overkill), each hit
-  once. Sorted by damage with total and share. Kept in the save, reset on a new run.
-- **Title screen fix:** with a save, the "Continue run" line no longer overlaps the runner name in the save info.
-
-## Ground life (0.18)
-
-jan approved the ground mock-up (https://claude.ai/artifact/M2Xq7WZTFx46sWruNS8dzB). All of it is looks only and draws
-under towers and foes.
-
-- **Old Town Square floor**: the 14 planters of the old fixed build spots are paved over with matching flagstones
-  (and their warm patches are gone from the night lamp layer). New floor details: weeds and moss in the joints,
-  fallen leaves, petals by the stalls, four puddles, three drain grates and a chalk hopscotch.
-  `tools/floors/floor_ground.gd` makes the floor from the 0.17 layers in `tools/floors/src-0.17/`
-  (`godot --headless --path . --script tools/floors/floor_ground.gd -- art/floors`); it needs no Python.
-- **Live ground life** (`scripts/ambience.gd`): pigeons peck about in small flocks and fly off when the runner or a
-  foe comes close, then land again somewhere quiet a few seconds later. Leaves blow across the square. Butterflies
-  by day, fireflies at night, moths round the lit lamps on the Alpha Map.
-- **Switchback** gets a baked ground instead of one flat colour: soft patches, grit, cracks, pebbles, grass tufts
-  and dry leaves, all off the lane and kept dark so the lane reads first.
-- Numbers per map in the arena tables under `ambience` (Switchback's ground under `ambience` -> `ground`).
-
-## New tower, 18 augments and placement markers (0.17)
-
-jan's picks from the augment and tower workshops (2026-12-02), built on 0.16.
-
-- **Cockcage Distribution System** ("C.D.S.", 95 gold, key 5): a vending cabinet with padlocked cages.
-  Every 2.5 s it throws a cage trap onto the nearest free lane spot in range (up to 4 out). A trap hits
-  3 foes for 12 each, then lies flat and spent with a pulsing cyan ring: **run over it to re-arm it**.
-  When all 4 are out, the oldest spent one is thrown again. Flyers pass over traps. Special **Tripwire**
-  (18 s): a wire across the lane at the point nearest the tower for 8 s; each foe that crosses takes 60 and
-  is rooted 2 s (not elites or the boss). Paths: **Barbs** = Serrated Spikes (5 hits, bleed through armour),
-  Minefield (last hit blows up for 40, 6 traps), Killing Floor (wires on every lane stretch in range, each
-  dropping a trap every second); **Nets** = Skyhook Nets (traps snag flyers, held 1 s), Snag Line (wires hold
-  elites, held foes take +50%), Gallows Net (special also nets the biggest foe, boss included: held 4 s,
-  double damage). The cabinet plays a 4-frame dispense each throw; every upgrade look has it too.
-- **18 new augments (120 in total):** Hot Spot, Lure, Hit and Run, Ghost Runner, Far Flung, Hermit, Twin Towers,
-  Rent Control, Lightning Rod, Bank Shot, Hoarder, Layaway, Speedrun, plus fillers Sharpened Heads,
-  Brass Tongue, Heavy Charge, Copper Coil and Lucky Coin.
-- **No more caps:** every "max X" limit on augments is gone (Mald, Momentum, Long Haul, Battery Pack,
-  Savings Vault, Skill Issue, Static Step, Detour, Tailwind).
-- **5 reworks:** All In = specials +50%, RISK drafts show only 2 cards. Pickpocket became **Magnet Dash**
-  (a dash pulls in every coin within 120 px). Coupon = every 3rd upgrade is free. Overclock became
-  **Underdog**: towers that fired their special fewer times this wave than your busiest tower recharge 50%
-  faster (every tower starts a wave ready, so "has not fired yet" alone would never trigger). Second Wind =
-  getting knocked out refills your dash and gives +40% speed for 4 s after you get back up (no extra hearts).
-- **Fresh cards first:** drafts prefer cards you have not been shown this run and only repeat once that
-  rarity runs dry. The seen list is saved with the run.
-- **Placement markers:** while placing or dragging a tower, the zones your owned position augments care
-  about light up: the Lane Watch band and the Close Quarters ring get brighter when the preview is inside
-  them, Far Flung draws rings every 50 px from the core, Hermit a 120 px ring (red when another tower is
-  inside), Twin Towers a link to the same-type partner within 80 px. The label above the preview lists the
-  bonuses the tower would get there (e.g. "Lane Watch, Far Flung +18%, Hermit").
-- Build bar: five tower cards. Keys 1–5 pick the type.
-
-## Tower motion and bigger effects (0.16)
-
-jan approved the motion mock-up; it is now in the game. All of it is looks only: towers fire at exactly the
-same moments and places as in 0.15.
-
-- **Towers are split into a base and a moving head** (the Coil into a column and an orb), rotated with a
-  pixel-art-safe rotation so the pixels stay clean. Upgraded looks move too.
-- **Ballista**: redrawn top-down crossbow head that turns to follow its target (and slowly sweeps when idle).
-  It kicks back on every shot and reloads in three frames (string straight, half drawn, loaded with its bolts).
-  Bolts are real little bolts with a motion streak, throw splinters on a hit and stick in the ground on a miss.
-- **Mortar**: the barrel tilts toward its target, the tower squashes and springs back, muzzle flash and smoke.
-  A lit fuse shows while the special is ready, smoke curls up while it recharges. Shells trail smoke, cast a
-  shadow that grows as they fall and have a blinking landing marker. Blasts flash white, throw a fireball, a flat
-  shock ring and bouncing debris, leave smoke and a scorch mark, and give a small screen shake.
-- **Coil**: a charge light climbs the column just before each zap, the orb flashes, and the lightning is layered
-  (glow, colour, white core) with forks and flickers. While recharging the orb goes dark and fills up from the
-  bottom; when ready, sparks circle it.
-- **Bell**: swings when it rings (much harder on the special), with double rings and sound-wave arcs.
-  Slowed foes get a turning frost ring under their feet.
-- Recharging towers are tinted cool instead of grey, and a ready tower glints. All motion numbers are in
-  `data/towers.tres` under `motion`.
-
-## Free tower placement (0.16)
-
-- **No more fixed build spots.** Towers go anywhere on open ground: not on the lane, not on the core,
-  not at the screen edge, and at least 22 px from the next tower (centre to centre, a little less than the
-  26 px activation zone, so zones may overlap a bit but towers never stack). The numbers are
-  `tower_spacing`, `lane_clear` and `core_clear` in `data/arena.tres` (and `arena_switchback.tres`).
-- **Preview.** In the build phase a ghost of the selected tower follows the mouse (or the runner, once the
-  mouse has been still for 2.5 s, and always with a controller). It shows the activation zone, the attack
-  range, the spacing rings of nearby towers (red when too close) and a red X when it cannot go there.
-  The label above it names the reason, or the price and whether the point counts as near core / lane side.
-- **Close Quarters / Lane Watch** now check the position: within 110 px of the core counts as near core,
-  within 58 px of a lane counts as lane side (`near_core_dist`, `lane_side_dist`). While you own one of
-  them the build phase draws its area (a dashed ring round the core, a shaded band along the lane).
-- **Moving** a tower: drag it anywhere valid. Dropping it on another tower swaps them; an invalid drop puts
-  it back. Keys 1-4 now only choose the type; F / A builds where the runner stands.
-- The stone planters in the Old Town Square art are now just decoration.
-- Saves keep each tower's position; saves from 0.15 put towers on the old spots.
-
-## Polish pass and 22 new augments (0.15)
-
-jan picked every item from the 0.15 polish plan except screen fades (the title flow stays as it is).
-
-- **Game feel.** Foes squash, tip over and fade when they die. Towers recoil when they fire (a bigger kick and
-  a dust ring on a special) and bounce when bought or upgraded. A ready zone breathes and glows with three
-  orbiting sparkles instead of a READY label, and throws a sparkle ring the moment it recharges. Stepping into
-  a zone that fires gives a burst ring in the tower's colour. Footstep dust, dash dust.
-- **Knocked out:** the runner lies where they fell, the world goes grey-blue, a countdown ring shows at the
-  respawn spot by the core, and a small "KNOCKED OUT - back in" line sits under the top bar.
-- **Damage numbers** have a dark outline, take the tower's colour, and quick hits on one foe merge into one
-  number that pops as it grows.
-- **Gold:** picked-up coins fly to the purse in the top bar, which counts them in as they land. The wave bonus
-  counts into the purse during the draft.
-- **Core:** shakes and throws shards when hit. Below 30% the screen edge pulses red with a heartbeat.
-- **Readability:** build spots show small icons (core gem = near core, lane chevron = lane side) instead of
-  C / L letters (0.16 replaces them with the placement preview). Set badges in the top bar show pips up to the top
-  tier; hover lists each tier. Flyers and elites entering get a blinking edge arrow with their icon, and the
-  wave preview tags waves with flyers.
-- **Draft:** cards deal in one by one, flip over on a reroll, lift when focused, carry an emblem in the set's
-  (or runner's) colour, and Rare / Mythic cards get a light sweep. Rare and Mythic drafts play a reveal.
-- **End screen:** stats come in one by one and count up, augments show as coloured chips, and there are two
-  clickable buttons (Run again, Title).
-- **UI feedback:** wave and message ribbons sweep in; a refused buy or upgrade shakes its price red; the new
-  tier pip flashes; drawn buttons press down 1 px, tick on hover and click on press.
-- **Small fix:** floating text no longer hides under the tutorial or sell banner.
-- **Sound:** 18 new original sounds made by `tools/audio/sfx.py` (zone entry, lantern plant and fire, Shield
-  Bash, static bar full, Thunder Run, chalk split, Broodsack pop, Sapper fuse, Glimmer fade, card deal,
-  reroll, Rare / Mythic reveal, set bonus, low-core heartbeat, elite-wave and last-wave stingers).
-  `python3 tools/audio/sfx.py audio/sfx name ...` rebuilds only the named sounds.
-- **22 new augments (102 in total):** 4 runner-only augments per runner (only offered to that runner; the
-  card names the runner) and 6 for everyone. See the Augments section.
-
-## Ornate UI, one-rarity drafts and joke augments (0.14)
-
-- **Every draft between waves is one rarity.** The draft rolls Standard, Rare or Mythic once and all cards
-  (and their rerolls) share it. The banner over the cards names it ("- MYTHIC DRAFT -"). If a rarity has
-  run dry late in a run, the draft drops to the next rarity down. The starting pick stays Standard.
-- **Ornate in-game UI** (jan picked look A, "Gilded"): wooden top and bottom bars with gold trim, ribbon
-  banners, framed panels with corner brackets and gems, bevelled buttons. Draft cards show their rarity in
-  the frame: Standard bronze, Rare silver with filigree and a gem crest, Mythic gold with a glow, wings, a
-  shimmer sweep and twinkles. The title screen keeps the old look for now. Drawing code: `scripts/ornate.gd`
-  (`--ui-style=arcane` shows the other mock-up look, B).
-- **28 new augments (80 in total)**, 16 of them joke augments in the new green **Greentext** set. See the
-  Augments section.
-- **UI font: Jersey 20** (jan's pick, OFL, `art/fonts/`) for the in-game UI; the title screen keeps Godot's
-  default font for now. `--ui-font=pixelify` or `--ui-font=default` shows the alternatives.
-
-## Character select (0.13)
-
-*New run* now opens **CHOOSE YOUR RUNNER**: four runners, each with their own kit and a tower they pair
-with (left / right or mouse, Enter or click to start, Esc goes back). The last pick is remembered,
-*Restart run* keeps the runner and the saved run stores it. All numbers are in `data/characters.tres`.
-
-- **Chuddy** (the hooded runner, pairs with the Ballista), 5 hearts, normal speed, dash.
-  *Chalk Line*: you leave a chalk trail that stays 6 s. Every Ballista bolt (shots and volleys) that
-  crosses it splits into 3 and deals +50%. Zones are 20% bigger for Chuddy.
-  *Hot Hand-off*: dashing into a zone fires it once it is 70% recharged.
-  *Grand Relay*: every 5th special also fires the volley of every other Ballista.
-- **Kestrel** (Coil), 4 hearts, +20% speed, 2 dash charges.
-  *Static*: running fills a bar, standing still drains it. With a full bar every Coil shock also
-  arcs off Kestrel to the foe nearest her. *Arc Dash*: dashing into a zone fires it, gives the dash back
-  and spends the bar for up to +60% power (Coil chains start from her with up to +3 jumps).
-  *Thunder Run*: after filling the bar 3 times, every zone she enters for 5 s fires, cooldown or not.
-- **Lamplighter** (Bell), 5 hearts, normal speed, **no dash**: the dash button plants a lantern
-  (up to 3, one every 2 s, the oldest goes out). A lantern inside a tower's zone fires that special
-  as soon as it is ready, then burns out. *Little Bells*: lanterns slow foes near them by 35% and
-  mark them (x1.5 special damage); Bell specials also ring from every lantern. *Festival*: every 4th
-  lantern shot flares every lantern and fires each tower that has one in its zone, cooldown or not.
-  Dash-only augments are left out of the Lamplighter's drafts.
-- **Warden** (Mortar), 8 hearts, -10% speed. *Living Wall*: lane foes touching the Warden stop
-  walking and hit him instead (1 heart every 1.5 s; the Breaker pushes through). *Shield Bash*
-  (dash button, 2.5 s): a short lunge that shoves foes back and spots them for 12 s (orange marker):
-  spotted foes take +50% from every tower and x2 from the Mortar, and Mortar specials aim at them
-  first. *Siege Order*: every 3rd Mortar special drops a shell on every spotted foe and stuns them 1.5 s.
-- The top bar shows the runner's action (DASH, LAMP n/3, BASH) and their counter (Relay, Static,
-  Festival, Siege). Sprites come from `tools/hd/characters.py` (`python3 characters.py ../../art/sprites 1.3333 game`).
-
-## Three new foes (0.12)
-
-jan picked three of the eight enemy mock-ups. All three push you to change your route mid-wave.
-
-- **Broodsack** (lane, from Alpha Map wave 4): slow and bloated, 420 HP. When it dies it bursts into
-  4 **Mites** (6 for an elite) that land on the lane where it burst: tiny, fast (62), 24 HP. Kill it
-  where splash or chains can clean up the Mites, not right in front of the core.
-- **Sapper** (lane, from wave 7): walks the lane until a tower is within 64 px, runs over to it, crouches
-  for 0.8 s and plants a **powder keg** beside it, then runs back to the lane and walks on (one keg each).
-  The keg burns for 5 s (a ring burns down, a dashed fuse line points at the tower) and then jams the
-  tower's basic attacks for 6 s (9 s from an elite). **Walk over the keg to stamp it out.**
-- **Glimmer** (flyer, from wave 5): flies the lane. For 1.5 s of every 4 s it fades out: see-through,
-  no health bar, towers cannot target or hit it. It flickers just before it fades. While the runner is
-  within 60 px it cannot fade (a teal ring shows you are holding it), so running alongside a Glimmer
-  keeps it solid for your towers.
-- They are in both maps' waves (Switchback from wave 4). All numbers are in data/enemies.tres
-  (`split`, `fuse`, `jam_time`, `plant_range`, `stamp_radius`, `phase_cycle`, `phase_time`,
-  `anchor_radius` ...). Sprites come from tools/hd/foes_012.py (part of `make_hd_art.sh`).
-
-## Tougher lane foes and the Hunter logo (0.11)
-
-- Lane foes have **3x HP and +25% speed** on both maps (jan's call): Grunt 102 HP / 37.5 speed,
-  Heavy 510 / 22.5, Mender 210 / 30 (before wave and elite multipliers). The Breaker, Hunters and the
-  flyers are unchanged. Values live in data/enemies.tres.
-- The title screen shows the **Hunter as the game's logo**, drawn big behind "CHUD-RUN". The tagline
-  under the title is gone.
-
-## Maps and the rename (0.10)
-
-- **Title is now chud-run**: window title, title screen, exe (`builds/windows/chud-run.exe`) and the
-  Windows file info. Godot stores settings and the saved run in a folder named after the game, so on the
-  first start chud-run copies `settings.cfg` and `run_save.json` over from the old "Relay Run" folder.
-- **Map selector** on the title screen: the *Map* row (arrows, click, right-click to go back) switches
-  between the maps and shows a small picture of the lane and core next to the menu.
-  The pick is remembered in settings.cfg. A saved run remembers its map, and *Continue* loads it
-  (saves from before 0.10 are Alpha Map runs).
-- **Alpha Map** is the map from 0.9 (Old Town Square, day to night, The Breaker on wave 12), unchanged.
-- **Switchback** (new): plain ground (no background art yet), one entrance at the top left and a long
-  zigzag lane (right, back left, down, right into the core in the lower middle). Towers go
-  between the rows, so the routes you run go up and down between the lane's switchbacks.
-  Its 12 waves are modelled on the early rounds of the big lane-TD games: one long, steady stream of a
-  single foe type at first (20 Grunts, then 35 Grunts, then 25 Grunts with 5 Darters at the end), and
-  only slowly mixing in Hunters, Heavies, Menders and Harriers. Elites from wave 6, no boss.
-  It plays as the easier map: the long lane gives towers a lot of time (see Playtest notes).
-- **Flyers follow the lanes** on every map. Darters fly the lane fast and burst on the core at its end.
-  Harriers fly the lane too, swoop through you when you come within about 68 px, then fly back onto the
-  lane and carry on; at the end of the lane they peck at the core. They still fly (the Mortar needs
-  Airburst, they cross towers and ignore lane-only effects like the Harpoon pull).
-- Data: `data/maps.tres` lists the maps; each names its arena table (`arena.tres`,
-  `arena_switchback.tres`) and wave table (`waves.tres`, `waves_switchback.tres`). Towers, enemies and
-  augments are shared. A new map is one entry there plus its two tables.
-
-## HD art (0.9)
-
-All sprites are redrawn at 32 px (towers 32 px, stage looks 37 px, boss 43 px, small foes ~21 px), plus a
-new HD Old Town Square floor (853x480), with a readability pass (flat colours, 3 light steps, no texture).
-The game still plays in a 640x360 world: HD sprites are drawn at 0.75 world units per pixel
-(`Art.HD_TEXEL`, `Art.tex_scale`), so sizes and hit areas are unchanged.
-The default window is now **1708x960**: there every art pixel is exactly 2x2 screen pixels. On screens
-smaller than that the window opens at 1280x720 (pixels are then 1.5x and slightly uneven). Fullscreen on a
-1440p screen is exactly 3x; on 1080p it is 2.25x.
-Regenerate the art with `sh tools/hd/make_hd_art.sh` (Python 3 + Pillow).
 
 ## Launch
 
@@ -387,27 +118,6 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | F9 | | Profiler overlay: FPS, frame-time graph, 1% low, counts, ms per game system (0.23) |
 | F10 | | Save a profiler report of the last 10 s and copy it to the clipboard (0.23) |
 | M | | Mute (sound and music) |
-
-## UI and quality-of-life pass (0.7)
-
-- **Build bar** is now 24 px tall, like the wave bar, so the two planters at the bottom of the square are
-  visible and clickable during the build phase (they used to sit under the bar). Hover a tower card for a
-  short explanation; hover an upgrade card for its full text when it does not fit.
-- **Saving**: the run is also saved the moment a wave is cleared, with the augment cards on offer. Quitting
-  during a draft (menu, closing the window) no longer replays the wave you just won; *Continue* shows
-  the same cards and rerolls. Closing the window with the X button or Alt+F4 saves like *Save and quit*.
-- **Safety**: selling an upgraded or older tower needs a second press, *Restart run* and *New run* over a
-  saved run need a second press, and the first Esc in the build phase only closes the tower panel.
-- **Pause**: Esc works during the augment draft. Alt-tabbing out of a wave pauses the game.
-- **Gold feedback**: the purse flashes and shows "+N" while coins come in, and the wave bar shows how much
-  gold is still lying on the floor.
-- **Wave card** (top right) shows how many foes the next wave really sends.
-- **Game speed** x1 / x2 is remembered between runs (settings.cfg).
-- **Key rebinding** moves a key off any other action that is active at the same time and says so on the
-  Controls screen (keys may be shared between the build phase and the draft).
-- Fixes: augment chips no longer slide under the speed button, the spot label stays on screen near the top
-  edge, the Controls screen's last row no longer overlaps the footer, the KO message and the end screen
-  have a dark backing so they stay readable on the bright noon floor, cut-off text ends in "...".
 
 ## How a run works
 
@@ -695,71 +405,9 @@ so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
 
-## Playtest notes (bot, alpha 0.19, harder Normal and Endless)
-
-Bots with `--spend` (they spend all leftover gold, up to 10 towers), seeds 1-4. Layouts: A compact and B spread on
-the Alpha Map, E spread with a C.D.S.; C compact and D spread on Switchback. Core damage per wave in brackets.
-
-- **0.17 baseline (12 waves):** Alpha A1, A3, B1, B2 died on wave 4; the survivors took 0 core damage on waves 8-12.
-  Switchback: every bot won with almost no core damage.
-- **0.19 Alpha (HP x1 -> x21 over 15 waves):** 10 of 12 won, no deaths before wave 12. Wave 4 is gone as a cliff
-  (worst: E2 -42). Deaths: B2 on wave 12 (-46, -61, -73 on waves 10-12), E2 on wave 13 (steady 11-26 a wave
-  from wave 9). Builds that reach 10 maxed towers still clear waves 12-15 with little or no core damage.
-- **0.19 Switchback (HP x1 -> x12.6):** 6 of 8 won; D2 died on wave 12, D3 on wave 13. Compact builds take their
-  hits on waves 9, 13 and 15, spread builds on 8-9 and 12-13 (Powder Season).
-- **Endless (`--endless=8`):** all six bots that won went 8 waves past the cap (wave 23). Alpha compact took
-  4-58 core a wave from Endless 3 on; Switchback compact took -101 on wave 23; spread builds were untouched. Bots
-  bank 7,000-19,000 unspent gold by then, because they stop at 10 towers.
-
-## Playtest notes (bot, alpha 0.13, one bot per runner)
-
-- **Alpha Map, Core Ring (A), seeds 1-3**: Chuddy 3/3 wins, Lamplighter 3/3, Kestrel 2/3, Warden 2/3
-  (0.12 without kits: 1/3). Lane Split (B) stays the hard layout: Chuddy 2/2 wins (core 105-131), the
-  other three lose in waves 2-4. The bot plays each kit simply (dash into zones, lanterns in zones,
-  bash groups, hold the lane), so a person should do better with Kestrel, Lamplighter and Warden.
-- **Switchback, seed 1**: all four win towers-round-the-core (C) without core damage; on D Chuddy and
-  Lamplighter win untouched, Warden wins with 34 core left, Kestrel loses in wave 12.
-- Runner damage stays at 0-2.3% of all damage in every run.
-
-## Playtest notes (bot, alpha 0.12, with the three new foes)
-
-- **Alpha Map**, Core Ring: seed 2 won (core 150), seed 1 lost in wave 6 (an elite Heavy), seed 3 lost in
-  wave 4. 0.11 without the new foes: seed 1 won, seed 3 also lost in wave 4, so the 0.11 HP bump
-  is still the main difficulty step. Lane Split lost in wave 4, as in 0.11.
-- **Switchback**: C won without core damage; D lost in wave 12, as in 0.11.
-- The bot stamps kegs it can reach before the fuse runs out.
-
-## Playtest notes (bot, alpha 0.11, after 3x HP / +25% speed)
-
-- **Alpha Map**: Core Ring won with seeds 1 and 2 (core 148-150 left). Lane Split lost in wave 4 with
-  both seeds: its three starting towers sit far apart and cannot stop the faster, tankier stream.
-- **Switchback**: towers round the core (C) won without core damage; towers along the zigzag (D) held
-  waves 1-11 cleanly and then lost the whole core in wave 12 (Grand Parade).
-
-## Playtest notes (bot, alpha 0.10)
-
-- **Alpha Map** with flyers on the lane: Core Ring and Lane Split won with seeds 1 and 2, core 138-150 left.
-  Flyers on the lane are easier to shoot than free-flying ones were.
-- **Switchback**: both layouts won with seeds 1 and 2 without the core taking damage, about 1,040 kills
-  per run (Alpha Map: about 1,780). Waves 5-12 were already made bigger and tougher twice; the long lane
-  still gives towers so much time that it plays as the easy map. Knobs: `hp_mult` and counts per wave in
-  data/waves_switchback.tres, or a shorter lane in data/arena_switchback.tres.
-
-## Playtest notes (bot, alpha 0.6)
-
-Six seeds per layout, bot buying from a fixed plan; it now also walks to dropped coins (always when
-waiting for a tower, on the way when a coin is within 70 px):
-
-- **Core Ring**: 6 of 6 wins, core 41-136 of 150 left. About 1,700 kills per run (0.4: about 570).
-- **Lane Split**: 3 of 6 wins (core 56-122 left); two losses in the boss wave, one in wave 9.
-- 0.4 had 6 of 6 and 5 of 6, so 0.6 is a little harder, about where 0.3 was.
-- Tuning steps: 3x foes at full HP lost every run by wave 4-7, almost all core damage from Darters
-  (3x as many dives). Then HP x0.5 and Darter core hit 2 still lost 11 of 12 to Darters.
-  Darter hit 1 and HP x0.5 won 12 of 12, so HP went up to x0.6.
-
 ## Combat performance
 
-- 0.23: F9 / F10 and the Benchmark (see the 0.23 notes at the top). Code times a system with
+- 0.23: F9 / F10 and the Benchmark (see the 0.23 notes in CHANGELOG.md). Code times a system with
   `Prof.begin(&"name")` / `Prof.end(&"name")` (scripts/prof.gd); every `_draw` of the world nodes is timed as "draw ...".
   To check a performance change keeps gameplay identical, compare `--bench --bench-quit --bench-log` checksums
   (headless, `--fixed-fps 60`) before and after. `--bench-log` mutes the sound: the sound variants draw from the
