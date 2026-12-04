@@ -1,4 +1,4 @@
-# chud-run (alpha 0.23)
+# chud-run (alpha 0.24)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -6,13 +6,41 @@ Between waves you buy, upgrade and place towers anywhere off the lane, which pla
 During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
 
+## New art: painted 3D-modelled sprites, animations and lit maps (0.24)
+
+jan scrapped the old unit art and picked style **B "Painted"** (no outlines, 8 soft tones, deep shading) from a
+style test, then approved the full set and picked one look per map.
+
+- **Every runner, foe, tower and the core** is now modelled in 3D and rendered to pixel art (`tools/art_b/`).
+  One texel is 0.375 world units, one screen pixel at the 1708x960 window. Sprites live in `art/hd2/` as atlases;
+  `scripts/hd2_meta.gd` describes them.
+- **Facing:** runners and walking foes have five views (front, front-side, side, back-side, back; the west side is
+  mirrored), flyers three. They turn to where they walk.
+- **Animations:** 4-frame walk cycles for every walker (legs, arms, body bob; Broodsack and Mites walk on six legs),
+  2-frame dash for the runners, 4-frame wing flaps / bob for the flyers.
+- **Towers:** two looks per upgrade path (tiers 1-2 and tier 3), so 5 looks per tower:
+  Ballista (Siege Rack: twin, then triple bolts and iron plates; Hawkeye: brass scope, then a barbed harpoon),
+  Bell (Toll: bigger bell and finial, then gold with a second bell; Ward: rune rings, then a ward crystal),
+  Mortar (Barrage: shell racks, then twin barrels; Flak: long steep barrel with fins, then brass bands),
+  Coil (Arc: bigger orb, then a storm ring; Capacitor: glowing jars, then a second orb mast),
+  C.D.S. (Barbs: roof spikes, then iron side plates; Nets: a net bundle, then a gallows net).
+  The Ballista and the Mortar are rendered at 32 aim angles (the Ballista with 3 reload frames: empty, bolt sliding in,
+  loaded), the Bell at 7 swing angles, the C.D.S. with 4 dispense frames. The Mortar now turns toward its target too.
+  Looks only: the benchmark checksum is the same as 0.23.
+- **Maps:** Alpha Map = Old Town Square, Switchback = Mountain Pass (jan's picks of the calm, lit round). The floors
+  were rendered in Godot with normal maps: by day the sun casts the props' shadows; at night the lamp light is a
+  separate layer added on top (`day_night.light_add`), so the lamps really light the ground as the map gets darker.
+  Switchback now has floor art and the same day-to-night steps.
+- Title screen, wave preview, build cards and the runner select use the new sprites.
+
 ## Profiler, benchmark and smoother Chalk Line volleys (0.23)
 
 - **Profiler (F9):** an overlay with FPS, a frame-time graph (green under 16.7 ms, yellow under 33 ms, red above),
   average / p95 / worst frame time, the 1% low, live counts (foes, bolts, shells, sparks, dust, numbers, decals, chalk
   points, nodes, draw calls) and the milliseconds each game system took in the last 2 seconds.
 - **Profiler report (F10):** writes the last 10 seconds (frame times, every system, peak counts, your towers, augments,
-  settings, GPU / CPU) to `%APPDATA%Godotapp_userdatachud-runprofilereport_<time>.txt` and copies it to the clipboard,
+  settings, GPU / CPU) to `%APPDATA%Godotapp_userdatachud-runprofiler
+eport_<time>.txt` and copies it to the clipboard,
   so you can paste it straight into a chat. Works any time, also when the overlay is closed.
 - **Benchmark (title menu):** a 40 s scripted test of the case that lagged: Chuddy runs a loop through five maxed
   Ballistas (Storm Volley 3 + path 2 tier 1) laying chalk, against a steady stream of tough foes. Phase 1 is towers +
@@ -559,14 +587,17 @@ scripts/sfx.gd         sound bank (autoload Sfx): variants, random pitch, coin p
 scripts/music.gd       music director (autoload Music): day-step loops, boss theme, muffled build phase
 audio/sfx/*.wav        38 sound effects (+ variants), audio/music/*.ogg 8 seamless loops (0.8)
 tools/audio/           synth.py, sfx.py, music.py regenerate all audio from scratch (Python + numpy + scipy)
-art/sprites/*.png      "Warm & Soft" pixel art, 32 px HD since 0.9 (built by tools/hd/, see "HD art (0.9)")
+art/hd2/*.png          0.24 style-B atlases (units, towers, core, keg) + white flash atlases; scripts/hd2_meta.gd lays them out
+tools/art_b/           0.24 style-B generators (3D models, rig, maps, Godot floor renderer), see tools/art_b/README.md
+art/sprites/*.png      "Warm & Soft" pixel art, 32 px HD since 0.9 (hearts and anything without a style-B atlas)
 tools/hd/              0.9 HD art generators: hd_sprites.py, hd_animate.py, hd_floor.py, make_hd_art.sh
 tools/sprites.py       generator for the Darter, Harrier, Mender and Breaker sprites (ignored by Godot)
 tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ into art/sprites/ (0.4 look)
 tools/animate.py       builds the 0.6 animation frames from tools/sprites-0.3-flat/
 scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave clear
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
-art/floors/town_*.png  Old Town Square floor: base (daylight) plus lamp and lantern light layers (0.6.1)
+art/floors/town2_*, pass_*   0.24 lit floors (Old Town Square, Mountain Pass): day base + additive lamp light
+art/floors/town_*.png  0.6.1 Old Town Square floor (kept, no longer used)
 tools/floors/          make_floor_layers.py redraws art/floors/ (Python + Pillow; the other two are the mockup scripts)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
 ```
@@ -609,6 +640,7 @@ godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, ru
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
 godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
+godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title and runner select (0.24)
 godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
 godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
 godot --headless --fixed-fps 60 -- --test=cds        # 0.17: C.D.S. traps, re-arm, max traps, flyers, Tripwire, all 6 tiers, dispense frames
@@ -749,7 +781,10 @@ waiting for a tower, on the way when a coin is within 70 px):
   bot numbers undersell the tower. The C.D.S. was checked in headless tests and screenshots, not by hand.
 - 0.17: Ghost Runner, Lure and Twin Towers stack with every other special bonus; with Twin Towers a
   pair fires at 70% each, so two of the same tower side by side is now a real build. Balance is untested by hand.
-- Switchback has no drawn floor art yet (0.18 gives it a baked ground with patches, pebbles and grass) and is easy for the bot.
+- Switchback is easy for the bot. Since 0.24 it has the Mountain Pass floor; the 0.18 baked ground stays in the code for maps without art.
+- 0.24: the new sprites are about twice as tall on screen as the 0.9 ones for the small foes (jan approved them at this size
+  on the map previews); hit sizes did not change. Towers can stand on the lamp posts / lanterns drawn into the floors.
+- 0.24 art was checked in screenshots and headless runs, not by playing on the target PC.
 - 0.18 ground life was checked in headless tests and screenshots. Flying pigeons draw under towers, like the rest of
   the ambience, so a flock that takes off behind a tower disappears behind it for a moment.
 - Hunters ignore lane geometry and walk straight at you. They slide around towers and the core.

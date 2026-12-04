@@ -318,6 +318,17 @@ func _draw_body() -> void:
 	if blink:
 		return
 	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
+	if Art.hd2.has(sprite_key):
+		# 0.24 style-B art: a view per facing, drawn by the feet (they stand on the shadow)
+		var df: Array
+		if dash_t > 0.0:
+			df = Art.dir_frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0, facing)
+		elif moving:
+			df = Art.dir_frame(sprite_key, step_anim * 0.85, facing)
+		else:
+			df = Art.dir_frame(sprite_key, 0.0, facing)
+		Art.draw_at_foot(self, df[0], Vector2(0, 4), hurt_flash > 0.15, df[1], Color.WHITE, chad)
+		return
 	Art.draw_sprite(self, pkey, Vector2(0, (bob * 2.0 - 6.0) * chad), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD * chad)
 
 

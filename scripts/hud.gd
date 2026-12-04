@@ -1135,13 +1135,14 @@ func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_
 func _draw_title() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.82))
 	# 0.11: the Hunter is the game's logo, drawn big behind the title (jan)
-	Art.draw_sprite(self, "hunter", Vector2(320, 50), false, false, Color(1, 1, 1, 0.9), 4.0)
+	# 0.24: the style-B Hunter is drawn from a larger cell, so it needs a smaller factor for the same size
+	Art.draw_sprite(self, "hunter", Vector2(320, 44), false, false, Color(1, 1, 1, 0.9), 2.4 if Art.hd2.has("hunter") else 4.0)
 	text(self, Vector2(321, 67), "CHUD-RUN", 32, Color(0, 0, 0, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 66), "CHUD-RUN", 32, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "darter", "harrier", "mender"]
 	for i in title_art.size():
 		var key: String = title_art[i]
-		Art.draw_sprite(self, key, Vector2(152 + i * 48, 116), false, key in ["harrier", "mender"], Color.WHITE, 2.0)
+		Art.draw_sprite(self, key, Vector2(152 + i * 48, 116), false, key in ["harrier", "mender"], Color.WHITE, 1.6 if Art.hd2.has(key) else 2.0)
 	if game.menu_screen() == "title":
 		_draw_map_preview(Rect2(440, 150, 160, 90))
 	text(self, Vector2(320, 300), String(Balance.map_info().get("desc", "")), 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1166,7 +1167,12 @@ func _draw_character_select() -> void:
 		draw_rect(pic, Color("5a6a50"))
 		var key: String = String(cd.get("sprite", "player"))
 		var fk: String = Art.frame(key, anim * 8.0) if sel else key
-		Art.draw_sprite(self, fk, pic.get_center() + Vector2(-10, 2), false, false, Color.WHITE, 3.0)
+		if Art.hd2.has(key):
+			# 0.24: style-B runners stand on the picture's floor, facing the viewer
+			var df: Array = Art.dir_frame(key, anim * 8.0 if sel else 0.0, Vector2(0.4, 1.0))
+			Art.draw_at_foot(self, df[0], pic.position + Vector2(pic.size.x * 0.5 - 10, pic.size.y - 6), false, false, Color.WHITE, 2.1)
+		else:
+			Art.draw_sprite(self, fk, pic.get_center() + Vector2(-10, 2), false, false, Color.WHITE, 3.0)
 		var tk: String = String(cd["tower"])
 		Art.draw_sprite(self, tk, pic.position + Vector2(pic.size.x - 18, pic.size.y - 18), false, false, Color.WHITE, 1.0)
 		var y: float = pic.end.y + 13.0

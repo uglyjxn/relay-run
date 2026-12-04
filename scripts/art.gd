@@ -257,10 +257,189 @@ func _ready() -> void:
 		src_img[key] = src
 		flash[key] = ImageTexture.create_from_image(white)
 		tex_scale[key] = HD_TEXEL
+	_load_hd2()
 	for key: String in HEAD_CUT:
+		if hd2.has(key):
+			continue
 		var path: String = "res://art/tower_heads/%s.png" % key
 		if ResourceLoader.exists(path):
 			_head_atlases[key] = load(path) as Texture2D
+
+
+# ================================================================ 0.24 style-B art (jan's pick "B Painted")
+## Units, towers and the core are rendered from 3D models (tools/art_b/) into atlases in res://art/hd2/,
+## laid out as Hd2Meta.META says. One texel = HD2_TEXEL world units (one screen pixel at 1708x960).
+## Registered keys: units "<kind>><dir>@<f>" (dirs s, se, e, ne, n; west = mirrored), dash "<kind>_dash><dir>@<f>";
+## the old keys stay valid ("<kind>", "<kind>@<f>" = the se view). Towers: "<look>#<row>_<col>" plus "<look>".
+const HD2_TEXEL := 0.375
+var hd2: Dictionary = {}          # key -> meta (Hd2Meta.META) for keys drawn from the new atlases
+var hd2_white: Dictionary = {}    # atlas key -> white atlas texture
+
+
+func _load_hd2() -> void:
+	for key: String in Hd2Meta.META:
+		var m: Dictionary = Hd2Meta.META[key]
+		var img: Image = load("res://art/hd2/%s.png" % key) as Image
+		var wimg: Image = load("res://art/hd2/%s_w.png" % key) as Image
+		if img == null or wimg == null:
+			push_warning("missing hd2 atlas " + key)
+			continue
+		var atlas: ImageTexture = ImageTexture.create_from_image(img)
+		var white: ImageTexture = ImageTexture.create_from_image(wimg)
+		hd2[key] = m
+		var w: int = int(m["w"])
+		var h: int = int(m["h"])
+		var cell := func(r: int, c: int, name: String) -> void:
+			_hd2_cell(name, atlas, white, Rect2i(c * w, r * h, w, h), img)
+		match String(m["kind"]):
+			"unit":
+				var dirs: Array = m["dirs"]
+				var nf: int = int(m["frames"])
+				var nd: int = int(m["dash"])
+				for r in dirs.size():
+					for f in nf:
+						cell.call(r, f, "%s>%s@%d" % [key, dirs[r], f])
+					for f in nd:
+						cell.call(r, nf + f, "%s_dash>%s@%d" % [key, dirs[r], f])
+				var se: int = maxi(0, dirs.find("se"))
+				cell.call(se, 0, key)
+				for f in nf:
+					cell.call(se, f, "%s@%d" % [key, f])
+				if nd > 0:
+					var dm: Dictionary = m.duplicate()
+					dm["frames"] = nd
+					hd2[key + "_dash"] = dm
+					cell.call(se, nf, key + "_dash")
+					for f in nd:
+						cell.call(se, nf + f, "%s_dash@%d" % [key, f])
+			"aim", "swing":
+				for r in int(m["rows"]):
+					for c in int(m["cols"]):
+						cell.call(r, c, "%s#%d_%d" % [key, r, c])
+				# the still look points down (aim) / hangs straight (swing)
+				cell.call(0, int(m["cols"]) / 4 if m["kind"] == "aim" else int(m["cols"]) / 2, key)
+			"frames":
+				for c in int(m["cols"]):
+					cell.call(0, c, "%s@%d" % [key, c])
+				cell.call(0, 0, key)
+			_:
+				cell.call(0, 0, key)
+
+
+func _hd2_cell(name: String, atlas: Texture2D, white: Texture2D, r: Rect2i, img: Image) -> void:
+	var a := AtlasTexture.new()
+	a.atlas = atlas
+	a.region = Rect2(r)
+	a.filter_clip = true
+	var wa := AtlasTexture.new()
+	wa.atlas = white
+	wa.region = Rect2(r)
+	wa.filter_clip = true
+	tex[name] = a
+	flash[name] = wa
+	tex_scale[name] = HD2_TEXEL
+	if name.begins_with("coil") and not name.contains("#"):
+		src_img[name] = img.get_region(r)
+
+
+## 0.24: the view of `kind` for a facing (screen direction): [dir, flip]. Walkers have s, se, e, ne, n
+## (west mirrored); flyers have s, se, n. dir is "" for sprites without directions.
+func facing_dir(kind: String, v: Vector2) -> Array:
+	var m: Dictionary = hd2.get(kind, {})
+	if not m.has("dirs"):
+		return ["", v.x < -0.1]
+	var dirs: Array = m["dirs"]
+	if v.length_squared() < 0.0001:
+		v = Vector2(1, 1)
+	var a: float = atan2(v.y, absf(v.x))   # -PI/2 = up, PI/2 = down
+	var d: String = "n"
+	if a > 1.178:
+		d = "s"
+	elif a > 0.393:
+		d = "se"
+	elif a > -0.393:
+		d = "e"
+	elif a > -1.178:
+		d = "ne"
+	if not dirs.has(d):
+		d = "n" if d == "ne" else "se"
+	return [d, v.x < 0.0]
+
+
+## 0.24: animation frame `t` of `kind` seen from facing `v`: [key, flip]. Falls back to frame() for old sprites.
+func dir_frame(kind: String, t: float, v: Vector2) -> Array:
+	var fd: Array = facing_dir(kind, v)
+	if String(fd[0]) == "":
+		return [frame(kind, t), fd[1]]
+	var n: int = int((hd2[kind] as Dictionary)["frames"])
+	return ["%s>%s@%d" % [kind, fd[0], posmod(int(floor(t)), n)], fd[1]]
+
+
+## 0.24 towers: the cell of a look for an aim angle (radians, screen, 0 = right) and reload row.
+func aim_key(look: String, ang: float, row: int = 0) -> String:
+	var m: Dictionary = hd2.get(look, {})
+	if m.is_empty():
+		return look
+	var n: int = int(m["cols"])
+	var c: int = posmod(roundi(ang / TAU * n), n)
+	return "%s#%d_%d" % [look, clampi(row, 0, int(m["rows"]) - 1), c]
+
+
+## 0.24 bell: the cell of a look for a swing angle (radians, clockwise on screen).
+func swing_key(look: String, ang: float) -> String:
+	var m: Dictionary = hd2.get(look, {})
+	if m.is_empty():
+		return look
+	var sw: Array = m["swing"]
+	var best: int = 0
+	for i in sw.size():
+		if absf(float(sw[i]) - ang) < absf(float(sw[best]) - ang):
+			best = i
+	return "%s#0_%d" % [look, best]
+
+
+## 0.24: a point of the look (meta "pivot", "muzzle", "foot") in world units relative to the tower base centre.
+func hd2_point(look: String, what: String, idx: int = 0) -> Vector2:
+	var m: Dictionary = hd2.get(look, {})
+	if not m.has(what) or not m.has("foot"):
+		return Vector2.ZERO
+	var p: Array = m[what]
+	if p.size() > 0 and p[0] is Array:
+		p = p[posmod(idx, p.size())]
+	var f: Array = m["foot"]
+	return (Vector2(float(p[0]), float(p[1])) - Vector2(float(f[0]), float(f[1]))) * HD2_TEXEL
+
+
+## 0.24: the atlas key a registered cell belongs to ("grunt>se@2" -> "grunt", "ballista_0_1#0_5" -> "ballista_0_1").
+static func hd2_base(key: String) -> String:
+	return key.get_slice(">", 0).get_slice("#", 0).get_slice("@", 0)
+
+
+## 0.24: model origin (feet / tower base centre) of a new-art cell, from its top-left, in world units (unscaled).
+func hd2_foot(key: String) -> Vector2:
+	var m: Dictionary = hd2.get(hd2_base(key), {})
+	if not m.has("foot"):
+		var t: Texture2D = tex[key]
+		return Vector2(t.get_size().x * 0.5, t.get_size().y) * float(tex_scale.get(key, 1.0))
+	var f: Array = m["foot"]
+	return Vector2(float(f[0]), float(f[1])) * HD2_TEXEL
+
+
+## 0.24: draw a sprite with its model origin (feet / tower base centre) at `foot`, scaled by `s` about it.
+func draw_at_foot(ci: CanvasItem, key: String, foot: Vector2, flashing := false, flip := false, mod := Color.WHITE, s: float = 1.0) -> void:
+	var t: Texture2D = flash[key] if flashing else tex[key]
+	var ts: float = float(tex_scale.get(key, 1.0))
+	var size: Vector2 = t.get_size() * ts * s
+	var f: Vector2 = hd2_foot(key) * s
+	var tl: Vector2 = foot - f
+	if flip:
+		tl.x = foot.x - (size.x - f.x)
+	var snap: float = ts * s
+	tl = (tl / snap).round() * snap
+	var r := Rect2(tl, size)
+	if flip:
+		r.size.x = -r.size.x
+	ci.draw_texture_rect(t, r, false, mod)
 
 
 ## Key of animation frame `t` (in frames, any float) for `key`, or the still sprite.
@@ -334,7 +513,10 @@ func tower_parts(key: String) -> Dictionary:
 	if _parts.has(key):
 		return _parts[key]
 	var P: Dictionary = {}
-	if HEAD_CUT.has(key) and src_img.has(key):
+	if hd2.has(key):
+		if (hd2[key] as Dictionary).has("orb") and src_img.has(key):
+			P = _build_parts(key)
+	elif HEAD_CUT.has(key) and src_img.has(key):
 		P = _build_parts(key)
 	_parts[key] = P
 	return P
@@ -349,8 +531,14 @@ func _build_parts(key: String) -> Dictionary:
 	for i in src.size():
 		if (src[i] >> 24) & 255 < 128:
 			src[i] = 0
-	var cut: Dictionary = HEAD_CUT[key]
-	var P: Dictionary = {"w": w, "h": h, "full": tex[key]}
+	var cut: Dictionary = HEAD_CUT.get(key, {})
+	if hd2.has(key):
+		var o: Array = hd2[key]["orb"]
+		cut = {"orb": Rect2i(int(o[0]), int(o[1]), int(o[2]), int(o[3]))}
+	var P: Dictionary = {"w": w, "h": h, "full": tex[key], "texel": float(tex_scale.get(key, HD_TEXEL))}
+	if hd2.has(key):
+		var f: Array = hd2[key]["foot"]
+		P["foot"] = Vector2(float(f[0]), float(f[1]))
 	if cut.has("head"):
 		var head: PackedInt32Array = PackedInt32Array()
 		head.resize(w * h)

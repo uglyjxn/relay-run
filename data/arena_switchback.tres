@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_swbk1")
-notes = "Switchback (map 2): plain ground (floor \"\" = no background art yet; 0.18: ambience -> ground bakes patches, grit, cracks, pebbles, grass tufts and dry leaves onto it, off the lane; the rest of ambience as in arena.tres), one entrance top-left, a zigzag lane that ends at the core in the lower middle. Same keys as arena.tres (0.16: build_spots are only suggested positions for the autopilot and old saves; towers stand anywhere valid). day_night only drives the music here (no floor art to tint). flyer_spawns is unused since flyers follow the lane."
+notes = "0.24 (style-B art): floor = the lit floor (art/floors/<floor>_base = day, <floor>_lamps = night light added on top, scaled by lamps and by how dark the tint is; day_night.light_add = true, night_luma = luma of the darkest tint). Switchback (map 2): Mountain Pass floor since 0.24 (before: plain ground, floor \"\"; 0.18: ambience -> ground bakes patches, grit, cracks, pebbles, grass tufts and dry leaves onto it, off the lane; the rest of ambience as in arena.tres), one entrance top-left, a zigzag lane that ends at the core in the lower middle. Same keys as arena.tres (0.16: build_spots are only suggested positions for the autopilot and old saves; towers stand anywhere valid). day_night tints the floor like the Alpha Map since 0.24. flyer_spawns is unused since flyers follow the lane."
 data = {
 "ambience": {
 "butterflies": 2,
@@ -24,11 +24,13 @@ data = {
 "seed": 7,
 "tufts": 70
 },
+"lamps": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310)],
 "leaf_every": [3.0, 7.0],
 "leaf_max": 5,
-"moths": false,
+"moths": true,
 "pigeon_return": [8.0, 16.0],
 "pigeons": 3,
+"props": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310), Vector2(40, 30), Vector2(600, 26), Vector2(330, 345), Vector2(610, 330), Vector2(20, 340), Vector2(200, 28), Vector2(440, 30), Vector2(520, 345), Vector2(110, 345)],
 "scare_dist": 30.0,
 "wind": Vector2(24, 5)
 },
@@ -39,6 +41,8 @@ data = {
 "core_radius": 17.0,
 "day_night": {
 "fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.34,
 "steps": [{
 "lamps": 0.0,
 "lanterns": 0.0,
@@ -72,7 +76,7 @@ data = {
 }],
 "waves_per_step": 2
 },
-"floor": "",
+"floor": "pass",
 "flyer_spawns": [],
 "hunter_spawns": [Vector2(320, 14), Vector2(652, 300), Vector2(-12, 330), Vector2(652, 40)],
 "juice": {

@@ -21,8 +21,22 @@ var _from: Dictionary = {}
 var _blend: float = 1.0
 
 
+## 0.24: world units per floor texel (the style-B floors are 1707 px wide, the old ones 853).
+var floor_k: float = Art.HD_TEXEL
+## 0.24: lit floors (day_night.light_add): the lamps layer is light, added on top of the tinted floor
+## by its own child canvas item with an additive material, scaled by how dark the tint is.
+var _light_node: Node2D = null
+var _light_drawn: float = -1.0
+
+
 func _ready() -> void:
 	z_index = -10
+	_light_node = Node2D.new()
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_light_node.material = mat
+	_light_node.draw.connect(_draw_lights)
+	add_child(_light_node)
 	load_floor()
 
 
@@ -40,12 +54,39 @@ func load_floor() -> void:
 	if Balance.FLOOR != "":
 		floor_tex = _tex("%s_base" % Balance.FLOOR)
 		lamps_tex = _tex("%s_lamps" % Balance.FLOOR)
-		lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
+		if not light_add():
+			lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
+		if floor_tex != null:
+			floor_k = Balance.ARENA.x / float(floor_tex.get_width())
 	else:
 		ground_tex = bake_ground(Balance.AMBIENCE.get("ground", {}))
 	if game != null and game.ambience != null:
 		game.ambience.reset()
+	_light_drawn = -1.0
+	if _light_node != null:
+		_light_node.queue_redraw()
 	queue_redraw()
+
+
+func light_add() -> bool:
+	return bool(Balance.DAY_NIGHT.get("light_add", false))
+
+
+## 0.24: how strongly the lamp light shows: lamps (0..1) times how far the tint is towards night.
+func light_amount() -> float:
+	var lum: float = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11
+	var night: float = float(Balance.DAY_NIGHT.get("night_luma", 0.34))
+	return lamps * clampf((1.0 - lum) / maxf(0.05, 1.0 - night), 0.0, 1.0)
+
+
+func _draw_lights() -> void:
+	if not light_add() or lamps_tex == null or floor_tex == null:
+		return
+	var a: float = light_amount()
+	_light_drawn = a
+	if a <= 0.01:
+		return
+	_light_node.draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, a))
 
 
 func _tex(key: String) -> Texture2D:
@@ -89,6 +130,8 @@ func _update_day_night(delta: float) -> void:
 	tint = (f["tint"] as Color).lerp(to["tint"] as Color, k)
 	lamps = lerpf(float(f["lamps"]), float(to["lamps"]), k)
 	lanterns = lerpf(float(f["lanterns"]), float(to["lanterns"]), k)
+	if light_add() and _light_node != null and absf(light_amount() - _light_drawn) > 0.004:
+		_light_node.queue_redraw()
 
 
 var _combat_redraw_t: float = 1.0 / 60.0
@@ -134,12 +177,14 @@ func _draw_body() -> void:
 
 
 func _draw_art_floor() -> void:
-	draw_texture_rect(floor_tex, Rect2(Vector2.ZERO, floor_tex.get_size() * Art.HD_TEXEL), false, tint)
+	draw_texture_rect(floor_tex, Rect2(Vector2.ZERO, floor_tex.get_size() * floor_k), false, tint)
+	if light_add():
+		return   # the light layer is drawn additively by _light_node
 	if lamps > 0.01 and lamps_tex != null:
 		var flicker: float = 0.96 + 0.04 * sin(anim * 7.0) * sin(anim * 2.3)
-		draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * Art.HD_TEXEL), false, Color(1, 1, 1, lamps * flicker))
+		draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, lamps * flicker))
 	if lanterns > 0.01 and lanterns_tex != null:
-		draw_texture_rect(lanterns_tex, Rect2(Vector2.ZERO, lanterns_tex.get_size() * Art.HD_TEXEL), false, Color(1, 1, 1, lanterns))
+		draw_texture_rect(lanterns_tex, Rect2(Vector2.ZERO, lanterns_tex.get_size() * floor_k), false, Color(1, 1, 1, lanterns))
 
 
 ## Maps without floor art (Switchback, for now): one plain colour, no background.

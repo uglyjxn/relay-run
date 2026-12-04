@@ -646,6 +646,15 @@ func leave_corpse(fx: Fx) -> void:
 	var key: String = Art.frame(kind, anim * fps)
 	var h: float = Art.height(key) * scale_k
 	var lift: float = (7.0 + sin(anim * 5.0) * 1.5) if fly else 0.0
+	if Art.hd2.has(kind):
+		var df: Array = Art.dir_frame(kind, anim * fps, vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position))
+		# the corpse is drawn centred on its feet minus half its height: line the cell's foot up with ours
+		var fk: String = df[0]
+		var fh: float = Art.height(fk) * scale_k
+		var footy: float = Art.hd2_foot(fk).y * scale_k
+		var feet: Vector2 = Vector2(0, radius * (0.7 + 4.0 / maxf(1.0, radius)) if fly else radius * 0.6)
+		fx.corpse(fk, position + feet + Vector2(0, fh - footy), 0.0, df[1], scale_k, -1.0 if vel.x < 0.0 else 1.0)
+		return
 	fx.corpse(key, position + Vector2(0, -3.0 + h * 0.5), lift, vel.x < -1.0, scale_k, -1.0 if vel.x < 0.0 else 1.0)
 
 
@@ -687,6 +696,17 @@ func _draw_body() -> void:
 	var bob: float = 0.0
 	var fps: float = 12.0 if fly else 8.0 * clampf(vel.length() / maxf(1.0, float(def["speed"])), 0.5, 1.5)
 	var fkey: String = Art.frame(kind, anim * fps)
+	# 0.24 style-B art: a view per facing (s / se / e / ne / n, west mirrored), drawn by the feet
+	var hd: bool = Art.hd2.has(kind)
+	var hd_flip: bool = false
+	var feet: Vector2 = Vector2(0, r * 0.6)
+	if hd:
+		var face: Vector2 = vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position)
+		var df: Array = Art.dir_frame(kind, anim * fps, face)
+		fkey = df[0]
+		hd_flip = df[1]
+		if fly:
+			feet = Vector2(0, r * 0.7 + 4.0 - sin(anim * 5.0) * 1.5)
 	var mod: Color = Color.WHITE
 	if slow_amt > 0.0:
 		mod = Color(0.75, 0.85, 1.25)
@@ -707,6 +727,9 @@ func _draw_body() -> void:
 			mod.a = 0.6   # flicker just before it fades
 	var flashing: bool = flash_t > 0.0
 	var h: float = Art.height(kind) * scale_k
+	if hd:
+		# h is used as "twice the height of the sprite top above the foe" by the labels and the crown
+		h = 2.0 * maxf(4.0, Art.hd2_foot(fkey).y * scale_k - feet.y - lift)
 	if lunge_state == 1 or switch_t > 0.0:
 		flashing = fmod((lunge_t if lunge_state == 1 else switch_t) * 14.0, 2.0) > 1.0
 		off += Vector2(randf_range(-1, 1), 0)
@@ -723,7 +746,10 @@ func _draw_body() -> void:
 		off += Vector2(0, 1.5)   # crouched over the keg
 		if fmod(plant_t * 10.0, 2.0) > 1.0:
 			draw_rect(Rect2(Vector2(randf_range(-4, 4), -h * 0.5 - 2.0), Vector2(2, 2)), Color("ffd070"))
-	Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
+	if hd:
+		Art.draw_at_foot(self, fkey, off + Vector2(0, lift) + feet, flashing, hd_flip, mod, scale_k)
+	else:
+		Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
 	if elite:
 		# crown pip
 		var cy: float = -h * 0.5 - 6.0 - lift + bob * 2.0

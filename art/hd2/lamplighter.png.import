@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ctncus0hl1c5y"
+path="res://.godot/imported/lamplighter.png-c32e7d8cc3f885cc661a4fbd5f964a12.image"
+
+[deps]
+
+source_file="res://art/hd2/lamplighter.png"
+dest_files=["res://.godot/imported/lamplighter.png-c32e7d8cc3f885cc661a4fbd5f964a12.image"]
+
+[params]
+

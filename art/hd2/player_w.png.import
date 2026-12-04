@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bsjomryl5xqlv"
+path="res://.godot/imported/player_w.png-5ee6f63e3294bd9e2656d1bd23bc0d4c.image"
+
+[deps]
+
+source_file="res://art/hd2/player_w.png"
+dest_files=["res://.godot/imported/player_w.png-5ee6f63e3294bd9e2656d1bd23bc0d4c.image"]
+
+[params]
+

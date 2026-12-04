@@ -180,6 +180,7 @@ func _run_async(name: String) -> void:
 		"newfoes": await _test_new_foes()
 		"characters": await _test_characters()
 		"charshots": await _test_charshots()
+		"titleshots": await _test_titleshots()
 		"polish": await _test_polish()
 		"augments4": await _test_augments4()
 		"cds": await _test_cds()
@@ -1660,7 +1661,7 @@ func _test_maps() -> void:
 	# title selector: cycle to Switchback and back
 	game.menu_activate("map", 1)
 	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Map selector switches to Switchback and remembers it")
-	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "" and game.arena.floor_tex == null, "Switchback has its own lane and no background art")
+	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "pass" and game.arena.floor_tex != null, "Switchback has its own lane and its own floor (0.24: Mountain Pass)")
 	check(game.player.position.distance_to(Balance.CORE_POS + Vector2(0, 34)) < 1.0, "The runner moves to the new core")
 	var item: Dictionary = {}
 	for it: Dictionary in game.menu_items_for("title"):
@@ -2217,7 +2218,7 @@ func _test_looks() -> void:
 ## Alpha 0.6.1: Old Town Square floor that turns from day to night every 2 waves.
 func _test_daynight() -> void:
 	var a: Arena = game.arena
-	check(a.floor_tex != null and a.lamps_tex != null and a.lanterns_tex != null, "Floor layers loaded (base, lamps, lanterns)")
+	check(a.floor_tex != null and a.lamps_tex != null and (a.lanterns_tex != null or a.light_add()), "Floor layers loaded (base, lamps; lanterns on unlit floors)")
 	check(Arena.step_for_wave(0) == 0 and Arena.step_for_wave(1) == 0, "Waves 1-2: noon")
 	check(Arena.step_for_wave(2) == 1 and Arena.step_for_wave(3) == 1, "Waves 3-4: golden hour")
 	check(Arena.step_for_wave(4) == 2, "Waves 5-6: dusk")
@@ -2488,12 +2489,13 @@ func _test_ambience() -> void:
 		elif b["kind"] == "moth" and float(b["a"]) > 0.5:
 			moths += 1
 	check(ff > 0.3 and bf == 0.0, "Night: fireflies, no butterflies (fireflies %.2f)" % ff)
-	check(moths == 16, "Night: moths round the 8 lamps (%d)" % moths)
+	var nl: int = (Balance.AMBIENCE.get("lamps", []) as Array).size()
+	check(moths == nl * 2, "Night: moths round the %d lamps (%d)" % [nl, moths])
 	game.wave_index = 0
 	# Switchback: baked plain ground, its own (smaller) flock
 	game.set_map("switchback")
 	await _wait(0.1)
-	check(game.arena.floor_tex == null and game.arena.ground_tex != null, "Switchback: plain ground is baked with details")
+	check(game.arena.floor_tex != null, "Switchback: Mountain Pass floor art (0.24)")
 	var gi: Image = Arena.bake_ground_image(Balance.AMBIENCE["ground"])
 	var cols: Dictionary = {}
 	for y in range(0, gi.get_height(), 7):
@@ -2553,13 +2555,20 @@ func _amb_zoom(tag: String, at: Vector2 = Vector2.INF) -> void:
 func _test_motion() -> void:
 	game.forced_augment = "-"
 	game.gold = 99999
+	# 0.24 style-B looks: rendered views per aim step / swing angle; the Coil keeps its orb
 	for key: String in Art.HEAD_CUT.keys():
-		var P: Dictionary = Art.tower_parts(key)
-		check(not P.is_empty() and (P.has("heads") or P.has("orb")), "tower look %s splits into base and head/orb" % key)
-		if P.has("heads"):
-			var R: Dictionary = Art.head_tex(key, 0.7, 2)
-			check(not R.is_empty() and int(R["n"]) > 20, "%s head turns (rotated texture %d texels)" % [key, int(R.get("n", 0))])
-	check(Art.head_tex("ballista", 0.0, 0)["tex"] != Art.head_tex("ballista", 0.0, 2)["tex"], "ballista head has reload frames")
+		var kd: String = key.get_slice("_", 0)
+		if kd == "coil":
+			var P: Dictionary = Art.tower_parts(key)
+			check(not P.is_empty() and P.has("orb") and P.has("dark"), "tower look %s has a glowing orb that dims" % key)
+		elif kd == "bell":
+			check(Art.tex.has(Art.swing_key(key, 0.3)) and Art.swing_key(key, 0.3) != Art.swing_key(key, -0.3), "tower look %s swings" % key)
+		else:
+			var steps: Dictionary = {}
+			for i in 32:
+				steps[Art.aim_key(key, i * TAU / 32.0)] = true
+			check(steps.size() == 32 and Art.tex.has(Art.aim_key(key, 0.7)), "tower look %s turns (%d views)" % [key, steps.size()])
+	check(Art.aim_key("ballista", 0.0, 0) != Art.aim_key("ballista", 0.0, 1) and Art.tex.has(Art.aim_key("ballista", 0.0, 2)), "ballista has reload frames")
 	var b: Tower = game._create_tower("ballista", Balance.BUILD_SPOTS[3])
 	var m: Tower = game._create_tower("mortar", Balance.BUILD_SPOTS[6])
 	var c: Tower = game._create_tower("coil", Balance.BUILD_SPOTS[8])
@@ -2584,14 +2593,15 @@ func _test_motion() -> void:
 			fired_b = true
 		if absf(m.tilt()) > 0.05:
 			tilted = true
-		if c.muzzle().y < -10.0 and m.muzzle().y < -8.0 and b.muzzle().distance_to(b.head_pivot()) > 9.0:
+		# 0.24: the bolt tip is seen in 3/4 view, so it can sit as close as ~4 units to the pivot (aiming down)
+		if c.muzzle().y < -10.0 and m.muzzle().y < -8.0 and b.muzzle().distance_to(b.head_pivot()) > 3.5:
 			muzzle_ok = true
 		if tracked and turned and fired_b and tilted and i > 300:
 			break
 	check(tracked and turned, "ballista head follows its foe")
 	check(fired_b, "ballista fires and plays its reload frames")
 	check(tilted, "mortar tilts toward its target")
-	check(muzzle_ok, "muzzles sit up on the sprites (coil orb, mortar mouth, bolt tip)")
+	check(muzzle_ok, "muzzles sit up on the sprites (coil orb %.1f, mortar mouth %.1f, bolt tip %.1f from pivot)" % [c.muzzle().y, m.muzzle().y, b.muzzle().distance_to(b.head_pivot())])
 	# specials: swing, squash, effects
 	bl.cooldown = 0.0
 	game.trigger_special(bl)
@@ -3126,6 +3136,19 @@ func _test_characters() -> void:
 
 
 ## Screenshots of each runner mid-wave (needs a window: xvfb-run ... --test=charshots --shots=DIR).
+## 0.24: the title (Hunter logo, sprite row) and the runner select with the style-B art.
+func _test_titleshots() -> void:
+	game.menu_stack.clear()
+	game.state = Game.State.TITLE
+	game.open_menu("title")
+	await _wait(0.3)
+	await _shot("title")
+	game.open_character_select()
+	await _wait(0.6)
+	await _shot("select")
+	check(game.menu_screen() != "", "menus open for the pictures")
+
+
 func _test_charshots() -> void:
 	for cid: Variant in Balance.CHARACTER_ORDER:
 		game.state = Game.State.BUILD

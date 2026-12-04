@@ -233,8 +233,9 @@ func _draw_body() -> void:
 			draw_arc(Vector2.ZERO, 14.0, 0.0, TAU, 24, Color(pc, 0.8), 2.0)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# ---- body
+	var hd: bool = Art.hd2.has(look_key())
 	draw_set_transform(Vector2(0, 6), 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.4))
+	draw_circle(Vector2.ZERO, 10.0 if hd else 12.0, Color(0, 0, 0, 0.3 if hd else 0.4))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var dim: bool = in_wave and not is_ready()
 	var mod: Color = Color.WHITE
@@ -246,9 +247,10 @@ func _draw_body() -> void:
 		mod = Color(1.7, 1.7, 1.7)   # a bright blink as the special goes off
 	# ground shadow, cast down-right (light comes from the top-left)
 	draw_set_transform(Vector2(1.5, 5.0), 0.0, Vector2(1.0, 0.42))
-	draw_circle(Vector2.ZERO, 12.0, Color(0.04, 0.02, 0.08, 0.38))
+	draw_circle(Vector2.ZERO, 10.5 if hd else 12.0, Color(0.04, 0.02, 0.08, 0.3 if hd else 0.38))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var key: String = look_key()
+	var look: String = look_key()
+	var key: String = look
 	if kind == "cds":
 		key = dispense_key(key)
 	var P: Dictionary = Art.tower_parts(key)
@@ -268,7 +270,9 @@ func _draw_body() -> void:
 		sq = Vector2(1.0 - b * 0.6, 1.0 + b)
 	# sprites sit on their base: bottom edge 4 px below the tower centre; (0, 0) is that base here
 	draw_set_transform(Vector2(0, 4.0), 0.0, sq)
-	if P.is_empty():
+	if Art.hd2.has(look) and kind != "coil":
+		_draw_hd2(look, key, mod, kick, sk)
+	elif P.is_empty():
 		Art.draw_sprite(self, key, Vector2(0, -Art.height(key) * 0.5), special_flash > 0.12 or fire_flash > 0.08, false, mod, Art.WORLD)
 	elif P.has("orb"):
 		_draw_coil(P, mod)
@@ -316,13 +320,52 @@ func _mv(k: String, d: float) -> float:
 
 ## Top-left of the look's sprite with the base at (0, 0), snapped to the texel grid.
 func _tl0(P: Dictionary) -> Vector2:
-	var T: float = Art.HD_TEXEL
+	var T: float = float(P.get("texel", Art.HD_TEXEL))
+	if P.has("foot"):
+		return (-(P["foot"] as Vector2) * T / T).round() * T
 	return (Vector2(-float(P["w"]) * T * 0.5, -float(P["h"]) * T) / T).round() * T
+
+
+## 0.24 style-B towers: one rendered view per aim step (Ballista, Mortar), per swing angle (Bell) or
+## dispense frame (C.D.S.). Looks only: the attack never waits for the picture.
+func _draw_hd2(look: String, key: String, mod: Color, kick: float, sk: float) -> void:
+	var flashing: bool = special_flash > 0.12 or fire_flash > 0.08
+	var in_wave: bool = game.state == Game.State.WAVE
+	var off: Vector2 = Vector2.ZERO
+	match kind:
+		"ballista":
+			var row: int = 0
+			if fire_t < 0.28:
+				row = 1   # empty right after the shot
+			elif fire_t < 0.5:
+				row = 2   # the next bolt slides in
+			key = Art.aim_key(look, head_angle, row)
+			off = -Vector2.from_angle(head_angle) * (kick * 1.2 + sk * 1.6)
+		"mortar":
+			key = Art.aim_key(look, head_angle)
+		"bell":
+			var ang: float = swing_a * sin(swing_t * 16.0) * exp(-swing_t * 3.5)
+			if in_wave and is_ready():
+				ang += sin(anim * 1.3 + position.x) * 0.04
+			key = Art.swing_key(look, ang)
+	Art.draw_at_foot(self, key, off, flashing, false, mod)
+	if not in_wave or not is_ready() or jam_t > 0.0:
+		return
+	# a glint at the muzzle while the special is ready
+	var m: Vector2 = muzzle() - Vector2(0, 4)
+	var g: float = fmod(glint_t, 2.2)
+	if g < 0.25:
+		var s: float = sin(g / 0.25 * PI) * 3.0
+		draw_rect(Rect2(m.x - s, m.y - 0.4, s * 2.0, 0.8), Color(1, 1, 1, 0.95))
+		draw_rect(Rect2(m.x - 0.4, m.y - s, 0.8, s * 2.0), Color(1, 1, 1, 0.95))
 
 
 ## Where the head turns, relative to the tower centre.
 func head_pivot() -> Vector2:
-	var P: Dictionary = Art.tower_parts(look_key())
+	var hl: String = look_key()
+	if Art.hd2.has(hl):
+		return Vector2(0, 4) + Art.hd2_point(hl, "pivot")
+	var P: Dictionary = Art.tower_parts(hl)
 	if P.has("pivot"):
 		return Vector2(0, 4) + _tl0(P) + (P["pivot"] as Vector2) * Art.HD_TEXEL
 	return Vector2(0, -12)
@@ -330,7 +373,13 @@ func head_pivot() -> Vector2:
 
 ## Where shots leave the tower (bolt tip, mortar mouth, coil orb), relative to the tower centre.
 func muzzle() -> Vector2:
-	var P: Dictionary = Art.tower_parts(look_key())
+	var ml: String = look_key()
+	if Art.hd2.has(ml):
+		var idx: int = 0
+		if kind == "ballista" or kind == "mortar":
+			idx = posmod(roundi(head_angle / TAU * 32.0), 32)
+		return Vector2(0, 4) + Art.hd2_point(ml, "muzzle", idx)
+	var P: Dictionary = Art.tower_parts(ml)
 	if P.has("orb"):
 		var o: Rect2i = P["orb"]
 		return Vector2(0, 4) + _tl0(P) + (Vector2(o.position) + Vector2(o.size) * 0.5) * Art.HD_TEXEL
@@ -441,8 +490,8 @@ func motion(delta: float) -> void:
 			aim_goal = scan_base + sin((idle_t - idle_delay) * 0.9) * _mv("idle_sweep", 0.6)
 		if kind == "mortar":
 			aim_dx = lerpf(aim_dx, 0.0, minf(1.0, delta * 2.0))
-	if kind == "ballista":
-		var turn: float = _mv("turn_rate", 9.0) * delta
+	if kind == "ballista" or (kind == "mortar" and Art.hd2.has(look_key())):
+		var turn: float = _mv("turn_rate", 9.0) * delta * (1.0 if kind == "ballista" else 0.5)
 		head_angle = wrapf(head_angle + clampf(angle_difference(head_angle, aim_goal), -turn, turn), -PI, PI)
 	if game.state != Game.State.WAVE:
 		return
@@ -513,7 +562,7 @@ func _draw_head(P: Dictionary, key: String, mod: Color, kick: float, sk: float) 
 
 
 func _draw_coil(P: Dictionary, mod: Color) -> void:
-	var T: float = Art.HD_TEXEL
+	var T: float = float(P.get("texel", Art.HD_TEXEL))
 	var tl: Vector2 = _tl0(P)
 	var size: Vector2 = Vector2(float(P["w"]), float(P["h"])) * T
 	var o: Rect2i = P["orb"]
