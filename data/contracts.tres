@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+notes = "One optional offer per wave. Clear an accepted contract to earn a draft rarity step, with the Mythic card count used if a reward would take the draft past Mythic."
+data = {
+"from_wave": 6,
+"reward_rarity_steps": 1,
+"mythic_choices": 4,
+"offers": {
+"heavy_guard": {
+"label": "Two extra crowned Heavies",
+"reinforcements": {"type": "heavy", "count": 2, "lane": 0, "t": 8.0, "gap": 5.0, "elite": true}
+},
+"forced_march": {
+"label": "Foes move 15% faster",
+"speed_mult": 1.15
+},
+"silent_bell": {
+"label": "Bell attacks and specials cannot slow",
+"bell_slow": false
+}
+}
+}
+

@@ -6,7 +6,8 @@ extends RefCounted
 ## continuing replays the wave. The save is deleted when a run ends.
 
 const PATH := "user://run_save.json"
-const VERSION := 3
+const VERSION := 4
+const MIN_VERSION := 3
 
 static var disabled: bool = false   # 0.23: the benchmark never touches the run save
 static var _cache: Dictionary = {}
@@ -37,7 +38,9 @@ static func snapshot(g: Game) -> Dictionary:
 		"draft": g.augment_options.duplicate() if g.state == Game.State.DRAFT else [],
 		"draft_rerolls": g.slot_rerolls.duplicate() if g.state == Game.State.DRAFT else [],
 		"last_wave_bonus": g.last_wave_bonus,
-		"frozen": g.frozen_id,   # 0.20 Freeze
+		"frozen": g.frozen_id,
+		"carried_frozen_id": g.carried_frozen_id if g.state == Game.State.DRAFT else "",
+		"draft_rarity": g.draft_rarity if g.state == Game.State.DRAFT else "",
 		# 0.14 augments that keep state for the whole run
 		"skill_issue_hearts": g.skill_issue_hearts,
 		"copium_used": g.copium_used,
@@ -50,6 +53,10 @@ static func snapshot(g: Game) -> Dictionary:
 		# 0.19 Endless: older saves have none of these and load as Normal runs
 		"endless": g.endless,
 		"endless_seed": g.endless_seed,
+		"crown_seed": g.crown_seed,
+		"counter_tower": g.counter_tower,
+		"accepted_contract": g.accepted_contract,
+		"contract_rewards": g.contract_rewards,
 		"endless_wave": g.endless_wave.duplicate(true) if g.in_endless_wave() else {},
 		"victory_offer": g.victory_offer,
 	}
@@ -72,6 +79,15 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.layaway_debt = int(d.get("layaway_debt", 0))
 	g.endless = bool(d.get("endless", false))
 	g.endless_seed = int(d.get("endless_seed", 0))
+	g.crown_seed = String(d.get("crown_seed", str(g.endless_seed)))
+	g.counter_tower = String(d.get("counter_tower", ""))
+	g.accepted_contract = String(d.get("accepted_contract", ""))
+	g.contract_rewards = int(d.get("contract_rewards", 0))
+	g.contract_speed = 1.0
+	g.contract_bell_slow = true
+	g.frozen_id = String(d.get("frozen", ""))
+	g.carried_frozen_id = String(d.get("carried_frozen_id", ""))
+	g.wave_tower_damage.clear()
 	g.endless_wave = d.get("endless_wave", {})
 	g.victory_offer = false   # continue_run brings the offer back from the save
 	g.seen_augments.clear()
@@ -121,8 +137,10 @@ static func read() -> Dictionary:
 		return {}
 	var txt: String = FileAccess.get_file_as_string(PATH)
 	var parsed: Variant = JSON.parse_string(txt)
-	if parsed is Dictionary and int((parsed as Dictionary).get("version", 0)) == VERSION:
-		return parsed
+	if parsed is Dictionary:
+		var version: int = int((parsed as Dictionary).get("version", 0))
+		if version >= MIN_VERSION and version <= VERSION:
+			return parsed
 	return {}
 
 

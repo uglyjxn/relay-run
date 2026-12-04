@@ -189,6 +189,11 @@ func _run_async(name: String) -> void:
 		"damage": await _test_damage()
 		"towercap": await _test_towercap()
 		"performance": _test_performance()
+		"crowns": _test_crowns()
+		"countercrown": _test_countercrown()
+		"towertax": _test_tower_tax()
+		"leakgold": _test_leak_gold()
+		"contracts": await _test_contracts()
 		"augments5": await _test_augments5()
 		"drafts": await _test_drafts()
 		_:
@@ -1035,7 +1040,7 @@ func _test_economy() -> void:
 	var spent: int = int(Balance.TOWERS["ballista"]["cost"]) + int(Balance.TOWERS["bell"]["cost"]) + int(Balance.TOWERS["mortar"]["cost"])
 	check(game.gold == start - spent and game.towers.size() == 3, "Three towers at base price (%d gold left)" % game.gold)
 	var fourth: int = game.tower_cost("ballista")
-	check(fourth == int(round(base_cost * (1.0 + Balance.econ("extra_tower_tax")))), "Soft cap: the 4th tower costs +50%% (%d)" % fourth)
+	check(fourth == int(round(base_cost * (1.0 + Balance.econ("extra_tower_tax")))), "Soft cap: the 4th tower costs +30%% (%d)" % fourth)
 	var g0: int = game.gold
 	check(not game.place_tower("ballista", 3) and game.gold == g0 and game.towers.size() == 3, "Buying without enough gold is refused")
 	var bell: Tower = game.tower_at_spot(1)
@@ -1241,7 +1246,7 @@ func _test_enemies() -> void:
 	check(Game.distance_to_lanes(h.position) < 1.0 and h.progress > p0, "Harrier returns to the lane and flies on (%.1f px off)" % Game.distance_to_lanes(h.position))
 	h.dead = true
 	# Elites
-	var el: Enemy = game._spawn("heavy", 0, true)
+	var el: Enemy = game._spawn("heavy", 0, true, "swift")
 	check(is_equal_approx(el.max_hp, float(Balance.ENEMIES["heavy"]["hp"]) * float(Balance.ELITE["hp_mult"]) * float(Balance.WAVES[game.wave_index].get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE), "Elite Heavy has x%.0f hp (%.0f)" % [float(Balance.ELITE["hp_mult"]), el.max_hp])
 	check(el.armor() == float(Balance.ENEMIES["heavy"]["armor"]) + float(Balance.ELITE["armor_add"]) and el.radius > float(Balance.ENEMIES["heavy"]["radius"]), "Elite is bigger and better armoured (armour %.0f)" % el.armor())
 	el.dead = true
@@ -3277,11 +3282,15 @@ func _test_augments3() -> void:
 	# Doomer
 	game.aug.add("doomer")
 	check(is_equal_approx(game.core_max(), Balance.CORE_HP - 20.0), "Doomer: core max HP -20")
+	var old_kill_mult: float = Balance.econ("kill_gold_mult")
+	Balance.ECONOMY["kill_gold_mult"] = 1.0
+	game.gold = maxi(game.gold, 3)
 	g0 = game.gold
 	e = game._spawn("grunt", 0)
 	e._attack_core(0.01)
 	e._attack_core(0.01)
-	check(game.gold - g0 == 15, "Doomer: a foe reaching the core pays 15 once (%d)" % (game.gold - g0))
+	check(game.gold - g0 == 15 - 3, "Doomer still pays 15 once, alongside the 3 gold leak (%d net)" % (game.gold - g0))
+	Balance.ECONOMY["kill_gold_mult"] = old_kill_mult
 	_reset_augs()
 	game.core_hp = minf(game.core_hp, game.core_max())
 	# Bump
@@ -3890,10 +3899,15 @@ func _test_drafts() -> void:
 	game._wave_cleared()
 	check(game.state == Game.State.DRAFT and game.augment_options[0] == opts[1] and game.augment_options.size() == game.draft_size(), "Next draft: the frozen card takes one of the %d slots %s" % [game.draft_size(), str(game.augment_options)])
 	check(game.frozen_id == "" and game.augment_options.count(opts[1]) == 1, "The freeze is used up; the card is there once")
-	game.toggle_freeze(0)
-	game.slot_rerolls[0] = 1
+	check(game.rerolls_on(0) == 0 and game.rerolls_on(1) == 2, "Only the carried slot has zero rerolls")
+	var rarity: String = game.draft_rarity
+	game.continue_run()
+	check(game.rerolls_on(0) == 0 and game.carried_frozen_id == opts[1] and game.draft_rarity == rarity, "Continue preserves the carried card's lock and the new draft's rarity")
 	game.reroll_slot(0)
-	check(game.frozen_id == "", "Rerolling a frozen card unfreezes it")
+	check(game.augment_options[0] == opts[1] and game.rerolls_on(0) == 0, "Reroll refuses the carried slot")
+	game.toggle_freeze(1)
+	game.reroll_slot(1)
+	check(game.frozen_id == "", "Rerolling a newly frozen card unfreezes it")
 	game.toggle_freeze(1)
 	var kept: String = game.augment_options[1]
 	game.pick_augment(1)
@@ -4788,3 +4802,194 @@ func _test_performance() -> void:
 	game._cleanup()
 	game._update_wave(0.001)
 	check(game.pending_summons.is_empty() and game.enemies.back().kind == "mite", "A deferred summon resumes before the regular queue")
+
+
+func _test_crowns() -> void:
+	game.wave_index = 5
+	var rolls: Array[String] = game.wave_crowns(game.wave_groups())
+	var snap: Dictionary = SaveGame.snapshot(game)
+	game.crown_seed = "changed"
+	SaveGame.apply(game, snap)
+	check(not rolls.is_empty() and rolls == game.wave_crowns(game.wave_groups()), "Save restores preview crown rolls")
+	game.place_tower("bell", 7)
+	game.start_wave()
+	var queued: Array[String] = []
+	for entry: Dictionary in game.spawn_queue:
+		if bool(entry["elite"]):
+			queued.append(String(entry["crown"]))
+	rolls.sort()
+	queued.sort()
+	check(queued == rolls, "Spawn queue uses the crowns from the preview")
+	var iron: Enemy = game._spawn("grunt", 0, true, "iron")
+	var swift: Enemy = game._spawn("grunt", 0, true, "swift")
+	var warded: Enemy = game._spawn("grunt", 0, true, "warded")
+	var brood: Enemy = game._spawn("grunt", 0, true, "brood")
+	check(iron.max_hp == swift.max_hp and iron.armor() == swift.armor() + 6.0, "Iron adds six armour without changing elite HP")
+	iron.update(0.1)
+	swift.update(0.1)
+	check(is_equal_approx(swift.progress, iron.progress * 1.4), "Swift moves 40% faster")
+	var basic: float = game.damage_enemy(warded, 40.0, false, warded.position)
+	var special: float = game.damage_enemy(warded, 40.0, true, warded.position)
+	check(is_equal_approx(special, basic * 0.5), "Warded halves special damage")
+	var secondary: float = game.damage_enemy(warded, 40.0, false, warded.position, "tower", null, Game.DMG_FROM_SPECIAL)
+	check(is_equal_approx(secondary, basic * 0.5), "Warded also halves secondary damage from specials")
+	var before: int = game.enemies.size()
+	game.damage_enemy(brood, brood.hp + brood.armor(), false, brood.position)
+	var children: int = 0
+	for i in range(before, game.enemies.size()):
+		if game.enemies[i].kind == "grunt" and not game.enemies[i].elite:
+			children += 1
+	check(children == 3, "Brood spawns three uncrowned Grunts")
+
+
+func _test_countercrown() -> void:
+	game.wave_index = 7
+	game.state = Game.State.WAVE
+	game.credit_damage("tower:mortar", 10000.0)
+	game._wave_cleared()
+	check(game.counter_tower == "", "Counter-crown starts on wave 10")
+	game.state = Game.State.WAVE
+	game.wave_tower_damage.clear()
+	game.credit_damage("tower:ballista", 100.0)
+	game.credit_damage("tower:coil", 50.0)
+	game.credit_damage("aug:chain_reaction", 1000.0)
+	game._wave_cleared()
+	check(game.counter_tower == "ballista", "Crowned foes counter the last wave's top tower, ignoring earlier waves and direct augment damage")
+	var snapshot: Dictionary = SaveGame.snapshot(game)
+	game.counter_tower = ""
+	SaveGame.apply(game, snapshot)
+	check(game.counter_tower == "ballista", "Save restores the countered tower type")
+	var crowned: Enemy = game._spawn("heavy", 0, true, "swift")
+	var plain: Enemy = game._spawn("heavy", 0)
+	var pierce: int = Game.DMG_PIERCE_ARMOR
+	var hit: float = game.damage_enemy(crowned, 50.0, false, crowned.position, "tower", null, pierce, "tower:ballista")
+	var other: float = game.damage_enemy(crowned, 50.0, false, crowned.position, "tower", null, pierce, "tower:coil")
+	var unresisted: float = game.damage_enemy(plain, 50.0, false, plain.position, "tower", null, pierce, "tower:ballista")
+	check(is_equal_approx(hit, 30.0) and is_equal_approx(other, 50.0) and is_equal_approx(unresisted, 50.0), "Only crowned foes take 40% less from the countered damage credit")
+
+
+func _test_tower_tax() -> void:
+	game.gold = 10000
+	var ballista: float = float(Balance.TOWERS["ballista"]["cost"])
+	var mortar: float = float(Balance.TOWERS["mortar"]["cost"])
+	for i in 3:
+		check(game.place_tower("ballista", i), "Build Ballista %d" % (i + 1))
+	check(game.tower_cost("mortar") == roundi(mortar * 1.3), "Mixed fourth tower costs 30% more")
+	var fourth: int = roundi(ballista * 1.8)
+	var before: int = game.gold
+	check(game.tower_cost("ballista") == fourth and game.place_tower("ballista", 3) and before - game.gold == fourth, "Fourth Ballista costs +30% global and +50% of base by type")
+	var fifth: int = roundi(ballista * 2.6)
+	before = game.gold
+	check(game.tower_cost("ballista") == fifth and game.place_tower("ballista", 4) and before - game.gold == fifth, "Fifth Ballista costs +60% global and +100% of base by type")
+	game.sell_tower(game.towers[-1])
+	check(game.tower_cost("ballista") == fifth, "Selling a tower restores the previous type tax bracket")
+
+
+func _test_leak_gold() -> void:
+	var old_mult: float = Balance.econ("kill_gold_mult")
+	Balance.ECONOMY["kill_gold_mult"] = 1.0
+	game.gold = 30
+	var grunt: Enemy = game._spawn("grunt", 0)
+	grunt._advance(Game.lane_length(0) + 1.0, 40.0)
+	check(game.gold == 27, "Lane foe charges its own kill gold on arrival")
+	grunt._attack_core(0.01)
+	grunt._attack_core(0.01)
+	check(game.gold == 27, "Repeated core attacks do not charge again")
+	var crowned: Enemy = game._spawn("grunt", 0, true, "iron")
+	crowned._attack_core(0.01)
+	check(game.gold == 12, "Crowned leak costs five times its normal kill gold")
+	var darter: Enemy = game._spawn("darter", 0)
+	game.diver_hit(darter)
+	check(game.gold == 9, "Darter impact charges its kill gold")
+	game.gold = 1
+	var heavy: Enemy = game._spawn("heavy", 0)
+	heavy._attack_core(0.01)
+	check(game.gold == 0, "Gold never goes below zero")
+	Balance.ECONOMY["kill_gold_mult"] = old_mult
+
+
+func _test_contracts() -> void:
+	game.wave_index = 4
+	check(game.contract_offer().is_empty(), "No contract before wave 6")
+	game.wave_index = 5
+	check(not game.contract_offer().is_empty() and game.accepted_contract == "", "Wave 6 has an opt-in contract")
+	var offers: Dictionary = Balance.CONTRACTS["offers"]
+	var toggled: InputEventAction = InputEventAction.new()
+	toggled.action = "contract"
+	toggled.pressed = true
+	Balance.CONTRACTS["offers"] = {"heavy_guard": offers["heavy_guard"]}
+	var normal_groups: int = game.wave_groups().size()
+	var normal_crowns: int = game.wave_crowns(game.wave_groups()).size()
+	game._build_input(toggled)
+	check(game.accepted_contract == "heavy_guard" and game.wave_groups().size() == normal_groups + 1 and game.wave_crowns(game.wave_groups()).size() == normal_crowns + 2, "Accepting adds two crowned Heavies to the preview")
+	game._build_input(toggled)
+	check(game.accepted_contract == "" and game.wave_groups().size() == normal_groups, "Declining restores the original wave")
+	game._build_input(toggled)
+	game.accepted_contract = ""
+	game.continue_run()
+	check(game.accepted_contract == "heavy_guard" and game.contract_offer_id() == "heavy_guard", "Continue restores the accepted offer")
+	game.gold = 1000
+	game.place_tower("bell", 7)
+	await _wait(0.1)
+	await _shot("ui_contract_accepted")
+	game.start_wave()
+	var contract_heavies: int = 0
+	for entry: Dictionary in game.spawn_queue:
+		if String(entry["type"]) == "heavy" and bool(entry["elite"]):
+			contract_heavies += 1
+	var baseline_heavies: int = 0
+	for group: Dictionary in game.wave_def()["groups"]:
+		if String(group["type"]) == "heavy" and bool(group.get("elite", false)):
+			baseline_heavies += game.group_spawn_count(group)
+	check(contract_heavies == baseline_heavies + 2, "Wave start queues the contract Heavies")
+	game.save_for_quit()
+	game.continue_run()
+	check(game.state == Game.State.BUILD and game.accepted_contract == "heavy_guard", "Mid-wave Continue replays the accepted contract")
+	game.start_wave()
+	game._wave_cleared()
+	check(game.state == Game.State.BUILD and game.accepted_contract == "" and game.contract_rewards == 1, "Clearing wave 6 banks the reward until the next draft")
+	game.contract_rewards = 0
+	game.continue_run()
+	check(game.contract_rewards == 1, "Continue restores a banked reward")
+	var rarities: Dictionary = Balance.RARITIES.duplicate(true)
+	for name: String in Balance.RARITIES:
+		Balance.RARITIES[name]["start"] = 1.0 if name == "standard" else 0.0
+		Balance.RARITIES[name]["min"] = 0.0
+		Balance.RARITIES[name]["per_wave"] = 0.0
+	game.start_wave()
+	game._wave_cleared()
+	check(game.state == Game.State.DRAFT and game.draft_rarity == "rare" and game.contract_rewards == 0, "A standard roll becomes rare and consumes the banked reward")
+	game.pick_augment(0)
+
+	Balance.CONTRACTS["offers"] = {"forced_march": offers["forced_march"]}
+	game.toggle_contract()
+	game.start_wave()
+	var grunt: Enemy = game._spawn("grunt", 0)
+	grunt.update(0.1)
+	check(is_equal_approx(grunt.progress, float(grunt.def["speed"]) * 0.1 * 1.15), "Forced March speeds foes up by 15%")
+	game._wave_cleared()
+	check(game.contract_speed == 1.0, "Contract speed ends on wave clear")
+
+	Balance.CONTRACTS["offers"] = {"silent_bell": offers["silent_bell"]}
+	game.toggle_contract()
+	game.start_wave()
+	var bell: Tower = game.towers[0]
+	var target: Enemy = _frozen_at("grunt", bell.position + Vector2(20, 0), 999.0)
+	game.tower_basic_attack(bell)
+	game._special_bell(bell, 1.0)
+	check(target.slow_amt == 0.0 and target.is_marked(), "Silent Bell blocks both slows and preserves marking")
+	for name: String in Balance.RARITIES:
+		Balance.RARITIES[name]["start"] = 1.0 if name == "mythic" else 0.0
+	game._wave_cleared()
+	check(game.draft_rarity == "mythic" and game.augment_options.size() == 4, "A Mythic roll with a reward yields four cards")
+	check(game.contract_rewards == 0 and game.contract_bell_slow, "The reward and Bell restriction both expire")
+
+	var legacy: Dictionary = SaveGame.snapshot(game)
+	legacy["version"] = 3
+	for key: String in ["crown_seed", "counter_tower", "accepted_contract", "contract_rewards", "carried_frozen_id", "draft_rarity"]:
+		legacy.erase(key)
+	SaveGame.write(legacy)
+	game.continue_run()
+	check(game.state == Game.State.DRAFT and game.augment_options.size() == 4 and game.counter_tower == "" and game.accepted_contract == "", "Version 3 saves still load with defaults for the new mechanics")
+	Balance.RARITIES = rarities
+	Balance.CONTRACTS["offers"] = offers

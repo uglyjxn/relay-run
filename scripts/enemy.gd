@@ -21,6 +21,8 @@ var kind: String = "grunt"
 var def: Dictionary = {}
 var role: String = "lane"
 var elite: bool = false
+var crown: Dictionary = {}
+var crown_speed: float = 1.0
 var hp: float = 1.0
 var max_hp: float = 1.0
 var lane: int = 0
@@ -31,6 +33,7 @@ var at_core: bool = false
 var vel: Vector2 = Vector2.ZERO
 var slow_t: float = 0.0
 var slow_amt: float = 0.0
+var leak_paid: bool = false
 var reached_core: bool = false     # 0.14 Doomer: paid once per foe
 var bump_t: float = 0.0            # 0.14 Gigachad: bulldoze cooldown on this foe
 var mark_t: float = 0.0
@@ -53,6 +56,7 @@ var armor_break_t: float = 0.0
 var bleed_dps: float = 0.0
 var bleed_t: float = 0.0
 var bleed_tower: Tower = null
+var bleed_from_special: bool = false
 var bleed_credit: String = ""   # 0.19 damage breakdown rows of the bleed and the burn
 var burn_dps: float = 0.0
 var burn_t: float = 0.0
@@ -83,14 +87,17 @@ var glow_t: float = 0.0       # 0.20 Afterglow: a Glimmer kept visible
 static var _next_uid: int = 1
 
 
-func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false) -> void:
+func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false, crown_id: String = "") -> void:
 	game = g
 	reached_core = false
+	leak_paid = false
 	bump_t = 0.0
 	kind = k
 	def = Balance.ENEMIES[k]
 	role = String(def["role"])
 	elite = is_elite
+	crown = Balance.CROWNS.get(crown_id, {}) if elite else {}
+	crown_speed = float(crown.get("speed_mult", 1.0))
 	max_hp = float(def["hp"]) * (float(Balance.ELITE["hp_mult"]) if elite else 1.0)
 	hp = max_hp
 	lane = lane_index
@@ -124,6 +131,7 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	bleed_t = 0.0
 	bleed_tower = null
 	bleed_credit = ""
+	bleed_from_special = false
 	burn_dps = 0.0
 	burn_t = 0.0
 	burn_tower = null
@@ -215,7 +223,7 @@ func is_marked() -> bool:
 func armor() -> float:
 	if armor_break_t > 0.0:
 		return 0.0
-	return float(def["armor"]) + (float(Balance.ELITE["armor_add"]) if elite else 0.0)
+	return float(def["armor"]) + (float(Balance.ELITE["armor_add"]) if elite else 0.0) + float(crown.get("armor_add", 0.0))
 
 
 func stun(t: float) -> void:
@@ -281,7 +289,7 @@ func update(delta: float) -> void:
 		lunge_state = 0
 		queue_redraw()
 		return
-	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * game.foe_speed_mult(self)
+	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * crown_speed * game.contract_speed * game.foe_speed_mult(self)
 	if lure_state != 0:
 		_update_lure(delta, speed)
 		queue_redraw()
@@ -314,7 +322,7 @@ func _update_dots(delta: float) -> void:
 	dot_cd = 0.5
 	var flags: int = Game.DMG_PIERCE_ARMOR | Game.DMG_QUIET
 	if bleed_t > 0.0:
-		game.damage_enemy(self, bleed_dps * 0.5, false, position, "tower", bleed_tower if is_instance_valid(bleed_tower) else null, flags, bleed_credit)
+		game.damage_enemy(self, bleed_dps * 0.5, false, position, "tower", bleed_tower if is_instance_valid(bleed_tower) else null, flags | (Game.DMG_FROM_SPECIAL if bleed_from_special else 0), bleed_credit)
 	if burn_t > 0.0 and not dead:
 		game.damage_enemy(self, burn_dps * 0.5, false, position, "tower", burn_tower if is_instance_valid(burn_tower) else null, flags, burn_credit)
 
@@ -347,6 +355,8 @@ func _advance(step: float, speed: float) -> void:
 			step = 0.0
 	if path_i >= path.size():
 		at_core = true
+		if role != "diver":
+			game.charge_leak(self)
 
 
 ## Closest point on the lane segment the flyer is on, and the lane distance there: [point, dist].
@@ -531,7 +541,7 @@ func _update_swooper(delta: float, speed: float) -> void:
 		return
 	if lunge_state == 2:
 		lunge_t -= delta
-		vel = lunge_dir * float(def["swoop_speed"]) * (1.0 - slow_amt * 0.5)
+		vel = lunge_dir * float(def["swoop_speed"]) * crown_speed * game.contract_speed * (1.0 - slow_amt * 0.5)
 		position += vel * delta
 		_chaser_contact(p)
 		if lunge_t <= 0.0:
@@ -575,7 +585,7 @@ func _update_hunter(delta: float, speed: float) -> void:
 		return
 	if lunge_state == 2:
 		lunge_t -= delta
-		vel = lunge_dir * float(def["lunge_speed"]) * (1.0 - slow_amt * 0.5)
+		vel = lunge_dir * float(def["lunge_speed"]) * crown_speed * game.contract_speed * (1.0 - slow_amt * 0.5)
 		position += vel * delta
 		_hunter_push()
 		_chaser_contact(p)
@@ -752,12 +762,13 @@ func _draw_body() -> void:
 		Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
 	if elite:
 		# crown pip
+		var crown_color: Color = Color(String(crown.get("color", "ffd84a")))
 		var cy: float = -h * 0.5 - 6.0 - lift + bob * 2.0
 		draw_rect(Rect2(-4, cy, 8, 3), Color("1a1424"))
-		draw_rect(Rect2(-3, cy, 6, 2), Color("ffd84a"))
-		draw_rect(Rect2(-4, cy - 2, 2, 2), Color("ffd84a"))
-		draw_rect(Rect2(-1, cy - 3, 2, 3), Color("ffd84a"))
-		draw_rect(Rect2(2, cy - 2, 2, 2), Color("ffd84a"))
+		draw_rect(Rect2(-3, cy, 6, 2), crown_color)
+		draw_rect(Rect2(-4, cy - 2, 2, 2), crown_color)
+		draw_rect(Rect2(-1, cy - 3, 2, 3), crown_color)
+		draw_rect(Rect2(2, cy - 2, 2, 2), crown_color)
 	if held_t > 0.0:
 		# 0.17 C.D.S.: a rope net thrown over the foe (corner weights hang down)
 		var nr: float = h * 0.5 + 1.0

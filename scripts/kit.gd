@@ -433,8 +433,7 @@ func bell_echo(radius: float, mark_time: float, mult: float, d: Dictionary) -> v
 				continue
 			e.mark_t = maxf(e.mark_t, mark_time)
 			e.mark_mult = maxf(e.mark_mult, mult)
-			e.slow_amt = maxf(e.slow_amt, float(d["mark_slow"]))
-			e.slow_t = maxf(e.slow_t, float(d["mark_slow_time"]))
+			game.apply_bell_slow(e, float(d["mark_slow"]), float(d["mark_slow_time"]))
 		game.fx.ring(lp, 6.0, r, 0.5, Color("ff4fd8"), 2.0)
 
 

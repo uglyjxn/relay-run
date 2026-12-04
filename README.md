@@ -33,14 +33,31 @@ style test, then approved the full set and picked one look per map.
   Switchback now has floor art and the same day-to-night steps.
 - Title screen, wave preview, build cards and the runner select use the new sprites.
 
+## Harder Normal waves (0.24)
+
+- Crowned foes keep their existing HP and base elite bonuses. Iron adds 6 armour, Swift moves 40% faster,
+  Warded takes half damage from specials, and Brood leaves 3 Grunts on death. The wave preview shows each crown type.
+- Starting on wave 10, crowns take 40% less damage from the tower type that recorded the most damage in the
+  previous wave. The preview names that tower type.
+- On both maps, waves 9–15 get one extra crown per wave and 25% less time between group starts.
+- Tower prices add 30% of base price for each tower past three total. The fourth and fifth towers of the same
+  type add another 50% and 100% of base price, respectively.
+- Each foe that leaks charges its baseline kill gold, including the usual crown multiplier and payout scaling.
+  Gold bottoms out at zero. Doomer still pays its existing bonus.
+- Freeze carries one card into the next draft with zero rerolls on its slot.
+- From wave 6 the preview offers one optional contract. Click its button or press V to accept or undo.
+  Contracts add two crowned Heavies, make foes 15% faster, or disable Bell slows for that wave.
+  Each cleared contract raises the next draft one rarity. A step past Mythic gives four card slots.
+- Save & Continue preserves crown rolls, the countered tower type, the frozen card and its reroll state,
+  and accepted contracts or pending rewards. A mid-wave Continue replays the wave.
+
 ## Profiler, benchmark and smoother Chalk Line volleys (0.23)
 
 - **Profiler (F9):** an overlay with FPS, a frame-time graph (green under 16.7 ms, yellow under 33 ms, red above),
   average / p95 / worst frame time, the 1% low, live counts (foes, bolts, shells, sparks, dust, numbers, decals, chalk
   points, nodes, draw calls) and the milliseconds each game system took in the last 2 seconds.
 - **Profiler report (F10):** writes the last 10 seconds (frame times, every system, peak counts, your towers, augments,
-  settings, GPU / CPU) to `%APPDATA%Godotapp_userdatachud-runprofiler
-eport_<time>.txt` and copies it to the clipboard,
+  settings, GPU / CPU) to `%APPDATA%\Godot\app_userdata\chud-run\profiler\report_<time>.txt` and copies it to the clipboard,
   so you can paste it straight into a chat. Works any time, also when the overlay is closed.
 - **Benchmark (title menu):** a 40 s scripted test of the case that lagged: Chuddy runs a loop through five maxed
   Ballistas (Storm Volley 3 + path 2 tier 1) laying chalk, against a steady stream of tough foes. Phase 1 is towers +
@@ -358,9 +375,10 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Build: drag a tower | | Move it anywhere valid (drop on another tower to swap; Esc cancels) |
 | Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
 | Enter | Back | Start the next wave |
+| V, or click the contract button | Left stick click | Accept or undo the optional contract |
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
-| Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per card, every draft) |
-| Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft, in one of its slots (press again to unfreeze) |
+| Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per newly rolled card) |
+| Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft with 0 rerolls (press again to unfreeze) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
 | Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
 | New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
@@ -412,7 +430,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 - **Gold.** You start with 330 gold, enough for about three towers. Every kill drops a gold coin where the
   foe died (elites ×5): walk within 56 px of it and it flies to you. Coins blink and fade after 25 s; coins
   still on the floor when the wave is cleared are collected for you. Each cleared wave pays a bonus (40 + 10 per wave). Gold buys towers and tower upgrades between waves.
-  The first three towers cost their base price; every tower after that costs +50% more each (soft cap).
+  Towers past the first three add 30% each. The fourth and fifth of a type add another 50% and 100%.
   Since 0.20 no more than 5 towers of one type can stand at once.
   Selling refunds 50% of everything spent on the tower, or 100% if you bought it in the same build phase.
 - **Placement.** Anywhere off the lane, at least 22 px apart. Near the core (110 px) and lane side (58 px) matter to some augments.
@@ -559,7 +577,8 @@ dictionary) or in a text editor:
 - `arena_switchback.tres`, `waves_switchback.tres`: the Switchback map (same keys as below)
 - `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
-- `enemies.tres`: enemy stats and gold, elite multipliers, the boss
+- `enemies.tres`: enemy stats, elite multipliers, crown types, counter-crown and the boss
+- `contracts.tres`: contract offers, reinforcement groups, reward and unlock wave
 - `waves.tres`: the 15 wave scripts (time, type, lane, count, gap, elite, exact, hp_mult, threat) and the `endless` settings
 - `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls per card
 - `characters.tres`: the four runners (hearts, speed, action, kit numbers, card text, augments left out)
@@ -757,6 +776,8 @@ waiting for a tower, on the way when a coin is within 70 px):
   atlases in `art/tower_heads/` when they exist, so stale atlases would show the old heads.
 
 ## Known issues / alpha limits
+
+- A 0.23 save already on wave 10 or later starts tracking the previous wave damage leader after its first clear in 0.24. A rewarded rarity can fall back if it runs out of eligible cards.
 
 - Balance comes from bot runs. The bot follows a fixed shopping list and keeps unspent gold late in
   the run, so a human who spends everything should find the later waves easier than the numbers suggest.

@@ -75,6 +75,7 @@ func update(delta: float) -> void:
 				e.bleed_t = bleed_time
 				e.bleed_tower = tw
 				e.bleed_credit = credit
+				e.bleed_from_special = special
 			game.damage_enemy(e, damage, special, position, "tower", tw if is_instance_valid(tw) else null, 0, credit)
 			game.fx.spark_dir(position, Color("fff1b8") if special else Color("e8c08a"), 8 if special else 5, 70.0, rotation, 0.5)
 			if special and not e.dead and game.has_upgrade("pinning_shot"):

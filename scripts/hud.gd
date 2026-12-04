@@ -253,6 +253,8 @@ func _button_under_mouse() -> String:
 		Game.State.BUILD:
 			if not game.menu_stack.is_empty():
 				return ""
+			if contract_rect().has_point(mp):
+				return "contract"
 			var ft: Tower = game.focus_tower()
 			if ft != null:
 				for p in 2:
@@ -721,9 +723,10 @@ func _draw_build_bar() -> void:
 			_tooltip(build_card_rect(hovered), "%s (%dg, %d/%d built). %s%s" % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), game.kind_count(hk), game.kind_cap(hk), _tower_blurb(hk), cap_note])
 		var info: Rect2 = Rect2(458, by + 2, 178, 21)
 		_panel(info)
-		var extra: int = maxi(0, game.towers.size() - (int(Balance.econ("free_towers")) - 1))
-		text(self, info.position + Vector2(5, 9), "Towers %d   next one +%d%% price" % [game.towers.size(), int(Balance.econ("extra_tower_tax") * extra * 100.0)], 7, TXT)
-		text(self, info.position + Vector2(5, 18), "Click ground: buy  tower: select/drag  R: sell", 7, DIM)
+		var tax: int = roundi(game.tower_tax(game.selected_kind) * 100.0)
+		var selected: String = Game.damage_row_name("tower:" + game.selected_kind)
+		text(self, info.position + Vector2(5, 9), "Towers %d   %s +%d%% price" % [game.towers.size(), selected, tax], 7, TXT)
+		text(self, info.position + Vector2(5, 18), "Click ground: buy  tower: select/drag  %s: sell" % Settings.key_hint("sell"), 7, DIM)
 	_draw_wave_preview()
 	# 0.16: the label over the placement preview (or over the tower under the mouse)
 	if game.hover_on and game.state == Game.State.BUILD and focus_free():
@@ -807,12 +810,36 @@ func _count_lines(s: String, width: float, size: int) -> int:
 	return n
 
 
+func _preview_threat_height(threat: String) -> float:
+	return 36.0 if threat == "" else 36.0 + 10.0 * mini(3, _count_lines(threat, 176, 6))
+
+
+func contract_rect() -> Rect2:
+	if game.state != Game.State.BUILD or game.contract_offer_id() == "":
+		return Rect2()
+	var bottom: float = _preview_threat_height(String(game.wave_def().get("threat", "")))
+	for group: Dictionary in game.wave_groups():
+		if bool(group.get("elite", false)):
+			bottom += 12.0
+			if game.counter_tower != "":
+				bottom += 12.0
+			break
+	return Rect2(454, 27 + bottom + 22.0, 174, 14)
+
+
 ## Top-right card: how to start the next wave and which foes it brings (flyers, elites, boss).
 func _draw_wave_preview() -> void:
 	var w: Dictionary = game.wave_def()
 	# 0.19: a third line names the wave's threat (advance warning to plan the route)
 	var threat: String = String(w.get("threat", ""))
-	var r: Rect2 = Rect2(446, 27, 190, 36 if threat == "" else 36 + 10 * _count_lines(threat, 176, 6))
+	var groups: Array = game.wave_groups()
+	var crowns: Array[String] = game.wave_crowns(groups)
+	var crown_y: float = _preview_threat_height(threat)
+	var counter_y: float = crown_y + (12.0 if not crowns.is_empty() else 0.0)
+	var show_counter: bool = not crowns.is_empty() and game.counter_tower != ""
+	var details_end: float = counter_y + (12.0 if show_counter else 0.0)
+	var offer: Dictionary = game.contract_offer()
+	var r: Rect2 = Rect2(446, 27, 190, details_end + (41.0 if not offer.is_empty() else 0.0))
 	if _ornate():
 		Ornate.frame(self, r, Color(0, 0, 0, 0), 1, anim, [], 0.88)
 	else:
@@ -825,13 +852,10 @@ func _draw_wave_preview() -> void:
 	if threat != "":
 		_wrapped(r.position + Vector2(8, 44), threat, 176, 6, Color("ffc890"), 3, 10.0)
 	var kinds: Array[String] = []
-	var elites: int = 0
 	var total: int = 0
-	for g: Dictionary in w["groups"]:
+	for g: Dictionary in groups:
 		if not kinds.has(String(g["type"])):
 			kinds.append(String(g["type"]))
-		if bool(g.get("elite", false)):
-			elites += 1
 		total += game.group_spawn_count(g)
 	var ts: String = "%d foes" % total
 	text(self, Vector2(r.end.x - 5 - text_width(ts, 7), r.position.y + 28), ts, 7, DIM)
@@ -839,14 +863,32 @@ func _draw_wave_preview() -> void:
 	for kd: String in kinds:
 		Art.draw_sprite(self, kd, Vector2(x + 7, r.position.y + 24), false, false, Color.WHITE, 0.5 if kd == "breaker" or kd == "heavy" else 0.75)
 		x += 17.0
-	if elites > 0:
-		text(self, Vector2(x + 2, r.position.y + 28), "+%d ELITE" % elites, 7, GOLD)
-		x += text_width("+%d ELITE" % elites, 7) + 6.0
-	# 0.15: flyers get a tag too (the Mortar cannot hit them without Airburst)
-	for kd2: String in kinds:
-		if bool(Balance.ENEMIES[kd2].get("flying", false)):
-			text(self, Vector2(x + 2, r.position.y + 28), "FLYERS", 7, Color("c8b8ff"))
-			break
+	var crown_x: float = r.position.x + 8.0
+	for id: String in Balance.CROWNS:
+		var count: int = crowns.count(id)
+		if count > 0:
+			var crown: Dictionary = Balance.CROWNS[id]
+			var label_c: String = "%s x%d" % [crown["name"], count]
+			text(self, Vector2(crown_x, r.position.y + crown_y + 7.0), label_c, 7, Color(String(crown["color"])))
+			crown_x += text_width(label_c, 7) + 7.0
+
+	if show_counter:
+		var tower_label: String = Game.damage_row_name("tower:" + game.counter_tower)
+		var cut: int = roundi((1.0 - float(Balance.COUNTER_CROWN["damage_mult"])) * 100.0)
+		text(self, r.position + Vector2(8, counter_y + 7.0), "Counter-crown: %s -%d%%" % [tower_label, cut], 7, GOLD)
+
+	if not offer.is_empty():
+		var top: Vector2 = r.position + Vector2(8, details_end)
+		text(self, top + Vector2(0, 7), String(offer["label"]), 7, TXT)
+		var reward: String = "Next draft +%d rarity or %d Mythic cards" % [Balance.CONTRACTS["reward_rarity_steps"], Balance.CONTRACTS["mythic_choices"]]
+		text(self, top + Vector2(0, 17), reward, 6, GOLD)
+		var button: Rect2 = Rect2(top + Vector2(0, 22), Vector2(174, 14))
+		var accepted: bool = game.accepted_contract != ""
+		var hot: bool = button.has_point(get_local_mouse_position())
+		button.position += _press_off(button)
+		Ornate.button(self, button, ACCENT if accepted else GOLD, hot or accepted)
+		var action: String = "Contract accepted (undo)" if accepted else "Accept contract"
+		text(self, button.position + Vector2(0, 10), "%s: %s" % [Settings.key_hint("contract"), action], 7, TXT, HORIZONTAL_ALIGNMENT_CENTER, button.size.x)
 
 
 func _draw_tower_panel(t: Tower) -> void:
@@ -1059,7 +1101,7 @@ func _draw_augment_pick() -> void:
 			# 0.20 Freeze: an icy tint and a FROZEN tag; the card comes back next draft
 			draw_rect(r.grow(-3), Color(ICE, 0.16))
 			draw_rect(r.grow(-2), Color(ICE, 0.8), false, 1.0)
-			var ft: String = "FROZEN: back next draft"
+			var ft: String = "FROZEN: returns, 0 rerolls"
 			var fw: float = text_width(ft, 7) + 10.0
 			var tab: Rect2 = Rect2(r.get_center().x - fw / 2.0, r.end.y - 8.0, fw, 11.0)
 			draw_rect(tab, Color("1a2a38"))
@@ -1074,7 +1116,7 @@ func _draw_augment_pick() -> void:
 		var hot: bool = can and (rr.has_point(get_global_mouse_position()) or i == card_focus)
 		rr.position += _press_off(rr)
 		Ornate.button(self, rr, Balance.RARITIES[String(Balance.AUGMENTS[game.augment_options[i]]["rarity"])]["color"], hot)
-		var lbl: String = ("Reroll %d" % game.rerolls_on(i) if can else "Rerolled")
+		var lbl: String = "Reroll %d" % game.rerolls_on(i) if can else "0 rerolls"
 		if can and i == card_focus:
 			lbl = "%s: reroll %d" % [Settings.key_hint("reroll"), game.rerolls_on(i)]
 		text(self, rr.position + Vector2(0, 11), lbl, 8, TXT if can else DIM, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)

@@ -8,6 +8,8 @@ enum State { TITLE, AUGMENT, BUILD, WAVE, DRAFT, VICTORY, DEFEAT }
 ## damage_enemy flags
 const DMG_PIERCE_ARMOR := 1   # ignore armour (bleed, burn, fire)
 const DMG_QUIET := 2          # no number, no hit sound (damage-over-time ticks)
+const DRAFT_RARITY_ORDER := ["standard", "rare", "mythic"]
+const DMG_FROM_SPECIAL := 4   # secondary damage from a special, without direct-hit effects
 
 static var skip_title: bool = false
 
@@ -24,6 +26,13 @@ var gold: int = 0
 var last_wave_bonus: int = 0
 var endless: bool = false           # 0.19: the run went on past the Normal victory
 var victory_offer: bool = false     # 0.19: Normal won, "Continue to Endless" or "End Run" on screen
+var crown_seed: String = ""
+var counter_tower: String = ""
+var accepted_contract: String = ""
+var contract_rewards: int = 0
+var contract_speed: float = 1.0
+var contract_bell_slow: bool = true
+var wave_tower_damage: Dictionary = {}
 var endless_seed: int = 0          # 0.19: seeds the generated Endless waves (saved with the run)
 var endless_wave: Dictionary = {}  # 0.19: the generated wave for wave_index (saved, so a reload replays it)
 
@@ -55,6 +64,7 @@ var coupon_count: int = 0          # 0.17 Coupon: upgrades bought since taking i
 var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
 var slot_rerolls: Array[int] = []   # rerolls left on each draft card (reset every draft)
 var frozen_id: String = ""   # 0.20 Freeze: this draft card comes back in the next draft
+var carried_frozen_id: String = ""
 var draft_rarity: String = "standard"  # 0.14: every card of a draft (and its rerolls) shares this rarity
 var forced_augment: String = "-"   # tests: "-" = normal pick, "" = none, or an augment id
 var player_in_zone: bool = false
@@ -293,6 +303,24 @@ static func lane_length(li: int) -> float:
 	return total
 
 
+## Distance along a lane at the point nearest to an off-lane foe.
+static func lane_progress_at(li: int, p: Vector2) -> float:
+	var lane: Array = Balance.LANES[li]
+	var total: float = 0.0
+	var best: float = INF
+	var progress: float = 0.0
+	for i in lane.size() - 1:
+		var a: Vector2 = lane[i]
+		var b: Vector2 = lane[i + 1]
+		var q: Vector2 = Geometry2D.get_closest_point_to_segment(p, a, b)
+		var dist: float = p.distance_squared_to(q)
+		if dist < best:
+			best = dist
+			progress = total + a.distance_to(q)
+		total += a.distance_to(b)
+	return progress
+
+
 ## Point at `dist` along lane li: [position, index of the next lane point].
 static func lane_point(li: int, dist: float) -> Array:
 	var lane: Array = Balance.LANES[li]
@@ -437,12 +465,18 @@ func kind_full(kind: String) -> bool:
 	return kind_count(kind) >= kind_cap(kind)
 
 
+## Both taxes are surcharges on the base price of the next tower.
+func tower_tax(kind: String) -> float:
+	var extra: int = maxi(0, towers.size() + 1 - int(Balance.econ("free_towers")))
+	var extra_of_kind: int = maxi(0, kind_count(kind) + 1 - int(Balance.econ("free_towers_per_kind")))
+	return Balance.econ("extra_tower_tax") * extra + Balance.econ("extra_kind_tax") * extra_of_kind
+
+
 func tower_cost(kind: String) -> int:
 	var base: float = float(Balance.TOWERS[kind]["cost"])
-	var extra: int = maxi(0, towers.size() - (int(Balance.econ("free_towers")) - 1))
 	var scrap: float = 1.0 - (aug.v("scrapyard", "discount") if scrap_discount and has_upgrade("scrapyard") else 0.0)
 	var hoard: float = aug.v("hoarder", "cost_mult") if has_upgrade("hoarder") else 1.0
-	return int(round(base * (1.0 + Balance.econ("extra_tower_tax") * extra) * discount_mult() * scrap * hoard))
+	return int(round(base * (1.0 + tower_tax(kind)) * discount_mult() * scrap * hoard))
 
 
 ## Gold needed for the next tier on `path`, or -1 when it cannot be bought.
@@ -591,8 +625,21 @@ func meme_tower_mult(e: Enemy, tw: Tower) -> float:
 	return m
 
 
-## 0.14: a lane foe started hitting the core (Doomer pays for it).
+## Gold lost on this foe's first arrival, using its baseline kill reward.
+func charge_leak(e: Enemy) -> void:
+	if e.leak_paid:
+		return
+	e.leak_paid = true
+	var cost: int = rolled_kill_gold(enemy_gold_value(e))
+	var lost: int = mini(cost, gold)
+	gold -= lost
+	if lost > 0:
+		fx.text(e.position + Vector2(0, -14), "-%dg" % lost, Color("ff9a8b"), 7, 0.8)
+
+
+## 0.14: a foe started hitting the core (Doomer pays for it).
 func on_foe_reached_core(e: Enemy) -> void:
+	charge_leak(e)
 	if has_upgrade("doomer"):
 		earn(int(aug.v("doomer", "gold")), e.position)
 		fx.text(e.position + Vector2(0, -22), "it's over", Color("78cc4a"), 7, 1.0)
@@ -630,7 +677,15 @@ func _start_run() -> void:
 	endless = false   # 0.19: every new run starts in Normal
 	victory_offer = false
 	frozen_id = ""
+	carried_frozen_id = ""
 	endless_wave = {}
+	crown_seed = str(rng.seed)
+	counter_tower = ""
+	accepted_contract = ""
+	contract_rewards = 0
+	contract_speed = 1.0
+	contract_bell_slow = true
+	wave_tower_damage.clear()
 	endless_seed = absi(hash("%d:%s" % [rng.seed, Balance.MAP_ID])) % 1000000007
 	gold = int(Balance.econ("start_gold"))
 	core_hp = Balance.CORE_HP
@@ -663,14 +718,24 @@ func _roll_rarity() -> String:
 func _roll_augments(start: bool) -> void:
 	augment_options.clear()
 	slot_rerolls.clear()
-	# 0.14 (jan): one rarity per draft, so all cards (and their rerolls) share it
-	draft_rarity = _draft_rarity("standard" if start else _roll_rarity())
+	var rolled: String = "standard" if start else _roll_rarity()
+	var choices: int = draft_size()
+	if not start and contract_rewards > 0:
+		var upgraded: int = DRAFT_RARITY_ORDER.find(rolled) + contract_rewards * int(Balance.CONTRACTS["reward_rarity_steps"])
+		rolled = DRAFT_RARITY_ORDER[mini(upgraded, DRAFT_RARITY_ORDER.size() - 1)]
+		if upgraded >= DRAFT_RARITY_ORDER.size():
+			choices = maxi(choices, int(Balance.CONTRACTS["mythic_choices"]))
+		contract_rewards = 0
+	carried_frozen_id = ""
 	# 0.20 Freeze: last draft's frozen card takes the first slot (it may be another rarity)
 	if frozen_id != "" and Balance.AUGMENTS.has(frozen_id) and not aug.has(frozen_id) and kit.allows_augment(frozen_id):
 		augment_options.append(frozen_id)
+		carried_frozen_id = frozen_id
 	frozen_id = ""
+	# Newly rolled cards share a rarity. A carried card takes one of the slots.
+	draft_rarity = _draft_rarity(rolled, choices - augment_options.size())
 	var tries: int = 0
-	while augment_options.size() < draft_size() and tries < 40:
+	while augment_options.size() < choices and tries < 40:
 		tries += 1
 		var id: String = _roll_one(start)
 		if id == "":
@@ -679,7 +744,7 @@ func _roll_augments(start: bool) -> void:
 		_mark_seen(id)
 	var rr: int = Balance.REROLLS_PER_SLOT + (int(aug.v("bump", "rerolls")) if has_upgrade("bump") else 0)
 	for i in augment_options.size():
-		slot_rerolls.append(rr)
+		slot_rerolls.append(Balance.FROZEN_SLOT_REROLLS if augment_options[i] == carried_frozen_id else rr)
 
 
 ## 0.20: is there a draft after the wave just cleared (wave_index = waves cleared)?
@@ -732,8 +797,8 @@ func _rarity_pool(rarity: String) -> Array[String]:
 
 ## The rolled rarity if it can fill a whole draft, otherwise the nearest one that can
 ## (rolled one first, then lower rarities, then higher). Late runs can empty a rarity.
-func _draft_rarity(rolled: String) -> String:
-	var order: Array[String] = ["standard", "rare", "mythic"]
+func _draft_rarity(rolled: String, needed: int) -> String:
+	var order: Array = DRAFT_RARITY_ORDER
 	var i: int = maxi(0, order.find(rolled))
 	var tries: Array[String] = [rolled]
 	for k in range(i - 1, -1, -1):
@@ -744,7 +809,7 @@ func _draft_rarity(rolled: String) -> String:
 	var best_n: int = -1
 	for r: String in tries:
 		var n: int = _rarity_pool(r).size()
-		if n >= draft_size():
+		if n >= needed:
 			return r
 		if n > best_n:
 			best = r
@@ -908,6 +973,60 @@ func group_spawn_count(g: Dictionary) -> int:
 	return cnt * lanes
 
 
+## One offer for this wave, repeatable on Continue without drawing from the combat RNG.
+func contract_offer_id() -> String:
+	if wave_index + 1 < int(Balance.CONTRACTS["from_wave"]):
+		return ""
+	var ids: Array = Balance.CONTRACTS["offers"].keys()
+	var offer_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	offer_rng.seed = hash("contract:%s:%s:%d" % [crown_seed, Balance.MAP_ID, wave_index])
+	return String(ids[offer_rng.randi_range(0, ids.size() - 1)])
+
+
+func contract_offer() -> Dictionary:
+	return Balance.CONTRACTS["offers"].get(contract_offer_id(), {})
+
+
+func toggle_contract() -> void:
+	if state != State.BUILD:
+		return
+	var id: String = contract_offer_id()
+	if id == "":
+		return
+	accepted_contract = "" if accepted_contract == id else id
+	Sfx.play("pick")
+	SaveGame.write(SaveGame.snapshot(self))
+
+
+## Groups shared by the preview and spawner, including any augment reinforcements.
+func wave_groups() -> Array:
+	var groups: Array = (wave_def()["groups"] as Array).duplicate()
+	if has_upgrade("bounty_hunter") and wave_index + 1 >= int(aug.v("bounty_hunter", "from_wave")):
+		var kind: String = "grunt"
+		for group: Dictionary in groups:
+			if String(Balance.ENEMIES[String(group["type"])]["role"]) == "lane":
+				kind = String(group["type"])
+				break
+		groups.append({"t": 8.0, "gap": 5.0, "count": int(aug.v("bounty_hunter", "extra_elites")), "type": kind, "lane": 0, "elite": true})
+	var contract: Dictionary = Balance.CONTRACTS["offers"].get(accepted_contract, {})
+	if contract.has("reinforcements"):
+		groups.append(contract["reinforcements"])
+	return groups
+
+
+## Roll without touching the combat RNG. The saved seed reproduces the preview on Continue.
+func wave_crowns(groups: Array) -> Array[String]:
+	var rolls: Array[String] = []
+	var crown_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	crown_rng.seed = hash("%s:%s:%d" % [crown_seed, Balance.MAP_ID, wave_index])
+	var ids: Array = Balance.CROWNS.keys()
+	for group: Dictionary in groups:
+		if bool(group.get("elite", false)):
+			for i in group_spawn_count(group):
+				rolls.append(String(ids[crown_rng.randi_range(0, ids.size() - 1)]))
+	return rolls
+
+
 func start_wave() -> void:
 	if state != State.BUILD:
 		return
@@ -918,6 +1037,10 @@ func start_wave() -> void:
 	wave_snapshot = SaveGame.snapshot(self)
 	SaveGame.write(wave_snapshot)
 	state = State.WAVE
+	var contract: Dictionary = Balance.CONTRACTS["offers"].get(accepted_contract, {})
+	contract_speed = float(contract.get("speed_mult", 1.0))
+	contract_bell_slow = bool(contract.get("bell_slow", true))
+	wave_tower_damage.clear()
 	wave_time = 0.0
 	spawn_queue.clear()
 	selected_tower = null
@@ -926,7 +1049,10 @@ func start_wave() -> void:
 	wave_alive_cap = int(w.get("max_alive", 0))
 	spawn_clock = 0.0
 	pending_summons.clear()
-	for g: Dictionary in w["groups"]:
+	var groups: Array = wave_groups()
+	var crowns: Array[String] = wave_crowns(groups)
+	var crown_index: int = 0
+	for g: Dictionary in groups:
 		# Wave scripts name lane 0, 1 or 2 (= both). With a single entrance every group walks
 		# lane 0, and a "both" group still sends its foes twice, half a gap apart.
 		var n_lanes: int = Balance.LANES.size()
@@ -946,16 +1072,12 @@ func start_wave() -> void:
 		for i in cnt:
 			for k in lanes.size():
 				var offs: float = 0.0 if n_lanes > 1 else k * gap * 0.5
-				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": bool(g.get("elite", false))})
-	if has_upgrade("bounty_hunter") and wave_index + 1 >= int(aug.v("bounty_hunter", "from_wave")):
-		# Bounty Hunter: crowned copies of the wave's first lane foe join mid-wave
-		var kind_e: String = "grunt"
-		for g2: Dictionary in w["groups"]:
-			if String(Balance.ENEMIES[String(g2["type"])]["role"]) == "lane":
-				kind_e = String(g2["type"])
-				break
-		for i in int(aug.v("bounty_hunter", "extra_elites")):
-			spawn_queue.append({"t": 8.0 + 5.0 * i, "type": kind_e, "lane": 0, "elite": true})
+				var elite: bool = bool(g.get("elite", false))
+				var crown: String = ""
+				if elite:
+					crown = crowns[crown_index]
+					crown_index += 1
+				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": elite, "crown": crown})
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	for t: Tower in towers:
 		t.cooldown = 0.0
@@ -1017,7 +1139,7 @@ func start_wave() -> void:
 	# 0.15: stingers for the last wave and for waves with elites (the boss has its own intro)
 	var has_boss: bool = false
 	var has_elite: bool = false
-	for g3: Dictionary in w["groups"]:
+	for g3: Dictionary in groups:
 		has_boss = has_boss or String(Balance.ENEMIES[String(g3["type"])]["role"]) == "boss"
 		has_elite = has_elite or bool(g3.get("elite", false))
 	if wave_index + 1 == normal_waves() and not has_boss:
@@ -1085,8 +1207,14 @@ func _wave_cleared() -> void:
 		t2.fresh_paint = false
 	earn(bonus, Vector2.INF, false)
 	last_wave_bonus = bonus
+	if accepted_contract != "":
+		contract_rewards += 1
+	accepted_contract = ""
+	contract_speed = 1.0
+	contract_bell_slow = true
 	hud.tick_gold(maxi(0, bonus))   # 0.15: the bonus counts into the purse during the draft
 	wave_index += 1
+	counter_tower = leading_wave_tower() if wave_index + 1 >= int(Balance.COUNTER_CROWN["from_wave"]) else ""
 	player.hp = player.max_hp
 	if wave_index >= normal_waves() and not endless:
 		_end(true)
@@ -1190,7 +1318,6 @@ func continue_run() -> void:
 	if sid != Balance.MAP_ID or Settings.map != sid:
 		set_map(sid)
 	SaveGame.apply(self, data)
-	frozen_id = String(data.get("frozen", ""))
 	Settings.character = character
 	Settings.save_settings()
 	if bool(data.get("victory_offer", false)):
@@ -1210,7 +1337,7 @@ func continue_run() -> void:
 				augment_options.append(String(offered[i]))
 				slot_rerolls.append(int(rr[i]) if i < rr.size() else Balance.REROLLS_PER_SLOT)
 		if not augment_options.is_empty():
-			draft_rarity = String(Balance.AUGMENTS[augment_options[0]]["rarity"])
+			draft_rarity = String(data.get("draft_rarity", Balance.AUGMENTS[augment_options[-1]]["rarity"]))
 			last_wave_bonus = int(data.get("last_wave_bonus", 0))
 			state = State.DRAFT
 			return
@@ -1558,6 +1685,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _build_input(event: InputEvent) -> void:
+	if event.is_action_pressed("contract"):
+		toggle_contract()
+		return
 	if event.is_action_pressed("start"):
 		start_wave()
 		return
@@ -1590,6 +1720,9 @@ func _build_input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event
 		var mp: Vector2 = get_global_mouse_position()
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			if hud.contract_rect().has_point(hud.get_local_mouse_position()):
+				toggle_contract()
+				return
 			var ft2: Tower = focus_tower()
 			if ft2 != null:
 				for pi in 2:
@@ -1987,7 +2120,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			if wave_alive_cap > 0 and enemies.size() >= wave_alive_cap:
 				break
 			var e: Dictionary = spawn_queue.pop_front()
-			_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)))
+			_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)), String(e.get("crown", "")))
 			last_spawn_t = wave_time
 	for i in range(timers.size() - 1, -1, -1):
 		timers[i]["t"] = float(timers[i]["t"]) - dt
@@ -2075,7 +2208,7 @@ func _cleanup() -> void:
 			shells.remove_at(i)
 
 
-func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
+func _spawn(kind: String, lane: int, elite: bool = false, crown: String = "") -> Enemy:
 	lane = clampi(lane, 0, Balance.LANES.size() - 1)
 	var e: Enemy = _acquire("enemy", func() -> Node2D: return Enemy.new()) as Enemy
 	var role: String = String(Balance.ENEMIES[kind]["role"])
@@ -2083,7 +2216,10 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 	if role == "hunter":
 		sp = Balance.HUNTER_SPAWNS[hunter_spawn_i % Balance.HUNTER_SPAWNS.size()]
 		hunter_spawn_i += 1
-	e.setup(self, kind, lane, sp, elite)
+	if elite and crown == "":
+		var crown_ids: Array = Balance.CROWNS.keys()
+		crown = String(crown_ids[rng.randi_range(0, crown_ids.size() - 1)])
+	e.setup(self, kind, lane, sp, elite, crown)
 	if state == State.WAVE:
 		var wd: Dictionary = wave_def()
 		e.max_hp *= float(wd.get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE
@@ -2100,7 +2236,7 @@ func _spawn(kind: String, lane: int, elite: bool = false) -> Enemy:
 		Sfx.play("boss_intro")
 		later(1.8, func() -> void: Sfx.play("boss_roar"))
 	elif elite:
-		fx.text(e.position + Vector2(0, -16), "ELITE", Color("ffd84a"), 8, 1.2)
+		fx.text(e.position + Vector2(0, -16), String(e.crown["name"]).to_upper(), Color(String(e.crown["color"])), 8, 1.2)
 	# 0.15: an edge warning where flyers and elites come in (one per kind every few seconds)
 	if state == State.WAVE and (elite or e.is_flying()):
 		var wk: String = kind + ("*" if elite else "")
@@ -2197,8 +2333,8 @@ func _update_kegs(dt: float) -> void:
 
 
 # ================================================================ ground effects (Firebed, Skyfall craters)
-func add_ground(kind: String, pos: Vector2, radius: float, life: float, value: float, tw: Tower) -> void:
-	ground.append({"kind": kind, "pos": pos, "r": radius, "t": life, "life": life, "v": value, "tw": tw, "credit": Game.tower_credit(tw)})
+func add_ground(kind: String, pos: Vector2, radius: float, life: float, value: float, tw: Tower, from_special: bool = false) -> void:
+	ground.append({"kind": kind, "pos": pos, "r": radius, "t": life, "life": life, "v": value, "tw": tw, "credit": Game.tower_credit(tw), "from_special": from_special})
 
 
 func _update_ground(dt: float) -> void:
@@ -2220,7 +2356,10 @@ func _update_ground(dt: float) -> void:
 				if e.fire_cd <= 0.0:
 					e.fire_cd = 0.5
 					var tw: Tower = g["tw"] if is_instance_valid(g["tw"]) else null
-					damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, DMG_PIERCE_ARMOR | DMG_QUIET, String(g.get("credit", "")))
+					var flags: int = DMG_PIERCE_ARMOR | DMG_QUIET
+					if bool(g.get("from_special", false)):
+						flags |= DMG_FROM_SPECIAL
+					damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, flags, String(g.get("credit", "")))
 			else:
 				e.slow_amt = maxf(e.slow_amt, float(g["v"]))
 				e.slow_t = maxf(e.slow_t, 0.2)
@@ -2242,7 +2381,7 @@ func _update_cloak(dt: float) -> void:
 	var pts: Array[Vector2] = []
 	for e: Enemy in enemies:
 		if not e.dead and e.position.distance_to(player.position) <= r + e.radius:
-			damage_enemy(e, tw.tv(0, 3, "cloak_damage"), false, e.position, "tower", tw)
+			damage_enemy(e, tw.tv(0, 3, "cloak_damage"), false, e.position, "tower", tw, DMG_FROM_SPECIAL)
 			pts = [player.position, e.position]
 			fx.lightning(pts, Color("9ff0ff"), 0.1)
 
@@ -2612,8 +2751,7 @@ func _special_bell(t: Tower, power: float) -> void:
 			continue
 		e.mark_t = mark_time
 		e.mark_mult = mult
-		e.slow_amt = maxf(e.slow_amt, float(d["mark_slow"]))
-		e.slow_t = maxf(e.slow_t, float(d["mark_slow_time"]))
+		apply_bell_slow(e, float(d["mark_slow"]), float(d["mark_slow_time"]))
 		if t.lvl(0) >= 3:
 			e.stun(t.tv(0, 3, "stun"))
 		marked += 1
@@ -2942,8 +3080,7 @@ func tower_basic_attack(t: Tower) -> bool:
 			var any: bool = false
 			for e: Enemy in enemies:
 				if not e.dead and not e.is_phased() and e.position.distance_to(t.position) <= bell_radius(t):
-					e.slow_amt = maxf(e.slow_amt, bell_slow())
-					e.slow_t = maxf(e.slow_t, float(d["slow_time"]))
+					apply_bell_slow(e, bell_slow(), float(d["slow_time"]))
 					if t.lvl(0) >= 1 and (e.mark_t <= 0.0 or e.mark_mult <= t.tv(0, 1, "pulse_mark_mult")):
 						e.mark_t = maxf(e.mark_t, t.tv(0, 1, "pulse_mark_time"))
 						e.mark_mult = t.tv(0, 1, "pulse_mark_mult")
@@ -3135,11 +3272,16 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
+	if e.elite and (special or (flags & DMG_FROM_SPECIAL) != 0):
+		dmg *= float(e.crown.get("special_mult", 1.0))
+	var row: String = credit_for(tw, source, credit)
+	if e.elite and counter_tower != "" and row == "tower:" + counter_tower:
+		dmg *= float(Balance.COUNTER_CROWN["damage_mult"])
 	var dealt: float = minf(dmg, e.hp)
 	e.hp -= dmg
 	var key: String = "player_damage" if source == "player" else "tower_damage"
 	stats[key] = float(stats[key]) + dealt
-	credit_damage(credit_for(tw, source, credit), dealt)
+	credit_damage(row, dealt)
 	if tw != null and is_instance_valid(tw):
 		tw.log_damage(dealt, run_time)
 	elif source == "player":
@@ -3208,6 +3350,20 @@ func credit_damage(row: String, dealt: float) -> void:
 		stats["damage_by"] = {}
 	var d: Dictionary = stats["damage_by"]
 	d[row] = float(d.get(row, 0.0)) + dealt
+	if state == State.WAVE and row.begins_with("tower:"):
+		wave_tower_damage[row] = float(wave_tower_damage.get(row, 0.0)) + dealt
+
+
+## Most HP removed by a tower type this wave. Ties use the build bar order.
+func leading_wave_tower() -> String:
+	var kind: String = ""
+	var best: float = 0.0
+	for candidate: String in Balance.TOWER_ORDER:
+		var damage: float = float(wave_tower_damage.get("tower:" + candidate, 0.0))
+		if damage > best:
+			kind = candidate
+			best = damage
+	return kind
 
 
 ## [{id, name, damage, share, color}] sorted by damage, biggest first.
@@ -3265,14 +3421,23 @@ static func damage_row_color(row: String) -> Color:
 	return Color("a8a8a8")
 
 
+## Baseline kill value before payout scaling and effects that only apply on a kill.
+static func enemy_gold_value(e: Enemy) -> float:
+	var value: float = float(e.def.get("gold", 0))
+	return value * float(Balance.ELITE["gold_mult"]) if e.elite else value
+
+
+func rolled_kill_gold(value: float) -> int:
+	var scaled: float = value * Balance.econ("kill_gold_mult")
+	return int(floor(scaled)) + (1 if rng.randf() < scaled - floor(scaled) else 0)
+
+
 func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tower = null) -> void:
 	e.dead = true
 	stats["kills"] = int(stats["kills"]) + 1
-	var g: float = float(e.def.get("gold", 0)) * aug.set_value("salvage", "kill_gold_mult", 1.0)
-	if e.elite:
-		g *= float(Balance.ELITE["gold_mult"])
-		if has_upgrade("bounty_board"):
-			g *= aug.v("bounty_board", "mult")
+	var g: float = enemy_gold_value(e) * aug.set_value("salvage", "kill_gold_mult", 1.0)
+	if e.elite and has_upgrade("bounty_board"):
+		g *= aug.v("bounty_board", "mult")
 	if has_upgrade("scrap_collector"):
 		g += aug.v("scrap_collector", "per_elite") if e.elite else aug.v("scrap_collector", "per_kill")
 	if was_marked and has_upgrade("toll_for_gold"):
@@ -3296,11 +3461,15 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		g *= aug.v("lucky_coin", "mult")
 		fx.text(e.position + Vector2(0, -18), "LUCKY", Color("ffd84a"), 8, 0.9)
 	# alpha 0.6: three times the foes, so each one is worth less (random rounding keeps the average)
-	g *= Balance.econ("kill_gold_mult")
-	var gi: int = int(floor(g)) + (1 if rng.randf() < g - floor(g) else 0)
-	drop_gold(e.position, gi)
+	drop_gold(e.position, rolled_kill_gold(g))
 	if e.def.has("split"):
 		_split_brood(e)
+	if e.crown.has("spawn_type"):
+		var dist: float = e.progress if not e.is_hunter() else lane_progress_at(e.lane, e.position)
+		var count: int = int(e.crown["spawn_count"])
+		for i in count:
+			var offset: float = (i - (count - 1) * 0.5) * float(e.crown["spawn_spacing"])
+			spawn_on_lane(String(e.crown["spawn_type"]), e.lane, maxf(0.0, dist + offset))
 	e.leave_corpse(fx)   # 0.15: squash, tip over, fade
 	fx.spark(e.position, Color("ffffff"), 8, 80.0)
 	fx.ring(e.position, 2.0, e.radius + 8.0, 0.25, Color(1, 1, 1, 0.8), 1.0)
@@ -3403,7 +3572,7 @@ func explode_shell(s: Shell) -> void:
 				c.small = true
 		if tw.lvl(0) >= 2:
 			var flife: float = tw.tv(0, 2, "fire_time") * (aug.v("napalm", "life_mult") if has_upgrade("napalm") else 1.0)
-			add_ground("fire", s.target, tw.tv(0, 2, "fire_radius"), flife, tw.tv(0, 2, "fire_dps"), tw)
+			add_ground("fire", s.target, tw.tv(0, 2, "fire_radius"), flife, tw.tv(0, 2, "fire_dps"), tw, s.special)
 		if s.special and tw.lvl(1) >= 3:
 			add_ground("crater", s.target, tw.tv(1, 3, "crater_radius"), tw.tv(1, 3, "crater_time"), tw.tv(1, 3, "crater_slow"), tw)
 	if s.special:
@@ -3448,8 +3617,9 @@ func damage_core(amount: float, source: String = "ko") -> void:
 		Sfx.play("core_hit")
 
 
-## A Darter reached the core: one burst of damage, no gold.
+## A Darter reached the core: charge its leak and deal one burst of damage.
 func diver_hit(e: Enemy) -> void:
+	charge_leak(e)
 	e.dead = true
 	damage_core(float(e.def["core_hit"]) * (2.0 if e.elite else 1.0), e.kind)
 	fx.spark(e.position, Color("ffb050"), 10, 90.0)
@@ -3664,6 +3834,12 @@ func bell_radius(t: Tower) -> float:
 	if has_upgrade("brass_tongue"):
 		r *= aug.v("brass_tongue", "radius_mult")
 	return r
+
+
+func apply_bell_slow(e: Enemy, amount: float, duration: float) -> void:
+	if contract_bell_slow:
+		e.slow_amt = maxf(e.slow_amt, amount)
+		e.slow_t = maxf(e.slow_t, duration)
 
 
 func bell_slow() -> float:
@@ -3962,6 +4138,7 @@ func _update_cds(dt: float) -> void:
 					e.bleed_t = tw.tv(0, 1, "bleed_time")
 					e.bleed_tower = tw
 					e.bleed_credit = Game.tower_credit(tw)
+					e.bleed_from_special = false
 				if e.is_flying():
 					e.hold(tw.tv(1, 1, "flyer_hold"), _cds_hold_mult(tw))
 				e.trap_t = aug.v("cage_fee", "window") if has_upgrade("cage_fee") else 0.0

@@ -1175,6 +1175,7 @@ data = {
 }
 },
 "rerolls_per_slot": 2,
+"frozen_slot_rerolls": 0,
 "draft_every": 2,
 "sets": {
 "greentext": {

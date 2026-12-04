@@ -12,6 +12,7 @@ const TABLES := {
 	"waves": "res://data/waves.tres",
 	"augments": "res://data/augments.tres",
 	"characters": "res://data/characters.tres",
+	"contracts": "res://data/contracts.tres",
 }
 
 # ---------------------------------------------------------------- maps (data/maps.tres)
@@ -53,6 +54,9 @@ var MOTION: Dictionary = {}   # 0.16 tower motion (looks only)
 # ---------------------------------------------------------------- enemies & waves
 var ENEMIES: Dictionary = {}
 var ELITE: Dictionary = {}
+var CROWNS: Dictionary = {}
+var COUNTER_CROWN: Dictionary = {}
+var CONTRACTS: Dictionary = {}
 var WAVES: Array = []
 var ENDLESS: Dictionary = {}   # 0.19: the map's Endless settings (its wave table, key "endless")
 
@@ -60,6 +64,7 @@ var ENDLESS: Dictionary = {}   # 0.19: the map's Endless settings (its wave tabl
 var AUGMENTS: Dictionary = {}
 var AUGMENT_CHOICES: int = 3
 var REROLLS_PER_SLOT: int = 1
+var FROZEN_SLOT_REROLLS: int = 0
 var RARITIES: Dictionary = {}
 var SETS: Dictionary = {}
 var WAVE_COUNT_MULT: float = 1.0
@@ -85,10 +90,14 @@ func _init() -> void:
 	var e: Dictionary = _table("enemies")
 	ENEMIES = e["enemies"]
 	ELITE = e["elite"]
+	CROWNS = e["crowns"]
+	COUNTER_CROWN = e["counter_crown"]
+	CONTRACTS = _table("contracts")
 	var g: Dictionary = _table("augments")
 	AUGMENTS = g["augments"]
 	AUGMENT_CHOICES = int(g["choices"])
 	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
+	FROZEN_SLOT_REROLLS = int(g["frozen_slot_rerolls"])
 	DRAFT_EVERY = maxi(1, int(g.get("draft_every", 1)))
 	RARITIES = g["rarities"]
 	SETS = g["sets"]
