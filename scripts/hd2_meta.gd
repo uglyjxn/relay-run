@@ -17,6 +17,7 @@ const META: Dictionary = {
 	"bell_1_2": {"cols": 7, "foot": [23.0, 68.56], "h": 78, "kind": "swing", "muzzle": [[23.0, 45.14]], "pivot": [23.0, 27.13], "rows": 1, "swing": [-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36], "w": 46},
 	"breaker": {"cols": 4, "dash": 0, "dirs": ["s", "se", "e", "ne", "n"], "foot": [51.0, 111.0], "frames": 4, "h": 124, "kind": "unit", "rows": 5, "w": 102},
 	"broodsack": {"cols": 4, "dash": 0, "dirs": ["s", "se", "e", "ne", "n"], "foot": [27.0, 43.56], "frames": 4, "h": 56, "kind": "unit", "rows": 5, "w": 54},
+	"bulwark": {"cols": 4, "dash": 0, "dirs": ["s", "se", "e", "ne", "n"], "foot": [25.0, 44.56], "frames": 4, "h": 52, "kind": "unit", "rows": 5, "w": 50},
 	"cds": {"cols": 4, "foot": [22.0, 55.6], "h": 66, "kind": "frames", "muzzle": [[27.1, 44.08]], "pivot": [22.0, 27.98], "rows": 1, "w": 44},
 	"cds_0_1": {"cols": 4, "foot": [22.0, 55.6], "h": 66, "kind": "frames", "muzzle": [[27.1, 44.08]], "pivot": [22.0, 27.98], "rows": 1, "w": 44},
 	"cds_0_2": {"cols": 4, "foot": [22.0, 55.6], "h": 66, "kind": "frames", "muzzle": [[27.1, 44.08]], "pivot": [22.0, 27.98], "rows": 1, "w": 44},

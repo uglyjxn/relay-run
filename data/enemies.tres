@@ -22,6 +22,18 @@ data = {
 "speed_mult": 1.1
 },
 "enemies": {
+"bulwark": {
+"armor": 2.0,
+"core_dps": 4.0,
+"gold": 8,
+"hp": 380.0,
+"name": "Bulwark",
+"radius": 10.0,
+"role": "lane",
+"shield_arc": 60.0,
+"shield_mult": 0.15,
+"speed": 28.0
+},
 "broodsack": {
 "armor": 0.0,
 "core_dps": 4.0,

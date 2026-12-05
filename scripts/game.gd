@@ -74,6 +74,7 @@ var enemies: Array[Enemy] = []
 var bolts: Array[Bolt] = []
 var shells: Array[Shell] = []
 var spawn_queue: Array[Dictionary] = []
+var wave_foes_total: int = 1   # 0.25: foes queued at wave start (wave progress bar)
 var spawn_clock: float = 0.0
 var wave_alive_cap: int = 0
 var pending_summons: Array[Dictionary] = []
@@ -1115,6 +1116,7 @@ func start_wave() -> void:
 					crown_index += 1
 				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": elite, "crown": crown})
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
+	wave_foes_total = maxi(1, spawn_queue.size())
 	for t: Tower in towers:
 		t.cooldown = 0.0
 		t.ready_wait = 0.0
@@ -1901,6 +1903,7 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			items.append({"id": "shake", "label": "Screen shake", "value": _on_off(Settings.screen_shake)})
 			items.append({"id": "numbers", "label": "Damage numbers", "value": _on_off(Settings.damage_numbers)})
 			items.append({"id": "hitstop", "label": "Hit-stop", "value": _on_off(Settings.hit_stop)})
+			items.append({"id": "route_arrow", "label": "Arrow to the next ready zone", "value": _on_off(Settings.route_arrow)})
 			items.append({"id": "debug", "label": "Debug overlay (DPS)", "value": _on_off(Settings.debug_overlay)})
 			items.append({"id": "controls", "label": "Controls", "value": "rebind keys"})
 			items.append({"id": "defaults", "label": "Reset all settings", "value": ""})
@@ -2036,6 +2039,8 @@ func menu_activate(id: String, dir: int) -> void:
 			Settings.damage_numbers = not Settings.damage_numbers
 		"hitstop":
 			Settings.hit_stop = not Settings.hit_stop
+		"route_arrow":
+			Settings.route_arrow = not Settings.route_arrow
 		"debug":
 			Settings.debug_overlay = not Settings.debug_overlay
 		"defaults":
@@ -3236,6 +3241,20 @@ func track_target(t: Tower) -> Enemy:
 		"coil":
 			return _nearest_enemy(t.position, float(t.def["range"]) * range_mult(t), false)
 	return null
+
+
+## 0.25: the READY zone nearest the runner (not jammed, not the one the runner stands in); null if none.
+func next_ready_tower() -> Tower:
+	var best: Tower = null
+	var bd: float = INF
+	for t: Tower in towers:
+		if not t.is_ready() or t.jam_t > 0.0 or t.player_inside:
+			continue
+		var d: float = t.position.distance_squared_to(player.position)
+		if d < bd:
+			bd = d
+			best = t
+	return best
 
 
 func _nearest_enemy(p: Vector2, max_range: float, lane_only: bool, flyers_only: bool = false) -> Enemy:

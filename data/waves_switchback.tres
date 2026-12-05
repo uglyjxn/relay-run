@@ -151,7 +151,7 @@ data = {
 }, {
 "name": "Wingbeat",
 "hp_mult": 2.8,
-"threat": "Harriers hunt you while Sappers keg the towers by the lane.",
+"threat": "Harriers hunt you while Sappers keg the towers by the lane. New: Bulwarks. Their shield stops Ballista bolts from the front: hit them from the side, or with shells and shocks.",
 "groups": [{
 "count": 30,
 "gap": 0.41,
@@ -195,6 +195,13 @@ data = {
 "lane": 0,
 "t": 28,
 "type": "sapper"
+}, {
+"count": 2,
+"gap": 4,
+"lane": 0,
+"t": 12,
+"type": "bulwark",
+"exact": true
 }]
 }, {
 "name": "Field Medics",
@@ -286,6 +293,13 @@ data = {
 "t": 34,
 "type": "mender",
 "elite": true
+}, {
+"count": 3,
+"gap": 4,
+"lane": 0,
+"t": 14,
+"type": "bulwark",
+"exact": true
 }]
 }, {
 "name": "Shield Wall",
@@ -341,6 +355,13 @@ data = {
 "t": 36,
 "type": "sapper",
 "elite": true
+}, {
+"count": 3,
+"gap": 4,
+"lane": 0,
+"t": 10,
+"type": "bulwark",
+"exact": true
 }]
 }, {
 "name": "Sky Rush",
@@ -395,6 +416,13 @@ data = {
 "lane": 0,
 "t": 27,
 "type": "glimmer"
+}, {
+"count": 4,
+"gap": 4,
+"lane": 0,
+"t": 12,
+"type": "bulwark",
+"exact": true
 }]
 }, {
 "name": "Grand Parade",
@@ -462,6 +490,13 @@ data = {
 "t": 36,
 "type": "mender",
 "elite": true
+}, {
+"count": 5,
+"gap": 4,
+"lane": 0,
+"t": 10,
+"type": "bulwark",
+"exact": true
 }]
 }, {
 "name": "Powder Season",
@@ -523,6 +558,21 @@ data = {
 "t": 30,
 "type": "broodsack",
 "elite": true
+}, {
+"count": 5,
+"gap": 4,
+"lane": 0,
+"t": 12,
+"type": "bulwark",
+"exact": true
+},  {
+"count": 1,
+"gap": 4,
+"lane": 0,
+"t": 20,
+"type": "bulwark",
+"elite": true,
+"exact": true
 }]
 }, {
 "name": "Crown Column",
@@ -599,6 +649,13 @@ data = {
 "lane": 0,
 "t": 30,
 "type": "glimmer"
+}, {
+"count": 5,
+"gap": 4,
+"lane": 0,
+"t": 10,
+"type": "bulwark",
+"exact": true
 }]
 }, {
 "name": "The Long Night",
@@ -700,6 +757,13 @@ data = {
 "t": 36,
 "type": "heavy",
 "elite": true
+}, {
+"count": 6,
+"gap": 4,
+"lane": 0,
+"t": 14,
+"type": "bulwark",
+"exact": true
 }]
 }],
 "endless": {

@@ -76,7 +76,11 @@ func update(delta: float) -> void:
 				e.bleed_tower = tw
 				e.bleed_credit = credit
 				e.bleed_from_special = special
-			game.damage_enemy(e, damage, special, position, "tower", tw if is_instance_valid(tw) else null, 0, credit)
+			var dmg: float = damage
+			if harpoon_pull <= 0.0 and e.shield_blocks(vel):
+				dmg *= float(e.def["shield_mult"])   # 0.25 Bulwark shield
+				game.fx.spark_dir(position, Color("c8a0ff"), 4, 50.0, rotation + PI, 0.6)
+			game.damage_enemy(e, dmg, special, position, "tower", tw if is_instance_valid(tw) else null, 0, credit)
 			game.fx.spark_dir(position, Color("fff1b8") if special else Color("e8c08a"), 8 if special else 5, 70.0, rotation, 0.5)
 			if special and not e.dead and game.has_upgrade("pinning_shot"):
 				e.stun(game.aug.v("pinning_shot", "pin"))

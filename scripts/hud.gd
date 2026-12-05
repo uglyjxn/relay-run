@@ -395,6 +395,8 @@ func _draw_body() -> void:
 	_draw_low_core()
 	_draw_warnings()
 	_draw_top_bar()
+	if game.state == Game.State.WAVE:
+		_draw_wave_progress()
 	_draw_speed_button()
 	_draw_boss_bar()
 	if game.state == Game.State.BUILD:
@@ -955,38 +957,77 @@ func _draw_tower_panel(t: Tower) -> void:
 				_tooltip(r, String(td["desc"]))
 
 
+## 0.25: a thin bar under the top bar: how much of the wave is done, with a crown mark per crowned foe left.
+func _draw_wave_progress() -> void:
+	var remaining: int = game.enemies.size() + game.spawn_queue.size() + game.pending_summons.size()
+	var k: float = clampf(1.0 - float(remaining) / maxf(float(remaining), float(game.wave_foes_total)), 0.0, 1.0)
+	var r: Rect2 = Rect2(0, 23, 640, 3)
+	draw_rect(r, Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(GOLD, 0.85))
+	var crowns: int = 0
+	for e: Enemy in game.enemies:
+		if not e.dead and e.elite:
+			crowns += 1
+	for q: Dictionary in game.spawn_queue:
+		if bool(q.get("elite", false)):
+			crowns += 1
+	for i in mini(crowns, 12):
+		var x: float = 636.0 - i * 9.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 3, 31), Vector2(x - 3, 27), Vector2(x - 1.5, 29), Vector2(x, 27), Vector2(x + 1.5, 29), Vector2(x + 3, 27), Vector2(x + 3, 31)]), Color("ffd84a"))
+		draw_polyline(PackedVector2Array([Vector2(x - 3, 31), Vector2(x - 3, 27), Vector2(x - 1.5, 29), Vector2(x, 27), Vector2(x + 1.5, 29), Vector2(x + 3, 27), Vector2(x + 3, 31), Vector2(x - 3, 31)]), Color(0, 0, 0, 0.8), 1.0)
+
+
+## 0.25: the towers' special states in the bottom bar: icon + cooldown pie, ready ones first (then the
+## soonest), the ready zone the arrow points at gets a white frame.
 func _draw_wave_bar() -> void:
 	if _ornate():
 		Ornate.bar(self, Rect2(0, 339, 640, 21), false)
 	else:
 		draw_rect(Rect2(0, 340, 640, 20), BG)
 		draw_line(Vector2(0, 340), Vector2(640, 340), EDGE)
-	var n: int = game.towers.size()
-	var cw: float = minf(120.0, (530.0 - 6.0) / maxf(1.0, n) - 4.0)
+	var order: Array[Tower] = []
+	order.assign(game.towers)
+	order.sort_custom(func(a: Tower, b: Tower) -> bool:
+		var ar: bool = a.is_ready() and a.jam_t <= 0.0
+		var br: bool = b.is_ready() and b.jam_t <= 0.0
+		if ar != br:
+			return ar
+		return a.cooldown + a.jam_t < b.cooldown + b.jam_t)
+	var nxt: Tower = game.next_ready_tower()
+	var n: int = order.size()
+	var cw: float = minf(64.0, (530.0 - 6.0) / maxf(1.0, n) - 3.0)
 	var x: float = 6.0
-	for t: Tower in game.towers:
+	for t: Tower in order:
 		var c: Color = t.color()
-		var r: Rect2 = Rect2(x, 343, cw, 14)
-		var nm: String = String(t.def.get("card_name", t.def["name"]))
-		if cw < 70.0:
-			nm = nm.substr(0, 3)
+		var r: Rect2 = Rect2(x, 342, cw, 16)
+		var ready: bool = t.is_ready() and t.jam_t <= 0.0
 		draw_rect(r, Color(0, 0, 0, 0.6))
+		if ready:
+			draw_rect(r, Color(c, 0.3 + 0.15 * sin(anim * 5.0)))
+		Art.draw_sprite(self, t.kind, r.position + Vector2(8, 8), false, false, Color.WHITE if ready else Color(0.6, 0.6, 0.66), 0.42)
+		var pc: Vector2 = r.position + Vector2(minf(cw - 7.0, 24.0), 8)
 		if t.jam_t > 0.0:
-			draw_rect(r, Color(0.6, 0.3, 0.1, 0.4))
-			text(self, r.position + Vector2(3, 10), "%s JAM" % nm, 7, Color("ff9a5a"))
-		elif t.is_ready():
-			draw_rect(r, Color(c, 0.35 + 0.15 * sin(anim * 5.0)))
-			text(self, r.position + Vector2(3, 10), "%s %s" % [nm, "READY" if cw >= 70.0 else "!"], 7, Color.WHITE)
+			draw_circle(pc, 5.0, Color(0.6, 0.3, 0.1, 0.8))
+			text(self, pc + Vector2(-6, 3), "J", 7, Color("ff9a5a"), HORIZONTAL_ALIGNMENT_CENTER, 12)
+		elif ready:
+			draw_circle(pc, 5.0, c)
+			draw_arc(pc, 5.0, 0.0, TAU, 16, Color.WHITE, 1.0)
 		else:
 			var k: float = 1.0 - t.cooldown / maxf(0.01, t.cooldown_total)
-			draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(c, 0.3))
-			text(self, r.position + Vector2(3, 10), "%s %.0f" % [nm, ceilf(t.cooldown)], 7, DIM)
+			draw_circle(pc, 5.0, Color(0.15, 0.15, 0.2, 0.9))
+			var pts: PackedVector2Array = PackedVector2Array([pc])
+			for i in 17:
+				pts.append(pc + Vector2.from_angle(-PI / 2.0 + TAU * k * i / 16.0) * 5.0)
+			if k > 0.02:
+				draw_colored_polygon(pts, Color(c, 0.75))
+			draw_arc(pc, 5.0, 0.0, TAU, 16, Color(0.5, 0.5, 0.58), 1.0)
+		if cw >= 44.0:
+			var lbl: String = "GO" if ready else ("%.0f" % ceilf(t.jam_t if t.jam_t > 0.0 else t.cooldown))
+			text(self, r.position + Vector2(32, 12), lbl, 7, Color.WHITE if ready else DIM)
 		draw_rect(r, Color(c, 0.8), false, 1.0)
-		if _ornate():
-			draw_rect(r.grow(1), Ornate.DARK, false, 1.0)
-			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(1, 1, 1, 0.18))
-			Ornate.gem(self, Vector2(r.end.x - 5, r.get_center().y), c if t.is_ready() else Color(c, 0.35), 2.0)
-		x += cw + 4.0
+		if t == nxt and ready:
+			draw_rect(r.grow(1.0), Color(1, 1, 1, 0.6 + 0.4 * sin(anim * 6.0)), false, 1.0)
+		x += cw + 3.0
 	var remaining: int = game.enemies.size() + game.spawn_queue.size() + game.pending_summons.size()
 	var loose: int = game.coins.value_on_field()
 	var fs: String = "foes %d" % remaining

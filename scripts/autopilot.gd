@@ -181,6 +181,7 @@ func _run_async(name: String) -> void:
 
 		"audio": await _test_audio()
 		"newfoes": await _test_new_foes()
+		"bulwark": await _test_bulwark()
 		"characters": await _test_characters()
 		"charshots": await _test_charshots()
 		"titleshots": await _test_titleshots()
@@ -1369,6 +1370,48 @@ func _test_enemies() -> void:
 
 
 ## 0.12: Broodsack bursts into Mites, Sapper plants a keg (jams or gets stamped), Glimmer fades.
+## 0.25 Bulwark: the front shield blocks Ballista bolts (not from the side or behind, not when shattered).
+func _test_bulwark() -> void:
+	game.place_tower("ballista", 7)
+	_empty_wave()
+	var tw: Tower = game.towers[0]
+	tw.attack_timer = 9999.0
+	game.player.position = Balance.CORE_POS + Vector2(0, 30)
+	var b: Enemy = game._spawn("bulwark", 0)
+	b.place_on_lane(0, 250.0)
+	b.max_hp = 1.0e6
+	b.hp = 1.0e6
+	await _wait(0.3)
+	check(b.vel.length() > 1.0, "The Bulwark walks the lane")
+	var fwd: Vector2 = b.vel.normalized()
+	check(b.shield_blocks(-fwd), "A bolt flying into its front is blocked")
+	check(not b.shield_blocks(fwd), "A bolt from behind is not blocked")
+	check(not b.shield_blocks(fwd.orthogonal()), "A bolt from the side is not blocked")
+	var losses: Array[float] = []
+	for from_front: bool in [true, false]:
+		var h0: float = b.hp
+		var bo: Bolt = game.new_bolt()
+		var f2: Vector2 = b.vel.normalized()
+		var s: float = 1.0 if from_front else -1.0
+		bo.setup(game, tw, b.position + f2 * 24.0 * s, -f2 * s, 380.0, 60.0, false, 200.0)
+		await _wait(0.25)
+		losses.append(h0 - b.hp)
+	check(losses[0] > 0.0 and losses[0] < losses[1] * 0.3, "Front bolt deals far less than one from behind (%.1f vs %.1f)" % [losses[0], losses[1]])
+	b.armor_break_t = 4.0
+	check(not b.shield_blocks(-b.vel.normalized()), "Shatter Pulse drops the shield")
+	b.armor_break_t = 0.0
+	var count: Array[int] = [0, 0]
+	for mi in 2:
+		var tbl: Dictionary = (load("res://data/%s.tres" % ["waves", "waves_switchback"][mi]) as BalanceTable).data
+		for w: Dictionary in tbl["waves"]:
+			for g: Dictionary in w["groups"]:
+				if String(g["type"]) == "bulwark":
+					count[mi] += 1
+	check(count[0] >= 7 and count[1] >= 8, "Bulwarks walk in the Normal waves of both maps (%d / %d groups)" % [count[0], count[1]])
+	check(Art.hd2.has("bulwark"), "The Bulwark has its style-B atlas")
+	finish()
+
+
 func _test_new_foes() -> void:
 	game.place_tower("ballista", 7)
 	_empty_wave()

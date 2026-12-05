@@ -20,6 +20,8 @@ RIG = {
     'breaker': dict(hip=16.0, legx=8.0, arm_x=16.0, arm_y=(0, 41), sh=38, A=16, B=8, bob=1.6),
     'broodsack': dict(spider=dict(root_y=9.0, root_x=7.0), A=18, bob=0.8),
     'mite': dict(spider=dict(root_y=3.5, root_x=2.5), A=22, bob=0.4),
+    # 0.25 Bulwark: the shield and the arms holding it stay put; only the legs walk
+    'bulwark': dict(hip=8.5, legx=4.6, arm_x=99.0, arm_y=(0, 0), sh=17.5, keep=('shell', 'shelldk', 'rim'), A=18, B=0, bob=1.0),
 }
 
 
