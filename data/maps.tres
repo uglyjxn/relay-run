@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_maps1")
-notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector."
+notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go)."
 data = {
 "default": "alpha",
 "maps": [{
@@ -19,5 +19,23 @@ data = {
 "id": "switchback",
 "name": "Switchback",
 "waves": "res://data/waves_switchback.tres"
+}, {
+"arena": "res://data/arena_quarry.tres",
+"desc": "Slate Quarry, a rim road that ramps down into the pit. Fifteen waves. Something big on wave 15. Then Endless.",
+"id": "quarry",
+"name": "Slate Quarry",
+"waves": "res://data/waves_quarry.tres"
+}, {
+"arena": "res://data/arena_frost.tres",
+"desc": "Frostgate Pass, a short road down a snowy pass with a tight bend at the core. Fifteen waves. Something big on wave 15. Then Endless.",
+"id": "frost",
+"name": "Frostgate Pass",
+"waves": "res://data/waves_frost.tres"
+}, {
+"arena": "res://data/arena_cloister.tres",
+"desc": "Ashen Cloister, ruined walls that steer the road round two courts. Fifteen waves of streams. No boss. Then Endless.",
+"id": "cloister",
+"name": "Ashen Cloister",
+"waves": "res://data/waves_cloister.tres"
 }]
 }

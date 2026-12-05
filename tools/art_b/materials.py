@@ -282,6 +282,15 @@ def snow():
     return paint(lab, h, ['#e4e8ee', '#d4dae6'], var, strength=1.2, base_v=0.5), h
 
 
+def drift():
+    """0.28: muted grey-blue snow (jan's calm-floor rule; plain snow renders almost white in the lit pass)"""
+    big = pfbm(128, 123); fine = pfbm(8, 124, 2)
+    lab = np.zeros((N, N), int); lab[big > 0.6] = 1
+    h = big * 0.4 + fine * 0.2
+    var = (big - 0.5) * 0.8
+    return paint(lab, h, ['#a9b3c2', '#9ba6b8'], var, strength=1.2, base_v=0.5), h
+
+
 # ---- vertical faces (cliffs, quay walls). x = across, y = down the face. Tile wraps.
 def face_rock():
     strata = pfbm(64, 131, 3)
@@ -329,7 +338,7 @@ def face_earth():
 
 
 ALL = dict(grass=grass, meadow=meadow, dirt=dirt, sand=sand, redsand=redsand, cobble=cobble, flag=flag, tiles=tiles,
-           planks=planks, rock=rock, redrock=redrock, water=waterbed, mud=mud, snow=snow,
+           planks=planks, rock=rock, redrock=redrock, water=waterbed, mud=mud, snow=snow, drift=drift,
            face_rock=face_rock, face_red=face_red, face_wall=face_wall, face_earth=face_earth)
 
 

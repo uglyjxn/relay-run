@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cw17lytbm8iim"
+path="res://.godot/imported/cloister_build.png-eb26c5c76a08de2cb0f589e4975047c0.image"
+
+[deps]
+
+source_file="res://art/floors/cloister_build.png"
+dest_files=["res://.godot/imported/cloister_build.png-eb26c5c76a08de2cb0f589e4975047c0.image"]
+
+[params]
+

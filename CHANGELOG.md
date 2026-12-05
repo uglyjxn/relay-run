@@ -2,6 +2,33 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## ChatGPT's foes and maps: Kilnback, Standardbearer, Threadkeeper, Tollwing, three new maps (0.28)
+
+jan had ChatGPT use the project's own tools (tools/art_b SDF models, tools/mapmaker specs) to make foes, towers and
+maps, and gave the go to add all of it in three batches (check page: https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq).
+This is batch 1: the four foes and the three plain maps. Re-rendering ChatGPT's sources with our tools gave
+pixel-identical sprites and build masks.
+
+- **Foes** (`tools/art_b/models5.py`, ChatGPT's models, rendered about 25% bigger and a little brighter so they read
+  next to Grunt and Heavy; `kilnback_open`, `tollwing_loaded` and `*_tell` cast atlases picked by `Enemy.look()`):
+  - Kilnback: armour 5, slow. At half hp the shell cracks (0.45 s stop), then it runs open at 50 px/s with no armour.
+    A killing blow skips the crack.
+  - Standardbearer: raises its flag (0.75 s, a growing gold ring) and hastens up to 3 foes ahead on its lane (x1.28 for
+    3 s, no stacking, not itself). A stun or hold during the raise breaks it and spends the 6 s cooldown.
+  - Threadkeeper: every 125 px of lane it stops (0.7 s) and strings a 38 px tripline off the road, sides alternating,
+    at most 2 alive, 4 s each (`Game.triplines`). Walking across one slows the runner by 30% for 1.4 s; a dash cuts it.
+    Lines go when their owner dies or the wave ends. Fits the core idea: it bends the route you run.
+  - Tollwing: flyer on the lane that grabs loose coins within 24 px (up to 10 gold, the count shows over it). Shot
+    down it drops the loot on top of its bounty; at the core the loot is gone (`stats.gold_stolen`).
+  - In the waves of every map from wave 4 (exact groups, threat lines on the first meeting).
+- **Maps** (`tools/mapmaker/maps/slate_quarry.py`, `frostgate_pass.py`, `ashen_cloister.py`; floors `quarry`, `frost`,
+  `cloister`): Slate Quarry (rim road down a ramp into a pit, lane 1,128, Alpha waves x1.05), Frostgate Pass (snowy
+  pass, lane 751, Alpha waves x0.88; the snow is the new muted `drift` material instead of near-white snow), Ashen
+  Cloister (ruined walls, lane 998, Switchback waves x0.80, lane end moved to 336 so it meets the core).
+- Tests: `--test=foes28` (30 checks). Every headless suite passes.
+- Smart bots (chuddy, seed 1-2): Slate Quarry A win; Frostgate A seed 1 lost on wave 15, seed 2 won; Ashen Cloister
+  A lost on wave 13 (after hp x0.80; losses on 12-13), C lost on wave 15. Switchback C seed 1 (same waves) won.
+
 ## Cliff moves: mantle up, scree slide down, ledge-dash vault (0.27)
 
 jan picked three cliff moves (climb, hop down, ledge dash; not vine spots, high-ground bonus or runner flavour) and

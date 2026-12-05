@@ -60,6 +60,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Frames: `<runner>_cliff` strips from `tools/art_b/cliffmoves.py` via `build_game.py` (arms spread sideways in poses,
   or the big hats hide them). A new runner needs its strip. A vault must never keep a blocked dash alive (`--test=cliff`).
 
+## ChatGPT content (0.28, jan 2026-12-05)
+- jan had ChatGPT make foes, towers and maps with our tools and said to add all of it in batches (check page
+  https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq). Batch 1 (0.28): Kilnback, Standardbearer, Threadkeeper, Tollwing
+  (`tools/art_b/models5.py`, rendered ~25% bigger than ChatGPT's concepts) and the maps Slate Quarry, Frostgate Pass,
+  Ashen Cloister. Next: the towers Prism Relay, Spore Still, Kite Winch, then the twist maps.
+- Foe alternate states draw from their own atlases via `Enemy.look()`; numbers in enemies.tres. Threadkeeper lines
+  only ever slow the runner (never block, never touch towers or foes).
+- Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
+
 ## Maps (0.10, jan 2026-12-01)
 - Displayed title is "chud-run" (folder stays piss1). Title-screen map selector: "Alpha Map" (the 0.9
   map) and "Switchback" (plain ground, no background yet, zigzag lane, one entrance, early-round-style

@@ -17,8 +17,9 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 ## At a glance
 
-- **Two maps (0.26):** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
-  a road switching back down three terraces). Each lane follows something in the world: canyon walls, ledges, bridges.
+- **Five maps:** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
+  a road switching back down three terraces) since 0.26; since 0.28 Slate Quarry, Frostgate Pass and Ashen Cloister
+  (ChatGPT map concepts, built with the map maker). Each lane follows something in the world: canyon walls, ledges, walls.
   Towers cannot stand on water, cliff faces, fields or big props.
 - **Cliff moves (0.27):** walk up a ledge and the runner jumps and mantles over it (slower than walking), walk off one and
   they scree-slide down it (faster), dash into one and they vault it at full dash speed, as smooth as dashing on flat ground.
@@ -26,7 +27,7 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
 - **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
   at most five of each type on the field.
-- **Eleven foe types** (the Bulwark since 0.25) plus crowned elites, a boss, and optional contracts from wave 6.
+- **Fifteen foe types** (the Bulwark since 0.25; Kilnback, Standardbearer, Threadkeeper and Tollwing since 0.28) plus crowned elites, a boss, and optional contracts from wave 6.
 - **143 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
@@ -84,7 +85,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per newly rolled card) |
 | Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft with 0 rerolls (press again to unfreeze) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
-| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
+| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback, Slate Quarry, Frostgate Pass, Ashen Cloister) |
 | New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | Hold Alt | | Show every tower's attack range, in a wave too (0.25) |
@@ -146,6 +147,10 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Sapper | Plants a powder keg beside a tower; after 5 s it jams the tower. Walk over the keg to stamp it out (0.12) |
 | Glimmer | Flyer that fades out (cannot be hit) 1.5 s of every 4 s, unless the runner is within 60 px (0.12) |
 | Bulwark | Lane foe behind a round shell shield (0.25, jan's pick "Shell Dome"). Ballista bolts that hit the shield from the front deal 15%; from the side or behind, and every other attack, hit normally. Shatter Pulse, stuns, nets and the Harpoon get past the shield. From wave 7 on both maps |
+| Kilnback | Armoured bruiser (0.28). At half health its shell cracks: a short stop, then it sprints with no armour. Save a special for the sprint |
+| Standardbearer | Raises its flag (0.75 s, "!") and speeds up the next 3 foes ahead on its lane for 3 s. A stun or a C.D.S. hold during the flag raise breaks the rally (0.28) |
+| Threadkeeper | Stops now and then to string a tripline off the road (two bright end pips). Walking across it slows you for 1.4 s; go round it or dash through to cut it. Lines vanish with their owner (0.28) |
+| Tollwing | Flyer that grabs loose gold coins on its lane (count shown over it). Shot down, it drops the loot plus its bounty; at the core the loot is gone (0.28) |
 | The Breaker | Wave 15 boss (see above) |
 
 Flyers: the Mortar cannot hit them until it has **Airburst**. The other towers can.
@@ -296,6 +301,8 @@ dictionary) or in a text editor:
 
 - `maps.tres`: the maps on the title's map selector (name, description, arena table, wave table)
 - `arena_switchback.tres`, `waves_switchback.tres`: the Switchback map (same keys as below)
+- `arena_quarry.tres` / `arena_frost.tres` / `arena_cloister.tres` and their `waves_*.tres`: the 0.28 maps (Slate Quarry
+  and Frostgate Pass use the Alpha waves, Ashen Cloister the Switchback waves; hp scaled for the lane length)
 - `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats, elite multipliers, crown types, counter-crown and the boss
@@ -338,7 +345,7 @@ scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave cl
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
 art/floors/<floor>_*   0.26 floors from the map maker: _base (lit day), _lamps (additive night light), _build (build mask),
                        _cliff (0.27 climb map for the runner's cliff moves)
-                       canyon = Red Canyon Oasis (Alpha Map), cliff = Wild Cliffside (Switchback)
+                       canyon = Red Canyon Oasis (Alpha Map), cliff = Wild Cliffside (Switchback), quarry / frost / cloister = the 0.28 maps
 tools/mapmaker/        0.26 map maker: map specs, terrain painter, props, Godot lit renderer (see "Map maker" below)
 tools/floors/          make_floor_layers.py redraws art/floors/ (Python + Pillow; the other two are the mockup scripts)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
@@ -376,6 +383,7 @@ godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planter
                                                      #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
+godot --headless --fixed-fps 60 -- --test=foes28     # 0.28: Kilnback shell / sprint, Standardbearer rally + break, Threadkeeper lines (trip, dash cut, owner dies), Tollwing loot
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
 godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
 godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, runner-only drafts, new sounds, merged numbers, corpses, coins to purse, warnings

@@ -1,0 +1,110 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_nokjj"]
+
+[resource]
+script = ExtResource("1_nokjj")
+notes = "0.28 Slate Quarry (ChatGPT map concept, jan's go): copied from the Alpha table, lanes / core / floor / props written by the map maker. 0.24 (style-B art): floor = the lit floor (art/floors/<floor>_base = day, <floor>_lamps = night light added on top, scaled by lamps and by how dark the tint is; day_night.light_add = true, night_luma = luma of the darkest tint). ambience (0.18, looks only) = ground life: pigeons in flocks that scatter when the runner or a foe is within scare_dist and come back after pigeon_return seconds, a leaf blown in every leaf_every seconds (at most leaf_max, pushed by wind), butterflies by day, fireflies at night, moths round the lamp posts (lamps = their positions in the floor art), props = lamps, barrels, stalls and puddles in the floor art where pigeons do not land. floor = which floor art to draw (town = Old Town Square). day_night = the floor darkens every waves_per_step waves: tint multiplies the floor, lamps/lanterns fade in their light layers (0..1), fade_time = seconds of the cross-fade in the break. Arena geometry, the core, the runner and build spots (0.16: build_spots are no longer shown, towers stand anywhere valid; the list is kept as suggested positions for the autopilot and old saves). Free placement: tower_spacing = least distance between tower centres (a little under zone_radius), lane_clear = least distance from a lane centre line, core_clear = from the core. lanes = the lanes in use (alpha 0.4: one entrance). lanes_two_entrances = the 0.3 two-lane layout, kept for later levels; its build spots were those of 0.3."
+data = {
+"ambience": {
+"butterflies": 3,
+"fireflies": 10,
+"flock": 3,
+"lamp_clear": 0.0,
+"lamps": [Vector2(74, 112), Vector2(251, 111), Vector2(462, 117), Vector2(553, 229), Vector2(375, 287), Vector2(143, 226), Vector2(322, 207)],
+"leaf_every": [2.5, 6.0],
+"leaf_max": 6,
+"moths": true,
+"pigeon_return": [8.0, 16.0],
+"pigeons": 6,
+"props": [Vector2(74, 112), Vector2(251, 111), Vector2(462, 117), Vector2(553, 229), Vector2(375, 287), Vector2(143, 226), Vector2(322, 207), Vector2(441, 219), Vector2(460, 226), Vector2(87, 293), Vector2(592, 193), Vector2(401, 155), Vector2(52, 63)],
+"scare_dist": 30.0,
+"wind": Vector2(24, 5)
+},
+"arena": Vector2(640, 360),
+"build_spots": [Vector2(260, 220), Vector2(492, 196), Vector2(300, 232), Vector2(240, 128), Vector2(444, 116), Vector2(284, 120), Vector2(452, 284), Vector2(408, 284), Vector2(400, 116), Vector2(368, 232), Vector2(356, 284), Vector2(312, 284), Vector2(264, 284), Vector2(536, 108)],
+"core_hp": 150.0,
+"core_pos": Vector2(303, 180),
+"core_radius": 17.0,
+"day_night": {
+"fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.34,
+"steps": [{
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Noon",
+"tint": Color(1, 1, 1, 1)
+}, {
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Golden hour",
+"tint": Color(1, 0.84, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Dusk",
+"tint": Color(0.67, 0.59, 0.77, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Night",
+"tint": Color(0.43, 0.455, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Night market",
+"tint": Color(0.41, 0.43, 0.64, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Deepest night",
+"tint": Color(0.31, 0.32, 0.52, 1)
+}],
+"waves_per_step": 2
+},
+"floor": "quarry",
+"flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
+"hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-16, 86), Vector2(455.2, 86), Vector2(462, 86.8), Vector2(468.5, 89.2), Vector2(474.2, 93.1), Vector2(531.6, 142.8), Vector2(535.8, 147.3), Vector2(539, 152.7), Vector2(540.9, 158.5), Vector2(541.6, 164.7), Vector2(541, 170.9), Vector2(539, 176.7), Vector2(509.7, 241), Vector2(506.3, 246.7), Vector2(501.7, 251.4), Vector2(496.1, 255), Vector2(489.9, 257.2), Vector2(483.3, 258), Vector2(227.9, 258), Vector2(220.7, 257.1), Vector2(213.9, 254.4), Vector2(208.1, 250.2), Vector2(203.4, 244.7), Vector2(193.3, 228.8), Vector2(190.7, 223), Vector2(190.1, 216.7), Vector2(191.6, 210.4), Vector2(194.8, 205), Vector2(199.7, 200.8), Vector2(205.5, 198.3), Vector2(281, 180)]],
+"lane_names": ["ENTRANCE"],
+"lanes_two_entrances": [],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"accel": 1500.0,
+"cliff_climb_mult": 0.625,
+"cliff_hop_mult": 1.25,
+"cliff_skid_time": 0.09,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 32.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0,
+"build_mask": true,
+"cliff_mask": true
+}
