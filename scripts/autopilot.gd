@@ -1395,6 +1395,9 @@ func _test_cliff() -> void:
 	var h_hi: float = Balance.cliff_at(Vector2(x, top + 0.2)).x
 	check(h_lo < 0.1 and h_hi > 0.9, "Height runs from the foot (%.2f) to the top edge (%.2f)" % [h_lo, h_hi])
 	_empty_wave()
+	if shot_dir != "":
+		game.state = Game.State.WAVE   # pictures: no build preview, no HUD over the ledge
+		game.hud.visible = false
 	var pl: Player = game.player
 	var spd: float = pl.move_speed()
 	game.bot_active = true
@@ -1408,6 +1411,8 @@ func _test_cliff() -> void:
 	var max_dy: float = 0.0
 	for i in 240:
 		await get_tree().process_frame
+		if pl.cliff_move == "climb" or (i % 4 == 0 and pl.position.y > top - 30.0):
+			await _shot("cliff_a_climb_%03d" % i)
 		if pl.cliff_move == "climb":
 			t_face += dt
 			var cf: Array = pl._cliff_frame()
@@ -1430,6 +1435,8 @@ func _test_cliff() -> void:
 	var skid: bool = false
 	for i in 240:
 		await get_tree().process_frame
+		if pl.cliff_move == "slide" or pl.cliff_after_t > 0.0:
+			await _shot("cliff_b_slide_%03d" % i)
 		if pl.cliff_move == "slide":
 			t_face += dt
 			slide_frames[pl._cliff_frame()[0]] = true
@@ -1455,6 +1462,8 @@ func _test_cliff() -> void:
 		for i in 120:
 			var y0: float = pl.position.y
 			await get_tree().process_frame
+			if pl.cliff_move == "vault" or pl.cliff_after_t > 0.0 or pl.dash_t > 0.0:
+				await _shot("cliff_c_vault%d_%03d" % [int(start), i])
 			if pl.cliff_move == "vault":
 				vault_t += dt
 				if absf(pl.position.y - y0) < pl.dash_speed() * dt * 0.95:
@@ -1479,6 +1488,22 @@ func _test_cliff() -> void:
 		if pl.cliff_move != "" or pl.position.x - x0 < spd * dt * 0.95:
 			side_ok = false
 	check(side_ok, "Walking along a face is not slowed")
+	# --- a tower right behind the lip stops a vault: the dash still ends (0.27 bot bug: it went on forever)
+	game.gold = 5000
+	var placed: bool = game.place_tower_at("bell", Vector2(x + 6.0, top - 8.0))
+	pl.position = Vector2(x, foot + 18.0)
+	pl.vel = Vector2.ZERO
+	pl.dash_charges = pl.max_dash_charges()
+	pl.dash_cd = 0.0
+	game.bot_move = Vector2(-0.38, -0.92)
+	game.bot_dash = true
+	var ended: bool = false
+	for i in 120:
+		await get_tree().process_frame
+		if i > 5 and pl.dash_t <= 0.0 and pl.cliff_move != "vault":
+			ended = true
+			break
+	check(placed and ended, "A vault blocked by a tower by the ledge ends like a normal dash (tower placed %s, ended %s, at %s)" % [str(placed), str(ended), str(pl.position.round())])
 	game.bot_move = Vector2.ZERO
 	game.bot_active = false
 	game.menu_activate("map", -1)

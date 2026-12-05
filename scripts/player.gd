@@ -38,6 +38,7 @@ var cliff_after: String = ""      # "skid" (bottom of a slide) / "land" (top of 
 var cliff_after_t: float = 0.0
 var cliff_anim: float = 0.0
 var _cliff_dust_t: float = 0.0
+var _vault_extra: float = 0.0     # how long a vault has kept the dash going past its normal end
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])
@@ -211,6 +212,7 @@ func update(delta: float) -> void:
 		game.aug.on_dash_start(position)
 
 	var old_pos: Vector2 = position
+	var dash_frame: bool = dash_t > 0.0
 	if dash_t > 0.0:
 		dash_t -= delta
 		vel = dash_dir * dash_speed()
@@ -225,15 +227,20 @@ func update(delta: float) -> void:
 		vel = vel.move_toward(target, rate * delta)
 
 	var step: Vector2 = vel * delta
-	_cliff_state(delta)
+	_cliff_state(delta, dash_frame)
 	if cliff_move == "climb":
 		step *= float(p.get("cliff_climb_mult", 1.0))
 	elif cliff_move == "slide":
 		step *= float(p.get("cliff_hop_mult", 1.0))
 	position += step
-	if cliff_move == "vault" and dash_t <= 0.0:
-		dash_t = 0.0001   # 0.27: a vault always reaches the top at dash speed, even when the dash runs out on the face
 	var blocked: bool = _resolve_collisions()
+	# 0.27: a vault reaches the top at dash speed even when the dash runs out on the face (at most one face height
+	# longer, and never when something like a tower by the ledge stops the runner)
+	if cliff_move == "vault" and dash_t <= 0.0 and not blocked and _vault_extra < cliff_fall / maxf(1.0, dash_speed()):
+		_vault_extra += delta
+		dash_t = 0.0001
+	elif cliff_move != "vault":
+		_vault_extra = 0.0
 	if blocked and dash_t > 0.0 and game.aug.on_dash_blocked():
 		bounced = true
 		dash_dir = -dash_dir
@@ -256,7 +263,7 @@ func update(delta: float) -> void:
 
 ## 0.27: which cliff move the runner is doing at its position (none off the faces), with the dust when one starts or
 ## ends. The speed change itself is applied by update() (Balance.PLAYER cliff_climb_mult / cliff_hop_mult).
-func _cliff_state(delta: float) -> void:
+func _cliff_state(delta: float, dashing: bool) -> void:
 	var c: Vector2 = Balance.cliff_at(position)
 	var prev: String = cliff_move
 	cliff_after_t = maxf(0.0, cliff_after_t - delta)
@@ -264,8 +271,8 @@ func _cliff_state(delta: float) -> void:
 	if c.x >= 0.0:
 		cliff_h = c.x
 		cliff_fall = c.y
-		if dash_t > 0.0 or prev == "vault":
-			if dash_dir.y < -0.35 and (dash_t > 0.0 or prev == "vault"):
+		if dashing:
+			if dash_dir.y < -0.35:
 				cliff_move = "vault"
 		elif vel.y < -10.0 and -vel.y >= absf(vel.x) * 0.5:
 			cliff_move = "climb"

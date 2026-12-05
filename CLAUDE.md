@@ -51,6 +51,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - The ground you fight on is flat; height (ledges, mesas) only explains the route. Water, cliff faces, fields and big
   props are not build ground (`<floor>_build.png`); the runner is never blocked (jan). Show jan map concepts first.
 
+## Cliff moves (0.27, jan 2026-12-05)
+- jan's picks (https://claude.ai/artifact/G3hibLc9ayHV4aAQCN99VS): climb = "jump and mantle", hop down = "scree slide",
+  ledge dash = "vault" at full dash speed that must feel like dashing on flat ground (no slowdown, no hitch).
+  He rejected vine / ladder climb spots, a high-ground tower bonus and per-runner cliff flavour.
+- Faces come from the map maker's climb map (`<floor>_cliff.png`, `Balance.cliff_at`); a new map gets one from `install`.
+  Cliffs never block the runner. Logic in `Player._cliff_state`, numbers in the arena tables (`player.cliff_*`).
+- Frames: `<runner>_cliff` strips from `tools/art_b/cliffmoves.py` via `build_game.py` (arms spread sideways in poses,
+  or the big hats hide them). A new runner needs its strip. A vault must never keep a blocked dash alive (`--test=cliff`).
+
 ## Maps (0.10, jan 2026-12-01)
 - Displayed title is "chud-run" (folder stays piss1). Title-screen map selector: "Alpha Map" (the 0.9
   map) and "Switchback" (plain ground, no background yet, zigzag lane, one entrance, early-round-style
