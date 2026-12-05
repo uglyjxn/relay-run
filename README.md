@@ -1,4 +1,4 @@
-# chud-run (alpha 0.24)
+# chud-run (alpha 0.25)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -22,58 +22,27 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
 - **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
   at most five of each type on the field.
-- **Ten foe types** plus crowned elites, a boss, and optional contracts from wave 6.
+- **Eleven foe types** (the Bulwark since 0.25) plus crowned elites, a boss, and optional contracts from wave 6.
 - **143 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
 
-## What's new in 0.24
+## What's new in 0.25
 
-### New art: painted 3D-modelled sprites, animations and lit maps (0.24)
+jan picked 16 suggestions from the 0.24 review. Full notes: [CHANGELOG.md](CHANGELOG.md).
 
-jan scrapped the old unit art and picked style **B "Painted"** (no outlines, 8 soft tones, deep shading) from a
-style test, then approved the full set and picked one look per map.
+- **Smoother Normal:** the 0.24 Harder Normal rules come in step by step (crowns from wave 9, shorter gaps from 11,
+  counter-crown from 12) instead of all on wave 9; waves 4-8 are a bit harder; late waves have less HP per foe and more
+  foes, so they end sooner.
+- **Coil rework** (range 140, harder shocks, Fork hits 2 more foes), **Ballista** a notch weaker, **Sanctuary** heals 2.
+- **Overcharge:** a finished tower can keep taking gold: +10% damage, speed and special power per level.
+- **Bulwark:** a new lane foe behind a shell shield that stops Ballista bolts from the front.
+- **HUD:** tower icons with cooldown pies in the bottom bar (ready first), an arrow to the nearest ready zone, a wave
+  progress bar, filling zone pies, Alt for ranges, clearer crowds and crowns, a Gilded title screen.
+- **Smart bot** and `tools/bot_report.py` for balance runs.
 
-- **Every runner, foe, tower and the core** is now modelled in 3D and rendered to pixel art (`tools/art_b/`).
-  One texel is 0.375 world units, one screen pixel at the 1708x960 window. Sprites live in `art/hd2/` as atlases;
-  `scripts/hd2_meta.gd` describes them.
-- **Facing:** runners and walking foes have five views (front, front-side, side, back-side, back; the west side is
-  mirrored), flyers three. They turn to where they walk.
-- **Animations:** 4-frame walk cycles for every walker (legs, arms, body bob; Broodsack and Mites walk on six legs),
-  2-frame dash for the runners, 4-frame wing flaps / bob for the flyers.
-- **Towers:** two looks per upgrade path (tiers 1-2 and tier 3), so 5 looks per tower:
-  Ballista (Siege Rack: twin, then triple bolts and iron plates; Hawkeye: brass scope, then a barbed harpoon),
-  Bell (Toll: bigger bell and finial, then gold with a second bell; Ward: rune rings, then a ward crystal),
-  Mortar (Barrage: shell racks, then twin barrels; Flak: long steep barrel with fins, then brass bands),
-  Coil (Arc: bigger orb, then a storm ring; Capacitor: glowing jars, then a second orb mast),
-  C.D.S. (Barbs: roof spikes, then iron side plates; Nets: a net bundle, then a gallows net).
-  The Ballista and the Mortar are rendered at 32 aim angles (the Ballista with 3 reload frames: empty, bolt sliding in,
-  loaded), the Bell at 7 swing angles, the C.D.S. with 4 dispense frames. The Mortar now turns toward its target too.
-  Looks only: the benchmark checksum is the same as 0.23.
-- **Maps:** Alpha Map = Old Town Square, Switchback = Mountain Pass (jan's picks of the calm, lit round). The floors
-  were rendered in Godot with normal maps: by day the sun casts the props' shadows; at night the lamp light is a
-  separate layer added on top (`day_night.light_add`), so the lamps really light the ground as the map gets darker.
-  Switchback now has floor art and the same day-to-night steps.
-- Title screen, wave preview, build cards and the runner select use the new sprites.
-
-### Harder Normal waves (0.24)
-
-- Crowned foes keep their existing HP and base elite bonuses. Iron adds 6 armour, Swift moves 40% faster,
-  Warded takes half damage from specials, and Brood leaves 3 Grunts on death. The wave preview shows each crown type.
-- Starting on wave 10, crowns take 40% less damage from the tower type that recorded the most damage in the
-  previous wave. The preview names that tower type.
-- On both maps, waves 9–15 get one extra crown per wave and 25% less time between group starts.
-- Tower prices add 30% of base price for each tower past three total. The fourth and fifth towers of the same
-  type add another 50% and 100% of base price, respectively.
-- Each foe that leaks charges its baseline kill gold, including the usual crown multiplier and payout scaling.
-  Gold bottoms out at zero. Doomer still pays its existing bonus.
-- Freeze carries one card into the next draft with zero rerolls on its slot.
-- From wave 6 the preview offers one optional contract. Click its button or press V to accept or undo.
-  Contracts add two crowned Heavies, make foes 15% faster, or disable Bell slows for that wave.
-  Each cleared contract raises the next draft one rarity. A step past Mythic gives four card slots.
-- Save & Continue preserves crown rolls, the countered tower type, the frozen card and its reroll state,
-  and accepted contracts or pending rewards. A mid-wave Continue replays the wave.
+0.24 (painted art, lit maps, Harder Normal) and older notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Launch
 
@@ -101,7 +70,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Build: F | A | Buy the selected tower type where the runner stands |
 | Build: 1–5, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
-| Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2 |
+| Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2. On a finished tower the maxed path's card buys Overcharge (0.25) |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
 | Build: drag a tower | | Move it anywhere valid (drop on another tower to swap; Esc cancels) |
 | Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
@@ -114,6 +83,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
 | New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
+| Hold Alt | | Show every tower's attack range, in a wave too (0.25) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
 | F9 | | Profiler overlay: FPS, frame-time graph, 1% low, counts, ms per game system (0.23) |
 | F10 | | Save a profiler report of the last 10 s and copy it to the clipboard (0.23) |
@@ -167,7 +137,8 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Broodsack | Slow lane foe that bursts into 4 fast Mites when it dies (0.12) |
 | Sapper | Plants a powder keg beside a tower; after 5 s it jams the tower. Walk over the keg to stamp it out (0.12) |
 | Glimmer | Flyer that fades out (cannot be hit) 1.5 s of every 4 s, unless the runner is within 60 px (0.12) |
-| The Breaker | Wave 12 boss (see above) |
+| Bulwark | Lane foe behind a round shell shield (0.25, jan's pick "Shell Dome"). Ballista bolts that hit the shield from the front deal 15%; from the side or behind, and every other attack, hit normally. Shatter Pulse, stuns, nets and the Harpoon get past the shield. From wave 7 on both maps |
+| The Breaker | Wave 15 boss (see above) |
 
 Flyers: the Mortar cannot hit them until it has **Airburst**. The other towers can.
 
@@ -178,11 +149,11 @@ Each tower has two paths of three tiers. One path can go to tier 3 while the oth
 
 | Tower (cost) | Basic attack / special | Path 1 | Path 2 |
 | --- | --- | --- | --- |
-| Ballista (100) | Shoots the lane foe furthest along / piercing volley of 5 bolts (60 each) | **Siege Rack**: Heavy Bolts (pierce +1, +4 dmg), Twin Rack (2 bolts per shot), Storm Volley (special fires 3 volleys) | **Hawkeye**: Long Sight (+35% range, flyers first), Barbed Tips (bleed through armour), Harpoon (special becomes a map-crossing harpoon that drags lane foes back) |
-| Bell (90) | Pulse slows nearby foes / marks foes in a ring: next special hit ×4 | **Toll**: Echo Peal (pulses mark lightly), Resonance (marks jump on when a marked foe dies), Grand Toll (special stuns 3 s, marks ×6) | **Ward**: Quickening (towers within 100 px attack 20% faster), Shatter Pulse (pulses strip armour), Sanctuary (special readies the nearest tower and heals the core 4) |
+| Ballista (100) | Shoots the lane foe furthest along / piercing volley of 5 bolts (60 each) | **Siege Rack**: Heavy Bolts (pierce +1, +3 dmg), Twin Rack (2 bolts per shot, the second at 75%), Storm Volley (special fires 3 volleys) | **Hawkeye**: Long Sight (+35% range, flyers first), Barbed Tips (bleed through armour), Harpoon (special becomes a map-crossing harpoon that drags lane foes back) |
+| Bell (90) | Pulse slows nearby foes / marks foes in a ring: next special hit ×4 | **Toll**: Echo Peal (pulses mark lightly), Resonance (marks jump on when a marked foe dies), Grand Toll (special stuns 3 s, marks ×6) | **Ward**: Quickening (towers within 100 px attack 20% faster), Shatter Pulse (pulses strip armour), Sanctuary (special readies the nearest tower and heals the core 2) |
 | Mortar (120) | Shells on ground groups / Lane Bombardment: 3 near-instant shells on the biggest groups | **Barrage**: Cluster Shells (3 bomblets), Firebed (burning ground), Carpet Bombing (special walks 8 shells up the busiest lane) | **Flak**: Airburst (hits flyers), Concussion (stun + knock back), Skyfall (special ×2 vs elites and boss, craters slow) |
 | C.D.S. (95, 0.17) | Throws cage traps onto the lane (3 hits; run over a spent one to re-arm it) / Tripwire: a wire across the lane, 60 + root 2 s | **Barbs**: Serrated Spikes (5 hits, bleed), Minefield (last hit explodes, 6 traps), Killing Floor (wires on every lane stretch in range drop traps) | **Nets**: Skyhook Nets (traps hold flyers), Snag Line (wires hold elites, held foes take +50%), Gallows Net (special nets the biggest foe, boss too, x2 damage) |
-| Coil (110) | Shocks the nearest foe / chain lightning that starts at you | **Arc**: Fork (shock jumps once more), Overload (every 4th shock chains 4), Storm Cloak (special wraps you in static for 4 s) | **Capacitor**: Conductor (chain starts farther, +2 jumps), Ground Rod (special makes every tower fire at once), Relay Coil (any other special also fires a ready Coil) |
+| Coil (110) | Shocks the nearest foe (range 140) / chain lightning that starts at you | **Arc**: Fork (shock jumps to 2 more foes), Overload (every 3rd shock chains 4), Storm Cloak (special wraps you in static for 4 s) | **Capacitor**: Conductor (chain starts farther, +2 jumps), Ground Rod (special makes every tower fire at once), Relay Coil (any other special also fires a ready Coil) |
 
 Alpha 0.4 tower tuning: basic damage +30% (Ballista 15.6, Coil 14.3, Mortar 20.8; Bell slows last 30% longer),
 special cooldowns doubled (Ballista 18 s, Bell 20 s, Coil 16 s, Mortar 24 s) and special effects doubled
@@ -194,6 +165,11 @@ colour. Tiers 1-2 show the stage I look, tier 3 the bigger stage II look (e.g. S
 Hawkeye ends in a giant harpoon, Toll gets a temple roof, Ward a green shrine, Barrage a three-tube battery,
 Flak a tall sky cannon, Arc a storm cloud, Capacitor a copper tesla coil). The higher path decides the look;
 on a 1/1 tie the path bought first wins. The upgrade pips still show both paths.
+
+**Overcharge (0.25):** once neither path of a tower can take another tier (3-1 or 1-3), the maxed path's card
+sells *Overcharge*: +10% damage, attack speed and special power per level, 300 gold, doubling each level
+(`towers.tres` -> `economy.overcharge`). Gold studs under the tower show its level. It is the late-game gold sink;
+the 5-per-type cap is unchanged.
 
 Combo: trigger the Bell, then run to the Ballista. The volley cashes every mark at once (pink numbers).
 
@@ -260,7 +236,8 @@ The pause menu lists what each one you own does. Runner damage (cyan numbers) st
 ## Settings
 
 *Settings* (title or pause menu): master volume, music volume, sound-effects volume, fullscreen, screen shake, damage numbers, hit-stop,
-debug overlay, key rebinding and a reset. They are stored in `user://settings.cfg`
+the arrow to the next ready zone (0.25), debug overlay, key rebinding, the Benchmark (0.25: from the title only, under
+*Advanced*) and a reset. They are stored in `user://settings.cfg`
 (on Windows: `%APPDATA%\Godot\app_userdata\Relay Run\`), next to the run save `run_save.json`.
 
 ## Sound and music
@@ -381,6 +358,7 @@ godot --fixed-fps 60 -- --test=endlessshots --shots=DIR  # needs a window: victo
 godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (tower special, direct-damage augment, buff augment, DoT, no overkill, save)
 godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
+godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
 godot --headless --fixed-fps 60 -- --bench --bench-quit --bench-log   # 0.23: the Benchmark; prints a state line every second
                                                                      #   and a checksum (same build + same flags = same checksum)
@@ -398,6 +376,18 @@ Bots play Chuddy unless you add `--char=<id>` (chuddy, kestrel, lamplighter, war
 0.19 bot flags: `--spend` makes the bot spend its leftover gold once its plan is done (cheapest upgrade, else
 another tower, up to 10), so late waves are tested against a strong build; `--endless=N` continues into Endless
 after the victory and stops once N Endless waves are cleared. The bot's end log lists the damage breakdown.
+
+0.25: `--smart` replaces the fixed shopping list after the start layout: before every wave the bot spends all its
+gold like a player (more towers as the run goes on, a mix of types, upgrades weighted by each tower's damage,
+Overcharge once a tower is finished) and walks over spent C.D.S. traps to re-arm them when nothing else is up.
+`tools/bot_report.py` runs many bot games at once and sums them up (wins, where runs were lost, core damage per
+wave, damage share, longest waves):
+
+```
+python3 tools/bot_report.py --godot <path to godot> --seeds 1-10 --layouts A,B,C,D,E --jobs 4 --extra "--smart"
+```
+
+Logs go to `bot_report_logs/` (not committed). On jan's PC keep `--jobs` at 6 or less.
 
 Add `--augment=<id>` to start a bot run with that augment. Each prints PASS/FAIL lines and exits with
 code 0 on success. The `menus` and `save` tests write and then delete `run_save.json`, and restore your settings,
@@ -432,15 +422,13 @@ the end screen and checks that the restart is clean.
 - The older 24 px art tools (tools/sprites.py, shade.py, animate.py, tower_stages.py) still describe the
   0.3-0.6 art; tools/hd/ is what builds the current art.
 - At the 1280x720 fallback window and at 1080p fullscreen the HD pixels are not an exact multiple.
-- The in-game UI uses Jersey 20 (since 0.15 the floating combat numbers too, with an outline); the title screen still uses Godot's default font.
-- Buying several upgrades on one tower in quick succession stacks their name pop-ups on top of each other.
+- The UI uses Jersey 20 (since 0.15 the floating combat numbers too, with an outline; since 0.25 the title screen too).
 - 0.16 tower motion was checked in screenshots, not by playing on the target PC; with many towers firing at
   once (Copium Tank, Grand Tour) the screen gets very busy.
 - 0.15 polish (dust, recoil, corpses, coin flights, stingers) was tuned from screenshots and headless runs;
   tell Claude if anything feels too busy or too quiet in play. "Desaturate" on a knock-out is a grey-blue wash,
   not a true colour filter.
 - With many sets owned, the top-bar set badges fall back to 3-letter names to fit.
-- With a controller, A both dashes and places a tower where the runner stands (build phase).
 - Controller buttons cannot be rebound (keyboard keys can). With a controller you build where the runner stands.
 - Save and quit during a wave restarts that wave on Continue.
 - 0.17 bot runs (seed 1): Alpha Map A and B lost at wave 4 (Heavies + Menders) after weak early augment picks;
@@ -450,9 +438,9 @@ the end screen and checks that the restart is clean.
   bot numbers undersell the tower. The C.D.S. was checked in headless tests and screenshots, not by hand.
 - 0.17: Ghost Runner, Lure and Twin Towers stack with every other special bonus; with Twin Towers a
   pair fires at 70% each, so two of the same tower side by side is now a real build. Balance is untested by hand.
-- Switchback is easy for the bot. Since 0.24 it has the Mountain Pass floor; the 0.18 baked ground stays in the code for maps without art.
+- Since 0.24 Switchback has the Mountain Pass floor; the 0.18 baked ground stays in the code for maps without art.
 - 0.24: the new sprites are about twice as tall on screen as the 0.9 ones for the small foes (jan approved them at this size
-  on the map previews); hit sizes did not change. Towers can stand on the lamp posts / lanterns drawn into the floors.
+  on the map previews); hit sizes did not change. Since 0.25 towers cannot stand on the lamp posts drawn into the floors (`ambience.lamp_clear`).
 - 0.24 art was checked in screenshots and headless runs, not by playing on the target PC.
 - 0.18 ground life was checked in headless tests and screenshots. Flying pigeons draw under towers, like the rest of
   the ambience, so a flock that takes off behind a tower disappears behind it for a moment.

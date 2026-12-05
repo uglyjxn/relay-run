@@ -197,6 +197,27 @@ func coil_extra_jumps() -> int:
 	return int(round(arc_bonus * n("arc_extra_jumps"))) if id == "kestrel" else 0
 
 
+## 0.25: a soft chevron at the runner's feet toward the nearest READY zone (Settings: route arrow).
+func _draw_route_arrow() -> void:
+	if not Settings.route_arrow or not game.player.is_active():
+		return
+	var t: Tower = game.next_ready_tower()
+	if t == null:
+		return
+	var p: Vector2 = game.player.position
+	var d: Vector2 = t.position - p
+	if d.length() < game.zone_radius() + 8.0:
+		return
+	var u: Vector2 = d.normalized()
+	var tip: Vector2 = p + Vector2(0, 2) + u * (18.0 + 2.0 * sin(anim * 6.0))
+	var side: Vector2 = u.orthogonal() * 5.0
+	var col: Color = t.color().lightened(0.3)
+	var pts: PackedVector2Array = PackedVector2Array([tip, tip - u * 8.0 + side, tip - u * 5.0, tip - u * 8.0 - side])
+	draw_colored_polygon(pts, Color(col, 0.85))
+	pts.append(tip)
+	draw_polyline(pts, Color(0.05, 0.03, 0.08, 0.7), 1.0)
+
+
 ## Where a Coil special starts its chain (the runner, or the lantern that fired it).
 func special_origin() -> Vector2:
 	return origin_override if origin_override != Vector2.INF else game.player.position
@@ -547,6 +568,7 @@ func _draw() -> void:
 func _draw_body() -> void:
 	if game == null or game.state != Game.State.WAVE:
 		return
+	_draw_route_arrow()
 	match id:
 		"chuddy":
 			var life: float = n("chalk_life")
@@ -562,6 +584,21 @@ func _draw_body() -> void:
 				draw_circle(op, 6.0, Color(1.0, 0.88, 0.4, 0.25 * fl))
 				draw_circle(op, 3.0, Color(1.0, 0.95, 0.7, fl))
 				draw_arc(op, game.aug.v("ball_lightning", "radius"), 0.0, TAU, 32, Color(1.0, 0.88, 0.4, 0.15), 1.0)
+			# 0.25: the static bar as a small arc under her feet, and the Coil chain's reach while she
+			# stands in a Coil zone (the chain starts from her)
+			var pk: Vector2 = game.player.position
+			if game.player.is_active():
+				draw_arc(pk + Vector2(0, 2), 9.0, PI * 0.15, PI * 0.85, 12, Color(0, 0, 0, 0.5), 3.0)
+				if static_k > 0.01:
+					draw_arc(pk + Vector2(0, 2), 9.0, PI * 0.85 - PI * 0.7 * clampf(static_k, 0.0, 1.0), PI * 0.85, 12, Color("ffe066"), 2.0)
+				for ct: Tower in game.towers:
+					if ct.kind == "coil" and ct.player_inside:
+						var sr: float = float(ct.def["chain_start_range"]) * (ct.tv(1, 1, "start_range_mult") if ct.lvl(1) >= 1 else 1.0)
+						var ca: float = 0.35 if ct.is_ready() else 0.15
+						for si in 24:
+							var a0: float = si * TAU / 24.0 + anim * 0.8
+							draw_arc(pk, sr, a0, a0 + TAU / 48.0, 3, Color(0.35, 0.82, 1.0, ca), 1.0)
+						break
 			if static_full():
 				var p: Vector2 = game.player.position
 				for k in 3:

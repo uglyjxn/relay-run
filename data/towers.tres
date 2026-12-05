@@ -16,6 +16,7 @@ data = {
 "free_towers": 3,
 "max_secondary_tier": 1,
 "max_per_kind": 5,
+"overcharge": {"base": 300, "growth": 2.0, "damage": 0.1, "rate": 0.1, "special": 0.1},
 "sell_refund": 0.5,
 "start_gold": 330,
 "wave_bonus_base": 40,
@@ -119,14 +120,15 @@ data = {
 "name": "Siege Rack",
 "tiers": [{
 "cost": 70,
-"damage_add": 4.0,
-"desc": "Bolts pierce 1 more foe and deal +4.",
+"damage_add": 3.0,
+"desc": "Bolts pierce 1 more foe and deal +3.",
 "name": "Heavy Bolts",
 "pierce": 1
 }, {
 "cost": 140,
-"desc": "Every basic shot fires two bolts.",
+"desc": "Every basic shot fires two bolts (the second at 75%).",
 "name": "Twin Rack",
+"twin_mult": 0.75,
 "twin_spread_deg": 6.0
 }, {
 "cost": 280,
@@ -213,8 +215,8 @@ data = {
 "shatter_time": 4.0
 }, {
 "cost": 280,
-"desc": "Special readies the nearest tower and heals the core 4.",
-"heal": 4.0,
+"desc": "Special readies the nearest tower and heals the core 2.",
+"heal": 2.0,
 "name": "Sanctuary"
 }]
 }],
@@ -227,13 +229,13 @@ data = {
 },
 "coil": {
 "blurb": "Shocks the nearest foe. Special: chain lightning around you.",
-"chain_damage": 52.0,
+"chain_damage": 70.0,
 "chain_jumps": 6,
 "chain_range": 75.0,
-"chain_start_range": 110.0,
+"chain_start_range": 140.0,
 "color": Color(0.352941, 0.823529, 1, 1),
 "cost": 110,
-"damage": 14.3,
+"damage": 19.0,
 "interval": 0.55,
 "name": "Coil",
 "paths": [{
@@ -241,14 +243,14 @@ data = {
 "name": "Arc",
 "tiers": [{
 "cost": 60,
-"desc": "Basic shocks jump to 1 more foe.",
-"fork": 1,
+"desc": "Basic shocks jump to 2 more foes.",
+"fork": 2,
 "name": "Fork"
 }, {
 "cost": 130,
-"desc": "Every 4th shock is a 4-jump chain.",
+"desc": "Every 3rd shock is a 4-jump chain.",
 "name": "Overload",
-"overload_every": 4,
+"overload_every": 3,
 "overload_jumps": 4
 }, {
 "cloak_damage": 32.0,
@@ -278,7 +280,7 @@ data = {
 "name": "Relay Coil"
 }]
 }],
-"range": 110.0,
+"range": 140.0,
 "short": "chain near you",
 "special_cd": 16.0
 },

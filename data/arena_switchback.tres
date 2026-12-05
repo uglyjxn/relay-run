@@ -24,6 +24,7 @@ data = {
 "seed": 7,
 "tufts": 70
 },
+"lamp_clear": 11.0,
 "lamps": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310)],
 "leaf_every": [3.0, 7.0],
 "leaf_max": 5,
@@ -35,7 +36,7 @@ data = {
 "wind": Vector2(24, 5)
 },
 "arena": Vector2(640, 360),
-"build_spots": [Vector2(200, 120), Vector2(320, 120), Vector2(440, 120), Vector2(60, 120), Vector2(560, 120), Vector2(570, 205), Vector2(70, 205), Vector2(220, 205), Vector2(330, 205), Vector2(440, 205), Vector2(180, 300), Vector2(300, 305), Vector2(420, 290), Vector2(540, 280)],
+"build_spots": [Vector2(200, 120), Vector2(320, 120), Vector2(440, 120), Vector2(82, 128), Vector2(538, 128), Vector2(570, 205), Vector2(70, 205), Vector2(200, 205), Vector2(330, 205), Vector2(440, 205), Vector2(180, 300), Vector2(300, 305), Vector2(420, 290), Vector2(540, 280)],
 "core_hp": 150.0,
 "core_pos": Vector2(320, 250),
 "core_radius": 17.0,

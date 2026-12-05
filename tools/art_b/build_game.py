@@ -8,7 +8,7 @@ from PIL import Image
 from concurrent.futures import ProcessPoolExecutor
 from sdf import render, deg, ELEV, Model, rot_z, rot_x
 from shade import shade
-import models as A, models2 as M, models3 as T
+import models as A, models2 as M, models3 as T, models4 as B4
 from models2 import glow
 import anim
 
@@ -27,6 +27,7 @@ WALKERS = {  # game key: (rig name, model fn, mats, canvas)
     'mender': ('mender', M.mender, M.MENDER_MATS, 88), 'hunter': ('hunter', M.hunter, M.HUNTER_MATS, 104),
     'sapper': ('sapper', M.sapper, M.SAPPER_MATS, 88), 'broodsack': ('broodsack', M.broodsack, M.BROOD_MATS, 112),
     'mite': ('mite', M.mite, M.BROOD_MATS, 40), 'breaker': ('breaker', M.breaker, M.BREAKER_MATS, 200),
+    'bulwark': ('bulwark', B4.bulwark_b, B4.BULWARK_B_MATS, 112),   # 0.25, jan's pick B Shell Dome
 }
 RUNNERS = ('player', 'kestrel', 'lamplighter', 'warden')
 FLYERS = {'harrier': (A.harrier, A.HARRIER_MATS, 112, 'flap'), 'darter': (M.darter, M.DARTER_MATS, 88, 'flap'),

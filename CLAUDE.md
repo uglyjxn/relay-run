@@ -124,6 +124,24 @@ Persistent rules for anyone (human or Claude) working in this folder.
   https://claude.ai/artifact/KthS2KtdnCz15xFd28A1YT). `tools/icon/make_ico.js` writes `art/icon/hunter.ico` + `hunter_256.png`;
   the export preset needs `application/modify_resources=true` for the icon to be embedded.
 
+## Review picks (0.25, jan 2026-12-05)
+- jan picked 16 of 34 suggestions from the 0.24 review (https://claude.ai/artifact/TVViYTQuLwGMn44fojnVQZ).
+- Balance is checked with the smart bot: `--smart` (spends all gold every build like a player, re-arms C.D.S. traps)
+  and `tools/bot_report.py` (many seeds, both maps, all layouts). Use them for any balance change; keep the
+  no-cliff rule (losses should spread over the late waves, not pile on one).
+- Harder Normal is phased in: extra crowns from wave 9, the 25% shorter gaps only from 13 (10% on 11-12),
+  counter-crown from wave 12. Waves 12-15 trade HP for more foes (shorter waves).
+- Overcharge (`economy.overcharge`) is the late gold sink: only on a finished tower (both paths blocked), bought
+  with the maxed path's button, price doubles per level, no cap. It must keep respecting the 5-per-type cap.
+- Bulwark (jan's pick: look B "Shell Dome", `tools/art_b/models4.py`): only Ballista bolts are blocked, from the
+  front; Shatter Pulse, stuns, nets and the Harpoon get through. Keep that narrow so it counters the Ballista only.
+- HUD: bottom bar = tower icon + cooldown pie, ready first; the route arrow to the nearest READY zone is a
+  setting (on by default); hold Alt for ranges; a wave progress bar with crown marks sits under the top bar.
+- The title screen is Gilded now (jan's pick #16): Jersey 20, ribbon, Hunter logos beside the name; Benchmark
+  lives in Settings (title only).
+- `install_game.py` merges: render only the atlases you changed (`build_game.py OUT <keys>`), the rest of
+  `hd2_meta.gd` stays.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,

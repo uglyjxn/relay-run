@@ -19,7 +19,7 @@ static func snapshot(g: Game) -> Dictionary:
 	var unmoved: Array = []
 	for t: Tower in g.towers:
 		unmoved.append(t.unmoved_waves)
-		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
+		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path, "oc": t.overcharge})
 	return {
 		"version": VERSION,
 		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
@@ -109,6 +109,7 @@ static func apply(g: Game, d: Dictionary) -> void:
 		t.set_level(1, int(tdict.get("b", 0)))
 		t.first_path = int(tdict.get("f", t.first_path))
 		t.invested = int(tdict.get("invested", 0))
+		t.overcharge = int(tdict.get("oc", 0))
 		t.unmoved_waves = int(unmoved[ti]) if ti < unmoved.size() else 0
 		ti += 1
 	var st: Dictionary = d.get("stats", {})

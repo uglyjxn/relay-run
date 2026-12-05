@@ -34,6 +34,16 @@ lines = ['class_name Hd2Meta', '## 0.24 style-B art: atlas layout of every res:/
          'const META: Dictionary = {']
 for k in sorted(meta):
     lines.append(f'\t"{k}": {gd(meta[k])},')
+# 0.25: keep the entries of atlases not rebuilt this time (build_game.py OUT <keys> renders only some)
+old = f'{REPO}/scripts/hd2_meta.gd'
+if os.path.exists(old):
+    have = set(meta)
+    for ln in open(old).read().splitlines():
+        s = ln.strip()
+        if s.startswith('"') and '": {' in s and s.split('"')[1] not in have:
+            lines.append(ln)
+    head, body = lines[:7], sorted(lines[7:], key=lambda s: s.strip().split('"')[1])
+    lines = head + body
 lines.append('}')
 open(f'{REPO}/scripts/hd2_meta.gd', 'w').write('\n'.join(lines) + '\n')
 if FLOORS:

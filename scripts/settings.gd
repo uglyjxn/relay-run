@@ -11,6 +11,7 @@ var fullscreen: bool = false
 var screen_shake: bool = true
 var damage_numbers: bool = true
 var hit_stop: bool = true
+var route_arrow: bool = true     # 0.25: soft arrow at the runner's feet toward the nearest READY zone
 var debug_overlay: bool = false
 var game_speed: int = 1           # 0.7: x1 / x2 is remembered between runs
 var map: String = ""              # last map picked on the title screen ("" = the default map)
@@ -37,6 +38,7 @@ const ACTIONS := [
 	{"id": "freeze", "label": "Augments: freeze card", "keys": [KEY_F], "joy": [JOY_BUTTON_X], "axes": []},
 	{"id": "speed", "label": "Game speed x1 / x2", "keys": [KEY_G], "joy": [JOY_BUTTON_RIGHT_STICK], "axes": []},
 	{"id": "pause", "label": "Pause / menu", "keys": [KEY_ESCAPE, KEY_P], "joy": [JOY_BUTTON_START], "axes": []},
+	{"id": "show_ranges", "label": "Hold: show attack ranges", "keys": [KEY_ALT], "joy": [], "axes": []},
 	{"id": "mute", "label": "Mute", "keys": [KEY_M], "joy": [], "axes": []},
 	{"id": "debug", "label": "Debug overlay", "keys": [KEY_F3], "joy": [], "axes": []},
 	{"id": "profiler", "label": "Profiler overlay", "keys": [KEY_F9], "joy": [], "axes": []},
@@ -207,6 +209,7 @@ func load_settings() -> void:
 	screen_shake = bool(cf.get_value("juice", "screen_shake", screen_shake))
 	damage_numbers = bool(cf.get_value("juice", "damage_numbers", damage_numbers))
 	hit_stop = bool(cf.get_value("juice", "hit_stop", hit_stop))
+	route_arrow = bool(cf.get_value("juice", "route_arrow", route_arrow))
 	debug_overlay = bool(cf.get_value("debug", "overlay", debug_overlay))
 	game_speed = clampi(int(cf.get_value("play", "game_speed", game_speed)), 1, 2)
 	map = String(cf.get_value("play", "map", map))
@@ -241,6 +244,7 @@ func save_settings() -> void:
 	cf.set_value("juice", "screen_shake", screen_shake)
 	cf.set_value("juice", "damage_numbers", damage_numbers)
 	cf.set_value("juice", "hit_stop", hit_stop)
+	cf.set_value("juice", "route_arrow", route_arrow)
 	cf.set_value("debug", "overlay", debug_overlay)
 	cf.set_value("play", "game_speed", game_speed)
 	cf.set_value("play", "map", map)
@@ -258,6 +262,7 @@ func reset_to_defaults() -> void:
 	screen_shake = true
 	damage_numbers = true
 	hit_stop = true
+	route_arrow = true
 	debug_overlay = false
 	game_speed = 1
 	rebind_note = ""

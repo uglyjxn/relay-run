@@ -11,6 +11,9 @@ var home: Vector2 = Vector2.ZERO   # 0.16: where the tower stands (free placemen
 var levels: Array[int] = [0, 0]   # upgrade tier per path
 var first_path: int = -1         # path upgraded first (breaks look ties)
 var invested: int = 0             # gold spent on this tower (price + upgrades)
+var pop_stack: int = 0            # 0.25: upgrade name pop-ups in a row stack upwards instead of on top of each other
+var pop_stack_t: float = 0.0
+var overcharge: int = 0           # 0.25: Overcharge levels bought (late gold sink, once both paths are done)
 var fresh_spent: int = 0          # gold spent during the current build phase (refunded in full)
 var attack_timer: float = 0.0
 var cooldown: float = 0.0
@@ -154,6 +157,9 @@ func update(delta: float) -> void:
 	denied_flash = maxf(0.0, denied_flash - delta)
 	ready_pop = maxf(0.0, ready_pop - delta)
 	pop_t = maxf(0.0, pop_t - delta)
+	pop_stack_t -= delta
+	if pop_stack_t <= 0.0:
+		pop_stack = 0
 	jam_t = maxf(0.0, jam_t - delta)
 	if cooldown <= 0.0 and game.state == Game.State.WAVE:
 		ready_wait += delta
@@ -213,9 +219,16 @@ func _draw_body() -> void:
 			if ready_pop > 0.0:
 				draw_arc(Vector2.ZERO, zr + (0.5 - ready_pop) * 30.0, 0.0, TAU, 40, Color(1, 1, 1, ready_pop * 2.0), 2.0)
 		else:
+			# 0.25: a cooling zone is grey with a filling pie in the tower colour (reads at a glance)
 			draw_circle(Vector2.ZERO, zr, Color(0.0, 0.0, 0.0, 0.25))
 			draw_arc(Vector2.ZERO, zr, 0.0, TAU, 40, Color(0.5, 0.5, 0.58, 0.6), 1.0)
 			var frac: float = 1.0 - cooldown / maxf(0.01, cooldown_total)
+			if frac > 0.01:
+				var pie: PackedVector2Array = PackedVector2Array([Vector2.ZERO])
+				var segs: int = maxi(2, int(32.0 * frac))
+				for i in segs + 1:
+					pie.append(Vector2.from_angle(-PI / 2.0 + TAU * frac * i / segs) * (zr - 1.0))
+				draw_colored_polygon(pie, Color(c, 0.1))
 			draw_arc(Vector2.ZERO, zr, -PI / 2.0, -PI / 2.0 + TAU * frac, 40, Color(c, 0.85), 2.0)
 		if denied_flash > 0.0:
 			draw_arc(Vector2.ZERO, zr, 0.0, TAU, 40, Color(1, 0.2, 0.2, denied_flash * 2.0), 2.0)
@@ -225,6 +238,9 @@ func _draw_body() -> void:
 			draw_arc(Vector2.ZERO, zr + 3.0, 0.0, TAU, 40, Color(1, 1, 1, 0.7 + 0.3 * sin(anim * 6.0)), 1.0)
 			if kind != "bell" and attack_range() > 0.0:
 				draw_arc(Vector2.ZERO, attack_range(), 0.0, TAU, 64, Color(c, 0.25), 1.0)
+	# 0.25: hold Alt (show_ranges) to see every tower's attack range, in a wave too
+	if kind != "bell" and attack_range() > 0.0 and InputMap.has_action("show_ranges") and Input.is_action_pressed("show_ranges"):
+		draw_arc(Vector2.ZERO, attack_range(), 0.0, TAU, 64, Color(c, 0.45), 1.0)
 	# ---- tier 3 crest: a coloured halo under the tower
 	for p in 2:
 		if lvl(p) >= 3:
@@ -286,6 +302,11 @@ func _draw_body() -> void:
 			var x: float = -13.0 if p == 0 else 11.0
 			draw_rect(Rect2(x, -4.0 - i * 4.0, 2, 3), Color(0.08, 0.06, 0.08))
 			draw_rect(Rect2(x, -4.0 - i * 4.0, 2, 2), pc2)
+	# 0.25: Overcharge levels as gold studs under the base
+	for i in mini(overcharge, 6):
+		var ox: float = (i - (mini(overcharge, 6) - 1) * 0.5) * 4.0
+		draw_rect(Rect2(ox - 1.5, 8.0, 3, 3), Color(0.1, 0.07, 0.02))
+		draw_rect(Rect2(ox - 1.0, 8.0, 2, 2), Color("ffd84a"))
 	# ---- labels
 	if jam_t > 0.0 and in_wave:
 		Hud.text(self, Vector2(0, -26), "JAMMED %.0f" % ceilf(jam_t), 7, Color("ff9a5a"), HORIZONTAL_ALIGNMENT_CENTER)

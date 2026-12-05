@@ -10,6 +10,7 @@ data = {
 "butterflies": 3,
 "fireflies": 10,
 "flock": 3,
+"lamp_clear": 11.0,
 "lamps": [Vector2(150, 40), Vector2(380, 98), Vector2(580, 250), Vector2(30, 210), Vector2(600, 330), Vector2(220, 330), Vector2(520, 150)],
 "leaf_every": [2.5, 6.0],
 "leaf_max": 6,

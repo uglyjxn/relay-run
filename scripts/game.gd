@@ -74,6 +74,7 @@ var enemies: Array[Enemy] = []
 var bolts: Array[Bolt] = []
 var shells: Array[Shell] = []
 var spawn_queue: Array[Dictionary] = []
+var wave_foes_total: int = 1   # 0.25: foes queued at wave start (wave progress bar)
 var spawn_clock: float = 0.0
 var wave_alive_cap: int = 0
 var pending_summons: Array[Dictionary] = []
@@ -364,6 +365,11 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		return "too close to the core"
 	if distance_to_lanes(p) < Balance.LANE_CLEAR:
 		return "on the lane"
+	# 0.25: lamp posts drawn into the floor art are not build ground
+	var lc: float = float(Balance.AMBIENCE.get("lamp_clear", 0.0))
+	for lp: Variant in Balance.AMBIENCE.get("lamps", []):
+		if p.distance_to(lp as Vector2) < lc:
+			return "on a lamp post"
 	for t: Tower in towers:
 		if t != ignore and t.position.distance_to(p) < Balance.TOWER_SPACING:
 			return "too close to a tower"
@@ -503,6 +509,44 @@ func upgrade_block_reason(t: Tower, path: int) -> String:
 	if next > sec and other > sec:
 		return "LOCKED"
 	return ""
+
+
+## 0.25 Overcharge (late gold sink): once neither path can take another tier, the tower can be
+## Overcharged during the build phase: each level adds damage, attack speed and special power;
+## the price grows by economy.overcharge.growth per level. No cap (the 5-per-type cap is untouched).
+func overcharge_block_reason(t: Tower) -> String:
+	if upgrade_block_reason(t, 0) == "" or upgrade_block_reason(t, 1) == "":
+		return "NOT DONE"
+	return ""
+
+
+func overcharge_cost(t: Tower) -> int:
+	var oc: Dictionary = Balance.ECONOMY["overcharge"]
+	return int(round(float(oc["base"]) * pow(float(oc["growth"]), t.overcharge) * discount_mult()))
+
+
+func overcharge_mult(t: Tower, key: String) -> float:
+	return 1.0 + float(Balance.ECONOMY["overcharge"][key]) * t.overcharge
+
+
+func try_overcharge(t: Tower) -> bool:
+	if t == null or state != State.BUILD or overcharge_block_reason(t) != "":
+		return false
+	var cost: int = overcharge_cost(t)
+	if not spend(cost, "up:%d" % (0 if upgrade_block_reason(t, 0) == "MAX" else 1)):
+		return false
+	t.overcharge += 1
+	t.invested += cost
+	t.fresh_spent += cost
+	t.pop_t = Tower.POP_TIME
+	stats["upgrades_bought"] = int(stats["upgrades_bought"]) + 1
+	Sfx.play("upgrade", 1.4)
+	fx.spark(t.position + Vector2(0, -10), Color("fff0a0"), 18, 90.0)
+	fx.ring(t.position, 6.0, 34.0, 0.5, Color("ffd84a"), 2.0)
+	fx.text(t.position + Vector2(0, -26.0 - 10.0 * mini(t.pop_stack, 4)), "OVERCHARGE %d" % t.overcharge, Color("ffd84a"), 8, 1.2)
+	t.pop_stack += 1
+	t.pop_stack_t = 1.2
+	return true
 
 
 func refund_rate() -> float:
@@ -1079,6 +1123,7 @@ func start_wave() -> void:
 					crown_index += 1
 				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": elite, "crown": crown})
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
+	wave_foes_total = maxi(1, spawn_queue.size())
 	for t: Tower in towers:
 		t.cooldown = 0.0
 		t.ready_wait = 0.0
@@ -1434,6 +1479,8 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	if t == null or state != State.BUILD:
 		return false
 	var reason: String = upgrade_block_reason(t, path)
+	if reason == "MAX" and overcharge_block_reason(t) == "":
+		return try_overcharge(t)   # 0.25: the maxed path's button buys Overcharge
 	if reason != "":
 		banner("%s path is %s" % [Balance.path_name(t.kind, path), "maxed" if reason == "MAX" else "locked (other path is past tier 1)"], 1.5)
 		Sfx.play("denied")
@@ -1455,7 +1502,9 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	var td: Dictionary = Balance.tier(t.kind, path, t.lvl(path))
 	Sfx.play("upgrade", 1.0 + 0.12 * t.lvl(path))
 	fx.ring(t.position, 6.0, 30.0, 0.45, Balance.path_color(t.kind, path), 2.0)
-	fx.text(t.position + Vector2(0, -26), String(td["name"]).to_upper(), Balance.path_color(t.kind, path), 8, 1.2)
+	fx.text(t.position + Vector2(0, -26.0 - 10.0 * mini(t.pop_stack, 4)), String(td["name"]).to_upper(), Balance.path_color(t.kind, path), 8, 1.2)
+	t.pop_stack += 1
+	t.pop_stack_t = 1.2
 	return true
 
 
@@ -1843,7 +1892,6 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
-			items.append({"id": "bench", "label": "Benchmark", "value": "40 s stress test"})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
 		"character":
 			for cid: Variant in Balance.CHARACTER_ORDER:
@@ -1863,8 +1911,12 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			items.append({"id": "shake", "label": "Screen shake", "value": _on_off(Settings.screen_shake)})
 			items.append({"id": "numbers", "label": "Damage numbers", "value": _on_off(Settings.damage_numbers)})
 			items.append({"id": "hitstop", "label": "Hit-stop", "value": _on_off(Settings.hit_stop)})
+			items.append({"id": "route_arrow", "label": "Arrow to the next ready zone", "value": _on_off(Settings.route_arrow)})
 			items.append({"id": "debug", "label": "Debug overlay (DPS)", "value": _on_off(Settings.debug_overlay)})
 			items.append({"id": "controls", "label": "Controls", "value": "rebind keys"})
+			if state == State.TITLE:
+				# 0.25: the Benchmark moved here from the title menu (a tool, not a game mode)
+				items.append({"id": "bench", "label": "Advanced: Benchmark", "value": "40 s stress test"})
 			items.append({"id": "defaults", "label": "Reset all settings", "value": ""})
 			items.append({"id": "back", "label": "Back", "value": ""})
 		"controls":
@@ -1998,6 +2050,8 @@ func menu_activate(id: String, dir: int) -> void:
 			Settings.damage_numbers = not Settings.damage_numbers
 		"hitstop":
 			Settings.hit_stop = not Settings.hit_stop
+		"route_arrow":
+			Settings.route_arrow = not Settings.route_arrow
 		"debug":
 			Settings.debug_overlay = not Settings.debug_overlay
 		"defaults":
@@ -2092,6 +2146,9 @@ func _process(delta: float) -> void:
 		player.update(dt)
 		for t: Tower in towers:
 			t.pop_t = maxf(0.0, t.pop_t - dt)
+			t.pop_stack_t -= dt
+			if t.pop_stack_t <= 0.0:
+				t.pop_stack = 0
 			t.motion(dt)   # 0.16: idle heads sweep between waves too
 			t.queue_redraw()
 		fx.update(dt)
@@ -2463,6 +2520,8 @@ func attack_interval_mult(t: Tower) -> float:
 	# 0.20 Full Roster: a type with all of its towers out attacks faster
 	if has_upgrade("full_roster") and kind_count(t.kind) >= int(aug.v("full_roster", "count")):
 		m *= aug.v("full_roster", "rate_mult")
+	if t.overcharge > 0:
+		m /= overcharge_mult(t, "rate")
 	return m
 
 
@@ -2474,12 +2533,16 @@ func basic_damage_mult(t: Tower) -> float:
 		m *= aug.v("sharpened_heads", "mult")
 	if has_upgrade("lane_watch") and t.lane_side:
 		m *= aug.v("lane_watch", "dmg_mult")
+	if t.overcharge > 0:
+		m *= overcharge_mult(t, "damage")
 	return m
 
 
 func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) -> void:
 	var power: float = 1.0 + aug.set_value("circuit", "special_power", 0.0)
 	var tags: Array[String] = []
+	if t.overcharge > 0:
+		power += float(Balance.ECONOMY["overcharge"]["special"]) * t.overcharge
 	power += kit.special_power(t, tags)
 	if has_upgrade("blood_pact"):
 		power += aug.v("blood_pact", "power")
@@ -3047,9 +3110,12 @@ func tower_basic_attack(t: Tower) -> bool:
 			if t.lvl(0) >= 2:
 				var sp: float = deg_to_rad(t.tv(0, 2, "twin_spread_deg")) * 0.5
 				shots = [-sp, sp]
-			for a: float in shots:
+			for si in shots.size():
+				var a: float = shots[si]
+				# 0.25: Twin Rack's second bolt hits for twin_mult of a normal bolt
+				var bd2: float = dmg * (t.tv(0, 2, "twin_mult") if si > 0 else 1.0)
 				var b: Bolt = new_bolt()
-				b.setup(self, t, t.position + dir * 6.0, dir.rotated(a), float(d["bolt_speed"]), dmg, false, rng_px + 20.0)
+				b.setup(self, t, t.position + dir * 6.0, dir.rotated(a), float(d["bolt_speed"]), bd2, false, rng_px + 20.0)
 				b.vis = muzzle - b.position
 				if t.lvl(0) >= 1:
 					b.pierce_left = int(t.tv(0, 1, "pierce"))
@@ -3189,6 +3255,20 @@ func track_target(t: Tower) -> Enemy:
 		"coil":
 			return _nearest_enemy(t.position, float(t.def["range"]) * range_mult(t), false)
 	return null
+
+
+## 0.25: the READY zone nearest the runner (not jammed, not the one the runner stands in); null if none.
+func next_ready_tower() -> Tower:
+	var best: Tower = null
+	var bd: float = INF
+	for t: Tower in towers:
+		if not t.is_ready() or t.jam_t > 0.0 or t.player_inside:
+			continue
+		var d: float = t.position.distance_squared_to(player.position)
+		if d < bd:
+			bd = d
+			best = t
+	return best
 
 
 func _nearest_enemy(p: Vector2, max_range: float, lane_only: bool, flyers_only: bool = false) -> Enemy:

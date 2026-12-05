@@ -32,6 +32,7 @@ var async_started: bool = false
 var reloading: bool = false
 var endless_target: int = 0   # 0.19 --endless=N: after the Normal victory play N Endless waves
 var spend_all: bool = false   # 0.19 --spend: once the plan is done keep buying upgrades and towers
+var smart: bool = false   # 0.25 --smart: spend all gold every build phase like a player (no fixed plan after the start layout)
 
 const LAYOUTS := {
 	# Core Ring: everything hugs the core, short loops, close-quarter fights.
@@ -94,6 +95,8 @@ func _ready() -> void:
 			endless_target = int(a.split("=")[1])
 		if a == "--spend":
 			spend_all = true
+		if a == "--smart":
+			smart = true
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
 		plan = PLANS[param]
@@ -178,6 +181,7 @@ func _run_async(name: String) -> void:
 
 		"audio": await _test_audio()
 		"newfoes": await _test_new_foes()
+		"bulwark": await _test_bulwark()
 		"characters": await _test_characters()
 		"charshots": await _test_charshots()
 		"titleshots": await _test_titleshots()
@@ -601,8 +605,79 @@ func _spend_rest() -> void:
 			return
 
 
+## 0.25 --smart: a player spends everything before each wave. Every build phase the bot keeps buying the
+## best thing it can afford: more towers as the run goes on (a mix, fewest kind first), upgrades weighted by
+## how much damage that tower did, deepening its main path first, and Overcharge once both paths are done.
+func _spend_smart() -> void:
+	var want: int = mini(10, 3 + int((game.wave_index + 1) / 2))
+	for _guard in 80:
+		var top_dmg: float = 1.0
+		for tw: Tower in game.towers:
+			top_dmg = maxf(top_dmg, tw.total_damage)
+		var best_s: float = -1.0
+		var best: Array = []
+		for tw: Tower in game.towers:
+			var share: float = 0.6 if tw.kind == "bell" else tw.total_damage / top_dmg
+			var main: int = 0 if tw.lvl(0) >= tw.lvl(1) else 1
+			for p in 2:
+				if game.upgrade_block_reason(tw, p) != "":
+					continue
+				var c: int = game.upgrade_cost(tw, p)
+				if c > game.gold:
+					continue
+				var s: float = (1.0 + share) * (1.6 if p == main else 1.0) / float(c)
+				if s > best_s:
+					best_s = s
+					best = ["up", tw, p, c]
+			if game.has_method("overcharge_cost") and game.overcharge_block_reason(tw) == "":
+				var oc: int = game.overcharge_cost(tw)
+				if oc <= game.gold:
+					var s2: float = (0.5 + share) * 0.8 / float(oc)
+					if s2 > best_s:
+						best_s = s2
+						best = ["oc", tw, 0, oc]
+		if game.towers.size() < want:
+			var counts: Dictionary = {}
+			for tw: Tower in game.towers:
+				counts[tw.kind] = int(counts.get(tw.kind, 0)) + 1
+			var kind: String = ""
+			for k: String in ["ballista", "mortar", "coil", "bell"]:
+				if game.kind_full(k):
+					continue
+				if kind == "" or int(counts.get(k, 0)) < int(counts.get(kind, 0)):
+					kind = k
+			if kind != "" and game.tower_cost(kind) <= game.gold:
+				var s3: float = 2.2 / float(game.tower_cost(kind))
+				if s3 > best_s:
+					best_s = s3
+					best = ["buy", kind, 0, game.tower_cost(kind)]
+		if best.is_empty():
+			return
+		match String(best[0]):
+			"up":
+				var tw2: Tower = best[1]
+				game.try_upgrade(tw2, int(best[2]))
+				_log("  smart: upgraded %s path %d to tier %d (%d gold left)" % [tw2.kind, int(best[2]) + 1, tw2.lvl(int(best[2])), game.gold])
+			"oc":
+				var tw3: Tower = best[1]
+				game.try_overcharge(tw3)
+				_log("  smart: overcharged %s to level %d (%d gold left)" % [tw3.kind, tw3.overcharge, game.gold])
+			"buy":
+				var placed: bool = false
+				for si in Balance.BUILD_SPOTS.size():
+					if game.tower_at_spot(si) == null and game.place_tower(String(best[1]), si):
+						_log("  smart: bought %s at spot %d (%d gold left)" % [best[1], si, game.gold])
+						placed = true
+						break
+				if not placed:
+					want = game.towers.size()
+
+
 ## Spend gold following the layout's plan, in order, saving up when short.
 func _shop() -> void:
+	if smart:
+		_spend_smart()
+		return
 	if spend_all and plan_i >= plan.size():
 		_spend_rest()
 		return
@@ -721,6 +796,17 @@ func _drive(delta: float) -> void:
 			goal = kg["pos"]
 	# 0.13: between specials the Warden holds the lane in front of the core (Living Wall),
 	# the Lamplighter waits inside the next zone so a lantern goes down there
+	# 0.25: walk over spent C.D.S. traps to re-arm them when nothing better is up (a player does this on purpose)
+	if target_t == null and best_c == Vector2.INF and game.kegs.is_empty():
+		var best_tr: float = 150.0
+		for tr: Dictionary in game.traps:
+			if int(tr["hits"]) <= 0 and float(tr["life"]) < 0.0 and float(tr.get("fly", 0.0)) <= 0.0:
+				var td: float = (tr["pos"] as Vector2).distance_to(p.position)
+				if td < best_tr:
+					best_tr = td
+					goal = tr["pos"]
+		if best_tr < 150.0:
+			best_c = goal
 	if target_t == null and best_c == Vector2.INF and game.kegs.is_empty():
 		if game.kit.is_char("warden"):
 			goal = _wall_spot()
@@ -1084,12 +1170,22 @@ func _test_upgrades() -> void:
 	check(game.try_upgrade(b, 0) and b.lvl(0) == 2, "Siege Rack tier 2 bought")
 	check(not game.try_upgrade(b, 1) and b.lvl(1) == 1, "Second path is locked at tier 1 once the first passes tier 1")
 	check(game.try_upgrade(b, 0) and b.lvl(0) == 3, "Siege Rack tier 3 bought")
-	check(not game.try_upgrade(b, 0) and game.upgrade_block_reason(b, 0) == "MAX", "Tier 3 is the maximum")
-	var invested: int = int(Balance.TOWERS["ballista"]["cost"])
+	check(game.upgrade_block_reason(b, 0) == "MAX" and b.lvl(0) == 3, "Tier 3 is the maximum")
+	# 0.25 Overcharge: with both paths done, the maxed path's button buys Overcharge levels
+	var dmg0: float = game.basic_damage_mult(b)
+	var rate0: float = game.attack_interval_mult(b)
+	var oc1: int = game.overcharge_cost(b)
+	check(game.overcharge_block_reason(b) == "" and oc1 == int(Balance.ECONOMY["overcharge"]["base"]), "Overcharge offered once both paths are done (%dg)" % oc1)
+	check(game.try_upgrade(b, 0) and b.overcharge == 1 and b.lvl(0) == 3, "The maxed path's button buys Overcharge 1")
+	check(game.overcharge_cost(b) == oc1 * 2, "Overcharge 2 costs double (%dg)" % game.overcharge_cost(b))
+	check(is_equal_approx(game.basic_damage_mult(b), dmg0 * 1.1) and game.attack_interval_mult(b) < rate0, "Overcharge adds damage and attack speed")
+	var invested: int = int(Balance.TOWERS["ballista"]["cost"]) + oc1
 	for lv in 3:
 		invested += int(Balance.tier("ballista", 0, lv + 1)["cost"])
 	invested += int(Balance.tier("ballista", 1, 1)["cost"])
 	check(b.invested == invested, "Tower remembers what was spent on it (%d)" % b.invested)
+	var snap: Dictionary = SaveGame.snapshot(game)
+	check(int((snap["towers"] as Array)[0].get("oc", 0)) == 1, "The run save keeps the Overcharge level")
 	game.place_tower("mortar", 6)
 	var m: Tower = game.tower_at_spot(6)
 	game.place_tower("bell", 3)
@@ -1274,6 +1370,48 @@ func _test_enemies() -> void:
 
 
 ## 0.12: Broodsack bursts into Mites, Sapper plants a keg (jams or gets stamped), Glimmer fades.
+## 0.25 Bulwark: the front shield blocks Ballista bolts (not from the side or behind, not when shattered).
+func _test_bulwark() -> void:
+	game.place_tower("ballista", 7)
+	_empty_wave()
+	var tw: Tower = game.towers[0]
+	tw.attack_timer = 9999.0
+	game.player.position = Balance.CORE_POS + Vector2(0, 30)
+	var b: Enemy = game._spawn("bulwark", 0)
+	b.place_on_lane(0, 250.0)
+	b.max_hp = 1.0e6
+	b.hp = 1.0e6
+	await _wait(0.3)
+	check(b.vel.length() > 1.0, "The Bulwark walks the lane")
+	var fwd: Vector2 = b.vel.normalized()
+	check(b.shield_blocks(-fwd), "A bolt flying into its front is blocked")
+	check(not b.shield_blocks(fwd), "A bolt from behind is not blocked")
+	check(not b.shield_blocks(fwd.orthogonal()), "A bolt from the side is not blocked")
+	var losses: Array[float] = []
+	for from_front: bool in [true, false]:
+		var h0: float = b.hp
+		var bo: Bolt = game.new_bolt()
+		var f2: Vector2 = b.vel.normalized()
+		var s: float = 1.0 if from_front else -1.0
+		bo.setup(game, tw, b.position + f2 * 24.0 * s, -f2 * s, 380.0, 60.0, false, 200.0)
+		await _wait(0.25)
+		losses.append(h0 - b.hp)
+	check(losses[0] > 0.0 and losses[0] < losses[1] * 0.3, "Front bolt deals far less than one from behind (%.1f vs %.1f)" % [losses[0], losses[1]])
+	b.armor_break_t = 4.0
+	check(not b.shield_blocks(-b.vel.normalized()), "Shatter Pulse drops the shield")
+	b.armor_break_t = 0.0
+	var count: Array[int] = [0, 0]
+	for mi in 2:
+		var tbl: Dictionary = (load("res://data/%s.tres" % ["waves", "waves_switchback"][mi]) as BalanceTable).data
+		for w: Dictionary in tbl["waves"]:
+			for g: Dictionary in w["groups"]:
+				if String(g["type"]) == "bulwark":
+					count[mi] += 1
+	check(count[0] >= 7 and count[1] >= 8, "Bulwarks walk in the Normal waves of both maps (%d / %d groups)" % [count[0], count[1]])
+	check(Art.hd2.has("bulwark"), "The Bulwark has its style-B atlas")
+	finish()
+
+
 func _test_new_foes() -> void:
 	game.place_tower("ballista", 7)
 	_empty_wave()
@@ -1745,7 +1883,7 @@ func _test_menus() -> void:
 	carried["settings"] = saved_settings
 	check(game.state == Game.State.TITLE and game.menu_screen() == "title", "Game opens on the title menu")
 	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
-	check(ids == ["map", "new", "settings", "bench", "quit"], "No save: title offers Map, New run, Settings, Benchmark, Quit %s" % str(ids))
+	check(ids == ["map", "new", "settings", "quit"], "No save: title offers Map, New run, Settings, Quit %s" % str(ids))
 	_select("settings")
 	await _press("ui_accept")
 	check(game.menu_screen() == "settings", "Settings opens from the title")

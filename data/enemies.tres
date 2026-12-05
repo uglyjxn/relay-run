@@ -6,7 +6,7 @@
 script = ExtResource("1_bw6kr")
 notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged. 0.12 (jan picked from the mock-ups): Broodsack (bursts into Mites), Sapper (plants a powder keg by a tower; walk over it to stamp the fuse), Glimmer (flyer that fades out unless the runner is near). 0.19: elites are tougher, hp_mult 3 -> 4 and armor_add 2 -> 3, so late waves hurt strong builds."
 data = {
-"counter_crown": {"from_wave": 10, "damage_mult": 0.6},
+"counter_crown": {"from_wave": 12, "damage_mult": 0.6},
 "crowns": {
 "iron": {"name": "Iron", "color": "c1d3e2", "armor_add": 6.0},
 "swift": {"name": "Swift", "color": "8debe3", "speed_mult": 1.4},
@@ -22,6 +22,18 @@ data = {
 "speed_mult": 1.1
 },
 "enemies": {
+"bulwark": {
+"armor": 2.0,
+"core_dps": 4.0,
+"gold": 8,
+"hp": 380.0,
+"name": "Bulwark",
+"radius": 10.0,
+"role": "lane",
+"shield_arc": 60.0,
+"shield_mult": 0.15,
+"speed": 28.0
+},
 "broodsack": {
 "armor": 0.0,
 "core_dps": 4.0,

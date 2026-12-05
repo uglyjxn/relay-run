@@ -2,6 +2,48 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Review picks: smoother difficulty, Coil rework, Overcharge, Bulwark, clearer HUD (0.25)
+
+jan picked 16 of the 34 suggestions from the 0.24 review (pick page https://claude.ai/artifact/TVViYTQuLwGMn44fojnVQZ).
+
+Balance (all numbers in `data/`):
+- **Wave 9 wall spread out (#1):** the 0.24 Harder Normal rules no longer all start on wave 9. Extra crowns stay from
+  wave 9, the shorter gaps come in steps (waves 9-10 as before 0.24, 11-12 10% shorter, 13-15 25% shorter), and the
+  counter-crown starts on wave 12 (was 10).
+- **Waves 4-8 harder (#2):** HP x1.5 / 1.75 / 2.0 / 2.35 / 2.75 on the Alpha Map (was 1.35 / 1.55 / 1.75 / 2.1 / 2.5),
+  Switchback alike. Waves 1-3 unchanged.
+- **Shorter late waves (#6):** waves 12-15 have less HP per foe (Alpha 5.4 / 7.8 / 11 / 15.5, was 7.2 / 10.5 / 15 / 21;
+  Switchback 5.4 / 6.5 / 7.9 / 9.4) and 20% more foes in the same time. Endless starts lower and grows its foe count
+  faster than its HP (Alpha hp_base 18, hp_growth 0.06, count_growth 0.06, count_cap 2.0).
+- **Coil rework (#3):** range and chain start 110 -> 140, basic shock 14.3 -> 19, chain 52 -> 70, Fork jumps to 2 more
+  foes, Overload every 3rd shock.
+- **Ballista trim (#4):** Heavy Bolts +3 damage (was +4), Twin Rack's second bolt deals 75%.
+- **Sanctuary (#5):** heals the core 2 per special (was 4).
+- **Overcharge (#7):** a finished tower (3-1 or 1-3) can be Overcharged in the build phase with its maxed path's button:
+  +10% damage, attack speed and special power per level; 300 gold, doubling per level. Saved with the run.
+- **Bulwark (#23):** new lane foe, jan's look B "Shell Dome". Ballista bolts that hit its shield from the front deal 15%;
+  side and back hits, all other towers, Shatter Pulse, stuns, nets and the Harpoon get through. 380 HP, armour 2,
+  speed 28. From wave 7 on both maps, a crowned one on wave 13. `--test=bulwark`.
+
+HUD and readability:
+- **Ready zones (#14):** the bottom bar shows each tower's icon and a cooldown pie, ready ones first; the ready zone
+  nearest the runner gets a white frame, and a soft arrow at the runner's feet points to it (Settings: on / off).
+- **Wave progress bar (#15)** under the top bar, with a crown mark for each crowned foe still to beat.
+- **Zone states (#21):** a cooling zone fills with a pie in the tower's colour; hold Alt to see all attack ranges.
+- **Crowds (#18):** lane foes are drawn up to 3 px to either side of their path (looks only), with a dark contact
+  shadow; crowned foes get a bigger outlined crown and a glow in their crown's colour.
+- **Kestrel (#34):** her static bar shows as an arc under her feet; standing in a Coil zone shows the chain's reach.
+- **Title (#16):** Gilded like the rest of the UI, Jersey 20, the Hunter logos beside the name; Benchmark moved to
+  Settings -> Advanced (title only).
+- **Known issues (#17):** upgrade name pop-ups stack upwards instead of on top of each other; towers can no longer
+  stand on the lamp posts in the floors (three Switchback bot spots moved); the controller A-button issue was already
+  gone (dash only works in a wave).
+
+Tools:
+- **Smart bot (#9):** `--smart` spends all gold before every wave like a player and re-arms C.D.S. traps;
+  `tools/bot_report.py` runs many seeds and layouts at once and sums them up.
+- `tools/art_b/install_game.py` keeps the atlases it did not rebuild (only the Bulwark was rendered for 0.25).
+
 ## New art: painted 3D-modelled sprites, animations and lit maps (0.24)
 
 jan scrapped the old unit art and picked style **B "Painted"** (no outlines, 8 soft tones, deep shading) from a

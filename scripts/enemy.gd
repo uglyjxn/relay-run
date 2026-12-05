@@ -171,6 +171,15 @@ var radius: float:
 	get: return float(def["radius"]) * (float(Balance.ELITE["radius_mult"]) if elite else 1.0)
 
 
+
+## 0.25 Bulwark: its shield faces where it walks. A bolt flying into it from the front (within
+## shield_arc degrees) deals shield_mult of its damage. No shield while stripped (Shatter Pulse), stopped
+## (stunned, held, netted) or for the Harpoon.
+func shield_blocks(dir: Vector2) -> bool:
+	if not def.has("shield_mult") or armor_break_t > 0.0 or vel.length_squared() < 1.0 or stun_t > 0.0 or held_t > 0.0:
+		return false
+	return dir.normalized().dot(-vel.normalized()) > cos(deg_to_rad(float(def["shield_arc"])))
+
 func is_hunter() -> bool:
 	return role == "hunter"
 
@@ -680,17 +689,26 @@ func _draw_body() -> void:
 	var lift: float = 0.0
 	if fly:
 		lift = 7.0 + sin(anim * 5.0) * 1.5
-	# shadow (flyers cast a small one further down)
-	draw_set_transform(Vector2(0, r * 0.7 + (4.0 if fly else 0.0)), 0.0, Vector2(1.0, 0.45))
+	# 0.25 crowds: lane walkers are drawn up to 3 px to either side of their path (looks only, by uid),
+	# so a packed lane reads as a column of foes instead of one blob
+	var spread: Vector2 = Vector2.ZERO
+	if role == "lane" and vel.length_squared() > 1.0:
+		spread = vel.orthogonal().normalized() * (float(uid % 5) - 2.0) * 1.5
+	# shadow (flyers cast a small one further down); 0.25: walkers get a dark contact core under the feet
+	draw_set_transform(spread + Vector2(0, r * 0.7 + (4.0 if fly else 0.0)), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, r * (0.7 if fly else 1.0), Color(0, 0, 0, 0.25 if fly else 0.35))
+	if not fly:
+		draw_circle(Vector2.ZERO, r * 0.6, Color(0.03, 0.01, 0.06, 0.35))
 	if slow_amt > 0.0 and slow_t > 0.0:
 		# 0.16: a frost ring turns under slowed foes
 		draw_arc(Vector2.ZERO, r * (0.7 if fly else 1.0) + 2.0, anim * 4.0, anim * 4.0 + 4.5, 16, Color(0.6, 0.87, 1.0, 0.85), 1.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if elite:
+		# 0.25: the glow takes the crown's colour, so Iron / Swift / Warded / Brood read apart in a pack
+		var ccol: Color = Color(String(crown.get("color", "ffd84a")))
 		var ga: float = 0.18 + 0.08 * sin(anim * 4.0)
-		draw_circle(Vector2(0, -3 - lift), r + 4.0, Color(1.0, 0.85, 0.3, ga))
-		draw_arc(Vector2(0, -3 - lift), r + 4.0, 0.0, TAU, 24, Color(1.0, 0.85, 0.3, 0.6), 1.0)
+		draw_circle(spread + Vector2(0, -3 - lift), r + 4.0, Color(ccol, ga))
+		draw_arc(spread + Vector2(0, -3 - lift), r + 4.0, 0.0, TAU, 24, Color(ccol, 0.75), 1.0)
 	if mark_t > 0.0:
 		# pulsing magenta reticle: "this one takes bonus damage from the next special"
 		var pr: float = r + 4.0 + sin(anim * 10.0) * 1.0
@@ -699,7 +717,7 @@ func _draw_body() -> void:
 		for i in 4:
 			var a: float = i * TAU / 4.0 + anim * 2.0
 			draw_line(Vector2.from_angle(a) * (pr - 2.0) - Vector2(0, lift), Vector2.from_angle(a) * (pr + 3.0) - Vector2(0, lift), mc, 1.5)
-	var off: Vector2 = Vector2(0, -lift)
+	var off: Vector2 = Vector2(0, -lift) + spread
 	if attack_anim > 0.25:
 		off += (Balance.CORE_POS - position).normalized() * 2.0
 	# 0.6: real frame cycles replace the old 1 px bob (walk ~8 fps, wings ~12 fps)
@@ -763,12 +781,13 @@ func _draw_body() -> void:
 	if elite:
 		# crown pip
 		var crown_color: Color = Color(String(crown.get("color", "ffd84a")))
-		var cy: float = -h * 0.5 - 6.0 - lift + bob * 2.0
-		draw_rect(Rect2(-4, cy, 8, 3), Color("1a1424"))
-		draw_rect(Rect2(-3, cy, 6, 2), crown_color)
-		draw_rect(Rect2(-4, cy - 2, 2, 2), crown_color)
-		draw_rect(Rect2(-1, cy - 3, 2, 3), crown_color)
-		draw_rect(Rect2(2, cy - 2, 2, 2), crown_color)
+		# 0.25: a bigger outlined crown over every crowned foe
+		var cy: float = -h * 0.5 - 7.0 - lift + bob * 2.0
+		var cx: float = spread.x
+		var cpts: PackedVector2Array = PackedVector2Array([Vector2(cx - 5, cy + 3), Vector2(cx - 5, cy - 3), Vector2(cx - 2.5, cy - 0.5), Vector2(cx, cy - 4), Vector2(cx + 2.5, cy - 0.5), Vector2(cx + 5, cy - 3), Vector2(cx + 5, cy + 3)])
+		draw_colored_polygon(cpts, crown_color)
+		cpts.append(cpts[0])
+		draw_polyline(cpts, Color("1a1424"), 1.0)
 	if held_t > 0.0:
 		# 0.17 C.D.S.: a rope net thrown over the foe (corner weights hang down)
 		var nr: float = h * 0.5 + 1.0
@@ -794,5 +813,5 @@ func _draw_body() -> void:
 	if hp < max_hp and not is_boss() and not phased:
 		var w: float = maxf(10.0, r * 2.0)
 		var y: float = -h * 0.5 - 6.0 - lift - (5.0 if elite else 0.0)
-		draw_rect(Rect2(-w * 0.5, y, w, 2), Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(-w * 0.5, y, w * hp / max_hp, 2), Color("8cf06b") if is_chaser() else (Color("ffb050") if fly else Color("ff5a5a")))
+		draw_rect(Rect2(spread.x - w * 0.5, y, w, 2), Color(0, 0, 0, 0.7))
+		draw_rect(Rect2(spread.x - w * 0.5, y, w * hp / max_hp, 2), Color("8cf06b") if is_chaser() else (Color("ffb050") if fly else Color("ff5a5a")))

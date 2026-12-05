@@ -345,7 +345,7 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 		"pause":
 			return Rect2(36, 104 + i * 19, 236, 16)
 		"settings":
-			return Rect2(160, 78 + i * 19, 320, 16)
+			return Rect2(160, 74 + i * 17, 320, 15)
 		"controls":
 			return Rect2(110, 48 + i * 14.0, 420, 13)
 		"character":
@@ -363,7 +363,7 @@ func _panel(r: Rect2, edge: Color = EDGE, level: int = 0) -> void:
 
 ## 0.14: the ornate look covers the whole in-game UI, not the title screen yet (jan).
 func _ornate() -> bool:
-	return game.state != Game.State.TITLE
+	return true   # 0.25: the title screen is Gilded too (jan's pick #16)
 
 
 func _draw() -> void:
@@ -373,7 +373,7 @@ func _draw() -> void:
 
 
 func _draw_body() -> void:
-	Hud.font_live = game.state != Game.State.TITLE
+	Hud.font_live = true   # 0.25: the title screen uses Jersey 20 too
 	match game.state:
 		Game.State.TITLE:
 			if game.menu_screen() == "title":
@@ -395,6 +395,8 @@ func _draw_body() -> void:
 	_draw_low_core()
 	_draw_warnings()
 	_draw_top_bar()
+	if game.state == Game.State.WAVE:
+		_draw_wave_progress()
 	_draw_speed_button()
 	_draw_boss_bar()
 	if game.state == Game.State.BUILD:
@@ -925,6 +927,16 @@ func _draw_tower_panel(t: Tower) -> void:
 				draw_rect(pr, Color(1, 1, 1, pip_t / 0.6))
 				draw_rect(pr.grow(1.0 + (0.6 - pip_t) * 4.0), Color(pc, pip_t / 0.6 * 0.8), false, 1.0)
 		var key: String = Settings.key_hint("upgrade_1" if p == 0 else "upgrade_2")
+		if block == "MAX" and game.overcharge_block_reason(t) == "":
+			# 0.25 Overcharge: the maxed path's card sells the next Overcharge level
+			var oc: Dictionary = Balance.ECONOMY["overcharge"]
+			var occ: int = game.overcharge_cost(t)
+			text(self, r.position + Vector2(4, 9), "%s  Overcharge %d" % [key, t.overcharge + 1], 7, GOLD)
+			_wrapped(r.position + Vector2(4, 18), "+%d%% damage, speed, special (now +%d%%)" % [int(float(oc["damage"]) * 100.0), int(float(oc["damage"]) * 100.0 * t.overcharge)], r.size.x - 44, 7, TXT, 1)
+			var dxo: float = _deny_off("up:%d" % p)
+			_coin(r.position + Vector2(r.size.x - 36 + dxo, 15))
+			text(self, r.position + Vector2(r.size.x - 30 + dxo, 18), str(occ), 7, (GOLD if occ <= game.gold else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dxo), 0.0, 1.0)))
+			continue
 		if block == "MAX":
 			text(self, r.position + Vector2(4, 9), "%s  %s" % [key, Balance.path_name(t.kind, p)], 7, pc)
 			var top: Dictionary = Balance.tier(t.kind, p, t.lvl(p))
@@ -945,38 +957,77 @@ func _draw_tower_panel(t: Tower) -> void:
 				_tooltip(r, String(td["desc"]))
 
 
+## 0.25: a thin bar under the top bar: how much of the wave is done, with a crown mark per crowned foe left.
+func _draw_wave_progress() -> void:
+	var remaining: int = game.enemies.size() + game.spawn_queue.size() + game.pending_summons.size()
+	var k: float = clampf(1.0 - float(remaining) / maxf(float(remaining), float(game.wave_foes_total)), 0.0, 1.0)
+	var r: Rect2 = Rect2(0, 23, 640, 3)
+	draw_rect(r, Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(GOLD, 0.85))
+	var crowns: int = 0
+	for e: Enemy in game.enemies:
+		if not e.dead and e.elite:
+			crowns += 1
+	for q: Dictionary in game.spawn_queue:
+		if bool(q.get("elite", false)):
+			crowns += 1
+	for i in mini(crowns, 12):
+		var x: float = 636.0 - i * 9.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x - 3, 31), Vector2(x - 3, 27), Vector2(x - 1.5, 29), Vector2(x, 27), Vector2(x + 1.5, 29), Vector2(x + 3, 27), Vector2(x + 3, 31)]), Color("ffd84a"))
+		draw_polyline(PackedVector2Array([Vector2(x - 3, 31), Vector2(x - 3, 27), Vector2(x - 1.5, 29), Vector2(x, 27), Vector2(x + 1.5, 29), Vector2(x + 3, 27), Vector2(x + 3, 31), Vector2(x - 3, 31)]), Color(0, 0, 0, 0.8), 1.0)
+
+
+## 0.25: the towers' special states in the bottom bar: icon + cooldown pie, ready ones first (then the
+## soonest), the ready zone the arrow points at gets a white frame.
 func _draw_wave_bar() -> void:
 	if _ornate():
 		Ornate.bar(self, Rect2(0, 339, 640, 21), false)
 	else:
 		draw_rect(Rect2(0, 340, 640, 20), BG)
 		draw_line(Vector2(0, 340), Vector2(640, 340), EDGE)
-	var n: int = game.towers.size()
-	var cw: float = minf(120.0, (530.0 - 6.0) / maxf(1.0, n) - 4.0)
+	var order: Array[Tower] = []
+	order.assign(game.towers)
+	order.sort_custom(func(a: Tower, b: Tower) -> bool:
+		var ar: bool = a.is_ready() and a.jam_t <= 0.0
+		var br: bool = b.is_ready() and b.jam_t <= 0.0
+		if ar != br:
+			return ar
+		return a.cooldown + a.jam_t < b.cooldown + b.jam_t)
+	var nxt: Tower = game.next_ready_tower()
+	var n: int = order.size()
+	var cw: float = minf(64.0, (530.0 - 6.0) / maxf(1.0, n) - 3.0)
 	var x: float = 6.0
-	for t: Tower in game.towers:
+	for t: Tower in order:
 		var c: Color = t.color()
-		var r: Rect2 = Rect2(x, 343, cw, 14)
-		var nm: String = String(t.def.get("card_name", t.def["name"]))
-		if cw < 70.0:
-			nm = nm.substr(0, 3)
+		var r: Rect2 = Rect2(x, 342, cw, 16)
+		var ready: bool = t.is_ready() and t.jam_t <= 0.0
 		draw_rect(r, Color(0, 0, 0, 0.6))
+		if ready:
+			draw_rect(r, Color(c, 0.3 + 0.15 * sin(anim * 5.0)))
+		Art.draw_sprite(self, t.kind, r.position + Vector2(8, 8), false, false, Color.WHITE if ready else Color(0.6, 0.6, 0.66), 0.42)
+		var pc: Vector2 = r.position + Vector2(minf(cw - 7.0, 24.0), 8)
 		if t.jam_t > 0.0:
-			draw_rect(r, Color(0.6, 0.3, 0.1, 0.4))
-			text(self, r.position + Vector2(3, 10), "%s JAM" % nm, 7, Color("ff9a5a"))
-		elif t.is_ready():
-			draw_rect(r, Color(c, 0.35 + 0.15 * sin(anim * 5.0)))
-			text(self, r.position + Vector2(3, 10), "%s %s" % [nm, "READY" if cw >= 70.0 else "!"], 7, Color.WHITE)
+			draw_circle(pc, 5.0, Color(0.6, 0.3, 0.1, 0.8))
+			text(self, pc + Vector2(-6, 3), "J", 7, Color("ff9a5a"), HORIZONTAL_ALIGNMENT_CENTER, 12)
+		elif ready:
+			draw_circle(pc, 5.0, c)
+			draw_arc(pc, 5.0, 0.0, TAU, 16, Color.WHITE, 1.0)
 		else:
 			var k: float = 1.0 - t.cooldown / maxf(0.01, t.cooldown_total)
-			draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color(c, 0.3))
-			text(self, r.position + Vector2(3, 10), "%s %.0f" % [nm, ceilf(t.cooldown)], 7, DIM)
+			draw_circle(pc, 5.0, Color(0.15, 0.15, 0.2, 0.9))
+			var pts: PackedVector2Array = PackedVector2Array([pc])
+			for i in 17:
+				pts.append(pc + Vector2.from_angle(-PI / 2.0 + TAU * k * i / 16.0) * 5.0)
+			if k > 0.02:
+				draw_colored_polygon(pts, Color(c, 0.75))
+			draw_arc(pc, 5.0, 0.0, TAU, 16, Color(0.5, 0.5, 0.58), 1.0)
+		if cw >= 44.0:
+			var lbl: String = "GO" if ready else ("%.0f" % ceilf(t.jam_t if t.jam_t > 0.0 else t.cooldown))
+			text(self, r.position + Vector2(32, 12), lbl, 7, Color.WHITE if ready else DIM)
 		draw_rect(r, Color(c, 0.8), false, 1.0)
-		if _ornate():
-			draw_rect(r.grow(1), Ornate.DARK, false, 1.0)
-			draw_rect(Rect2(r.position, Vector2(r.size.x, 1)), Color(1, 1, 1, 0.18))
-			Ornate.gem(self, Vector2(r.end.x - 5, r.get_center().y), c if t.is_ready() else Color(c, 0.35), 2.0)
-		x += cw + 4.0
+		if t == nxt and ready:
+			draw_rect(r.grow(1.0), Color(1, 1, 1, 0.6 + 0.4 * sin(anim * 6.0)), false, 1.0)
+		x += cw + 3.0
 	var remaining: int = game.enemies.size() + game.spawn_queue.size() + game.pending_summons.size()
 	var loose: int = game.coins.value_on_field()
 	var fs: String = "foes %d" % remaining
@@ -1176,17 +1227,24 @@ func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_
 # ------------------------------------------------------------ title, menus, pause
 func _draw_title() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.82))
-	# 0.11: the Hunter is the game's logo, drawn big behind the title (jan)
-	# 0.24: the style-B Hunter is drawn from a larger cell, so it needs a smaller factor for the same size
-	Art.draw_sprite(self, "hunter", Vector2(320, 44), false, false, Color(1, 1, 1, 0.9), 2.4 if Art.hd2.has("hunter") else 4.0)
-	text(self, Vector2(321, 67), "CHUD-RUN", 32, Color(0, 0, 0, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 66), "CHUD-RUN", 32, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "darter", "harrier", "mender"]
+	# 0.25: Gilded title (jan's pick #16): the Hunter logo stands beside the name instead of behind it,
+	# the name sits on a ribbon, the menu in an ornate frame, all in Jersey 20
+	var tw: float = text_width("CHUD-RUN", 32)
+	if _ornate():
+		Ornate.ribbon(self, Vector2(320, 62), tw + 90.0, 34, ACCENT, 0.9)
+	Art.draw_sprite(self, "hunter", Vector2(320 - tw * 0.5 - 34, 54), false, false, Color.WHITE, 1.7 if Art.hd2.has("hunter") else 2.0)
+	Art.draw_sprite(self, "hunter", Vector2(320 + tw * 0.5 + 34, 54), false, true, Color.WHITE, 1.7 if Art.hd2.has("hunter") else 2.0)
+	Ornate.shadow_text(self, Vector2(320, 72), "CHUD-RUN", 32, Ornate.pal()["title"] if _ornate() else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "cds", "bulwark", "harrier", "mender"]
 	for i in title_art.size():
 		var key: String = title_art[i]
-		Art.draw_sprite(self, key, Vector2(152 + i * 48, 116), false, key in ["harrier", "mender"], Color.WHITE, 1.6 if Art.hd2.has(key) else 2.0)
+		Art.draw_sprite(self, key, Vector2(128 + i * 48, 120), false, key in ["harrier", "mender"], Color.WHITE, 1.4 if Art.hd2.has(key) else 2.0)
 	if game.menu_screen() == "title":
-		_draw_map_preview(Rect2(440, 150, 160, 90))
+		var n: int = game.menu_items().size()
+		var last: Rect2 = menu_item_rect(n - 1, n)
+		if _ornate():
+			Ornate.frame(self, Rect2(208, 142, 224, last.end.y - 142 + 10), Color(0, 0, 0, 0), 2, anim, [], 0.85)
+		_draw_map_preview(Rect2(452, 150, 160, 90))
 	text(self, Vector2(320, 300), String(Balance.map_info().get("desc", "")), 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(320, 314), "Arrows / mouse / controller to choose, Enter to confirm", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	text(self, Vector2(636, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -1372,11 +1430,11 @@ func _draw_menu() -> void:
 		return
 	var items: Array[Dictionary] = game.menu_items()
 	if scr == "settings" and _ornate():
-		Ornate.frame(self, Rect2(148, 70, 344, items.size() * 19 + 16), Color(0, 0, 0, 0), 2, anim, [], 0.85)
-		Ornate.ribbon(self, Vector2(320, 56), 160, 22, ACCENT)
-		Ornate.shadow_text(self, Vector2(320, 62), "SETTINGS", 16, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)
+		Ornate.frame(self, Rect2(148, 66, 344, items.size() * 17 + 14), Color(0, 0, 0, 0), 2, anim, [], 0.85)
+		Ornate.ribbon(self, Vector2(320, 52), 160, 22, ACCENT)
+		Ornate.shadow_text(self, Vector2(320, 58), "SETTINGS", 16, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)
 	elif scr == "settings":
-		text(self, Vector2(320, 62), "SETTINGS", 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(320, 58), "SETTINGS", 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	elif scr == "controls":
 		text(self, Vector2(320, 40), "CONTROLS  -  Enter: rebind (then press a key, Esc cancels).  Controller buttons are fixed.", 8, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	for i in items.size():
