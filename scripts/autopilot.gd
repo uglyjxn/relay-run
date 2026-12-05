@@ -182,6 +182,7 @@ func _run_async(name: String) -> void:
 		"audio": await _test_audio()
 		"newfoes": await _test_new_foes()
 		"bulwark": await _test_bulwark()
+		"cliff": await _test_cliff()
 		"characters": await _test_characters()
 		"charshots": await _test_charshots()
 		"titleshots": await _test_titleshots()
@@ -1372,6 +1373,125 @@ func _test_enemies() -> void:
 
 ## 0.12: Broodsack bursts into Mites, Sapper plants a keg (jams or gets stamped), Glimmer fades.
 ## 0.25 Bulwark: the front shield blocks Ballista bolts (not from the side or behind, not when shattered).
+## 0.27 cliff moves: climb (slower, jump-and-mantle frames), scree slide down (faster, skid), ledge dash vault
+## (full dash speed, finishes even when the dash runs out on the face), sideways walking unchanged, both maps' masks.
+func _test_cliff() -> void:
+	for k: String in ["player", "kestrel", "lamplighter", "warden"]:
+		check(Art.hd2.has(k + "_cliff") and Art.tex.has(k + "_cliff@11"), "%s has the 12 cliff-move frames" % k)
+	game.menu_activate("map", 1)
+	check(Balance.MAP_ID == "switchback" and Balance.CLIFF_MASK != null, "Switchback loads its cliff mask")
+	var x: float = 200.0
+	var top: float = -1.0
+	var foot: float = -1.0
+	for i in 200:
+		var y: float = 80.0 + i * 0.5
+		if Balance.cliff_at(Vector2(x, y)).x >= 0.0:
+			if top < 0.0:
+				top = y
+			foot = y
+	var fall: float = Balance.cliff_at(Vector2(x, (top + foot) * 0.5)).y
+	check(top > 90.0 and foot - top > 18.0 and absf(fall - 24.0) < 2.0, "The upper ledge face at x 200 spans y %.1f-%.1f (face %.1f)" % [top, foot, fall])
+	var h_lo: float = Balance.cliff_at(Vector2(x, foot - 0.2)).x
+	var h_hi: float = Balance.cliff_at(Vector2(x, top + 0.2)).x
+	check(h_lo < 0.1 and h_hi > 0.9, "Height runs from the foot (%.2f) to the top edge (%.2f)" % [h_lo, h_hi])
+	_empty_wave()
+	var pl: Player = game.player
+	var spd: float = pl.move_speed()
+	game.bot_active = true
+	var dt: float = 1.0 / 60.0
+	# --- climb up
+	pl.position = Vector2(x, foot + 14.0)
+	pl.vel = Vector2(0, -spd)
+	game.bot_move = Vector2(0, -1)
+	var t_face: float = 0.0
+	var frames: Dictionary = {}
+	var max_dy: float = 0.0
+	for i in 240:
+		await get_tree().process_frame
+		if pl.cliff_move == "climb":
+			t_face += dt
+			var cf: Array = pl._cliff_frame()
+			frames[cf[0]] = true
+			max_dy = maxf(max_dy, absf((cf[1] as Vector2).y))
+		if pl.position.y < top - 10.0:
+			break
+	var want: float = fall / (spd * float(Balance.PLAYER["cliff_climb_mult"]))
+	check(pl.position.y < top - 10.0, "The runner climbs over the ledge (never blocked)")
+	check(absf(t_face - want) < 0.05 and t_face > fall / spd + 0.05, "Climbing the face takes %.2f s (want %.2f, walking %.2f)" % [t_face, want, fall / spd])
+	check(frames.size() == 6, "All 6 jump-and-mantle frames show on the way up (%d)" % frames.size())
+	check(max_dy > 2.0 and max_dy < 8.0, "The mantle jump lifts the look a little ahead of the real position (%.1f)" % max_dy)
+	check(pl.cliff_move == "" and pl._cliff_frame()[0] == "", "On top the runner walks normally again")
+	# --- slide down
+	pl.position = Vector2(x, top - 12.0)
+	pl.vel = Vector2(0, spd)
+	game.bot_move = Vector2(0, 1)
+	t_face = 0.0
+	var slide_frames: Dictionary = {}
+	var skid: bool = false
+	for i in 240:
+		await get_tree().process_frame
+		if pl.cliff_move == "slide":
+			t_face += dt
+			slide_frames[pl._cliff_frame()[0]] = true
+		if pl.cliff_after == "skid" and pl.cliff_after_t > 0.0:
+			skid = skid or String(pl._cliff_frame()[0]).ends_with("@8")
+		if pl.position.y > foot + 20.0:
+			break
+	want = fall / (spd * float(Balance.PLAYER["cliff_hop_mult"]))
+	check(absf(t_face - want) < 0.04 and t_face < fall / spd, "Sliding down takes %.2f s (want %.2f, quicker than walking %.2f)" % [t_face, want, fall / spd])
+	check(slide_frames.size() == 2 and skid, "Scree slide frames alternate and the skid frame shows at the bottom")
+	# --- ledge dash: vault at full dash speed
+	for start: float in [18.0, 44.0]:
+		pl.position = Vector2(x, foot + start)
+		pl.vel = Vector2.ZERO
+		pl.dash_charges = pl.max_dash_charges()
+		pl.dash_cd = 0.0
+		game.bot_move = Vector2(0, -1)
+		game.bot_dash = true
+		var vault_t: float = 0.0
+		var slow: bool = false
+		var ys: Array = []
+		var landed: bool = false
+		for i in 120:
+			var y0: float = pl.position.y
+			await get_tree().process_frame
+			if pl.cliff_move == "vault":
+				vault_t += dt
+				if absf(pl.position.y - y0) < pl.dash_speed() * dt * 0.95:
+					slow = true
+			if pl.cliff_after == "land" and pl.cliff_after_t > 0.0 and String(pl._cliff_frame()[0]).ends_with("@11"):
+				landed = true
+			if pl.position.y < top - 4.0 and pl.dash_t <= 0.0:
+				break
+		check(vault_t > 0.0 and not slow and pl.position.y < top, "Ledge dash from %d below: vaults at full dash speed (%.3f s on the face, never slower)" % [int(start), vault_t])
+		check(absf(vault_t - fall / pl.dash_speed()) < 0.035, "The vault takes as long as dashing the same distance on flat ground (%.3f s vs %.3f s)" % [vault_t, fall / pl.dash_speed()])
+		check(landed, "The landing frame shows on top")
+		for i in 30:
+			await get_tree().process_frame
+	# --- sideways along the face: normal speed, no cliff move
+	pl.position = Vector2(x, (top + foot) * 0.5)
+	pl.vel = Vector2(spd, 0)
+	game.bot_move = Vector2(1, 0)
+	var side_ok: bool = true
+	for i in 10:
+		var x0: float = pl.position.x
+		await get_tree().process_frame
+		if pl.cliff_move != "" or pl.position.x - x0 < spd * dt * 0.95:
+			side_ok = false
+	check(side_ok, "Walking along a face is not slowed")
+	game.bot_move = Vector2.ZERO
+	game.bot_active = false
+	game.menu_activate("map", -1)
+	check(Balance.MAP_ID == "alpha" and Balance.CLIFF_MASK != null, "Red Canyon Oasis loads its cliff mask too")
+	var n: int = 0
+	for yy in range(0, 180):
+		for xx in range(0, 320):
+			if Balance.CLIFF_MASK.get_pixel(xx, yy).r > 0.5:
+				n += 1
+	check(n > 1000, "Red Canyon Oasis has climbable mesa faces (%d cells)" % n)
+	finish()
+
+
 func _test_bulwark() -> void:
 	game.place_tower("ballista", 7)
 	_empty_wave()

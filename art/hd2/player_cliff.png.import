@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bsks72g8uinkm"
+path="res://.godot/imported/player_cliff.png-0f9e543125b28f32f9991322f74b1a46.image"
+
+[deps]
+
+source_file="res://art/hd2/player_cliff.png"
+dest_files=["res://.godot/imported/player_cliff.png-0f9e543125b28f32f9991322f74b1a46.image"]
+
+[params]
+

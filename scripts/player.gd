@@ -29,6 +29,15 @@ var ko_pos: Vector2 = Vector2.ZERO   # 0.15: where the runner went down
 var dust_t: float = 0.0               # 0.15: footstep dust timer
 const RESPAWN_OFFSET := Vector2(0, 34)
 var sprite_key: String = "player"   # 0.13: the picked runner's sprite (kestrel, lamplighter, warden)
+# 0.27 cliff moves (jan's picks): walking north up a cliff face = "climb" (jump and mantle, slower), south = "slide"
+# (scree slide, faster), dashing north into it = "vault" (full dash speed, the dash lasts until the top).
+var cliff_move: String = ""
+var cliff_h: float = 0.0          # height above the foot of the face, 0..1
+var cliff_fall: float = 0.0       # face height in world units
+var cliff_after: String = ""      # "skid" (bottom of a slide) / "land" (top of a vault), shown for cliff_after_t
+var cliff_after_t: float = 0.0
+var cliff_anim: float = 0.0
+var _cliff_dust_t: float = 0.0
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])
@@ -215,7 +224,15 @@ func update(delta: float) -> void:
 		var rate: float = float(p["accel"]) if input.length() > 0.1 else float(p["friction"])
 		vel = vel.move_toward(target, rate * delta)
 
-	position += vel * delta
+	var step: Vector2 = vel * delta
+	_cliff_state(delta)
+	if cliff_move == "climb":
+		step *= float(p.get("cliff_climb_mult", 1.0))
+	elif cliff_move == "slide":
+		step *= float(p.get("cliff_hop_mult", 1.0))
+	position += step
+	if cliff_move == "vault" and dash_t <= 0.0:
+		dash_t = 0.0001   # 0.27: a vault always reaches the top at dash speed, even when the dash runs out on the face
 	var blocked: bool = _resolve_collisions()
 	if blocked and dash_t > 0.0 and game.aug.on_dash_blocked():
 		bounced = true
@@ -235,6 +252,82 @@ func update(delta: float) -> void:
 			dust_t = 0.06 if dash_t > 0.0 else 0.2
 			game.fx.dust(position + Vector2(randf_range(-2, 2), 5), 1, 1.5, Color(0.86, 0.8, 0.7, 0.4 if dash_t <= 0.0 else 0.55), 2.0)
 	queue_redraw()
+
+
+## 0.27: which cliff move the runner is doing at its position (none off the faces), with the dust when one starts or
+## ends. The speed change itself is applied by update() (Balance.PLAYER cliff_climb_mult / cliff_hop_mult).
+func _cliff_state(delta: float) -> void:
+	var c: Vector2 = Balance.cliff_at(position)
+	var prev: String = cliff_move
+	cliff_after_t = maxf(0.0, cliff_after_t - delta)
+	cliff_move = ""
+	if c.x >= 0.0:
+		cliff_h = c.x
+		cliff_fall = c.y
+		if dash_t > 0.0 or prev == "vault":
+			if dash_dir.y < -0.35 and (dash_t > 0.0 or prev == "vault"):
+				cliff_move = "vault"
+		elif vel.y < -10.0 and -vel.y >= absf(vel.x) * 0.5:
+			cliff_move = "climb"
+		elif vel.y > 10.0 and vel.y >= absf(vel.x) * 0.5:
+			cliff_move = "slide"
+		elif vel.length() < 10.0 and (prev == "climb" or prev == "slide"):
+			cliff_move = prev        # stopped on the face: keep hanging / sliding pose
+	if cliff_move == prev:
+		cliff_anim += delta
+		if cliff_move == "slide":
+			_cliff_dust_t -= delta
+			if _cliff_dust_t <= 0.0:
+				_cliff_dust_t = 0.03
+				game.fx.dust(position + Vector2(randf_range(-3, 3), 3), 1, 2.0, Color(0.86, 0.8, 0.7, 0.6), 3.0)
+		return
+	cliff_anim = 0.0
+	if prev == "" and cliff_move == "climb":
+		game.fx.dust(position + Vector2(0, 4), 3, 4.0)      # the jump off the ground
+	elif prev == "climb" and cliff_move == "" and c.x < 0.0:
+		game.fx.dust(position + Vector2(0, 3), 4, 5.0)      # over the lip
+	elif prev == "slide" and cliff_move == "" and c.x < 0.0 and vel.y > 0.0:
+		cliff_after = "skid"
+		cliff_after_t = float(Balance.PLAYER.get("cliff_skid_time", 0.09))
+		game.fx.dust_ring(position + Vector2(0, 4), 5.0, 6)
+	elif prev == "vault" and cliff_move == "" and c.x < 0.0:
+		cliff_after = "land"
+		cliff_after_t = 0.06
+		game.fx.dust(position + Vector2(0, 3), 4, 5.0)
+
+
+## 0.27: jump-and-mantle timing: how high the runner looks for a real height h (0..1) on the face. Looks only.
+static func mantle_look(h: float) -> float:
+	if h < 0.1:
+		return 0.0
+	if h < 0.32:
+		return 0.6 * sin((h - 0.1) / 0.22 * PI * 0.5)
+	if h < 0.5:
+		return 0.6 + 0.04 * (h - 0.32) / 0.18
+	if h < 0.68:
+		return 0.64 + 0.22 * (h - 0.5) / 0.18
+	return minf(1.0, 0.86 + 0.14 * (h - 0.68) / 0.22)
+
+
+## 0.27: the cliff-move frame (key in the <runner>_cliff strip) and the feet offset, or "" when walking normally.
+func _cliff_frame() -> Array:
+	var ck: String = sprite_key + "_cliff"
+	if not Art.hd2.has(ck):
+		return ["", Vector2.ZERO]
+	match cliff_move:
+		"climb":
+			var f: int = 0
+			for i in [0.1, 0.32, 0.5, 0.68, 0.84]:
+				if cliff_h >= float(i):
+					f += 1
+			return ["%s@%d" % [ck, f], Vector2(0, -(mantle_look(cliff_h) - cliff_h) * cliff_fall)]
+		"slide":
+			return ["%s@%d" % [ck, 6 + int(cliff_anim / 0.04) % 2], Vector2.ZERO]
+		"vault":
+			return ["%s@%d" % [ck, 9 if cliff_h < 0.5 else 10], Vector2.ZERO]
+	if cliff_after_t > 0.0 and not (cliff_after == "skid" and dash_t > 0.0):
+		return ["%s@%d" % [ck, 8 if cliff_after == "skid" else 11], Vector2.ZERO]
+	return ["", Vector2.ZERO]
 
 
 ## Pushes the player out of towers, the core and the arena edge. Returns true if anything blocked.
@@ -303,10 +396,11 @@ func _draw_body() -> void:
 	for i in trail.size():
 		var a: float = float(i + 1) / float(trail.size() + 1) * 0.4
 		draw_circle(trail[i] - position, 4.0, Color(0.6, 0.95, 1.0, a))
-	# shadow
-	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
-	draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# shadow (none on a cliff face: the runner is up against the rock)
+	if cliff_move == "":
+		draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var bob: float = 0.0
 	# 0.6: run cycle while moving, dash lean while dashing, still frame when standing
 	var pkey: String = sprite_key
@@ -318,6 +412,10 @@ func _draw_body() -> void:
 	if blink:
 		return
 	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
+	var cf: Array = _cliff_frame()
+	if String(cf[0]) != "":
+		Art.draw_at_foot(self, String(cf[0]), Vector2(0, 4) + (cf[1] as Vector2), hurt_flash > 0.15, false, Color.WHITE, chad)
+		return
 	if Art.hd2.has(sprite_key):
 		# 0.24 style-B art: a view per facing, drawn by the feet (they stand on the shadow)
 		var df: Array
