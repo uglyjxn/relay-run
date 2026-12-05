@@ -22,6 +22,8 @@ Batch 3 of the ChatGPT pack, maps 2 and 3 (jan's go). Built from ChatGPT's specs
 - Smart bot A seed 1, Tidemill: -12 (a KO) and -13 core on waves 1-14, lost to the Breaker and heavies on wave 15 (then eased).
 - Smart bot A seed 1, Waystone (the bot never warps): first try at hp x0.78 lost 115 core on wave 10 (a cliff), so
   waves 8-15 went to x0.70; the re-run took no damage on waves 1-10, -8 / -86 / -45 on waves 11-13 (heavies) and fell on wave 15.
+  jan's PC bot then lost 137 core on wave 12 (heavies), so waves 10-15 send heavies down one road at a time with one
+  crowned heavy fewer, and wave 13 is x0.8: the re-run lost -11 / -14 / 0 / -31 / -29 core on waves 10-14 and fell on wave 15.
 
 ## ChatGPT's twist map: Cinder Switchyard (0.30)
 

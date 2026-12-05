@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_xaf5e")
-notes = "0.31 Waystone Divide: the Alpha waves (with the 0.28 foes) at hp x0.85, x0.70 from wave 8 (both roads are short: 438 px), wave 15 x0.85 more; waves 1-7 send their groups WEST (0) / EAST (1) in turns of 12 s (staggered), from wave 8 the groups alternate side by side (overlapping). 0.28: Kilnback, Standardbearer, Threadkeeper and Tollwing join from wave 4 as exact groups. 0.19 (jan): 15 Normal waves, harder and steadier than 0.17 (no wave-4 cliff), then Endless. count_mult/gap_mult (3, 0.4) scale every group that is not elite, a boss or marked exact. t = start time (s), lane 0 = the lane, 2 = sent twice half a gap apart, gap = seconds between spawns, elite = crowned version, exact = count and gap as written. threat = the warning shown in the wave preview. endless = how Endless (after the Normal victory) builds its waves: hp_mult starts at hp_base and grows by hp_growth per wave, counts by count_growth (up to count_cap), gaps shrink by gap_shrink (down to gap_min); elite_base + 1 per elite_every waves crowned foes (elite_max), crown waves every crown_every add crown_extra; boss_theme every boss_every waves; past spawn_budget foes get tougher instead of more; at max_alive the rest of the wave waits. themes rotate in a shuffled order."
+notes = "0.31 Waystone Divide: the Alpha waves (with the 0.28 foes) at hp x0.85, x0.70 from wave 8 (both roads are short: 438 px), wave 13 x0.8 and wave 15 x0.85 more; waves 10-15 send heavies down one road at a time and one crowned heavy fewer (both roads are short, so tanks piled onto the core: PC bot lost 137 core on wave 12); waves 1-7 send their groups WEST (0) / EAST (1) in turns of 12 s (staggered), from wave 8 the groups alternate side by side (overlapping). 0.28: Kilnback, Standardbearer, Threadkeeper and Tollwing join from wave 4 as exact groups. 0.19 (jan): 15 Normal waves, harder and steadier than 0.17 (no wave-4 cliff), then Endless. count_mult/gap_mult (3, 0.4) scale every group that is not elite, a boss or marked exact. t = start time (s), lane 0 = the lane, 2 = sent twice half a gap apart, gap = seconds between spawns, elite = crowned version, exact = count and gap as written. threat = the warning shown in the wave preview. endless = how Endless (after the Normal victory) builds its waves: hp_mult starts at hp_base and grows by hp_growth per wave, counts by count_growth (up to count_cap), gaps shrink by gap_shrink (down to gap_min); elite_base + 1 per elite_every waves crowned foes (elite_max), crown waves every crown_every add crown_extra; boss_theme every boss_every waves; past spawn_budget foes get tougher instead of more; at max_alive the rest of the wave waits. themes rotate in a shuffled order."
 data = {
 "count_mult": 3,
 "gap_mult": 0.4,
@@ -625,7 +625,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 2,
+"lane": 0,
 "t": 6,
 "type": "heavy"
 }, {
@@ -687,7 +687,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 2,
+"lane": 1,
 "t": 36,
 "type": "heavy"
 }, {
@@ -768,7 +768,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 2,
+"lane": 0,
 "t": 21.6,
 "type": "heavy"
 }, {
@@ -839,7 +839,7 @@ data = {
 "t": 7.2,
 "type": "darter"
 }, {
-"count": 2,
+"count": 1,
 "gap": 1,
 "lane": 0,
 "t": 9,
@@ -897,7 +897,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 2,
+"lane": 1,
 "t": 34.2,
 "type": "heavy"
 }, {
@@ -936,7 +936,7 @@ data = {
 }]
 }, {
 "name": "Crown Procession",
-"hp_mult": 5.46,
+"hp_mult": 4.368,
 "threat": "Four elites in a row behind a grunt screen, each with its own escort. Each crown needs a special.",
 "groups": [{
 "count": 9,
@@ -945,7 +945,7 @@ data = {
 "t": 0,
 "type": "grunt"
 }, {
-"count": 2,
+"count": 1,
 "gap": 1,
 "lane": 0,
 "t": 4.5,
@@ -979,7 +979,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 2,
+"lane": 1,
 "t": 16.5,
 "type": "heavy"
 }, {
@@ -1004,7 +1004,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 0,
+"lane": 1,
 "t": 27,
 "type": "heavy",
 "elite": true
@@ -1080,7 +1080,7 @@ data = {
 }, {
 "count": 1,
 "gap": 1,
-"lane": 2,
+"lane": 1,
 "t": 10.5,
 "type": "heavy"
 }, {
@@ -1197,7 +1197,7 @@ data = {
 "t": 7.5,
 "type": "hunter"
 }, {
-"count": 2,
+"count": 1,
 "gap": 1,
 "lane": 0,
 "t": 9,
