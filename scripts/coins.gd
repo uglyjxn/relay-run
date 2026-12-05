@@ -77,6 +77,26 @@ func magnet(at: Vector2, radius: float) -> int:
 	return n
 
 
+## 0.28 Tollwing: lying coins within `radius` of `at` (not already flying to the runner), up to `room` gold.
+## A coin is taken whole; the first one is always taken. Returns the gold taken.
+func grab(at: Vector2, radius: float, room: int) -> int:
+	var got: int = 0
+	for i in range(items.size() - 1, -1, -1):
+		var c: Dictionary = items[i]
+		if bool(c["fly"]) or (c["pos"] as Vector2).distance_to(at) > radius:
+			continue
+		var v: int = int(c["value"])
+		if got > 0 and got + v > room:
+			continue
+		got += v
+		items.remove_at(i)
+		if got >= room:
+			break
+	if got > 0:
+		queue_redraw()
+	return got
+
+
 ## Wave cleared: everything left on the field flies home and is counted.
 func collect_all() -> void:
 	for c: Dictionary in items:

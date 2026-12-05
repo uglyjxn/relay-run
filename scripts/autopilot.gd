@@ -181,6 +181,7 @@ func _run_async(name: String) -> void:
 
 		"audio": await _test_audio()
 		"newfoes": await _test_new_foes()
+		"foes28": await _test_foes28()
 		"bulwark": await _test_bulwark()
 		"cliff": await _test_cliff()
 		"characters": await _test_characters()
@@ -1556,6 +1557,136 @@ func _test_bulwark() -> void:
 	check(count[0] >= 7 and count[1] >= 8, "Bulwarks walk in the Normal waves of both maps (%d / %d groups)" % [count[0], count[1]])
 	check(Art.hd2.has("bulwark"), "The Bulwark has its style-B atlas")
 	finish()
+
+
+## 0.28: Kilnback, Standardbearer, Threadkeeper, Tollwing (jan's go on the ChatGPT concepts).
+func _test_foes28() -> void:
+	game.place_tower("ballista", 7)
+	_empty_wave()
+	game.towers[0].attack_timer = 9999.0
+	game.player.position = Vector2(600, 40)
+	var D: Dictionary = Balance.ENEMIES
+	for k: String in ["kilnback", "standardbearer", "threadkeeper", "tollwing"]:
+		check(Art.hd2.has(k) and Art.hd2.has(k + "_tell"), "%s has its atlas and cast poses" % k)
+	check(Art.hd2.has("kilnback_open") and Art.hd2.has("tollwing_loaded"), "Kilnback open and Tollwing loaded atlases load")
+	# Kilnback: the shell cracks at half hp, pauses, then runs open (no armour, faster)
+	var kb: Enemy = game._spawn("kilnback", 0)
+	kb.place_on_lane(0, 120.0)
+	check(is_equal_approx(kb.armor(), float(D["kilnback"]["armor"])), "Kilnback starts armoured (%.0f)" % kb.armor())
+	game.damage_enemy(kb, kb.max_hp * 0.3, false, kb.position, "tower", null, Game.DMG_PIERCE_ARMOR)
+	check(kb.shell_state == 0, "Above half hp the shell holds")
+	game.damage_enemy(kb, kb.max_hp * 0.25, false, kb.position, "tower", null, Game.DMG_PIERCE_ARMOR)
+	check(kb.shell_state == 1 and kb.look() == "kilnback_tell", "At half hp the shell cracks (tell pose)")
+	var p0: float = kb.progress
+	await _wait(float(D["kilnback"]["break_time"]) * 0.6)
+	check(is_equal_approx(kb.progress, p0), "It stops while the shell breaks")
+	await _wait(float(D["kilnback"]["break_time"]) * 0.6)
+	check(kb.shell_state == 2 and kb.look() == "kilnback_open" and kb.armor() == 0.0, "Then it runs open, without armour")
+	p0 = kb.progress
+	await _wait(1.0)
+	var spd: float = kb.progress - p0
+	check(spd > float(D["kilnback"]["speed"]) * 1.8, "Open Kilnback runs fast (%.0f px/s)" % spd)
+	kb.dead = true
+	var kb2: Enemy = game._spawn("kilnback", 0)
+	kb2.place_on_lane(0, 120.0)
+	game.damage_enemy(kb2, 1.0e6, false, kb2.position)
+	check(kb2.dead and kb2.shell_state == 0, "A killing blow skips the crack")
+	await _wait(0.1)
+	# Standardbearer: rallies up to rally_max foes ahead; a stun during the windup breaks it
+	var sb: Enemy = game._spawn("standardbearer", 0)
+	sb.place_on_lane(0, 100.0)
+	var ahead: Array[Enemy] = []
+	for i in 4:
+		var g: Enemy = game._spawn("grunt", 0)
+		g.place_on_lane(0, 110.0 + i * 10.0)
+		g.stun_t = 999.0
+		ahead.append(g)
+	var behind: Enemy = game._spawn("grunt", 0)
+	behind.place_on_lane(0, 60.0)
+	behind.stun_t = 999.0
+	sb.rally_cd = 0.0
+	await _wait(0.05)
+	check(sb.rally_wind > 0.0 and sb.look() == "standardbearer_tell", "Standardbearer raises its flag when foes are ahead")
+	await _wait(float(D["standardbearer"]["rally_windup"]) + 0.1)
+	var n: int = 0
+	for g: Enemy in ahead:
+		if g.haste_t > 0.0:
+			n += 1
+	check(n == int(D["standardbearer"]["rally_max"]) and behind.haste_t == 0.0 and sb.haste_t == 0.0, "Rally hastens %d foes ahead, not itself or foes behind" % n)
+	for g: Enemy in ahead:
+		g.stun_t = 0.0
+		g.haste_t = 0.0
+	sb.rally_cd = 0.0
+	sb.place_on_lane(0, ahead[0].progress - 20.0)
+	for g: Enemy in ahead:
+		g.stun_t = 999.0
+	await _wait(0.1)
+	sb.stun(0.3)
+	await _wait(float(D["standardbearer"]["rally_windup"]) + 0.4)
+	var any: bool = false
+	for g: Enemy in ahead:
+		any = any or g.haste_t > 0.0
+	check(not any and sb.rally_cd > 0.0, "A stun during the flag raise breaks the rally and spends the cooldown")
+	for g: Enemy in ahead + [behind, sb]:
+		g.dead = true
+	await _wait(0.1)
+	# Threadkeeper: strings a line off the road; walking across it slows the runner, a dash cuts it
+	var tk: Enemy = game._spawn("threadkeeper", 0)
+	var placed: bool = false
+	for d in range(60, 600, 20):
+		tk.place_on_lane(0, float(d))
+		if game.tripline_spot(tk, 1.0).size() == 2 and game.tripline_spot(tk, -1.0).size() == 2:
+			placed = true
+			break
+	check(placed, "Found room for a tripline on this map")
+	tk.next_line = tk.progress
+	await _wait(0.05)
+	check(tk.line_wind > 0.0, "Threadkeeper stops to spin a line")
+	await _wait(float(D["threadkeeper"]["line_windup"]) + 0.1)
+	check(game.triplines.size() == 1, "The tripline is strung")
+	var tl: Dictionary = game.triplines[0]
+	var mid: Vector2 = ((tl["a"] as Vector2) + (tl["b"] as Vector2)) * 0.5
+	check(Game.distance_to_lanes(tl["a"]) >= Balance.LANE_CLEAR * 0.5 - 1.0, "It starts at the road's edge, off the lane")
+	var across: Vector2 = ((tl["b"] as Vector2) - (tl["a"] as Vector2)).normalized().orthogonal()
+	tk.stun_t = 999.0
+	var pl: Player = game.player
+	pl.position = mid - across * 6.0
+	await _wait(0.05)
+	pl.position = mid + across * 6.0
+	await _wait(0.05)
+	check(game.triplines.is_empty() and pl.trip_t > 0.0, "Walking across the line trips the runner")
+	var slow_speed: float = pl.move_speed()
+	pl.trip_t = 0.0
+	check(slow_speed < pl.move_speed() * 0.8, "Tripped runner is slowed (%.0f vs %.0f)" % [slow_speed, pl.move_speed()])
+	pl.position = mid - across * 6.0
+	await _wait(0.05)
+	game.add_tripline(tk, 1.0)
+	pl.dash_t = 0.2
+	pl.position = mid + across * 6.0
+	await _wait(0.03)
+	check(game.triplines.is_empty() and pl.trip_t == 0.0, "A dash cuts the line without the slow")
+	game.add_tripline(tk, -1.0)
+	tk.dead = true
+	await _wait(0.05)
+	check(game.triplines.is_empty(), "Lines vanish when their owner dies")
+	pl.position = Vector2(600, 40)
+	# Tollwing: grabs dropped coins on its lane, drops them back on death, keeps them at the core
+	var tw2: Enemy = game._spawn("tollwing", 0)
+	tw2.place_on_lane(0, 150.0)
+	game.coins.drop(tw2.position + Vector2(6, 0), 3)
+	game.coins.drop(tw2.position + Vector2(-6, 2), 2)
+	await _wait(0.2)
+	check(tw2.carried == 5 and tw2.look() == "tollwing_loaded", "Tollwing grabs the loose gold (%d)" % tw2.carried)
+	var before: int = game.coins.value_on_field()
+	game.damage_enemy(tw2, 1.0e6, false, tw2.position)
+	check(tw2.dead and game.coins.value_on_field() >= before + 5, "Shot down, it drops the loot plus its bounty")
+	game.coins.clear()
+	var tw3: Enemy = game._spawn("tollwing", 0)
+	tw3.place_on_lane(0, Game.lane_length(0) - 5.0)
+	tw3.carried = 4
+	await _wait(0.5)
+	check(tw3.at_core and tw3.carried == 0 and int(game.stats.get("gold_stolen", 0)) == 4, "At the core the stolen gold is gone")
+	tw3.dead = true
 
 
 func _test_new_foes() -> void:

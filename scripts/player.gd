@@ -25,6 +25,8 @@ var tailwind_stacks: int = 0
 var wind_t: float = 0.0           # 0.17 Second Wind: speed boost after getting back up
 var blink_ready: bool = false     # Blink Relay: the next dash goes further
 var _was_dashing: bool = false
+var trip_t: float = 0.0       # 0.28 tripped by a Threadkeeper line
+var trip_slow: float = 0.0
 var ko_pos: Vector2 = Vector2.ZERO   # 0.15: where the runner went down
 var dust_t: float = 0.0               # 0.15: footstep dust timer
 const RESPAWN_OFFSET := Vector2(0, 34)
@@ -82,8 +84,14 @@ func refresh_stats() -> void:
 		max_hp = want
 
 
+## 0.28 Threadkeeper tripline: slowed on foot for a moment.
+func trip(slow: float, time: float) -> void:
+	trip_slow = slow
+	trip_t = maxf(trip_t, time)
+
+
 func move_speed() -> float:
-	var s: float = float(Balance.PLAYER["speed"]) * game.kit.n("speed_mult", 1.0) * game.aug.set_value("stride", "speed_mult", 1.0)
+	var s: float = float(Balance.PLAYER["speed"]) * (1.0 - trip_slow if trip_t > 0.0 else 1.0) * game.kit.n("speed_mult", 1.0) * game.aug.set_value("stride", "speed_mult", 1.0)
 	if slingshot_t > 0.0 and game.aug.has("slingshot"):
 		s *= game.aug.v("slingshot", "speed_mult")
 	if tailwind_t > 0.0 and tailwind_stacks > 0 and game.aug.has("tailwind"):
@@ -133,6 +141,7 @@ func on_special() -> void:
 
 func reset_wave() -> void:
 	slingshot_t = 0.0
+	trip_t = 0.0
 	tailwind_t = 0.0
 	tailwind_stacks = 0
 	wind_t = 0.0
@@ -162,6 +171,7 @@ func update(delta: float) -> void:
 		if dash_charges < max_dash_charges():
 			dash_cd = dash_cooldown()
 	slingshot_t = maxf(0.0, slingshot_t - delta)
+	trip_t = maxf(0.0, trip_t - delta)
 	tailwind_t = maxf(0.0, tailwind_t - delta)
 	wind_t = maxf(0.0, wind_t - delta)
 	if tailwind_t <= 0.0:

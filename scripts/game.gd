@@ -50,6 +50,8 @@ var character: String = ""          # 0.13: id in data/characters.tres ("" = no 
 var augment_options: Array[String] = []
 var traps: Array[Dictionary] = []    # 0.17 C.D.S. cage traps on the lane
 var wires: Array[Dictionary] = []    # 0.17 C.D.S. Tripwires
+var triplines: Array[Dictionary] = []   # 0.28 Threadkeeper lines: {a, b, t, life, owner, uid}
+var _trip_last: Vector2 = Vector2.INF
 var hot_tower: Tower = null           # 0.17 Hot Spot: this wave's golden zone
 var lure_still: float = 0.0           # 0.17 Lure: time the runner stood still outside zones
 var lure_cd: float = 0.0
@@ -1162,6 +1164,7 @@ func start_wave() -> void:
 	trapper_until.clear()
 	ground.clear()
 	kegs.clear()
+	triplines.clear()
 	timers.clear()
 	aug.reset_wave()
 	kit.reset_wave()
@@ -1209,6 +1212,7 @@ func _wave_cleared() -> void:
 	fx.clear()
 	ground.clear()
 	kegs.clear()
+	triplines.clear()
 	timers.clear()
 	cloak_t = 0.0
 	trapper_until.clear()
@@ -2214,6 +2218,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			e.update(dt)
 	_update_ground(dt)
 	_update_kegs(dt)
+	_update_triplines(dt)
 	_update_cloak(dt)
 	Prof.end(&"foes")
 	Prof.begin(&"bolts")
@@ -2390,6 +2395,115 @@ func _update_kegs(dt: float) -> void:
 		if is_instance_valid(t) and towers.has(t):
 			t.jam_t = maxf(t.jam_t, float(k["jam"]) * jam_mult())
 			fx.text(t.position + Vector2(0, -26), "JAMMED", Color("ff9a5a"), 8, 1.2)
+
+
+# ================================================================ 0.28 foes (ChatGPT concepts, jan)
+## Kilnback: the shell cracks off.
+func on_shell_break(e: Enemy) -> void:
+	fx.text(e.position + Vector2(0, -22), "SHELL BREAKS!", Color("ff9a5a"), 8, 1.0)
+	fx.spark(e.position, Color("cf8061"), 14, 90.0)
+	fx.ring(e.position, 4.0, 22.0, 0.3, Color("ffb070"), 2.0)
+	add_shake(1.5)
+	Sfx.play("thump", 0.8, 0.05)
+
+
+## Standardbearer: the foes ahead of it on its lane that a rally reaches (nearest first, at most rally_max).
+func rally_targets(b: Enemy) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	var reach: float = float(b.def["rally_range"])
+	for e: Enemy in enemies:
+		if e == b or e.dead or e.is_hunter() or e.lane != b.lane or e.at_core or e.path.is_empty():
+			continue
+		var ahead: float = e.progress - b.progress
+		if ahead > 0.0 and ahead <= reach:
+			out.append(e)
+	out.sort_custom(func(x: Enemy, y: Enemy) -> bool: return x.progress < y.progress)
+	if out.size() > int(b.def["rally_max"]):
+		out.resize(int(b.def["rally_max"]))
+	return out
+
+
+func rally(b: Enemy) -> void:
+	var n: int = 0
+	for e: Enemy in rally_targets(b):
+		e.haste_t = maxf(e.haste_t, float(b.def["rally_time"]))
+		e.haste_mult = float(b.def["rally_mult"])   # no stacking: the same mult, the longer time
+		n += 1
+	fx.ring(b.position, 6.0, float(b.def["rally_range"]), 0.4, Color("ffd070", 0.9), 1.5)
+	fx.text(b.position + Vector2(0, -22), "RALLY!", Color("ffd070"), 8, 0.9)
+	Sfx.play("zone_enter", 0.8, 0.1)
+
+
+## Threadkeeper: where a tripline on `side` of the road would go, [a, b], or [] if there is no room.
+func tripline_spot(e: Enemy, side: float) -> Array:
+	if e.path.is_empty():
+		return []
+	var dir: Vector2 = _lane_dir(e.lane, e.progress)
+	var out: Vector2 = dir.orthogonal() * side
+	var a: Vector2 = e.position + out * (Balance.LANE_CLEAR * 0.5)
+	var b: Vector2 = a + out * float(e.def["line_length"])
+	for q: Vector2 in [a, b, (a + b) * 0.5]:
+		if q.x < 12.0 or q.y < 12.0 or q.x > Balance.ARENA.x - 12.0 or q.y > Hud.BUILD_BAR_Y - 8.0:
+			return []
+		if q.distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 26.0:
+			return []
+	if Geometry2D.segment_intersects_circle(a, b, Balance.CORE_POS, Balance.CORE_RADIUS + 26.0) >= 0.0:
+		return []
+	return [a, b]
+
+
+func triplines_of(e: Enemy) -> int:
+	var n: int = 0
+	for l: Dictionary in triplines:
+		if l["owner"] == e and int(l["uid"]) == e.uid:
+			n += 1
+	return n
+
+
+func add_tripline(e: Enemy, side: float) -> void:
+	var sp: Array = tripline_spot(e, side)
+	if sp.is_empty():
+		return
+	var life: float = float(e.def["line_life"])
+	triplines.append({"a": sp[0], "b": sp[1], "t": life, "life": life, "owner": e, "uid": e.uid,
+		"slow": float(e.def["slow"]), "slow_time": float(e.def["slow_time"])})
+	Sfx.play("place", 1.3, 0.1)
+
+
+## Lines time out, vanish with their owner, and trip the runner who walks across one (a dash cuts it).
+func _update_triplines(dt: float) -> void:
+	var pp: Vector2 = player.position
+	var last: Vector2 = _trip_last if _trip_last != Vector2.INF else pp
+	_trip_last = pp
+	for i in range(triplines.size() - 1, -1, -1):
+		var l: Dictionary = triplines[i]
+		var o: Enemy = l["owner"]
+		l["t"] = float(l["t"]) - dt
+		if float(l["t"]) <= 0.0 or not is_instance_valid(o) or o.dead or o.uid != int(l["uid"]):
+			triplines.remove_at(i)
+			continue
+		if not player.is_active() or last == pp:
+			continue
+		if Geometry2D.segment_intersects_segment(last, pp, l["a"], l["b"]) == null:
+			continue
+		triplines.remove_at(i)
+		var mid: Vector2 = ((l["a"] as Vector2) + (l["b"] as Vector2)) * 0.5
+		if player.is_dashing():
+			fx.text(mid + Vector2(0, -10), "CUT", Color("9ff0ff"), 8, 0.8)
+			fx.spark(mid, Color("bff6f0"), 8, 70.0)
+			stats["lines_cut"] = int(stats.get("lines_cut", 0)) + 1
+		else:
+			player.trip(float(l["slow"]), float(l["slow_time"]))
+			fx.text(pp + Vector2(0, -16), "TRIPPED", Color("8af0e8"), 8, 0.9)
+			stats["lines_tripped"] = int(stats.get("lines_tripped", 0)) + 1
+			Sfx.play("thump", 1.4, 0.05)
+
+
+## Tollwing at the core: its loot is gone.
+func toll_escape(e: Enemy) -> void:
+	fx.text(e.position + Vector2(0, -20), "-%dg STOLEN" % e.carried, Color("ff9a8b"), 8, 1.2)
+	stats["gold_stolen"] = int(stats.get("gold_stolen", 0)) + e.carried
+	e.carried = 0
 
 
 # ================================================================ ground effects (Firebed, Skyfall craters)
@@ -3407,6 +3521,8 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		e.burn_credit = "aug:kindling"
 	if e.hp <= 0.0:
 		_kill(e, special, was_marked, tw)
+	else:
+		e.check_shell()   # 0.28 Kilnback (a killing blow skips the crack)
 	return dmg
 
 
@@ -3545,6 +3661,10 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		fx.text(e.position + Vector2(0, -18), "LUCKY", Color("ffd84a"), 8, 0.9)
 	# alpha 0.6: three times the foes, so each one is worth less (random rounding keeps the average)
 	drop_gold(e.position, rolled_kill_gold(g))
+	if e.carried > 0:
+		drop_gold(e.position, e.carried)   # 0.28 Tollwing: the stolen gold comes back on top of its bounty
+		fx.text(e.position + Vector2(0, -24), "LOOT BACK", Color("ffd84a"), 8, 1.0)
+		e.carried = 0
 	if e.def.has("split"):
 		_split_brood(e)
 	if e.crown.has("spawn_type"):

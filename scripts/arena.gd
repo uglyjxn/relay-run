@@ -361,6 +361,17 @@ func _draw_lane_and_ground() -> void:
 		Art.draw_sprite(self, "keg", kp)
 		if fmod(anim * 12.0, 2.0) > 1.0:
 			draw_rect(Rect2(kp + Vector2(1, -10), Vector2(2, 2)), Color("fff0a0"))
+	# 0.28 Threadkeeper triplines: a pale thread with two bright end pips (go round them or dash through)
+	for tl: Dictionary in game.triplines:
+		var ta: Vector2 = tl["a"]
+		var tb: Vector2 = tl["b"]
+		var fade: float = clampf(float(tl["t"]) / 0.6, 0.0, 1.0)
+		draw_line(ta + Vector2(0, 1), tb + Vector2(0, 1), Color(0, 0, 0, 0.35 * fade), 1.0)
+		draw_line(ta, tb, Color(0.75, 0.97, 0.94, 0.9 * fade), 1.0)
+		var pulse: float = 2.0 + sin(anim * 8.0) * 0.6
+		for ep: Vector2 in [ta, tb]:
+			draw_circle(ep, pulse, Color(0.54, 0.94, 0.91, fade))
+			draw_circle(ep, 1.0, Color(1, 1, 1, fade))
 	_draw_cds()
 	_draw_ghost()
 
