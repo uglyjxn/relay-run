@@ -1883,7 +1883,7 @@ func _test_menus() -> void:
 	carried["settings"] = saved_settings
 	check(game.state == Game.State.TITLE and game.menu_screen() == "title", "Game opens on the title menu")
 	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
-	check(ids == ["map", "new", "settings", "bench", "quit"], "No save: title offers Map, New run, Settings, Benchmark, Quit %s" % str(ids))
+	check(ids == ["map", "new", "settings", "quit"], "No save: title offers Map, New run, Settings, Quit %s" % str(ids))
 	_select("settings")
 	await _press("ui_accept")
 	check(game.menu_screen() == "settings", "Settings opens from the title")

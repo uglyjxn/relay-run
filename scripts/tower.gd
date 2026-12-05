@@ -11,6 +11,8 @@ var home: Vector2 = Vector2.ZERO   # 0.16: where the tower stands (free placemen
 var levels: Array[int] = [0, 0]   # upgrade tier per path
 var first_path: int = -1         # path upgraded first (breaks look ties)
 var invested: int = 0             # gold spent on this tower (price + upgrades)
+var pop_stack: int = 0            # 0.25: upgrade name pop-ups in a row stack upwards instead of on top of each other
+var pop_stack_t: float = 0.0
 var overcharge: int = 0           # 0.25: Overcharge levels bought (late gold sink, once both paths are done)
 var fresh_spent: int = 0          # gold spent during the current build phase (refunded in full)
 var attack_timer: float = 0.0
@@ -155,6 +157,9 @@ func update(delta: float) -> void:
 	denied_flash = maxf(0.0, denied_flash - delta)
 	ready_pop = maxf(0.0, ready_pop - delta)
 	pop_t = maxf(0.0, pop_t - delta)
+	pop_stack_t -= delta
+	if pop_stack_t <= 0.0:
+		pop_stack = 0
 	jam_t = maxf(0.0, jam_t - delta)
 	if cooldown <= 0.0 and game.state == Game.State.WAVE:
 		ready_wait += delta

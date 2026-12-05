@@ -365,6 +365,11 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		return "too close to the core"
 	if distance_to_lanes(p) < Balance.LANE_CLEAR:
 		return "on the lane"
+	# 0.25: lamp posts drawn into the floor art are not build ground
+	var lc: float = float(Balance.AMBIENCE.get("lamp_clear", 0.0))
+	for lp: Variant in Balance.AMBIENCE.get("lamps", []):
+		if p.distance_to(lp as Vector2) < lc:
+			return "on a lamp post"
 	for t: Tower in towers:
 		if t != ignore and t.position.distance_to(p) < Balance.TOWER_SPACING:
 			return "too close to a tower"
@@ -538,7 +543,9 @@ func try_overcharge(t: Tower) -> bool:
 	Sfx.play("upgrade", 1.4)
 	fx.spark(t.position + Vector2(0, -10), Color("fff0a0"), 18, 90.0)
 	fx.ring(t.position, 6.0, 34.0, 0.5, Color("ffd84a"), 2.0)
-	fx.text(t.position + Vector2(0, -26), "OVERCHARGE %d" % t.overcharge, Color("ffd84a"), 8, 1.2)
+	fx.text(t.position + Vector2(0, -26.0 - 10.0 * mini(t.pop_stack, 4)), "OVERCHARGE %d" % t.overcharge, Color("ffd84a"), 8, 1.2)
+	t.pop_stack += 1
+	t.pop_stack_t = 1.2
 	return true
 
 
@@ -1495,7 +1502,9 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	var td: Dictionary = Balance.tier(t.kind, path, t.lvl(path))
 	Sfx.play("upgrade", 1.0 + 0.12 * t.lvl(path))
 	fx.ring(t.position, 6.0, 30.0, 0.45, Balance.path_color(t.kind, path), 2.0)
-	fx.text(t.position + Vector2(0, -26), String(td["name"]).to_upper(), Balance.path_color(t.kind, path), 8, 1.2)
+	fx.text(t.position + Vector2(0, -26.0 - 10.0 * mini(t.pop_stack, 4)), String(td["name"]).to_upper(), Balance.path_color(t.kind, path), 8, 1.2)
+	t.pop_stack += 1
+	t.pop_stack_t = 1.2
 	return true
 
 
@@ -1883,7 +1892,6 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
-			items.append({"id": "bench", "label": "Benchmark", "value": "40 s stress test"})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
 		"character":
 			for cid: Variant in Balance.CHARACTER_ORDER:
@@ -1906,6 +1914,9 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			items.append({"id": "route_arrow", "label": "Arrow to the next ready zone", "value": _on_off(Settings.route_arrow)})
 			items.append({"id": "debug", "label": "Debug overlay (DPS)", "value": _on_off(Settings.debug_overlay)})
 			items.append({"id": "controls", "label": "Controls", "value": "rebind keys"})
+			if state == State.TITLE:
+				# 0.25: the Benchmark moved here from the title menu (a tool, not a game mode)
+				items.append({"id": "bench", "label": "Advanced: Benchmark", "value": "40 s stress test"})
 			items.append({"id": "defaults", "label": "Reset all settings", "value": ""})
 			items.append({"id": "back", "label": "Back", "value": ""})
 		"controls":
@@ -2135,6 +2146,9 @@ func _process(delta: float) -> void:
 		player.update(dt)
 		for t: Tower in towers:
 			t.pop_t = maxf(0.0, t.pop_t - dt)
+			t.pop_stack_t -= dt
+			if t.pop_stack_t <= 0.0:
+				t.pop_stack = 0
 			t.motion(dt)   # 0.16: idle heads sweep between waves too
 			t.queue_redraw()
 		fx.update(dt)

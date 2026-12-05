@@ -209,10 +209,13 @@ func _draw_route_arrow() -> void:
 	if d.length() < game.zone_radius() + 8.0:
 		return
 	var u: Vector2 = d.normalized()
-	var tip: Vector2 = p + Vector2(0, 2) + u * (15.0 + 1.5 * sin(anim * 6.0))
-	var side: Vector2 = u.orthogonal() * 3.5
-	var col: Color = t.color().lightened(0.25)
-	draw_colored_polygon(PackedVector2Array([tip, tip - u * 5.0 + side, tip - u * 3.0, tip - u * 5.0 - side]), Color(col, 0.75))
+	var tip: Vector2 = p + Vector2(0, 2) + u * (18.0 + 2.0 * sin(anim * 6.0))
+	var side: Vector2 = u.orthogonal() * 5.0
+	var col: Color = t.color().lightened(0.3)
+	var pts: PackedVector2Array = PackedVector2Array([tip, tip - u * 8.0 + side, tip - u * 5.0, tip - u * 8.0 - side])
+	draw_colored_polygon(pts, Color(col, 0.85))
+	pts.append(tip)
+	draw_polyline(pts, Color(0.05, 0.03, 0.08, 0.7), 1.0)
 
 
 ## Where a Coil special starts its chain (the runner, or the lantern that fired it).
