@@ -75,6 +75,9 @@ func _open_spot(avoid: Vector2, lane_pad: float = 18.0) -> Vector2:
 				by_prop = true
 		if by_prop:
 			continue
+		# 0.26: pigeons do not land on water, hedges or cliff faces
+		if not Balance.build_ground(p):
+			continue
 		var ok: bool = true
 		if game != null:
 			for tw: Tower in game.towers:

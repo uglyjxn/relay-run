@@ -44,6 +44,9 @@ var JUICE: Dictionary = {}
 var AMBIENCE: Dictionary = {}       # 0.18 ground life (pigeons, leaves, bugs) and plain-ground details, see arena.tres
 var FLOOR: String = ""            # "town" = Old Town Square art in art/floors/, "" = plain tiles
 var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena.tres
+## 0.26: where towers may stand, painted by the map maker (art/floors/<floor>_build.png, 2 world units per
+## texel, white = build ground). null = everywhere (the game still checks the lane, core, edges and spacing).
+var BUILD_MASK: Image = null
 
 # ---------------------------------------------------------------- towers (data/towers.tres)
 var TOWER_ORDER: Array = []
@@ -168,12 +171,25 @@ func select_map(id: String) -> void:
 	FLOOR = String(a.get("floor", ""))
 	DAY_NIGHT = a.get("day_night", {})
 	AMBIENCE = a.get("ambience", {})
+	BUILD_MASK = null
+	if bool(a.get("build_mask", false)) and FLOOR != "":
+		BUILD_MASK = load("res://art/floors/%s_build.png" % FLOOR) as Image
 	var wv: Dictionary = _load(String(info.get("waves", TABLES["waves"])))
 	WAVES = wv["waves"]
 	ENDLESS = wv.get("endless", {})
 	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
 	WAVE_GAP_MULT = float(wv.get("gap_mult", 1.0))
 	WAVE_HP_SCALE = float(wv.get("hp_scale", 1.0))
+
+
+## 0.26: false on water, hedges, cliff faces, flower beds and big props (the map's build mask).
+func build_ground(p: Vector2) -> bool:
+	if BUILD_MASK == null:
+		return true
+	var k: Vector2 = Vector2(BUILD_MASK.get_width(), BUILD_MASK.get_height()) / ARENA
+	var x: int = clampi(int(p.x * k.x), 0, BUILD_MASK.get_width() - 1)
+	var y: int = clampi(int(p.y * k.y), 0, BUILD_MASK.get_height() - 1)
+	return BUILD_MASK.get_pixel(x, y).r > 0.5
 
 
 func _table(id: String) -> Dictionary:

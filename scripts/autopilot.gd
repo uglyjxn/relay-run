@@ -1717,12 +1717,23 @@ func _test_placement() -> void:
 				bad.append(i)
 		check(bad.is_empty(), "%s: every old build spot is still a valid place %s" % [id, str(bad)])
 	Balance.select_map("alpha")
-	# a free point that never was a build spot
-	var p: Vector2 = Vector2(220, 180)
-	var far: bool = true
-	for sp: Vector2 in Balance.BUILD_SPOTS:
-		far = far and sp.distance_to(p) > 30.0
-	check(far and game.placement_block(p) == "", "Open ground away from the old spots is buildable")
+	# a free point that never was a build spot (0.26: found on the map's build ground)
+	var p: Vector2 = Vector2.ZERO
+	var far: bool = false
+	for gy in range(60, 320, 8):
+		for gx in range(30, 610, 8):
+			var q: Vector2 = Vector2(gx, gy)
+			var f: bool = game.placement_block(q) == "" and Game.is_near_core(q) and not Game.is_lane_side(q) \
+					and game.placement_block(q + Vector2(Balance.TOWER_SPACING, 0)) == ""
+			for sp: Vector2 in Balance.BUILD_SPOTS:
+				f = f and sp.distance_to(q) > 30.0
+			if f:
+				p = q
+				far = true
+				break
+		if far:
+			break
+	check(far and game.placement_block(p) == "", "Open ground away from the old spots is buildable (%s)" % str(p))
 	var g0: int = game.gold
 	check(game.place_tower_at("ballista", p) and game.towers.size() == 1 and game.towers[0].home == p, "A tower stands where it was put (%s)" % str(game.towers[0].home if not game.towers.is_empty() else Vector2.ZERO))
 	var t1: Tower = game.towers[0]
