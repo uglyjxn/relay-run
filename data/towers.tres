@@ -228,7 +228,7 @@ data = {
 "special_cd": 20.0
 },
 "prism": {
-"beam_carry": 0.0,
+"beam_carry": 0.35,
 "blurb": "Focuses a beam on one foe that grows stronger the longer it holds. Special: Refraction.",
 "card_name": "Prism",
 "color": Color(0.862745, 0.478431, 0.811765, 1),
@@ -241,9 +241,9 @@ data = {
 "color": Color(1, 0.8, 0.45, 1),
 "name": "Focus",
 "tiers": [{
-"beam_carry": 0.6,
+"beam_carry": 0.8,
 "cost": 70,
-"desc": "Switching targets keeps 60% of the beam's charge.",
+"desc": "Switching targets keeps 80% of the beam's charge (was 35%).",
 "name": "Steady Lens"
 }, {
 "cost": 150,
