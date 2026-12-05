@@ -426,7 +426,7 @@ data = {
 }]
 }, {
 "name": "Grand Parade",
-"hp_mult": 5.8,
+"hp_mult": 5.4,
 "threat": "Every foe on the road at once, three crowns in the column.",
 "groups": [{
 "count": 168,
@@ -500,7 +500,7 @@ data = {
 }]
 }, {
 "name": "Powder Season",
-"hp_mult": 7,
+"hp_mult": 6.5,
 "threat": "Sappers in numbers, crowned ones too. Kegs everywhere: a tight loop cannot stay put.",
 "groups": [{
 "count": 108,
@@ -576,7 +576,7 @@ data = {
 }]
 }, {
 "name": "Crown Column",
-"hp_mult": 8.5,
+"hp_mult": 7.9,
 "threat": "Five crowned foes march one after another. Each one needs a special.",
 "groups": [{
 "count": 120,
@@ -659,7 +659,7 @@ data = {
 }]
 }, {
 "name": "The Long Night",
-"hp_mult": 10.1,
+"hp_mult": 9.4,
 "threat": "Final wave: the longest column yet, every kind of foe and six crowns. Hold the last bend.",
 "groups": [{
 "count": 180,
@@ -770,7 +770,7 @@ data = {
 "hp_base": 11,
 "hp_growth": 0.06,
 "count_growth": 0.06,
-"count_cap": 1.9,
+"count_cap": 1.5,
 "gap_shrink": 0.025,
 "gap_min": 0.6,
 "elite_base": 3,

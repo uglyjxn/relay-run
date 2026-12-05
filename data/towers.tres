@@ -229,13 +229,13 @@ data = {
 },
 "coil": {
 "blurb": "Shocks the nearest foe. Special: chain lightning around you.",
-"chain_damage": 60.0,
+"chain_damage": 70.0,
 "chain_jumps": 6,
 "chain_range": 75.0,
 "chain_start_range": 140.0,
 "color": Color(0.352941, 0.823529, 1, 1),
 "cost": 110,
-"damage": 16.0,
+"damage": 19.0,
 "interval": 0.55,
 "name": "Coil",
 "paths": [{

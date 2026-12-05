@@ -101,7 +101,7 @@ def main():
             for w, _, c, _ in r["waves"]:
                 core[w].append(c)
         print(f"\n{layout} / {char}: {wins}/{len(ok)} won, average wave reached {avg_wave:.1f}, "
-              f"gold held after the last wave {gold:.0f}")
+              f"gold right after the last wave (before shopping) {gold:.0f}")
         if lost:
             print("  lost on waves: " + ", ".join(f"{w} x{n}" for w, n in sorted(lost.items())))
         print("  damage share: " + ", ".join(f"{k} {v:.0f}%" for k, v in sorted(share.items(), key=lambda x: -x[1]) if v >= 0.5))

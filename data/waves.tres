@@ -769,7 +769,7 @@ data = {
 }]
 }, {
 "name": "Last Light",
-"hp_mult": 5.8,
+"hp_mult": 5.4,
 "threat": "Everything at once, two crowns. Every tower is needed: no safe corner.",
 "groups": [{
 "count": 10,
@@ -873,7 +873,7 @@ data = {
 }]
 }, {
 "name": "Crown Procession",
-"hp_mult": 8.4,
+"hp_mult": 7.8,
 "threat": "Four elites in a row behind a grunt screen, each with its own escort. Each crown needs a special.",
 "groups": [{
 "count": 9,
@@ -981,7 +981,7 @@ data = {
 }]
 }, {
 "name": "Night Raid",
-"hp_mult": 12,
+"hp_mult": 11,
 "threat": "An air raid: Harriers hunt you while Glimmers slip past. Spread towers: choose which zone to reach first.",
 "groups": [{
 "count": 12,
@@ -1092,7 +1092,7 @@ data = {
 }]
 }, {
 "name": "The Breaker",
-"hp_mult": 16.8,
+"hp_mult": 15.5,
 "threat": "The Breaker jams towers with its slam and calls escorts. Crowned guards follow it in.",
 "groups": [{
 "count": 6,
@@ -1239,7 +1239,7 @@ data = {
 "hp_base": 18,
 "hp_growth": 0.06,
 "count_growth": 0.06,
-"count_cap": 2.0,
+"count_cap": 1.6,
 "gap_shrink": 0.025,
 "gap_min": 0.6,
 "elite_base": 2,
