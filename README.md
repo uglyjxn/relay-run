@@ -17,9 +17,10 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 ## At a glance
 
-- **Five maps:** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
+- **Six maps:** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
   a road switching back down three terraces) since 0.26; since 0.28 Slate Quarry, Frostgate Pass and Ashen Cloister
-  (ChatGPT map concepts, built with the map maker). Each lane follows something in the world: canyon walls, ledges, walls.
+  (ChatGPT map concepts, built with the map maker); since 0.30 Cinder Switchyard, two roads that merge before the core,
+  where a signal lever set between waves decides which road the flagged reserve packet takes. Each lane follows something in the world: canyon walls, ledges, walls.
   Towers cannot stand on water, cliff faces, fields or big props.
 - **Cliff moves (0.27):** walk up a ledge and the runner jumps and mantles over it (slower than walking), walk off one and
   they scree-slide down it (faster), dash into one and they vault it at full dash speed, as smooth as dashing on flat ground.
@@ -85,7 +86,8 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per newly rolled card) |
 | Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft with 0 rerolls (press again to unfreeze) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
-| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback, Slate Quarry, Frostgate Pass, Ashen Cloister) |
+| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback, Slate Quarry, Frostgate Pass, Ashen Cloister, Cinder Switchyard) |
+| Build (Cinder Switchyard): click a signal lever, or stand on it and press Place | Place button on the lever | Send the flagged reserve packet down that road next wave |
 | New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | Hold Alt | | Show every tower's attack range, in a wave too (0.25) |
@@ -306,6 +308,9 @@ dictionary) or in a text editor:
 - `arena_switchback.tres`, `waves_switchback.tres`: the Switchback map (same keys as below)
 - `arena_quarry.tres` / `arena_frost.tres` / `arena_cloister.tres` and their `waves_*.tres`: the 0.28 maps (Slate Quarry
   and Frostgate Pass use the Alpha waves, Ashen Cloister the Switchback waves; hp scaled for the lane length)
+- `arena_cinder.tres` / `waves_cinder.tres` (0.30 Cinder Switchyard): two lanes (0 NORTH, 1 SOUTH) and `switchyard`
+  (lever positions and radius, label offsets, floor per signal `cinder_n` / `cinder_s`, reserve bonus = bonus_base +
+  bonus_per_wave x wave index). In the waves, `reserve: true` groups take the signalled road; other groups keep `lane`.
 - `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats, elite multipliers, crown types, counter-crown and the boss
@@ -390,6 +395,7 @@ godot --headless --fixed-fps 60 -- --test=foes28     # 0.28: Kilnback shell / sp
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
 godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
 godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, runner-only drafts, new sounds, merged numbers, corpses, coins to purse, warnings
+godot --headless --fixed-fps 60 -- --test=switchyard   # 0.30: two roads, levers, floor swap, reserve packet on the signalled road, bonus, leak, save
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
 godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
@@ -464,6 +470,10 @@ the end screen and checks that the restart is clean.
   atlases in `art/tower_heads/` when they exist, so stale atlases would show the old heads.
 
 ## Known issues / alpha limits
+
+- 0.30 Cinder Switchyard: checked with one smart-bot seed after the spot fix (no core damage until the Breaker on
+  wave 15), so it may be on the easy side; the bot never changes the lever on its own (`--signal=` sets it).
+  Controller: stand on the lever and press Place.
 
 - 0.29: the new towers are checked by `--test=towers28` and the smart bot (layout F, Ballista + Prism + Spore, buying
   Kite Winches too): seeds 1-4 lost on waves 14, 7, 13, 10 (Alpha A seed 2 for comparison: wave 10). Seed 2 loses

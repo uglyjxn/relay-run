@@ -37,5 +37,11 @@ data = {
 "id": "cloister",
 "name": "Ashen Cloister",
 "waves": "res://data/waves_cloister.tres"
+}, {
+"arena": "res://data/arena_cinder.tres",
+"desc": "Cinder Switchyard, two roads that merge before the core. Between waves, set the signal lever: the flagged reserve packet takes that road. Fifteen waves. Then Endless.",
+"id": "cinder",
+"name": "Cinder Switchyard",
+"waves": "res://data/waves_cinder.tres"
 }]
 }

@@ -2,6 +2,23 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## ChatGPT's twist map: Cinder Switchyard (0.30)
+
+Batch 3 of the ChatGPT pack, first map (jan's go). Built from ChatGPT's spec with our map maker
+(`tools/mapmaker/maps/cinder_switchyard*.py`, both variants rendered: floors `cinder_n` and `cinder_s`).
+
+- Two roads, NORTH (808 px) and SOUTH (590 px), merge before the core (`arena_cinder.tres`, `lane_names`).
+- Signal lever: between waves, click a lever (or stand on it and press Place) to choose the road for the flagged
+  reserve packet (`reserve: true` groups in `waves_cinder.tres`, one per wave from wave 2). The floor art swaps
+  to show the signalled road (cobbles), the active lever pulses, reserve foes carry an orange pennant. The lever
+  is locked during a wave and kept in the save. Towers cannot cover a lever.
+- Reserve sent south and stopped before any of it reaches the core: +25 gold +5 per wave at the clear.
+- Waves: the Alpha waves (with the 0.28 foes), groups alternating between the roads, hp x0.8 and x0.72 from wave 8.
+  Build spots (for the bots) sorted from the merge point outwards.
+- `--test=switchyard` (21 checks), `--test=maps` takes two-lane maps; bot flag `--signal=north|south`.
+- Smart bot A seed 1 (signal south): no core damage on waves 1-14, lost to the Breaker on wave 15. Earlier runs with
+  the first spot order lost on waves 9-11 (the bot's towers stood far from the roads).
+
 ## ChatGPT's towers: Prism Relay, Spore Still, Kite Winch (0.29)
 
 Batch 2 of the ChatGPT pack (jan's go, check page https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq). ChatGPT's

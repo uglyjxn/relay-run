@@ -367,6 +367,8 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		return "too close to the core"
 	if distance_to_lanes(p) < Balance.LANE_CLEAR:
 		return "on the lane"
+	if lever_at(p) >= 0 or (is_switchyard() and lever_near(p, ignore)):
+		return "signal lever"
 	# 0.26: water, hedges, cliff faces, beds and big props (the map's build mask)
 	if not Balance.build_ground(p):
 		return "not build ground"
@@ -724,6 +726,7 @@ func _start_run() -> void:
 	menu_stack.clear()
 	wave_index = 0
 	endless = false   # 0.19: every new run starts in Normal
+	set_signal(0, true)
 	victory_offer = false
 	frozen_id = ""
 	carried_frozen_id = ""
@@ -1092,6 +1095,8 @@ func start_wave() -> void:
 	wave_tower_damage.clear()
 	wave_time = 0.0
 	spawn_queue.clear()
+	reserve_total = 0
+	reserve_leaked = false
 	selected_tower = null
 	drag_tower = null
 	var w: Dictionary = wave_def()
@@ -1112,6 +1117,9 @@ func start_wave() -> void:
 				lanes.append(l0 % n_lanes)
 		else:
 			lanes = [mini(lane_v, n_lanes - 1)]
+		var is_reserve: bool = bool(g.get("reserve", false)) and is_switchyard() and n_lanes > 1
+		if is_reserve:
+			lanes = [mini(signal_lane, n_lanes - 1)]   # 0.30: the reserve packet takes the signalled road
 		# alpha 0.6: bigger waves; elites and the boss keep their counts
 		var cnt: int = int(g["count"])
 		var gap: float = float(g["gap"])
@@ -1126,7 +1134,9 @@ func start_wave() -> void:
 				if elite:
 					crown = crowns[crown_index]
 					crown_index += 1
-				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": elite, "crown": crown})
+				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": elite, "crown": crown, "reserve": is_reserve})
+				if is_reserve:
+					reserve_total += 1
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	wave_foes_total = maxi(1, spawn_queue.size())
 	for t: Tower in towers:
@@ -1228,6 +1238,7 @@ func _wave_cleared() -> void:
 		t.cooldown = 0.0
 		t.jam_t = 0.0
 	var bonus: int = wave_bonus()
+	bonus += _reserve_bonus()
 	if has_upgrade("double_or_nothing"):
 		var cd_arr: Array = stats["core_damage_by_wave"]
 		var clean: bool = cd_arr.is_empty() or float(cd_arr[cd_arr.size() - 1]) <= 0.0
@@ -1762,7 +1773,9 @@ func _build_input(event: InputEvent) -> void:
 		# 0.16: build where the runner stands (the runner steps off the new tower)
 		var rp: Vector2 = runner_build_pos()
 		var why0: String = placement_block(rp)
-		if why0 != "":
+		if state == State.BUILD and lever_at(player.position) >= 0:
+			set_signal(lever_at(player.position))
+		elif why0 != "":
 			refuse_place(rp, why0)
 		else:
 			place_tower_at(selected_kind, rp)
@@ -1806,6 +1819,8 @@ func _build_input(event: InputEvent) -> void:
 				drag_moved = false
 			elif selected_tower != null:
 				selected_tower = null   # first click on open ground closes the tower panel
+			elif lever_at(mp) >= 0:
+				set_signal(lever_at(mp))
 			else:
 				var why: String = placement_block(mp.round())
 				if why != "":
@@ -2186,7 +2201,9 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			if wave_alive_cap > 0 and enemies.size() >= wave_alive_cap:
 				break
 			var e: Dictionary = spawn_queue.pop_front()
-			_spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)), String(e.get("crown", "")))
+			var ne: Enemy = _spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)), String(e.get("crown", "")))
+			if ne != null and bool(e.get("reserve", false)):
+				ne.reserve = true
 			last_spawn_t = wave_time
 	for i in range(timers.size() - 1, -1, -1):
 		timers[i]["t"] = float(timers[i]["t"]) - dt
@@ -4849,3 +4866,73 @@ func _special_winch(t: Tower, power: float) -> void:
 	stats["reeled"] = int(stats.get("reeled", 0)) + grounded
 	add_shake(juice("shake_special") * 0.5)
 	Sfx.play("slam", 1.3)
+
+
+# ================================================================ 0.30 Cinder Switchyard (ChatGPT twist map, jan's go)
+## Two roads merge before the core. Between waves the player sets the signal lever (click a lever, or stand on
+## it and press Place): wave groups marked `reserve` take that road. North is longer; on the south road,
+## stopping the whole reserve packet before any of it reaches the core pays a bonus at the wave clear.
+
+var signal_lane: int = 0
+var reserve_total: int = 0
+var reserve_leaked: bool = false
+
+
+func is_switchyard() -> bool:
+	return not Balance.SWITCHYARD.is_empty() and Balance.LANES.size() > 1
+
+
+## The lever (0 north, 1 south) at point p, or -1.
+func lever_at(p: Vector2) -> int:
+	if not is_switchyard():
+		return -1
+	var levers: Array = Balance.SWITCHYARD.get("levers", [])
+	for i in levers.size():
+		if p.distance_to(levers[i]) <= float(Balance.SWITCHYARD.get("lever_radius", 16.0)):
+			return i
+	return -1
+
+
+## Sets the signal (only between waves). quiet = no sound / text (new run, loading a save).
+func set_signal(lane: int, quiet: bool = false) -> void:
+	if not is_switchyard():
+		signal_lane = 0
+		return
+	if not quiet and state != State.BUILD:
+		return
+	var changed: bool = lane != signal_lane
+	signal_lane = clampi(lane, 0, Balance.LANES.size() - 1)
+	var floors: Array = Balance.SWITCHYARD.get("floors", [])
+	if signal_lane < floors.size() and Balance.FLOOR != String(floors[signal_lane]):
+		Balance.FLOOR = String(floors[signal_lane])
+		if arena != null:
+			arena.load_floor()
+	if not quiet:
+		var lv: Vector2 = Balance.SWITCHYARD["levers"][signal_lane]
+		fx.dust_ring(lv, 10.0, 6)
+		Sfx.play("place" if changed else "denied", 0.8)
+
+
+func reserve_bonus_value() -> int:
+	var sy: Dictionary = Balance.SWITCHYARD
+	return int(sy.get("bonus_base", 0)) + int(sy.get("bonus_per_wave", 0)) * wave_index
+
+
+func _reserve_bonus() -> int:
+	if not is_switchyard() or reserve_total <= 0 or signal_lane != 1:
+		return 0
+	if reserve_leaked:
+		fx.text(Balance.CORE_POS + Vector2(0, -40), "RESERVE GOT THROUGH", Color("ff9a8a"), 8, 1.6)
+		return 0
+	var b: int = reserve_bonus_value()
+	stats["reserve_bonus"] = int(stats.get("reserve_bonus", 0)) + b
+	banner("RESERVE STOPPED +%d gold" % b, 2.0)
+	return b
+
+
+## A tower may not stand so close to a lever that its body would cover it.
+func lever_near(p: Vector2, _ignore: Tower = null) -> bool:
+	for lv: Vector2 in Balance.SWITCHYARD.get("levers", []):
+		if p.distance_to(lv) < float(Balance.SWITCHYARD.get("lever_radius", 16.0)) + Balance.TOWER_RADIUS:
+			return true
+	return false

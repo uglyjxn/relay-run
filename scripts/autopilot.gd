@@ -33,6 +33,7 @@ var reloading: bool = false
 var endless_target: int = 0   # 0.19 --endless=N: after the Normal victory play N Endless waves
 var spend_all: bool = false   # 0.19 --spend: once the plan is done keep buying upgrades and towers
 var smart_kinds: Array[String] = ["ballista", "mortar", "coil", "bell"]   # 0.28 --kinds=a,b,c: what the smart bot buys
+var bot_signal: int = -1   # 0.30 --signal=north|south (Cinder Switchyard)
 var smart: bool = false   # 0.25 --smart: spend all gold every build phase like a player (no fixed plan after the start layout)
 
 const LAYOUTS := {
@@ -100,6 +101,8 @@ func _ready() -> void:
 			spend_all = true
 		if a == "--smart":
 			smart = true
+		if a.begins_with("--signal="):
+			bot_signal = 1 if a.split("=")[1] == "south" else 0
 		if a.begins_with("--kinds="):
 			smart_kinds.clear()
 			for k: String in a.split("=")[1].split(","):
@@ -198,6 +201,7 @@ func _run_async(name: String) -> void:
 		"augments4": await _test_augments4()
 		"cds": await _test_cds()
 		"towers28": await _test_towers28()
+		"switchyard": await _test_switchyard()
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
@@ -686,6 +690,8 @@ func _spend_smart() -> void:
 
 ## Spend gold following the layout's plan, in order, saving up when short.
 func _shop() -> void:
+	if bot_signal >= 0 and game.is_switchyard():
+		game.set_signal(bot_signal, true)   # 0.30 --signal=north|south: the bot's switchyard lever
 	if smart:
 		_spend_smart()
 		return
@@ -1567,6 +1573,86 @@ func _test_bulwark() -> void:
 	finish()
 
 
+## 0.30 Cinder Switchyard (ChatGPT twist map): run with --map=cinder.
+func _test_switchyard() -> void:
+	if Balance.MAP_ID != "cinder":
+		Balance.select_map("cinder")   # not saved in Settings, so other runs keep their map
+		game.core_hp = Balance.CORE_HP
+		game.set_signal(0, true)
+		game.arena.load_floor()
+	check(Balance.MAP_ID == "cinder" and game.is_switchyard(), "Running on Cinder Switchyard")
+	check(Balance.LANES.size() == 2 and Game.lane_name(0) == "NORTH" and Game.lane_name(1) == "SOUTH", "Two roads, NORTH and SOUTH")
+	var ln: Array[float] = []
+	for lane: Array in Balance.LANES:
+		var tot: float = 0.0
+		for i in lane.size() - 1:
+			tot += (lane[i] as Vector2).distance_to(lane[i + 1])
+		ln.append(tot)
+	check(ln[0] > ln[1] + 100.0, "North is the longer road (%.0f vs %.0f)" % [ln[0], ln[1]])
+	check(game.signal_lane == 0 and Balance.FLOOR == "cinder_n", "A new run starts with the reserve signalled north (floor %s)" % Balance.FLOOR)
+	var levers: Array = Balance.SWITCHYARD["levers"]
+	check(game.placement_block(levers[0]) == "signal lever" and game.placement_block(levers[1] + Vector2(10, 4)) == "signal lever", "Towers cannot cover the levers")
+	check(game.lever_at(levers[1] + Vector2(4, 3)) == 1 and game.lever_at(Vector2(30, 30)) == -1, "Clicks find the lever")
+	game.set_signal(1)
+	check(game.signal_lane == 1 and Balance.FLOOR == "cinder_s" and game.arena.floor_tex != null, "Setting the south lever switches the signal and the floor art")
+	if shot_dir != "":
+		await _wait(0.3)
+		await _shot("sy_build_south")
+	var snap: Dictionary = SaveGame.snapshot(game)
+	check(int(snap.get("signal_lane", -1)) == 1, "The save keeps the signal")
+	game.set_signal(0)
+	SaveGame.apply(game, snap)
+	check(game.signal_lane == 1 and Balance.FLOOR == "cinder_s", "Loading the save restores the signal and its floor")
+	# a wave with a reserve packet: it takes the signalled road, the rest keep theirs
+	game.gold = 3000
+	game.place_tower("ballista", 0)
+	game.wave_index = 1
+	var n_res: int = 0
+	var lanes_used: Dictionary = {}
+	for g: Dictionary in game.wave_groups():
+		if bool(g.get("reserve", false)):
+			n_res += 1
+	check(n_res >= 1, "Wave 2 has a reserve group (%d)" % n_res)
+	game.start_wave()
+	var res_ok: bool = true
+	for e: Dictionary in game.spawn_queue:
+		lanes_used[int(e["lane"])] = true
+		if bool(e.get("reserve", false)) and int(e["lane"]) != 1:
+			res_ok = false
+	check(res_ok and game.reserve_total > 0, "All %d reserve foes take the south road" % game.reserve_total)
+	check(lanes_used.has(0) and lanes_used.has(1), "Other groups walk both roads")
+	game.set_signal(0)
+	check(game.signal_lane == 1, "The lever is locked during a wave")
+	var flagged: int = 0
+	for _i in 60:
+		await _wait(0.5)
+		for e2: Enemy in game.enemies:
+			flagged += 1 if e2.reserve and e2.lane == 1 else 0
+		if flagged > 0:
+			break
+	check(flagged > 0, "Reserve foes spawn on the south road with the reserve flag")
+	if shot_dir != "":
+		await _wait(3.0)
+		await _shot("sy_wave")
+	# the bonus: south signal, nothing got through
+	game.reserve_leaked = false
+	var b: int = game._reserve_bonus()
+	check(b == game.reserve_bonus_value() and b > 0, "South reserve stopped: +%d gold" % b)
+	game.reserve_leaked = true
+	check(game._reserve_bonus() == 0, "No bonus if a reserve foe reached the core")
+	game.reserve_leaked = false
+	game.signal_lane = 0
+	check(game._reserve_bonus() == 0, "No bonus for the long north road")
+	game.signal_lane = 1
+	# a reserve foe at the core marks the leak
+	var rf: Enemy = game._spawn("grunt", 1)
+	rf.reserve = true
+	rf.place_on_lane(1, ln[1] - 4.0)
+	await _wait(0.5)
+	check(game.reserve_leaked, "A reserve foe reaching the core counts as a leak")
+	finish()
+
+
 ## 0.28 towers: Prism Relay, Spore Still, Kite Winch (from the ChatGPT pack, jan's go).
 func _clear_foes() -> void:
 	for e: Enemy in game.enemies:
@@ -2234,9 +2320,10 @@ func _test_maps() -> void:
 	var alpha_lanes: Array = Balance.LANES.duplicate(true)
 	for id: String in ids:
 		Balance.select_map(id)
-		check(Balance.LANES.size() == 1 and Balance.WAVES.size() == 15 and Balance.BUILD_SPOTS.size() == 14, "%s: one entrance, 15 waves, 14 build spots" % id)
-		var lane: Array = Balance.LANES[0]
-		check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)
+		var n_lanes: int = 2 if not Balance.SWITCHYARD.is_empty() else 1   # 0.30: Cinder Switchyard has two roads
+		check(Balance.LANES.size() == n_lanes and Balance.WAVES.size() == 15 and Balance.BUILD_SPOTS.size() == 14, "%s: %d entrance(s), 15 waves, 14 build spots" % [id, n_lanes])
+		for lane: Array in Balance.LANES:
+			check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)
 		var spots_ok: bool = true
 		for i in Balance.BUILD_SPOTS.size():
 			var sp: Vector2 = Balance.BUILD_SPOTS[i]

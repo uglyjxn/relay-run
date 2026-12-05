@@ -297,6 +297,32 @@ static func _blob(img: Image, c: Vector2, r: float, col: Color) -> void:
 				_px(img, Vector2(x, y), col)
 
 
+## 0.30 Cinder Switchyard: the signal levers. Between waves the active one pulses and both say what a click does.
+func _draw_switchyard() -> void:
+	if not game.is_switchyard():
+		return
+	var levers: Array = Balance.SWITCHYARD.get("levers", [])
+	var build: bool = game.state == Game.State.BUILD
+	for i in levers.size():
+		var lv: Vector2 = levers[i]
+		var on: bool = i == game.signal_lane
+		var c: Color = Color("ffad67")
+		if on:
+			var pulse: float = 0.5 + 0.5 * sin(anim * 3.0)
+			draw_set_transform(lv + Vector2(0, 3), 0.0, Vector2(1.0, 0.5))
+			draw_arc(Vector2.ZERO, 12.0 + pulse * 2.0, 0.0, TAU, 24, Color(c, 0.55 + 0.3 * pulse), 1.5)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		elif build:
+			draw_set_transform(lv + Vector2(0, 3), 0.0, Vector2(1.0, 0.5))
+			draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35), 1.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if build:
+			var label: String = ("RESERVE: %s" % Game.lane_name(i)) if on else ("click: send reserve %s" % Game.lane_name(i).to_lower())
+			var offs: Array = Balance.SWITCHYARD.get("label_offsets", [])
+			var lo: Vector2 = offs[i] if i < offs.size() else Vector2(0, -20)
+			Fx.outlined(self, lv + lo, label, 7, c if on else Color("f4e0c0"), 0.95 if on else 0.7)
+
+
 func _draw_lane_and_ground() -> void:
 	var art: bool = floor_tex != null
 	var chev: Color = Color("f4e0c0").lerp(Color("ffe8b0"), lamps) if art else Color("8a6c50")
@@ -329,6 +355,7 @@ func _draw_lane_and_ground() -> void:
 		var in_dir: Vector2 = (pts[1] - pts[0]).normalized()
 		var start: Vector2 = pts[0].clamp(Vector2.ZERO, Balance.ARENA) + in_dir * 26.0
 		Hud.text(self, start + Vector2(0, -14), Game.lane_name(li), 7, Color("f4e0c0") if art else Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_switchyard()
 	# burning ground (Firebed) and craters (Skyfall)
 	for g: Dictionary in game.ground:
 		var k: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)

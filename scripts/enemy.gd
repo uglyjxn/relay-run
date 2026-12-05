@@ -100,6 +100,7 @@ var line_wind: float = 0.0    # > 0 while it spins a line
 var line_side: float = 1.0
 var carried: int = 0          # 0.28 Tollwing: stolen gold
 var spore_cd: float = 0.0     # 0.28 Spore Still cloud tick
+var reserve: bool = false     # 0.30 Cinder Switchyard: part of the signalled reserve packet
 var grounded_t: float = 0.0   # 0.28 Kite Winch Reel In: a flyer pulled down (not flying, takes more damage)
 var grounded_mult: float = 1.0
 var tether_by: Tower = null   # 0.28 Kite Winch holding this foe
@@ -187,6 +188,7 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	line_side = 1.0 if (uid % 2) == 0 else -1.0
 	carried = 0
 	spore_cd = 0.0
+	reserve = false
 	grounded_t = 0.0
 	grounded_mult = 1.0
 	tether_by = null
@@ -449,6 +451,8 @@ func _advance(step: float, speed: float) -> void:
 			step = 0.0
 	if path_i >= path.size():
 		at_core = true
+		if reserve:
+			game.reserve_leaked = true
 		if role != "diver":
 			game.charge_leak(self)
 
@@ -919,6 +923,12 @@ func _draw_body() -> void:
 		Art.draw_at_foot(self, fkey, off + Vector2(0, lift) + feet, flashing, hd_flip, mod, scale_k)
 	else:
 		Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
+	if reserve:
+		# 0.30 Cinder Switchyard: the reserve packet carries a small orange pennant
+		var py: float = -h * 0.5 - 6.0 - lift + bob * 2.0 - (7.0 if elite else 0.0)
+		var px: float = spread.x + 4.0
+		draw_line(Vector2(px, py + 6.0), Vector2(px, py - 2.0), Color("3a2a20"), 1.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(px, py - 2.0), Vector2(px + 5.0, py), Vector2(px, py + 2.0)]), Color("ffad67"))
 	if elite:
 		# crown pip
 		var crown_color: Color = Color(String(crown.get("color", "ffd84a")))

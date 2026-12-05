@@ -69,6 +69,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Kite Winch Reel In grounds flyers (`Enemy.grounded_t`: `is_flying()` is false, extra damage); anything that checks
   "is this a flyer" must use `is_flying()`, not `def["flying"]`, so grounded foes count as ground foes.
 - The build bar has 8 cards (keys 1-8); a 9th tower needs a new bar layout.
+- Twist maps (0.30+): Cinder Switchyard (`cinder`): two lanes, `switchyard` in its arena table, `Game.set_signal` swaps
+  the floor (`cinder_n` / `cinder_s`, both from the map maker) and sends `reserve` wave groups down the signalled road
+  (lever locked during a wave, saved). South reserve stopped before the core = bonus gold. Next: Tidemill Floodway,
+  Waystone Divide.
 - Foe alternate states draw from their own atlases via `Enemy.look()`; numbers in enemies.tres. Threadkeeper lines
   only ever slow the runner (never block, never touch towers or foes).
 - Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
