@@ -925,6 +925,16 @@ func _draw_tower_panel(t: Tower) -> void:
 				draw_rect(pr, Color(1, 1, 1, pip_t / 0.6))
 				draw_rect(pr.grow(1.0 + (0.6 - pip_t) * 4.0), Color(pc, pip_t / 0.6 * 0.8), false, 1.0)
 		var key: String = Settings.key_hint("upgrade_1" if p == 0 else "upgrade_2")
+		if block == "MAX" and game.overcharge_block_reason(t) == "":
+			# 0.25 Overcharge: the maxed path's card sells the next Overcharge level
+			var oc: Dictionary = Balance.ECONOMY["overcharge"]
+			var occ: int = game.overcharge_cost(t)
+			text(self, r.position + Vector2(4, 9), "%s  Overcharge %d" % [key, t.overcharge + 1], 7, GOLD)
+			_wrapped(r.position + Vector2(4, 18), "+%d%% damage, attack speed and special power (now +%d%%)" % [int(float(oc["damage"]) * 100.0), int(float(oc["damage"]) * 100.0 * t.overcharge)], r.size.x - 44, 7, TXT, 1)
+			var dxo: float = _deny_off("up:%d" % p)
+			_coin(r.position + Vector2(r.size.x - 36 + dxo, 15))
+			text(self, r.position + Vector2(r.size.x - 30 + dxo, 18), str(occ), 7, (GOLD if occ <= game.gold else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dxo), 0.0, 1.0)))
+			continue
 		if block == "MAX":
 			text(self, r.position + Vector2(4, 9), "%s  %s" % [key, Balance.path_name(t.kind, p)], 7, pc)
 			var top: Dictionary = Balance.tier(t.kind, p, t.lvl(p))

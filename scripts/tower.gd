@@ -11,6 +11,7 @@ var home: Vector2 = Vector2.ZERO   # 0.16: where the tower stands (free placemen
 var levels: Array[int] = [0, 0]   # upgrade tier per path
 var first_path: int = -1         # path upgraded first (breaks look ties)
 var invested: int = 0             # gold spent on this tower (price + upgrades)
+var overcharge: int = 0           # 0.25: Overcharge levels bought (late gold sink, once both paths are done)
 var fresh_spent: int = 0          # gold spent during the current build phase (refunded in full)
 var attack_timer: float = 0.0
 var cooldown: float = 0.0

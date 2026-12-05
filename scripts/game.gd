@@ -505,6 +505,42 @@ func upgrade_block_reason(t: Tower, path: int) -> String:
 	return ""
 
 
+## 0.25 Overcharge (late gold sink): once neither path can take another tier, the tower can be
+## Overcharged during the build phase: each level adds damage, attack speed and special power;
+## the price grows by economy.overcharge.growth per level. No cap (the 5-per-type cap is untouched).
+func overcharge_block_reason(t: Tower) -> String:
+	if upgrade_block_reason(t, 0) == "" or upgrade_block_reason(t, 1) == "":
+		return "NOT DONE"
+	return ""
+
+
+func overcharge_cost(t: Tower) -> int:
+	var oc: Dictionary = Balance.ECONOMY["overcharge"]
+	return int(round(float(oc["base"]) * pow(float(oc["growth"]), t.overcharge) * discount_mult()))
+
+
+func overcharge_mult(t: Tower, key: String) -> float:
+	return 1.0 + float(Balance.ECONOMY["overcharge"][key]) * t.overcharge
+
+
+func try_overcharge(t: Tower) -> bool:
+	if t == null or state != State.BUILD or overcharge_block_reason(t) != "":
+		return false
+	var cost: int = overcharge_cost(t)
+	if not spend(cost, "up:%d" % (0 if upgrade_block_reason(t, 0) == "MAX" else 1)):
+		return false
+	t.overcharge += 1
+	t.invested += cost
+	t.fresh_spent += cost
+	t.pop_t = Tower.POP_TIME
+	stats["upgrades_bought"] = int(stats["upgrades_bought"]) + 1
+	Sfx.play("upgrade", 1.4)
+	fx.spark(t.position + Vector2(0, -10), Color("fff0a0"), 18, 90.0)
+	fx.ring(t.position, 6.0, 34.0, 0.5, Color("ffd84a"), 2.0)
+	fx.text(t.position + Vector2(0, -26), "OVERCHARGE %d" % t.overcharge, Color("ffd84a"), 8, 1.2)
+	return true
+
+
 func refund_rate() -> float:
 	return aug.v("salvage_rights", "refund") if has_upgrade("salvage_rights") else Balance.econ("sell_refund")
 
@@ -1434,6 +1470,8 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	if t == null or state != State.BUILD:
 		return false
 	var reason: String = upgrade_block_reason(t, path)
+	if reason == "MAX" and overcharge_block_reason(t) == "":
+		return try_overcharge(t)   # 0.25: the maxed path's button buys Overcharge
 	if reason != "":
 		banner("%s path is %s" % [Balance.path_name(t.kind, path), "maxed" if reason == "MAX" else "locked (other path is past tier 1)"], 1.5)
 		Sfx.play("denied")
@@ -2463,6 +2501,8 @@ func attack_interval_mult(t: Tower) -> float:
 	# 0.20 Full Roster: a type with all of its towers out attacks faster
 	if has_upgrade("full_roster") and kind_count(t.kind) >= int(aug.v("full_roster", "count")):
 		m *= aug.v("full_roster", "rate_mult")
+	if t.overcharge > 0:
+		m /= overcharge_mult(t, "rate")
 	return m
 
 
@@ -2474,12 +2514,16 @@ func basic_damage_mult(t: Tower) -> float:
 		m *= aug.v("sharpened_heads", "mult")
 	if has_upgrade("lane_watch") and t.lane_side:
 		m *= aug.v("lane_watch", "dmg_mult")
+	if t.overcharge > 0:
+		m *= overcharge_mult(t, "damage")
 	return m
 
 
 func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) -> void:
 	var power: float = 1.0 + aug.set_value("circuit", "special_power", 0.0)
 	var tags: Array[String] = []
+	if t.overcharge > 0:
+		power += float(Balance.ECONOMY["overcharge"]["special"]) * t.overcharge
 	power += kit.special_power(t, tags)
 	if has_upgrade("blood_pact"):
 		power += aug.v("blood_pact", "power")
@@ -3047,9 +3091,12 @@ func tower_basic_attack(t: Tower) -> bool:
 			if t.lvl(0) >= 2:
 				var sp: float = deg_to_rad(t.tv(0, 2, "twin_spread_deg")) * 0.5
 				shots = [-sp, sp]
-			for a: float in shots:
+			for si in shots.size():
+				var a: float = shots[si]
+				# 0.25: Twin Rack's second bolt hits for twin_mult of a normal bolt
+				var bd2: float = dmg * (t.tv(0, 2, "twin_mult") if si > 0 else 1.0)
 				var b: Bolt = new_bolt()
-				b.setup(self, t, t.position + dir * 6.0, dir.rotated(a), float(d["bolt_speed"]), dmg, false, rng_px + 20.0)
+				b.setup(self, t, t.position + dir * 6.0, dir.rotated(a), float(d["bolt_speed"]), bd2, false, rng_px + 20.0)
 				b.vis = muzzle - b.position
 				if t.lvl(0) >= 1:
 					b.pierce_left = int(t.tv(0, 1, "pierce"))
