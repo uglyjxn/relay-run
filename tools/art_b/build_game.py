@@ -12,6 +12,7 @@ import models as A, models2 as M, models3 as T, models4 as B4
 from models2 import glow
 import anim
 import cliffmoves as CM
+import models5 as F5
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
@@ -33,6 +34,8 @@ WALKERS = {  # game key: (rig name, model fn, mats, canvas)
 RUNNERS = ('player', 'kestrel', 'lamplighter', 'warden')
 FLYERS = {'harrier': (A.harrier, A.HARRIER_MATS, 112, 'flap'), 'darter': (M.darter, M.DARTER_MATS, 88, 'flap'),
           'glimmer': (M.glimmer, M.GLIM_MATS, 96, 't')}
+# 0.28 ChatGPT foes (models5): base walk / flap, *_tell = 2 action poses, kilnback_open / tollwing_loaded = alternate loops
+F5_SCALE = {'kilnback': 1.15 * 1.2, 'standardbearer': 1.2, 'threadkeeper': 1.3, 'tollwing': 1.3}
 LOOKS = {'': None, '_0_1': (0, 1), '_0_2': (0, 2), '_1_1': (1, 1), '_1_2': (1, 2)}
 
 KEG_MATS = {'keg': dict(base='#9a6a3e'), 'hoop': dict(base='#4a4f62', spec=True), 'fuse': dict(base='#d8c49a'),
@@ -139,6 +142,18 @@ def build(OUT, only=None, workers=4):
         for r, (dn, yaw) in enumerate(FDIRS.items()):
             for c, v in enumerate(vals):
                 jobs.append((key, r, c, (fn, {par: v}, mats, S, yaw, SC, (0.5, 0.88))))
+    for key, (fn, mats, air) in F5.ENEMIES.items():
+        dirs = FDIRS if air else DIRS
+        sets = [(key, [(c / 4, 0) for c in range(4)]), (key + '_tell', [(0.0, 1), (0.25, 2)])]
+        if key in ('kilnback', 'tollwing'):
+            sets.append((key + ('_open' if key == 'kilnback' else '_loaded'), [(c / 4, 2) for c in range(4)]))
+        for ak, states in sets:
+            if not want(ak):
+                continue
+            plan[ak] = dict(kind='unit', dirs=list(dirs), cols=len(states), frames=len(states), dash=0, S=136, anchor=(0.5, 0.82))
+            for r, (dn, yaw) in enumerate(dirs.items()):
+                for c, (ph, st) in enumerate(states):
+                    jobs.append((ak, r, c, (fn, dict(phase=ph, state=st), mats, 136, yaw, SC * F5_SCALE[key], (0.5, 0.82))))
     if want('keg'):
         plan['keg'] = dict(kind='still', cols=1, S=40, anchor=(0.5, 0.88))
         jobs.append(('keg', 0, 0, (keg, {}, KEG_MATS, 40, 20, SC, (0.5, 0.88))))
