@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://clsqla0ctsvva"
+path="res://.godot/imported/waystone_lamps.png-d77de5fad879eef41e2fecc6e8feaebd.image"
+
+[deps]
+
+source_file="res://art/floors/waystone_lamps.png"
+dest_files=["res://.godot/imported/waystone_lamps.png-d77de5fad879eef41e2fecc6e8feaebd.image"]
+
+[params]
+

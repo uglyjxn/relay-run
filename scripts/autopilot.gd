@@ -202,6 +202,8 @@ func _run_async(name: String) -> void:
 		"cds": await _test_cds()
 		"towers28": await _test_towers28()
 		"switchyard": await _test_switchyard()
+		"floodway": await _test_floodway()
+		"waystone": await _test_waystone()
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
@@ -1573,6 +1575,130 @@ func _test_bulwark() -> void:
 	finish()
 
 
+## 0.31 Waystone Divide (ChatGPT twist map): dash into a stone to come out at the other.
+func _test_waystone() -> void:
+	if Balance.MAP_ID != "waystone":
+		Balance.select_map("waystone")
+		game.core_hp = Balance.CORE_HP
+		game.arena.load_floor()
+	check(Balance.MAP_ID == "waystone" and game.is_waystone(), "Running on Waystone Divide")
+	check(Balance.LANES.size() == 2, "Two lanes (%d)" % Balance.LANES.size())
+	for li in Balance.LANES.size():
+		var pts: Array = Balance.LANES[li]
+		check((pts.back() as Vector2).distance_to(Balance.CORE_POS) < 30.0, "Lane %s ends at the core" % Game.lane_name(li))
+	check(Game.lane_name(0) == "WEST" and Game.lane_name(1) == "EAST", "Lanes are WEST and EAST")
+	var s0: Vector2 = game.waystone(0)
+	var s1: Vector2 = game.waystone(1)
+	check(game.placement_block(s0) != "" and game.placement_block(s1 + Vector2(10, 0)) != "", "No towers on the waystones")
+	game.gold = 4000
+	var mid: Vector2 = Vector2(268, 160)
+	check(Geometry2D.get_closest_point_to_segment(mid, s0, s1).distance_to(mid) < game.zone_radius(), "Test tower stands on the straight line between the stones")
+	check(game.place_tower_at("ballista", mid), "A Ballista goes between the stones (%s)" % game.placement_block(mid))
+	var tw: Tower = game.towers[0]
+	# between waves the stones do nothing
+	game.player.position = s0
+	game.player.dash_t = 0.1
+	await _wait(0.05)
+	check(game.player.position.distance_to(s1) > 100.0, "No warp between waves")
+	game.start_wave()
+	check(game.warp_cd == 0.0 and game.warp_block == -1, "A wave starts with the stones ready")
+	tw.cooldown = 0.0
+	var sp0: int = int(game.stats["specials"])
+	var w0: int = game.warp_count
+	game.player.position = s0 + Vector2(4, 0)
+	game.player.dash_t = 0.12
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) <= game.waystone_radius(), "A dash into the west stone comes out at the east stone")
+	check(game.warp_count == w0 + 1 and game.warp_block == 1 and game.warp_cd > 5.0, "Shared cooldown starts, the arrival stone is blocked")
+	game._update_zones(0.0)
+	check(int(game.stats["specials"]) == sp0 and tw.is_ready(), "The warp fires no zone on the skipped route")
+	if shot_dir != "":
+		await _shot("ws_warp")
+	game.player.dash_t = 0.12
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) <= game.waystone_radius(), "No warp straight back (cooldown + arrival stone)")
+	game.warp_cd = 0.0
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) <= game.waystone_radius() and game.warp_block == 1, "The arrival stone stays blocked until the runner leaves it")
+	game.player.dash_t = 0.0
+	game.player.position = s1 + Vector2(0, 40)
+	game._update_waystones(0.0)
+	check(game.warp_block == -1, "Leaving the stone unblocks it")
+	game.player.position = s1
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) < 1.0, "Walking onto a stone does not warp")
+	game.warp_cd = 3.0
+	game.player.dash_t = 0.12
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) < 1.0, "No warp while the shared cooldown runs")
+	game.warp_cd = 0.0
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s0) <= game.waystone_radius(), "Re-entered with a dash: back to the west stone")
+	game.player.dash_t = 0.0
+	if shot_dir != "":
+		game.player.position = s0 + Vector2(30, 10)
+		game.warp_cd = 2.5
+		await _wait(0.2)
+		await _shot("ws_cooldown")
+	finish()
+
+## 0.30 Tidemill Floodway (ChatGPT twist map).
+func _test_floodway() -> void:
+	if Balance.MAP_ID != "tide":
+		Balance.select_map("tide")
+		game.core_hp = Balance.CORE_HP
+		game.set_flood(0, true)
+		game.arena.load_floor()
+	check(Balance.MAP_ID == "tide" and game.is_floodway(), "Running on Tidemill Floodway")
+	check(game.flood_side == 0 and Balance.FLOOR == "tide_w", "A run starts with the west shelf flooded (floor %s)" % Balance.FLOOR)
+	var west: PackedVector2Array = game.flood_shelf(0)
+	var east: PackedVector2Array = game.flood_shelf(1)
+	var wp: Vector2 = Vector2(110, 175)
+	var ep: Vector2 = Vector2(400, 228)
+	check(Geometry2D.is_point_in_polygon(wp, west) and Geometry2D.is_point_in_polygon(ep, east), "Test points sit on the shelves")
+	check(game.placement_block(wp) == "flooded shelf", "Nothing can be built on the flooded shelf")
+	check(game.placement_block(ep) == "", "The dry shelf is build ground (%s)" % game.placement_block(ep))
+	game.gold = 4000
+	check(game.place_tower_at("ballista", ep), "A Ballista goes on the dry east shelf")
+	var tw: Tower = game.towers[0]
+	check(not tw.flooded, "It is dry")
+	var snap0: Dictionary = SaveGame.snapshot(game)
+	game.start_wave()
+	check(game.flood_swap_t > 0.0, "The wave has a gate swap at %.0f s" % game.flood_swap_t)
+	var foe: Enemy = _frozen_at("grunt", ep + Vector2(40, 0), 1.0e5)
+	game.wave_time = game.flood_swap_t - float(Balance.FLOODWAY["warn_time"]) + 0.1
+	await _wait(0.1)
+	check(game.flood_warned and game.flood_side == 0, "The swap is warned before it happens")
+	if shot_dir != "":
+		await _wait(0.2)
+		await _shot("fw_warned")
+	game.wave_time = game.flood_swap_t + 0.01
+	await _wait(0.1)
+	check(game.flood_side == 1 and Balance.FLOOR == "tide_e" and tw.flooded, "The gates swap mid-wave: east floods, the tower is under water")
+	if shot_dir != "":
+		await _wait(0.3)
+		await _shot("fw_flooded")
+	var hp0: float = foe.hp
+	tw.attack_timer = 0.0
+	await _wait(1.5)
+	check(is_equal_approx(foe.hp, hp0), "A flooded tower does not attack")
+	tw.cooldown = 0.0
+	var sp0: int = int(game.stats["specials"])
+	game._on_zone_enter(tw)
+	check(int(game.stats["specials"]) == sp0, "A flooded tower has no special")
+	check(game.placement_block(wp) == "", "The drained west shelf is build ground again")
+	game.set_flood(0)
+	check(not tw.flooded, "It works again when its shelf drains")
+	await _wait(1.5)
+	check(foe.hp < hp0, "...and attacks again")
+	check(int(snap0.get("flood_side", -1)) == 0, "The save keeps the flooded side")
+	game.flood_side = 1
+	SaveGame.apply(game, snap0)
+	check(game.flood_side == 0 and Balance.FLOOR == "tide_w", "Loading restores it and its floor")
+	foe.dead = true
+	finish()
+
+
 ## 0.30 Cinder Switchyard (ChatGPT twist map): run with --map=cinder.
 func _test_switchyard() -> void:
 	if Balance.MAP_ID != "cinder":
@@ -2320,7 +2446,7 @@ func _test_maps() -> void:
 	var alpha_lanes: Array = Balance.LANES.duplicate(true)
 	for id: String in ids:
 		Balance.select_map(id)
-		var n_lanes: int = 2 if not Balance.SWITCHYARD.is_empty() else 1   # 0.30: Cinder Switchyard has two roads
+		var n_lanes: int = 2 if not (Balance.SWITCHYARD.is_empty() and Balance.WAYSTONES.is_empty()) else 1   # 0.30 Cinder Switchyard, 0.31 Waystone Divide: two roads
 		check(Balance.LANES.size() == n_lanes and Balance.WAVES.size() == 15 and Balance.BUILD_SPOTS.size() == 14, "%s: %d entrance(s), 15 waves, 14 build spots" % [id, n_lanes])
 		for lane: Array in Balance.LANES:
 			check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)

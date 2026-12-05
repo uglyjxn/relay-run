@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://6ycpvi6wu65g"
+path="res://.godot/imported/waystone_base.png-9fbe5197035de4c95f9b81ec4b5466c7.image"
+
+[deps]
+
+source_file="res://art/floors/waystone_base.png"
+dest_files=["res://.godot/imported/waystone_base.png-9fbe5197035de4c95f9b81ec4b5466c7.image"]
+
+[params]
+

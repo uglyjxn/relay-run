@@ -369,6 +369,10 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		return "on the lane"
 	if lever_at(p) >= 0 or (is_switchyard() and lever_near(p, ignore)):
 		return "signal lever"
+	if on_flooded_shelf(p):
+		return "flooded shelf"
+	if waystone_at(p, Balance.TOWER_RADIUS + 4.0) >= 0:
+		return "waystone"
 	# 0.26: water, hedges, cliff faces, beds and big props (the map's build mask)
 	if not Balance.build_ground(p):
 		return "not build ground"
@@ -727,6 +731,9 @@ func _start_run() -> void:
 	wave_index = 0
 	endless = false   # 0.19: every new run starts in Normal
 	set_signal(0, true)
+	set_flood(0, true)
+	reset_waystones()
+	warp_count = 0
 	victory_offer = false
 	frozen_id = ""
 	carried_frozen_id = ""
@@ -1089,6 +1096,7 @@ func start_wave() -> void:
 	wave_snapshot = SaveGame.snapshot(self)
 	SaveGame.write(wave_snapshot)
 	state = State.WAVE
+	reset_waystones()
 	var contract: Dictionary = Balance.CONTRACTS["offers"].get(accepted_contract, {})
 	contract_speed = float(contract.get("speed_mult", 1.0))
 	contract_bell_slow = bool(contract.get("bell_slow", true))
@@ -1139,6 +1147,7 @@ func start_wave() -> void:
 					reserve_total += 1
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	wave_foes_total = maxi(1, spawn_queue.size())
+	_flood_wave_start()
 	for t: Tower in towers:
 		t.cooldown = 0.0
 		t.ready_wait = 0.0
@@ -2214,6 +2223,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 	Prof.end(&"spawns + timers")
 	Prof.begin(&"runner + kit")
 	player.update(dt)
+	_update_waystones(dt)
 	kit.update(dt)
 	Prof.end(&"runner + kit")
 	Prof.begin(&"zones + augments")
@@ -2231,6 +2241,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 	for t: Tower in towers:
 		t.update(dt)
 	_update_winch(dt)
+	_update_flood()
 	Prof.end(&"towers")
 	Prof.begin(&"foes")
 	for e: Enemy in enemies:
@@ -2624,6 +2635,10 @@ func _on_zone_enter(t: Tower) -> void:
 		detour_stacks += 1
 		detour_t = aug.v("detour", "time")
 		fx.text(player.position + Vector2(0, -14), "DETOUR x%d" % detour_stacks, Color("9ff0ff"), 7, 0.7)
+	if t.flooded:
+		t.denied_flash = 0.4   # 0.30 Tidemill: under water, no special until the shelf drains
+		Sfx.play("denied", 1.0, 0.2)
+		return
 	if t.is_ready() or kit.zone_override(t):
 		# 0.15: stepping in should feel like a hit: a burst ring in the tower's colour
 		fx.ring(t.position, zone_radius() * 0.5, zone_radius() + 8.0, 0.35, Color(t.color(), 0.9), 3.0)
@@ -3411,7 +3426,7 @@ func next_ready_tower() -> Tower:
 	var best: Tower = null
 	var bd: float = INF
 	for t: Tower in towers:
-		if not t.is_ready() or t.jam_t > 0.0 or t.player_inside:
+		if not t.is_ready() or t.jam_t > 0.0 or t.player_inside or t.flooded:
 			continue
 		var d: float = t.position.distance_squared_to(player.position)
 		if d < bd:
@@ -4936,3 +4951,145 @@ func lever_near(p: Vector2, _ignore: Tower = null) -> bool:
 		if p.distance_to(lv) < float(Balance.SWITCHYARD.get("lever_radius", 16.0)) + Balance.TOWER_RADIUS:
 			return true
 	return false
+
+
+# ================================================================ 0.30 Tidemill Floodway (ChatGPT twist map, jan's go)
+## Two low shelves take turns flooding. Halfway through every wave (swap_at x the last spawn time) the gates
+## swap, warned warn_time seconds ahead. Towers on the flooded shelf pause (no basic attacks, no specials) until
+## it drains; nothing can be built on it. The runner can always cross.
+
+var flood_side: int = 0          # which shelf is under water (0 west, 1 east)
+var flood_swap_t: float = -1.0   # wave time of this wave's swap (-1: none / done)
+var flood_warned: bool = false
+
+
+func is_floodway() -> bool:
+	return not Balance.FLOODWAY.is_empty()
+
+
+func flood_shelf(i: int) -> PackedVector2Array:
+	return PackedVector2Array(Balance.FLOODWAY["shelves"][i])
+
+
+func on_flooded_shelf(p: Vector2) -> bool:
+	return is_floodway() and Geometry2D.is_point_in_polygon(p, flood_shelf(flood_side))
+
+
+func shelf_name(i: int) -> String:
+	return String((Balance.FLOODWAY.get("names", ["WEST SHELF", "EAST SHELF"]) as Array)[i])
+
+
+func set_flood(side: int, quiet: bool = false) -> void:
+	if not is_floodway():
+		flood_side = 0
+		return
+	flood_side = clampi(side, 0, 1)
+	var floors: Array = Balance.FLOODWAY.get("floors", [])
+	if flood_side < floors.size() and Balance.FLOOR != String(floors[flood_side]):
+		Balance.FLOOR = String(floors[flood_side])
+		if arena != null:
+			arena.load_floor()
+	for t: Tower in towers:
+		var was: bool = t.flooded
+		t.flooded = on_flooded_shelf(t.position)
+		if not quiet and t.flooded and not was:
+			fx.ring(t.position, 4.0, 22.0, 0.5, Color("8fc3d6"), 2.0)
+	if not quiet:
+		banner("The gates swap: %s floods, %s drains" % [shelf_name(flood_side), shelf_name(1 - flood_side)], 2.5)
+		add_shake(2.0)
+		Sfx.play("boom", 0.6)
+
+
+func _flood_wave_start() -> void:
+	flood_warned = false
+	flood_swap_t = -1.0
+	if not is_floodway() or spawn_queue.is_empty():
+		return
+	var last: float = float(spawn_queue[spawn_queue.size() - 1]["t"])
+	flood_swap_t = maxf(8.0, last * float(Balance.FLOODWAY.get("swap_at", 0.5)))
+
+
+func _update_flood() -> void:
+	if flood_swap_t < 0.0:
+		return
+	var warn: float = float(Balance.FLOODWAY.get("warn_time", 6.0))
+	if not flood_warned and wave_time >= flood_swap_t - warn:
+		flood_warned = true
+		banner("%s floods in %d s! Towers there will stop." % [shelf_name(1 - flood_side), int(warn)], 2.5)
+		Sfx.play("sting_elite", 0.8)
+	if wave_time >= flood_swap_t:
+		flood_swap_t = -1.0
+		set_flood(1 - flood_side)
+
+
+# ================================================================ 0.31 Waystone Divide
+# A linked pair of stones (arena table `waystones`): during a wave, dashing into one carries the runner to the
+# other. The pair shares a cooldown, and the arrival stone must be left and entered again before it warps back.
+# The warp is a jump in position after the runner's move, so no zone along the skipped route fires.
+var warp_cd: float = 0.0        # shared cooldown left
+var warp_block: int = -1         # the stone the runner arrived at (no warp from it until the runner leaves it)
+var warp_count: int = 0          # warps this run (stats / tests)
+var warp_flash: float = 0.0      # looks: the blink after a warp
+
+
+func is_waystone() -> bool:
+	return not Balance.WAYSTONES.is_empty()
+
+
+func waystone(i: int) -> Vector2:
+	return Balance.WAYSTONES["points"][i]
+
+
+func waystone_radius() -> float:
+	return float(Balance.WAYSTONES.get("radius", 16.0))
+
+
+func waystone_at(p: Vector2, pad: float = 0.0) -> int:
+	if not is_waystone():
+		return -1
+	for i in 2:
+		if p.distance_to(waystone(i)) <= waystone_radius() + pad:
+			return i
+	return -1
+
+
+func reset_waystones() -> void:
+	warp_cd = 0.0
+	warp_block = -1
+	warp_flash = 0.0
+
+
+func _update_waystones(dt: float) -> void:
+	if not is_waystone():
+		return
+	warp_cd = maxf(0.0, warp_cd - dt)
+	warp_flash = maxf(0.0, warp_flash - dt)
+	if not player.is_active():
+		return
+	var here: int = waystone_at(player.position)
+	if warp_block >= 0 and here != warp_block:
+		warp_block = -1
+	if here < 0 or here == warp_block or warp_cd > 0.0 or not player.is_dashing():
+		return
+	warp_runner(here)
+
+
+## Carry the runner from stone `from` to the other one (the dash keeps going out of the arrival stone).
+func warp_runner(from: int) -> void:
+	var to: int = 1 - from
+	var a: Vector2 = player.position
+	var off: Vector2 = player.position - waystone(from)
+	player.position = waystone(to) + off.limit_length(waystone_radius() * 0.5)
+	player.trail.clear()
+	player.cliff_move = ""
+	player.cliff_h = 0.0
+	player._vault_extra = 0.0
+	warp_cd = float(Balance.WAYSTONES.get("cooldown", 6.0))
+	warp_block = to
+	warp_count += 1
+	warp_flash = float(Balance.WAYSTONES.get("warp_time", 0.18))
+	var col: Color = Color("80e1d7")
+	fx.ring(a, 4.0, 26.0, 0.35, col, 2.0)
+	fx.ring(player.position, 26.0, 4.0, 0.35, col, 2.0)
+	fx.dust_ring(player.position, 12.0, 8, Color(0.5, 0.88, 0.84, 0.6))
+	Sfx.play("relay", 0.9)

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_xaf5e")
-notes = "0.30 Cinder Switchyard: the Alpha waves (with the 0.28 foes) at hp x0.8, x0.72 from wave 8 (two roads split the towers; the south road is short), groups alternate NORTH (0) / SOUTH (1); reserve = the group follows the signal the player sets between waves. 0.28: Kilnback, Standardbearer, Threadkeeper and Tollwing join from wave 4 as exact groups. 0.19 (jan): 15 Normal waves, harder and steadier than 0.17 (no wave-4 cliff), then Endless. count_mult/gap_mult (3, 0.4) scale every group that is not elite, a boss or marked exact. t = start time (s), lane 0 = the lane, 2 = sent twice half a gap apart, gap = seconds between spawns, elite = crowned version, exact = count and gap as written. threat = the warning shown in the wave preview. endless = how Endless (after the Normal victory) builds its waves: hp_mult starts at hp_base and grows by hp_growth per wave, counts by count_growth (up to count_cap), gaps shrink by gap_shrink (down to gap_min); elite_base + 1 per elite_every waves crowned foes (elite_max), crown waves every crown_every add crown_extra; boss_theme every boss_every waves; past spawn_budget foes get tougher instead of more; at max_alive the rest of the wave waits. themes rotate in a shuffled order."
+notes = "0.30 Cinder Switchyard: the Alpha waves (with the 0.28 foes) at hp x0.8, x0.72 from wave 8, wave 15 x0.85 more (two roads split the towers; the south road is short), groups alternate NORTH (0) / SOUTH (1); reserve = the group follows the signal the player sets between waves. 0.28: Kilnback, Standardbearer, Threadkeeper and Tollwing join from wave 4 as exact groups. 0.19 (jan): 15 Normal waves, harder and steadier than 0.17 (no wave-4 cliff), then Endless. count_mult/gap_mult (3, 0.4) scale every group that is not elite, a boss or marked exact. t = start time (s), lane 0 = the lane, 2 = sent twice half a gap apart, gap = seconds between spawns, elite = crowned version, exact = count and gap as written. threat = the warning shown in the wave preview. endless = how Endless (after the Normal victory) builds its waves: hp_mult starts at hp_base and grows by hp_growth per wave, counts by count_growth (up to count_cap), gaps shrink by gap_shrink (down to gap_min); elite_base + 1 per elite_every waves crowned foes (elite_max), crown waves every crown_every add crown_extra; boss_theme every boss_every waves; past spawn_budget foes get tougher instead of more; at max_alive the rest of the wave waits. themes rotate in a shuffled order."
 data = {
 "count_mult": 3,
 "gap_mult": 0.4,
@@ -1189,7 +1189,7 @@ data = {
 }]
 }, {
 "name": "The Breaker",
-"hp_mult": 11.16,
+"hp_mult": 9.486,
 "threat": "The Breaker jams towers with its slam and calls escorts. Crowned guards follow it in.",
 "groups": [{
 "count": 6,

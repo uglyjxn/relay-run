@@ -43,5 +43,17 @@ data = {
 "id": "cinder",
 "name": "Cinder Switchyard",
 "waves": "res://data/waves_cinder.tres"
+}, {
+"arena": "res://data/arena_tide.tres",
+"desc": "Tidemill Floodway, a raised causeway between two low shelves. One shelf is always flooded, and halfway through every wave the gates swap: towers on the flooding shelf stop until it drains. Fifteen waves. Then Endless.",
+"id": "tide",
+"name": "Tidemill Floodway",
+"waves": "res://data/waves_tide.tres"
+}, {
+"arena": "res://data/arena_waystone.tres",
+"desc": "Waystone Divide, two roads from opposite sides that meet at the core. During a wave, dash into a waystone to come out at the other one. The stones share a cooldown. Fifteen waves. Then Endless.",
+"id": "waystone",
+"name": "Waystone Divide",
+"waves": "res://data/waves_waystone.tres"
 }]
 }

@@ -2,6 +2,27 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## ChatGPT's twist maps: Tidemill Floodway and Waystone Divide (0.31)
+
+Batch 3 of the ChatGPT pack, maps 2 and 3 (jan's go). Built from ChatGPT's specs with our map maker
+(`tools/mapmaker/maps/tidemill_floodway*.py`, `waystone_divide.py`).
+
+- **Tidemill Floodway** (`tide`): one raised causeway between two low shelves. One shelf is always flooded
+  (floors `tide_w` / `tide_e`, saturation lowered to 0.6 to keep the water muted; lane end moved to reach the core).
+  Halfway through every wave (`floodway.swap_at`) the gates swap, with a 6 s warning: the shelf about to flood
+  pulses, a banner names it. Towers on the flooded shelf stop (no attacks, no special, blue tint and FLOODED);
+  nothing can be built there. The flooded side is saved. Waves: the Alpha waves at hp x0.95, wave 15 x0.85 more.
+- **Waystone Divide** (`waystone`): two roads of 438 px from opposite sides (0 WEST, 1 EAST) that meet at the core.
+  During a wave, dash into a waystone to come out at the other: shared 6 s cooldown (a filling ring), the arrival
+  stone stays dim until the runner leaves it, and no zone on the skipped route fires. Towers cannot stand on a
+  stone. Waves: the Alpha waves, groups WEST / EAST in turns of 12 s on waves 1-7 (staggered), side by side from
+  wave 8 (overlapping); hp x0.85, x0.70 from wave 8, wave 15 x0.85 more.
+- Cinder Switchyard: wave 15 (the Breaker) hp x0.85 after the PC bot lost there.
+- `--test=floodway`, `--test=waystone`; `--test=maps` takes both.
+- Smart bot A seed 1, Tidemill: -12 (a KO) and -13 core on waves 1-14, lost to the Breaker and heavies on wave 15 (then eased).
+- Smart bot A seed 1, Waystone (the bot never warps): first try at hp x0.78 lost 115 core on wave 10 (a cliff), so
+  waves 8-15 went to x0.70; the re-run took no damage on waves 1-10, -8 / -86 / -45 on waves 11-13 (heavies) and fell on wave 15.
+
 ## ChatGPT's twist map: Cinder Switchyard (0.30)
 
 Batch 3 of the ChatGPT pack, first map (jan's go). Built from ChatGPT's spec with our map maker

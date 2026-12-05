@@ -71,8 +71,14 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - The build bar has 8 cards (keys 1-8); a 9th tower needs a new bar layout.
 - Twist maps (0.30+): Cinder Switchyard (`cinder`): two lanes, `switchyard` in its arena table, `Game.set_signal` swaps
   the floor (`cinder_n` / `cinder_s`, both from the map maker) and sends `reserve` wave groups down the signalled road
-  (lever locked during a wave, saved). South reserve stopped before the core = bonus gold. Next: Tidemill Floodway,
-  Waystone Divide.
+  (lever locked during a wave, saved). South reserve stopped before the core = bonus gold.
+- Tidemill Floodway (`tide`, 0.31): `floodway` in its arena table; one shelf is always flooded (floor `tide_w` / `tide_e`,
+  build masks of both ORed so the dry shelf is build ground), the gates swap at `swap_at` of every wave with a warning.
+  A flooded tower (`Tower.flooded`) neither attacks nor fires its special; nothing is built on the flooded shelf.
+- Waystone Divide (`waystone`, 0.31): two lanes from opposite sides (0 WEST, 1 EAST), `waystones` in its arena table.
+  During a wave a dash into a stone moves the runner to the other (`Game._update_waystones`, right after the runner's
+  move, so no zone on the skipped route fires); shared cooldown, the arrival stone is blocked until the runner leaves
+  it. Trails drawn point to point must skip long gaps (Chuddy's chalk skips segments over 20 px).
 - Foe alternate states draw from their own atlases via `Enemy.look()`; numbers in enemies.tres. Threadkeeper lines
   only ever slow the runner (never block, never touch towers or foes).
 - Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.

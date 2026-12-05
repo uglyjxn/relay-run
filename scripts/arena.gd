@@ -297,6 +297,60 @@ static func _blob(img: Image, c: Vector2, r: float, col: Color) -> void:
 				_px(img, Vector2(x, y), col)
 
 
+## 0.30 Tidemill Floodway: between waves each shelf says what it will do; once the swap is warned, the shelf
+## about to flood pulses.
+func _draw_floodway() -> void:
+	if not game.is_floodway():
+		return
+	var build: bool = game.state == Game.State.BUILD
+	var warned: bool = game.state == Game.State.WAVE and game.flood_warned and game.flood_swap_t >= 0.0
+	for i in 2:
+		var poly: PackedVector2Array = game.flood_shelf(i)
+		var c: Vector2 = Vector2.ZERO
+		for q: Vector2 in poly:
+			c += q
+		c /= float(poly.size())
+		var wet: bool = i == game.flood_side
+		if warned and not wet:
+			var pulse: float = 0.5 + 0.5 * sin(anim * 8.0)
+			var closed: PackedVector2Array = poly.duplicate()
+			closed.append(poly[0])
+			draw_polyline(closed, Color(0.56, 0.76, 0.84, 0.4 + 0.5 * pulse), 2.0)
+			Fx.outlined(self, c, "FLOODING!", 8, Color("8fc3d6"), 0.6 + 0.4 * pulse)
+		elif build:
+			Fx.outlined(self, c, "FLOODED: drains mid-wave" if wet else "floods mid-wave", 7, Color("8fc3d6") if wet else Color("f4e0c0"), 0.85)
+
+
+## 0.31 Waystone Divide: a flat ring round each stone. Ready = pulsing turquoise, cooling = a filling arc,
+## the stone the runner just arrived at stays dim until the runner leaves it. Between waves a hint says how it works.
+func _draw_waystones() -> void:
+	if not game.is_waystone():
+		return
+	var col: Color = Color("80e1d7")
+	var r: float = game.waystone_radius()
+	var cd: float = float(Balance.WAYSTONES.get("cooldown", 6.0))
+	var wave: bool = game.state == Game.State.WAVE
+	for i in 2:
+		var p: Vector2 = game.waystone(i)
+		draw_set_transform(p + Vector2(0, 4), 0.0, Vector2(1.0, 0.5))
+		if wave and game.warp_cd > 0.0:
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(col, 0.18), 1.5)
+			var k: float = 1.0 - game.warp_cd / maxf(cd, 0.01)
+			draw_arc(Vector2.ZERO, r, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color(col, 0.7), 2.0)
+		elif wave and i == game.warp_block:
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(col, 0.25), 1.5)
+		else:
+			var pulse: float = 0.5 + 0.5 * sin(anim * 4.0 + float(i) * 1.7)
+			draw_arc(Vector2.ZERO, r + pulse * 2.0, 0.0, TAU, 32, Color(col, 0.45 + 0.35 * pulse), 2.0 if wave else 1.5)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if not wave:
+			var other: String = String((Balance.WAYSTONES.get("names", ["WEST STONE", "EAST STONE"]) as Array)[1 - i])
+			Fx.outlined(self, p + Vector2(0, -r - 16.0), "dash in: warp to %s" % other, 7, col, 0.85)
+		if game.warp_flash > 0.0:
+			var a: float = game.warp_flash / maxf(float(Balance.WAYSTONES.get("warp_time", 0.18)), 0.01)
+			draw_circle(p, r * 0.8, Color(col, 0.35 * a))
+
+
 ## 0.30 Cinder Switchyard: the signal levers. Between waves the active one pulses and both say what a click does.
 func _draw_switchyard() -> void:
 	if not game.is_switchyard():
@@ -356,6 +410,8 @@ func _draw_lane_and_ground() -> void:
 		var start: Vector2 = pts[0].clamp(Vector2.ZERO, Balance.ARENA) + in_dir * 26.0
 		Hud.text(self, start + Vector2(0, -14), Game.lane_name(li), 7, Color("f4e0c0") if art else Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
 	_draw_switchyard()
+	_draw_floodway()
+	_draw_waystones()
 	# burning ground (Firebed) and craters (Skyfall)
 	for g: Dictionary in game.ground:
 		var k: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)

@@ -48,6 +48,7 @@ var tethers: Array[Enemy] = []
 var tether_left: Array[float] = []
 var tether_uid: Array[int] = []
 var tether_tick: float = 0.0
+var flooded: bool = false          # 0.30 Tidemill Floodway: on the flooded shelf (no attacks, no specials)
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
 var fresh_paint: bool = false     # 0.14 Fresh Paint: placed or moved this build phase
 var keg_boost: bool = false       # 0.20 Keg Stand: a keg by this tower was stamped out
@@ -138,6 +139,7 @@ func move_to(at: Vector2) -> void:
 	position = at
 	near_core = Game.is_near_core(at)
 	lane_side = Game.is_lane_side(at)
+	flooded = game != null and game.on_flooded_shelf(at)
 
 
 ## A drag that ends nowhere valid puts the tower back where it stood.
@@ -190,7 +192,7 @@ func update(delta: float) -> void:
 					"t": 0.0, "dur": 0.45, "col": color().lightened(0.5)})
 			Sfx.play("ready", 1.0 + 0.1 * Balance.TOWER_ORDER.find(kind), 0.1)
 	attack_timer -= delta
-	if attack_timer <= 0.0 and jam_t <= 0.0:
+	if attack_timer <= 0.0 and jam_t <= 0.0 and not flooded:
 		var interval: float = float(def.get("interval", def.get("pulse_interval", 1.0)))
 		interval *= game.attack_interval_mult(self)
 		if game.tower_basic_attack(self):
@@ -274,6 +276,8 @@ func _draw_body() -> void:
 		mod = Balance.MOTION.get("dim", Color(0.82, 0.83, 0.92))
 	if jam_t > 0.0:
 		mod = Color(0.55, 0.5, 0.5)
+	if flooded:
+		mod = Color(0.55, 0.7, 0.85)
 	if special_flash > 0.15:
 		mod = Color(1.7, 1.7, 1.7)   # a bright blink as the special goes off
 	# ground shadow, cast down-right (light comes from the top-left)
@@ -325,7 +329,9 @@ func _draw_body() -> void:
 		draw_rect(Rect2(ox - 1.5, 8.0, 3, 3), Color(0.1, 0.07, 0.02))
 		draw_rect(Rect2(ox - 1.0, 8.0, 2, 2), Color("ffd84a"))
 	# ---- labels
-	if jam_t > 0.0 and in_wave:
+	if flooded and in_wave:
+		Hud.text(self, Vector2(0, -26), "FLOODED", 7, Color("8fc3d6"), HORIZONTAL_ALIGNMENT_CENTER)
+	elif jam_t > 0.0 and in_wave:
 		Hud.text(self, Vector2(0, -26), "JAMMED %.0f" % ceilf(jam_t), 7, Color("ff9a5a"), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and not is_ready():
 		Hud.text(self, Vector2(0, -26), str(ceili(cooldown)), 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
