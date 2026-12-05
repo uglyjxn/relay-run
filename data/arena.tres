@@ -4,8 +4,22 @@
 
 [resource]
 script = ExtResource("1_nokjj")
-notes = "floor = which floor art to draw (town = Old Town Square). day_night = the floor darkens every waves_per_step waves: tint multiplies the floor, lamps/lanterns fade in their light layers (0..1), fade_time = seconds of the cross-fade in the break. Arena geometry, the core, the runner and build spots. lanes = the lanes in use (alpha 0.4: one entrance). lanes_two_entrances = the 0.3 two-lane layout, kept for later levels; its build spots were those of 0.3."
+notes = "0.24 (style-B art): floor = the lit floor (art/floors/<floor>_base = day, <floor>_lamps = night light added on top, scaled by lamps and by how dark the tint is; day_night.light_add = true, night_luma = luma of the darkest tint). ambience (0.18, looks only) = ground life: pigeons in flocks that scatter when the runner or a foe is within scare_dist and come back after pigeon_return seconds, a leaf blown in every leaf_every seconds (at most leaf_max, pushed by wind), butterflies by day, fireflies at night, moths round the lamp posts (lamps = their positions in the floor art), props = lamps, barrels, stalls and puddles in the floor art where pigeons do not land. floor = which floor art to draw (town = Old Town Square). day_night = the floor darkens every waves_per_step waves: tint multiplies the floor, lamps/lanterns fade in their light layers (0..1), fade_time = seconds of the cross-fade in the break. Arena geometry, the core, the runner and build spots (0.16: build_spots are no longer shown, towers stand anywhere valid; the list is kept as suggested positions for the autopilot and old saves). Free placement: tower_spacing = least distance between tower centres (a little under zone_radius), lane_clear = least distance from a lane centre line, core_clear = from the core. lanes = the lanes in use (alpha 0.4: one entrance). lanes_two_entrances = the 0.3 two-lane layout, kept for later levels; its build spots were those of 0.3."
 data = {
+"ambience": {
+"butterflies": 3,
+"fireflies": 10,
+"flock": 3,
+"lamps": [Vector2(150, 40), Vector2(380, 98), Vector2(580, 250), Vector2(30, 210), Vector2(600, 330), Vector2(220, 330), Vector2(520, 150)],
+"leaf_every": [2.5, 6.0],
+"leaf_max": 6,
+"moths": true,
+"pigeon_return": [8.0, 16.0],
+"pigeons": 6,
+"props": [Vector2(150, 40), Vector2(380, 98), Vector2(580, 250), Vector2(30, 210), Vector2(600, 330), Vector2(220, 330), Vector2(520, 150), Vector2(278, 44), Vector2(542, 44), Vector2(28, 342), Vector2(612, 354), Vector2(300, 40), Vector2(566, 44), Vector2(52, 336)],
+"scare_dist": 30.0,
+"wind": Vector2(24, 5)
+},
 "arena": Vector2(640, 360),
 "build_spots": [Vector2(180, 230), Vector2(60, 170), Vector2(264, 140), Vector2(376, 232), Vector2(500, 230), Vector2(470, 150), Vector2(180, 150), Vector2(276, 236), Vector2(390, 140), Vector2(60, 250), Vector2(280, 320), Vector2(440, 320), Vector2(190, 70), Vector2(60, 40)],
 "core_hp": 150.0,
@@ -13,6 +27,8 @@ data = {
 "core_radius": 17.0,
 "day_night": {
 "fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.34,
 "steps": [{
 "lamps": 0.0,
 "lanterns": 0.0,
@@ -46,7 +62,7 @@ data = {
 }],
 "waves_per_step": 2
 },
-"floor": "town",
+"floor": "town2",
 "flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
 "hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
 "juice": {
@@ -80,6 +96,9 @@ data = {
 "speed": 128.0
 },
 "tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 32.0,
 "tower_radius": 10.0,
 "zone_radius": 26.0
 }

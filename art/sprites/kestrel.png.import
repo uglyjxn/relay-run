@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cpc4ga60oqnrf"
+path="res://.godot/imported/kestrel.png-77d93c0bbe8db1ddc7017fb03b8743cd.image"
+
+[deps]
+
+source_file="res://art/sprites/kestrel.png"
+dest_files=["res://.godot/imported/kestrel.png-77d93c0bbe8db1ddc7017fb03b8743cd.image"]
+
+[params]
+

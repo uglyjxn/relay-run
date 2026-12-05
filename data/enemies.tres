@@ -4,17 +4,79 @@
 
 [resource]
 script = ExtResource("1_bw6kr")
-notes = "Enemy stats, elite modifiers and the boss."
+notes = "Enemy stats, elite modifiers and the boss. 0.11: lane foes (Grunt, Heavy, Mender) have 3x their 0.10 hp and +25% speed (jan); the Breaker, Hunter and flyers are unchanged. 0.12 (jan picked from the mock-ups): Broodsack (bursts into Mites), Sapper (plants a powder keg by a tower; walk over it to stamp the fuse), Glimmer (flyer that fades out unless the runner is near). 0.19: elites are tougher, hp_mult 3 -> 4 and armor_add 2 -> 3, so late waves hurt strong builds."
 data = {
+"counter_crown": {"from_wave": 10, "damage_mult": 0.6},
+"crowns": {
+"iron": {"name": "Iron", "color": "c1d3e2", "armor_add": 6.0},
+"swift": {"name": "Swift", "color": "8debe3", "speed_mult": 1.4},
+"warded": {"name": "Warded", "color": "dcbcfc", "special_mult": 0.5},
+"brood": {"name": "Brood", "color": "ffb47c", "spawn_type": "grunt", "spawn_count": 3, "spawn_spacing": 8.0}
+},
 "elite": {
-"armor_add": 2.0,
+"armor_add": 3.0,
 "gold_mult": 5,
-"hp_mult": 3.0,
+"hp_mult": 4.0,
 "radius_mult": 1.25,
 "scale": 1.3,
 "speed_mult": 1.1
 },
 "enemies": {
+"broodsack": {
+"armor": 0.0,
+"core_dps": 4.0,
+"gold": 6,
+"hp": 420.0,
+"name": "Broodsack",
+"radius": 10.0,
+"role": "lane",
+"speed": 24.0,
+"split": 4,
+"split_elite": 6,
+"split_spread": 7.0,
+"split_type": "mite"
+},
+"glimmer": {
+"anchor_radius": 60.0,
+"armor": 0.0,
+"core_dps": 2.0,
+"flying": true,
+"gold": 5,
+"hp": 45.0,
+"name": "Glimmer",
+"phase_cycle": 4.0,
+"phase_time": 1.5,
+"radius": 7.0,
+"role": "phaser",
+"speed": 55.0
+},
+"mite": {
+"armor": 0.0,
+"core_dps": 1.0,
+"gold": 1,
+"hp": 24.0,
+"name": "Mite",
+"radius": 5.0,
+"role": "lane",
+"speed": 62.0
+},
+"sapper": {
+"armor": 0.0,
+"core_dps": 2.0,
+"fuse": 5.0,
+"gold": 6,
+"hp": 150.0,
+"jam_time": 6.0,
+"jam_time_elite": 9.0,
+"name": "Sapper",
+"plant_range": 64.0,
+"plant_time": 0.8,
+"radius": 7.0,
+"role": "sapper",
+"run_speed": 70.0,
+"speed": 45.0,
+"stamp_radius": 14.0
+},
 "breaker": {
 "armor": 4.0,
 "core_dps": 15.0,
@@ -50,11 +112,11 @@ data = {
 "armor": 0.0,
 "core_dps": 3.0,
 "gold": 3,
-"hp": 34.0,
+"hp": 102.0,
 "name": "Grunt",
 "radius": 7.0,
 "role": "lane",
-"speed": 30.0
+"speed": 37.5
 },
 "harrier": {
 "armor": 0.0,
@@ -77,11 +139,11 @@ data = {
 "armor": 6.0,
 "core_dps": 5.0,
 "gold": 12,
-"hp": 170.0,
+"hp": 510.0,
 "name": "Heavy",
 "radius": 12.0,
 "role": "lane",
-"speed": 18.0
+"speed": 22.5
 },
 "hunter": {
 "armor": 0.0,
@@ -106,11 +168,11 @@ data = {
 "heal": 8.0,
 "heal_interval": 2.2,
 "heal_radius": 60.0,
-"hp": 70.0,
+"hp": 210.0,
 "name": "Mender",
 "radius": 7.0,
 "role": "lane",
-"speed": 24.0
+"speed": 30.0
 }
 }
 }

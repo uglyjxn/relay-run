@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dxo7fmslw26tv"
+path="res://.godot/imported/broodsack.png-f18a7e653aadb813539431a98c62ec8f.image"
+
+[deps]
+
+source_file="res://art/sprites/broodsack.png"
+dest_files=["res://.godot/imported/broodsack.png-f18a7e653aadb813539431a98c62ec8f.image"]
+
+[params]
+

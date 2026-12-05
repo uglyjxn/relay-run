@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://brcgp3do78215"
+path="res://.godot/imported/town2_base.png-f42c962af7b163ab7664d64ed8315d3c.image"
+
+[deps]
+
+source_file="res://art/floors/town2_base.png"
+dest_files=["res://.godot/imported/town2_base.png-f42c962af7b163ab7664d64ed8315d3c.image"]
+
+[params]
+

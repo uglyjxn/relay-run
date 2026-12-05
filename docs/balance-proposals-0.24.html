@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>chud-run Balance Workshop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+20&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE: a workshop sheet from inside the game, plain and practical.
+   IDEA: the Gilded draft screen laid out as a pick list, same as Augment Workshop 1 and 2.
+   PICTURE: the bots' gold curve (earned vs what is left to buy) leads, then the proposal cards.
+   COLOUR and TYPE: one dark Gilded look in both themes, gold frames, size colours; Jersey 20 + Inter.
+   LAYOUT: one column, sticky tally bar, cards in a 2-col grid that stacks on phones. */
+:root {
+  color-scheme: dark;
+  --bg: #17131c; --panel: #221c29; --panel-2: #2b2433; --line: #4a3d55;
+  --gold: #e3b45c; --gold-dim: #9a7a3e; --fg: #efe7d8; --muted: #b3a7bd;
+  --s: #9ff0ff; --m: #c8a0ff; --l: #ffb050; --keep: #8cf06b; --zero: #ff7a6a;
+  --font-display: "Jersey 20", "Courier New", monospace;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--font-body); overflow-x: clip;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 120px max(16px, env(safe-area-inset-left, 0px)); }
+h1, h2 { font-family: var(--font-display); font-weight: 400; text-wrap: balance; margin: 0; letter-spacing: .02em; color: var(--gold); }
+h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1; }
+h2 { font-size: 32px; line-height: 1.1; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 68ch; margin-top: 10px; }
+header { display: grid; gap: 4px; padding-bottom: 20px; border-bottom: 2px solid var(--gold-dim); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 2px solid var(--gold-dim);
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 10px max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.tally { font-family: var(--font-display); font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tally b { color: var(--keep); font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 320px; }
+.chip { font: 500 13px var(--font-body); color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 3px; padding: 6px 10px; min-height: 32px; cursor: pointer; }
+.chip[aria-pressed="true"] { color: var(--bg); background: var(--gold); border-color: var(--gold); }
+.btn { font: 400 20px var(--font-display); letter-spacing: .03em; line-height: 1; color: var(--bg); background: var(--gold); border: 2px solid var(--gold); border-radius: 3px; padding: 9px 14px; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--gold); }
+.btn:focus-visible, .chip:focus-visible, .card:focus-within { outline: 2px solid var(--keep); outline-offset: 2px; }
+section { margin-top: 34px; display: grid; gap: 14px; }
+.sect-note { color: var(--muted); max-width: 72ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 4px; padding: 12px 14px; cursor: pointer; }
+.card[data-z="S"] { --r: var(--s); } .card[data-z="M"] { --r: var(--m); } .card[data-z="L"] { --r: var(--l); }
+.card.on { border-color: var(--keep); background: var(--panel-2); }
+.card input { grid-row: 1 / span 3; width: 22px; height: 22px; margin-top: 4px; accent-color: var(--keep); cursor: pointer; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.num { font-family: var(--font-display); font-size: 18px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.name { font-family: var(--font-display); font-size: 25px; line-height: 1.05; color: var(--r); }
+.meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); border: 1px solid var(--line); border-radius: 2px; padding: 1px 6px; }
+.tag.r { color: var(--r); border-color: var(--r); }
+.tag.t { color: var(--gold); border-color: var(--gold-dim); }
+.lbl { font-weight: 600; color: var(--gold); }
+.why { color: var(--muted); font-size: 13.5px; }
+.warn { color: var(--l); font-size: 13px; }
+.box { background: var(--panel); border: 2px solid var(--gold-dim); border-radius: 4px; padding: 16px 18px; display: grid; gap: 14px; }
+.meter { display: grid; gap: 7px; }
+.row { display: grid; grid-template-columns: minmax(0, 15em) minmax(0, 1fr) 5.5em; gap: 10px; align-items: center; }
+.row .lab { font-size: 14px; }
+.row .lab small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; }
+.track { height: 12px; background: var(--panel-2); border-radius: 2px; overflow: hidden; display: flex; }
+.fill { height: 100%; background: var(--gold); }
+.fill.left { background: var(--zero); }
+.row .v { font-family: var(--font-display); font-size: 22px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 13px; }
+.key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+.cap { background: var(--panel-2); border-radius: 3px; padding: 12px 14px; display: grid; gap: 6px; }
+.cap b { color: var(--gold); font-weight: 600; }
+.cap ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.out { width: 100%; min-height: 130px; background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 3px; padding: 10px; font: 14px ui-monospace, Consolas, monospace; }
+.toast { color: var(--keep); font-size: 14px; min-height: 1.4em; }
+@media (max-width: 600px) { .bar .chips { order: 3; flex-basis: 100%; } .row { grid-template-columns: minmax(0, 1fr) 5em; } .row .track { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .12s, background .12s; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Balance Workshop</h1>
+    <p class="lede">You asked for ways to make Normal harder. I went through the waves, foes, gold economy, augments and drafts on both maps and ran the bots on all five layouts. These are proposals only: tick the ones you want, press <b>Copy picks</b> and paste the list in the thread. Nothing gets built until you pick, and I re-tune with the bots afterwards. Each card says what it changes and why. Your ticks stay in this browser.</p>
+  </header>
+
+  <div class="bar">
+    <div class="tally"><b id="cnt">0</b> / <span id="tot">0</span> picked</div>
+    <div class="chips" id="chips" role="group" aria-label="Filter"></div>
+    <button class="btn ghost" id="all" type="button">Tick shown</button>
+    <button class="btn" id="copy" type="button">Copy picks</button>
+  </div>
+
+  <section>
+    <h2>What I found</h2>
+    <div class="box">
+      <p class="sect-note">Six bot runs on 0.23, Normal mode, with <code>--spend</code> (after its plan the bot keeps buying the cheapest thing it can). Bars: gold earned over the run; the red part was still unspent when the run ended. Seed 1 unless noted.</p>
+      <div class="meter" id="meter"></div>
+      <div class="key"><span><i style="background:var(--gold)"></i>gold earned</span><span><i style="background:var(--zero)"></i>unspent at the end of the run</span></div>
+      <div class="cap" id="findings"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Waves and foes</h2>
+    <p class="sect-note">Late waves today mostly get harder by HP (Alpha wave 15 is x21, Switchback x12.6). A strong build answers an HP wall with more of the same damage; most of these ask for a different answer instead. #3 to #6 are data changes only.</p>
+    <div class="grid" id="g-wav"></div>
+  </section>
+
+  <section>
+    <h2>Economy</h2>
+    <p class="sect-note">Less gold, or gold that has to be earned more carefully. Each one touches only the economy numbers or one rule.</p>
+    <div class="grid" id="g-eco"></div>
+  </section>
+
+  <section>
+    <h2>Drafts and augments</h2>
+    <p class="sect-note">Drafts got more generous in 0.20 (2 rerolls per card, Freeze). These pull some of that back without touching the 143 cards themselves.</p>
+    <div class="grid" id="g-tow"></div>
+  </section>
+
+  <section>
+    <h2>New mechanics</h2>
+    <p class="sect-note">Bigger changes. None of them is a shop or an event between waves (you ruled those out); they live on the wave preview and in the wave.</p>
+    <div class="grid" id="g-new"></div>
+  </section>
+
+  <section>
+    <h2>Your list</h2>
+    <p class="sect-note">This is what Copy picks puts on the clipboard. If copying is blocked, select the text here and copy it by hand.</p>
+    <textarea class="out" id="out" readonly aria-label="Picked proposals"></textarea>
+    <div class="toast" id="toast" role="status"></div>
+  </section>
+</div>
+
+<script>
+{
+// [label, result, earned, unspent at the end]
+const RUNS = [["Alpha, Core Ring (A)","won, core 137 / 150",8429,1769],["Alpha, Lane Split (B), seed 2","won, core 46 / 150",9279,1494],["Alpha, Lane Split (B)","lost on wave 9",2766,561],["Alpha, Lane Split + C.D.S. (E)","lost on wave 11",4442,712],["Switchback, round the core (C)","won, core 150 / 150",5747,1792],["Switchback, along the zigzag (D)","lost on wave 12",2902,567]];
+const FINDINGS = ["Three of six bot runs won Normal and three lost. The bot is an average player with plain augment picks, so a good human build is well past it.","The wins were easy at the end: waves 11 to 14 cost the winning bots 0 to 17 core HP each, and the Switchback bot finished wave 15 with the core untouched.","The losses were cliffs, not a slope: each losing bot died to one wave from a near-full core (Alpha wave 9: -127, Alpha wave 10: -114, Switchback wave 12: -146).","Gold piles up: winning bots held 900 to 1,300 gold after every late wave and ended with 1,500 to 1,800 unspent, even though they buy the cheapest thing they can.","So the aim: steady pressure late (more at once, crowns that need a specific answer), a tighter purse, less generous drafts, and no single-wave walls."];
+
+const SIZE = {S: "Small", M: "Medium", L: "Large"};
+// num, name, size, group, area tag, what it changes, why, note
+const P = [[1,"Crown types","M","wav","Elites","Every crowned foe rolls one of four crowns, shown in the wave preview: Iron (+6 armour), Swift (+40% speed), Warded (takes half from specials) and Brood (bursts into 3 Grunts when it dies). HP stays as today.","Today a crown is only more HP and armour, so the answer is always more damage. Four crowns ask for four different answers (Shatter Pulse, slows, basic fire, splash)."],
+  [2,"Counter-crown","M","wav","Elites","From wave 10, crowned foes take 40% less from the tower type that did the most damage last wave (read from the damage breakdown). The wave preview names that type.","A build of one maxed tower type is the easiest way through Normal. This pushes a second damage source without capping anything."],
+  [3,"Overlapping packs","S","wav","Both maps","Waves 9 to 15 send their groups closer together (about 25% less time between groups). HP stays as it is.","The winning bots cleared waves 11 to 14 with 0 to 17 core damage each: one pack at a time is easy to walk. Overlapping packs make you choose which zone to reach first, which is where the runner matters.","Data only."],
+  [4,"More crowns late","S","wav","Both maps","Waves 9 to 15 get one more crowned foe each on both maps.","Crowns are what still costs a special late in the run. One more per wave adds pressure without another HP step.","Data only."],
+  [5,"Steeper late curve","S","wav","Both maps","Foe HP from wave 10 goes up 15% on Alpha and 20% on Switchback (wave 15: Alpha x21 to about x24, Switchback x12.6 to about x15).","The simplest knob. Switchback's winning bot finished wave 15 with the core untouched, so that map has the most room.","Data only. Blunter than #3 and #4: pick it alone if you want the plain version."],
+  [6,"Even out the cliffs","S","wav","Both maps","The losing bots each died to one wave from a near-full core (Alpha wave 9 with its Glimmers: -127; Alpha wave 10: -114; Switchback wave 12: -146). Those waves get a little gentler and the waves around them harder, so the run gets steadily harder instead of in one jump.","Your rule from 0.19: no single-wave cliff. A harder Normal should feel harder every wave, not hit a wall once.","Pairs well with any of #3 to #5."],
+  [7,"Sappers go for your best tower","S","wav","Sapper","Sappers pick the tower with the highest upgrade tiers in plant range, not the nearest one. Waves 11 to 15 get one or two more Sappers.","A strong build's runner can stand in one loop all wave. This drags the runner to the tower it cares about most, mid-wave."],
+  [8,"A finale for Switchback","M","wav","Switchback","Switchback wave 15 ends with The Breaker walking the zigzag (its lane switch becomes a leap to the next bend).","Switchback ends on a long column with no climax; the winning bot took no core damage on its last wave."],
+  [9,"Breaker's last phase","S","wav","Alpha boss","Below a third of its HP, the Breaker slams every 4.5 s (was 7) and each slam jams the two towers that did the most damage this wave, wherever they stand.","The slam only reaches towers near the lane. A build placed away from it never feels the boss."],
+  [10,"Kill gold tapers","S","eco","Both maps","Kill gold stays as it is up to wave 7, then falls step by step to 60% at wave 15. Wave bonuses stay.","The winning bots held 900 to 1,300 gold after every late wave and ended with 1,500 to 1,800 unspent. Cutting late leaves the early game, where gold is tight, as it is.","Data only (economy table)."],
+  [11,"Leaner wave bonus","S","eco","Both maps","Wave bonus 40 + 10 per wave becomes 30 + 5 per wave (the last one pays 100 instead of 180). Start gold stays at 330.","About 675 less gold over a Normal run, taken mostly from the late waves, where gold piles up.","Data only. Pick #10 or #11 first; both together is a big cut."],
+  [12,"Tax by type","S","eco","Towers","The tax for building past your third tower drops from +50% to +30% per tower, but the 4th and 5th tower of the same type cost +50% and +100% extra.","Five of one type is the strongest plan. This makes it a gold choice instead of the default, and makes a mixed field cheaper."],
+  [13,"Leaks cost gold","S","eco","Core","Every foe that reaches the core takes its own kill gold from your purse (crowned ones x5, like their reward).","A leak today only costs core HP, which a strong run has plenty of. Losing gold too makes a sloppy wave hurt the next build phase.","Doomer (pays 15 gold per leak) would cancel it out; Doomer stays as written."],
+  [14,"One reroll per card","S","tow","Drafts","Rerolls per card go back from 2 to 1 (the 0.19 value). Bump still adds +1.","Two rerolls on each of three cards plus Freeze means you almost always find the card your build wants."],
+  [15,"Slower Mythics","S","tow","Drafts","Mythic weight grows 1.5 per wave (was 2.5), Rare 2 (was 2.5). The last Normal draft rolls Mythic about 23% of the time instead of 30%.","Late drafts lean so far toward Mythic that a run's last third is mostly Mythic cards.","Data only (augments table)."],
+  [16,"Late drafts drop gold cards","S","tow","Drafts","From wave 9, drafts stop offering augments whose only effect is gold (Savings Vault, Dividend, Rent Control, Lucky Coin, Scrap Collector and the like). Cards that mix gold with power stay.","Late gold cards only add to the surplus. The slot goes to a card that changes how you play."],
+  [17,"Freeze costs its rerolls","S","tow","Drafts","A frozen card comes back in the next draft with no rerolls on its slot.","Freeze plus rerolls lets you lock one card and fish for the other two for free. This gives Freeze a price."],
+  [18,"Contracts","M","new","Wave preview","From wave 6, the wave preview offers one optional contract, such as +2 crowned Heavies, foes 15% faster, or no Bell slow. Take it and the next draft rolls one rarity higher (or gets a 4th card if it is already Mythic).","Lets a strong run ask for more pressure, and pays in drafts instead of gold. A run that is struggling just says no.","Opt-in, so it does not make Normal harder for everyone. Pick this or Heat, not both."],
+  [19,"Heat","M","new","Wave preview","A Heat dial on the wave preview from wave 6. Each step: +15% foe HP and one more crowned foe for the rest of the run, and +1 reroll per card in every draft. Heat only goes up and shows on the victory screen.","Same aim as Contracts with one decision instead of one per wave.","Opt-in. Pick this or Contracts, not both."],
+  [20,"Bounty foe","S","new","Waves 8+","One foe in each wave from 8 carries a bounty mark (shown in the preview). If it reaches the core it deals triple core damage; kill it with a special and the next draft gets +1 reroll per card.","Gives the runner a target to chase every late wave, with a real cost for ignoring it."]];
+const GROUPS = {wav: "Waves and foes", eco: "Economy", tow: "Drafts and augments", new: "New mechanics"};
+const KEY = "chudrun-balance-workshop-v1";
+let picked = new Set();
+try { picked = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify([...picked])); } catch (e) {} };
+
+const meter = document.getElementById("meter");
+const max = Math.max(1, ...RUNS.map(r => r[2]));
+RUNS.forEach(([lab, sub, earned, left]) => {
+  const r = document.createElement("div"); r.className = "row";
+  const l = document.createElement("div"); l.className = "lab"; l.textContent = lab;
+  const s = document.createElement("small"); s.textContent = sub; l.appendChild(s);
+  const t = document.createElement("div"); t.className = "track";
+  const f = document.createElement("div"); f.className = "fill"; f.style.width = ((earned - left) / max * 100) + "%";
+  const f2 = document.createElement("div"); f2.className = "fill left"; f2.style.width = (left / max * 100) + "%";
+  t.append(f, f2);
+  const v = document.createElement("div"); v.className = "v"; v.textContent = earned + " g";
+  r.append(l, t, v); meter.appendChild(r);
+});
+const fd = document.getElementById("findings");
+const ul = document.createElement("ul");
+FINDINGS.forEach(x => { const li = document.createElement("li"); li.textContent = x; ul.appendChild(li); });
+fd.appendChild(ul);
+
+function card(a) {
+  const [num, name, z, group, area, what, why, note] = a;
+  const id = String(num);
+  const el = document.createElement("label");
+  el.className = "card"; el.dataset.z = z; el.dataset.g = group; el.dataset.id = id;
+  const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = picked.has(id);
+  el.classList.toggle("on", cb.checked);
+  cb.addEventListener("change", () => { cb.checked ? picked.add(id) : picked.delete(id); el.classList.toggle("on", cb.checked); save(); refresh(); });
+  el.appendChild(cb);
+  const top = document.createElement("div"); top.className = "top";
+  const nm = document.createElement("span"); nm.className = "num"; nm.textContent = "#" + num;
+  const nn = document.createElement("span"); nn.className = "name"; nn.textContent = name;
+  const meta = document.createElement("div"); meta.className = "meta";
+  [[SIZE[z] + " job", "tag r"], [area, "tag t"]].forEach(([t, c]) => { const s = document.createElement("span"); s.className = c; s.textContent = t; meta.appendChild(s); });
+  top.append(nm, nn, meta); el.appendChild(top);
+  const body = document.createElement("div"); body.style.cssText = "grid-column:2;display:grid;gap:4px";
+  const d = document.createElement("p"); const b1 = document.createElement("span"); b1.className = "lbl"; b1.textContent = "Changes: "; d.append(b1, what); body.appendChild(d);
+  const w = document.createElement("p"); w.className = "why"; const b2 = document.createElement("span"); b2.className = "lbl"; b2.textContent = "Why: "; w.append(b2, why); body.appendChild(w);
+  if (note) { const n = document.createElement("p"); n.className = "warn"; n.textContent = note; body.appendChild(n); }
+  el.appendChild(body);
+  return el;
+}
+P.forEach(a => document.getElementById("g-" + a[3]).appendChild(card(a)));
+
+const FILTERS = ["All", ...Object.values(GROUPS), "Small", "Medium", "Large", "Ticked"];
+let filt = "All";
+const chips = document.getElementById("chips");
+FILTERS.forEach(f => {
+  const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.textContent = f;
+  b.setAttribute("aria-pressed", f === filt);
+  b.addEventListener("click", () => { filt = f; [...chips.children].forEach(c => c.setAttribute("aria-pressed", c === b)); applyFilter(); });
+  chips.appendChild(b);
+});
+function shown(el) {
+  if (filt === "All") return true;
+  if (filt === "Ticked") return picked.has(el.dataset.id);
+  if (["Small", "Medium", "Large"].includes(filt)) return SIZE[el.dataset.z] === filt;
+  return GROUPS[el.dataset.g] === filt;
+}
+function applyFilter() { document.querySelectorAll(".card").forEach(el => el.hidden = !shown(el)); }
+function listText() {
+  const ps = P.filter(a => picked.has(String(a[0])));
+  const lines = [`Balance picks (${ps.length} of ${P.length}):`];
+  ps.forEach(a => lines.push(`#${a[0]} ${a[1]} (${GROUPS[a[3]]}, ${SIZE[a[2]]})`));
+  return lines.join("\n");
+}
+function refresh() {
+  document.getElementById("cnt").textContent = P.filter(a => picked.has(String(a[0]))).length;
+  document.getElementById("out").value = listText();
+  if (filt === "Ticked") applyFilter();
+}
+document.getElementById("tot").textContent = P.length;
+document.getElementById("all").addEventListener("click", () => {
+  document.querySelectorAll(".card").forEach(el => {
+    if (el.hidden) return;
+    picked.add(el.dataset.id); el.classList.add("on"); el.querySelector("input").checked = true;
+  });
+  save(); refresh();
+});
+const toast = document.getElementById("toast");
+document.getElementById("copy").addEventListener("click", () => {
+  const t = listText(); const out = document.getElementById("out"); out.value = t;
+  const fallback = () => { out.focus(); out.select(); toast.textContent = "Copy was blocked here. The list is selected below: press Ctrl+C."; out.scrollIntoView({block: "center"}); };
+  try { navigator.clipboard.writeText(t).then(() => { toast.textContent = "Copied. Paste it in the thread."; }, fallback); } catch (e) { fallback(); }
+});
+refresh();
+}
+</script>
+</body>
+</html>

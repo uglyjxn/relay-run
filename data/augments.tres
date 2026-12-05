@@ -4,9 +4,405 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
 data = {
 "augments": {
+"thick_chalk": {
+"desc": "Your chalk trail lasts 3s longer and is 50% wider, so more bolts cross it.",
+"kit": {"chalk_life": {"add": 3.0}, "chalk_width": {"mult": 1.5}},
+"name": "Thick Chalk",
+"rarity": "standard",
+"runner": "chuddy",
+"tag": "stride"
+},
+"chalk_dust": {
+"desc": "Foes walking over your chalk are slowed 20%.",
+"name": "Chalk Dust",
+"rarity": "standard",
+"runner": "chuddy",
+"slow": 0.2,
+"tag": "bastion"
+},
+"baton_pass": {
+"desc": "Hot Hand-off works from 50% recharge (was 70%), and that special deals +25%.",
+"kit": {"handoff_ready_frac": {"set": 0.5}},
+"name": "Baton Pass",
+"power": 0.25,
+"rarity": "rare",
+"runner": "chuddy",
+"tag": "circuit"
+},
+"anchor_leg": {
+"desc": "Grand Relay comes every 4th special (was 5th) and gives your dash back.",
+"kit": {"relay_every": {"add": -1.0}},
+"name": "Anchor Leg",
+"rarity": "mythic",
+"runner": "chuddy",
+"tag": "circuit"
+},
+"ground_wire": {
+"desc": "Static drains 50% slower while you stand still.",
+"kit": {"static_drain_time": {"mult": 2.0}},
+"name": "Ground Wire",
+"rarity": "standard",
+"runner": "kestrel",
+"tag": "stride"
+},
+"capacitor": {
+"desc": "While your static bar is full: +10% move speed.",
+"name": "Capacitor",
+"rarity": "standard",
+"runner": "kestrel",
+"speed_mult": 1.1,
+"tag": "stride"
+},
+"ball_lightning": {
+"damage": 6.0,
+"desc": "Arc Dash leaves a spark orb in the zone that shocks nearby foes for 3s.",
+"interval": 0.4,
+"name": "Ball Lightning",
+"radius": 44.0,
+"rarity": "rare",
+"runner": "kestrel",
+"tag": "circuit",
+"time": 3.0
+},
+"supercell": {
+"desc": "Thunder Run needs 2 fills (was 3) and lasts 8s (was 5s).",
+"kit": {"thunder_fills": {"add": -1.0}, "thunder_time": {"add": 3.0}},
+"name": "Supercell",
+"rarity": "mythic",
+"runner": "kestrel",
+"tag": "circuit"
+},
+"spare_wick": {
+"desc": "Plant up to 4 lanterns (was 3).",
+"kit": {"lantern_max": {"add": 1.0}},
+"name": "Spare Wick",
+"rarity": "standard",
+"runner": "lamplighter",
+"tag": "bastion"
+},
+"long_wick": {
+"desc": "Lantern light reaches 25% further (slow and mark).",
+"kit": {"lantern_radius": {"mult": 1.25}},
+"name": "Long Wick",
+"rarity": "standard",
+"runner": "lamplighter",
+"tag": "bastion"
+},
+"lantern_parade": {
+"desc": "Festival comes every 3rd lantern shot (was 4th).",
+"kit": {"festival_every": {"add": -1.0}},
+"name": "Lantern Parade",
+"rarity": "rare",
+"runner": "lamplighter",
+"tag": "circuit"
+},
+"beacon": {
+"desc": "A tower with a lantern in its zone recharges 25% faster while the lantern stands.",
+"name": "Beacon",
+"rarity": "mythic",
+"rate": 1.25,
+"runner": "lamplighter",
+"tag": "circuit"
+},
+"iron_rim": {
+"desc": "Shield Bash recharges in 1.8s (was 2.5s).",
+"kit": {"bash_cooldown": {"set": 1.8}},
+"name": "Iron Rim",
+"rarity": "standard",
+"runner": "warden",
+"tag": "stride"
+},
+"shove_off": {
+"desc": "Shield Bash knocks foes 60% further back and stuns 0.3s longer.",
+"kit": {"bash_knockback": {"mult": 1.6}, "bash_stun": {"add": 0.3}},
+"name": "Shove Off",
+"rarity": "standard",
+"runner": "warden",
+"tag": "bastion"
+},
+"field_glasses": {
+"desc": "Shield Bash spots every foe within 60 px, not only the ones it hits.",
+"name": "Field Glasses",
+"radius": 60.0,
+"rarity": "rare",
+"runner": "warden",
+"tag": "bastion"
+},
+"siege_master": {
+"desc": "Siege Order comes every 2nd Mortar special (was 3rd).",
+"kit": {"siege_every": {"add": -1.0}},
+"name": "Siege Master",
+"rarity": "mythic",
+"runner": "warden",
+"tag": "circuit"
+},
+"rest_stop": {
+"cut": 1.0,
+"desc": "Stand still for 1s in a zone that is recharging: its cooldown drops by 1s (once per zone per wave).",
+"name": "Rest Stop",
+"rarity": "standard",
+"tag": "stride",
+"time": 1.0
+},
+"loose_change": {
+"desc": "Gold on the floor lasts 50% longer and you pick it up from 30% further.",
+"life_mult": 1.5,
+"name": "Loose Change",
+"radius_mult": 1.3,
+"rarity": "standard",
+"tag": "salvage"
+},
+"hard_hat": {
+"desc": "Sapper kegs and the Breaker's slam jam towers for half as long.",
+"jam_mult": 0.5,
+"name": "Hard Hat",
+"rarity": "standard",
+"tag": "bastion"
+},
+"encore": {
+"delay": 0.5,
+"desc": "The first special of each wave fires twice.",
+"name": "Encore",
+"rarity": "rare",
+"tag": "circuit"
+},
+"last_stand": {
+"desc": "The first time the core drops below 30% in a wave, every zone becomes ready.",
+"name": "Last Stand",
+"rarity": "rare",
+"share": 0.3,
+"tag": "bastion"
+},
+"all_in": {
+"desc": "Specials are 50% stronger. RISK: every later draft shows only 2 cards.",
+"draft_size": 2,
+"name": "All In",
+"power": 0.5,
+"rarity": "mythic",
+"tag": "wager"
+},
+"touch_grass": {
+"desc": "Spend 4s outside every zone and away from the lane: heal 1 heart (once per wave).",
+"hearts": 1,
+"lane_dist": 40.0,
+"name": "Touch Grass",
+"rarity": "standard",
+"tag": "greentext",
+"time": 4.0
+},
+"based": {
+"desc": "Every 10th kill is BASED: it pops up big and pays 10 gold.",
+"every": 10,
+"gold": 10,
+"name": "Based",
+"rarity": "standard",
+"tag": "greentext"
+},
+"cope": {
+"desc": "Each time the core takes damage, towers attack 25% faster for 3s.",
+"name": "Cope",
+"rarity": "standard",
+"rate_mult": 0.8,
+"tag": "greentext",
+"time": 3.0
+},
+"seethe": {
+"desc": "Foes within 70px of the core take +30% damage from towers.",
+"mult": 1.3,
+"name": "Seethe",
+"radius": 70.0,
+"rarity": "standard",
+"tag": "greentext"
+},
+"skill_issue": {
+"desc": "Each time you get knocked out, +1 max heart for the rest of the run.",
+"name": "Skill Issue",
+"rarity": "standard",
+"tag": "greentext"
+},
+"average_enjoyer": {
+"desc": "+8% tower damage, move speed and gold. Perfectly average.",
+"mult": 1.08,
+"name": "Average Enjoyer",
+"rarity": "standard",
+"tag": "greentext"
+},
+"bump": {
+"desc": "Every draft card gets +1 reroll.",
+"name": "Bump",
+"rarity": "standard",
+"rerolls": 1,
+"tag": "greentext"
+},
+"mald": {
+"desc": "Each heart you lose makes specials +20% stronger for the rest of the wave.",
+"name": "Mald",
+"per_heart": 0.2,
+"rarity": "rare",
+"tag": "greentext"
+},
+"greentext_saga": {
+"desc": "Every special in a wave adds a line to your story. The 5th special of a wave is +150% and prints the whole greentext.",
+"lines": 5,
+"name": "Greentext Saga",
+"power": 1.5,
+"rarity": "rare",
+"tag": "greentext"
+},
+"ratio": {
+"desc": "A special that kills more foes than your previous special refunds half its cooldown.",
+"name": "Ratio",
+"rarity": "rare",
+"refund": 0.5,
+"tag": "greentext",
+"window": 1.5
+},
+"mogged": {
+"desc": "Elites and the boss within 60px of you move 30% slower and take +30% damage.",
+"mult": 1.3,
+"name": "Mogged",
+"radius": 60.0,
+"rarity": "rare",
+"slow": 0.3,
+"tag": "greentext"
+},
+"doomer": {
+"core_hp_loss": 20.0,
+"desc": "It's over: every foe that reaches the core pays 15 gold. RISK: the core loses 20 max HP.",
+"gold": 15,
+"name": "Doomer",
+"rarity": "rare",
+"tag": "greentext"
+},
+"gigachad": {
+"damage": 10.0,
+"desc": "Your runner is 50% bigger and bulldozes foes it runs into (knockback + 10 damage). Specials +25%. RISK: 15% slower.",
+"hit_cd": 0.6,
+"knockback": 120.0,
+"name": "Gigachad",
+"power": 0.25,
+"rarity": "mythic",
+"scale": 1.5,
+"speed_mult": 0.85,
+"tag": "greentext"
+},
+"two_more_weeks": {
+"desc": "Wave bonuses are held back; every 2nd wave pays both at +60%.",
+"mult": 1.6,
+"name": "Two More Weeks",
+"rarity": "mythic",
+"tag": "greentext"
+},
+"copium_tank": {
+"desc": "Once per run, when the core would fall it holds at 1 HP and every tower fires its special.",
+"name": "Copium Tank",
+"rarity": "mythic",
+"tag": "greentext"
+},
+"sigma_grindset": {
+"desc": "Each augment you own with no set partner gives +7% tower damage.",
+"name": "Sigma Grindset",
+"per": 0.07,
+"rarity": "mythic",
+"tag": "greentext"
+},
+"fresh_paint": {
+"desc": "Towers placed or moved in a build phase deal +30% damage in the next wave.",
+"mult": 1.3,
+"name": "Fresh Paint",
+"rarity": "standard",
+"tag": "bastion"
+},
+"pickpocket": {
+"desc": "Magnet Dash: every dash pulls in all coins within 120px.",
+"name": "Magnet Dash",
+"radius": 120.0,
+"rarity": "standard",
+"tag": "salvage"
+},
+"detour": {
+"desc": "Entering a zone you have not entered this wave: +15% move speed for 4s (stacks without limit).",
+"name": "Detour",
+"per_stack": 0.15,
+"rarity": "standard",
+"tag": "stride",
+"time": 4.0
+},
+"echo_chamber": {
+"delay": 1.5,
+"desc": "Bell specials ring again 1.5s later at 50% power.",
+"name": "Echo Chamber",
+"power": 0.5,
+"rarity": "rare",
+"tag": "circuit",
+"tower": "bell"
+},
+"hail_of_bolts": {
+"desc": "Ballista basic attacks also fire a bolt at a second foe.",
+"name": "Hail of Bolts",
+"rarity": "rare",
+"tag": "bastion",
+"tower": "ballista"
+},
+"shell_shock": {
+"desc": "Mortar special shells slow foes by 50% for 2s.",
+"name": "Shell Shock",
+"rarity": "rare",
+"slow": 0.5,
+"tag": "circuit",
+"time": 2.0,
+"tower": "mortar"
+},
+"arc_lattice": {
+"desc": "Coil basic shocks chain to 1 extra foe.",
+"jumps": 1,
+"name": "Arc Lattice",
+"rarity": "rare",
+"tag": "circuit",
+"tower": "coil"
+},
+"crowned_core": {
+"core_hp": 40.0,
+"desc": "The core gains +40 max HP and heals 15 HP after every wave.",
+"heal": 15.0,
+"name": "Crowned Core",
+"rarity": "mythic",
+"tag": "bastion"
+},
+"second_volley": {
+"delay": 1.0,
+"desc": "Every special fires again 1s later at 40% power.",
+"name": "Second Volley",
+"power": 0.4,
+"rarity": "mythic",
+"tag": "circuit"
+},
+"grand_tour": {
+"desc": "Fire every tower's special in one wave (2+ towers): all cooldowns reset and towers deal +50% for 6s.",
+"mult": 1.5,
+"name": "Grand Tour",
+"rarity": "mythic",
+"tag": "stride",
+"time": 6.0
+},
+"midas_touch": {
+"desc": "Foes killed by specials drop double gold.",
+"mult": 2.0,
+"name": "Midas Touch",
+"rarity": "mythic",
+"tag": "salvage"
+},
+"hourglass": {
+"count_mult": 1.2,
+"desc": "Foes move 20% slower. RISK: every wave has 20% more foes.",
+"name": "Hourglass",
+"rarity": "mythic",
+"speed_mult": 0.8,
+"tag": "wager"
+},
 "slingshot": {
 "desc": "After a dash you run 30% faster for 1.5s.",
 "name": "Slingshot",
@@ -31,8 +427,7 @@ data = {
 "tag": "stride"
 },
 "tailwind": {
-"desc": "Every special you fire gives +20% move speed for 3s (stacks twice).",
-"max_stacks": 2,
+"desc": "Every special you fire gives +20% move speed for 3s (stacks without limit).",
 "name": "Tailwind",
 "per_stack": 0.2,
 "rarity": "rare",
@@ -54,8 +449,8 @@ data = {
 "tag": "salvage"
 },
 "coupon": {
-"desc": "Your first upgrade in each build phase costs 40% less.",
-"discount": 0.4,
+"desc": "Every 3rd upgrade you buy is free.",
+"every": 3,
 "name": "Coupon",
 "rarity": "standard",
 "tag": "salvage"
@@ -143,8 +538,7 @@ data = {
 "tower": "coil"
 },
 "battery_pack": {
-"desc": "Each second a Coil special waits while ready adds 1 chain jump (max +8).",
-"max": 8,
+"desc": "Each second a Coil special waits while ready adds 1 chain jump.",
 "name": "Battery Pack",
 "per_second": 1.0,
 "rarity": "rare",
@@ -216,7 +610,7 @@ data = {
 "tag": "circuit"
 },
 "close_quarters": {
-"desc": "Specials from towers near the core hit +80% harder.",
+"desc": "Specials from towers near the core (the dashed ring) hit +80% harder.",
 "name": "Close Quarters",
 "power": 0.8,
 "rarity": "rare",
@@ -286,7 +680,7 @@ data = {
 "time": 3.0
 },
 "lane_watch": {
-"desc": "Towers beside a lane attack 40% faster and deal +25% basic damage.",
+"desc": "Towers beside a lane (the shaded band) attack 40% faster and deal +25% basic damage.",
 "dmg_mult": 1.25,
 "name": "Lane Watch",
 "rarity": "standard",
@@ -303,16 +697,14 @@ data = {
 "targets": 3
 },
 "long_haul": {
-"desc": "Specials gain +15% per 100px you ran since your last special (max +90%).",
-"max": 0.9,
+"desc": "Specials gain +15% per 100px you ran since your last special.",
 "name": "Long Haul",
 "per_100px": 0.15,
 "rarity": "rare",
 "tag": "circuit"
 },
 "momentum": {
-"desc": "Fire specials within 3s of each other: +20% power per link (max +80%).",
-"max": 0.8,
+"desc": "Fire specials within 3s of each other: +20% power per link.",
 "name": "Momentum",
 "per_link": 0.2,
 "rarity": "mythic",
@@ -320,9 +712,10 @@ data = {
 "window": 3.0
 },
 "overclock": {
-"desc": "The first special you fire each wave goes off without a cooldown.",
-"name": "Overclock",
+"desc": "Underdog: towers that have fired their special fewer times this wave than your busiest tower recharge 50% faster.",
+"name": "Underdog",
 "rarity": "rare",
+"rate": 1.5,
 "tag": "circuit"
 },
 "return_trip": {
@@ -348,8 +741,7 @@ data = {
 "tag": "salvage"
 },
 "savings_vault": {
-"desc": "At the end of each wave gain 12% of your unspent gold (max 60).",
-"max": 60,
+"desc": "At the end of each wave gain 12% of your unspent gold.",
 "name": "Savings Vault",
 "rarity": "rare",
 "rate": 0.12,
@@ -364,12 +756,12 @@ data = {
 "tag": "salvage"
 },
 "second_wind": {
-"desc": "+2 hearts. Being knocked out costs the core only 4.",
-"hearts": 2,
-"ko_core_damage": 4.0,
+"desc": "Getting knocked out refills your dash and gives +40% move speed for 4s after you get back up.",
 "name": "Second Wind",
 "rarity": "rare",
-"tag": "stride"
+"speed_mult": 1.4,
+"tag": "stride",
+"time": 4.0
 },
 "shoulder_check": {
 "cooldown": 3.0,
@@ -398,8 +790,7 @@ data = {
 },
 "static_step": {
 "damage_per_charge": 10.0,
-"desc": "Every 10 steps stores a charge (max 3). Your next dash releases them as a shock.",
-"max_charges": 3,
+"desc": "Every 10 steps stores a charge. Your next dash releases them as a shock.",
 "name": "Static Step",
 "radius": 46.0,
 "rarity": "rare",
@@ -425,6 +816,338 @@ data = {
 "spacing": 9.0,
 "tag": "stride",
 "tick": 0.45
+},
+"hot_spot": {
+"desc": "At the start of each wave one tower's zone glows gold. Its specials this wave are +80% and pay 10 gold each.",
+"gold": 10,
+"name": "Hot Spot",
+"power": 0.8,
+"rarity": "rare",
+"tag": "salvage"
+},
+"lure": {
+"cooldown": 3.0,
+"desc": "Stand still for 1.5s outside every zone: lane foes within 90px step off the lane toward you for 2s (not the boss).",
+"name": "Lure",
+"radius": 90.0,
+"rarity": "mythic",
+"still_time": 1.5,
+"tag": "bastion",
+"time": 2.0
+},
+"hit_and_run": {
+"desc": "Coins you pick up while dashing count double.",
+"mult": 2.0,
+"name": "Hit and Run",
+"rarity": "standard",
+"tag": "salvage"
+},
+"ghost_runner": {
+"delay": 3.0,
+"desc": "A ghost copies your path 3s behind you. Ready zones it enters fire at 50%.",
+"name": "Ghost Runner",
+"power": 0.5,
+"rarity": "mythic",
+"tag": "stride"
+},
+"far_flung": {
+"desc": "Specials are +6% for every 50px the tower stands from the core.",
+"name": "Far Flung",
+"per_50px": 0.06,
+"rarity": "rare",
+"tag": "circuit"
+},
+"hermit": {
+"damage_mult": 1.15,
+"desc": "Towers with no other tower within 120px get +30% range and +15% damage.",
+"name": "Hermit",
+"radius": 120.0,
+"range_mult": 1.3,
+"rarity": "standard",
+"tag": "bastion"
+},
+"twin_towers": {
+"desc": "Two towers of the same type within 80px share one zone: entering it fires both at 70%.",
+"name": "Twin Towers",
+"power": 0.7,
+"radius": 80.0,
+"rarity": "rare",
+"tag": "circuit"
+},
+"rent_control": {
+"desc": "A tower you haven't moved for 3 waves pays 15 gold after every wave.",
+"gold": 15,
+"name": "Rent Control",
+"rarity": "rare",
+"tag": "salvage",
+"waves": 3
+},
+"lightning_rod": {
+"damage_per_tower": 0.1,
+"desc": "Coil chains can jump through your towers. Each tower in the chain adds 1 jump and +10% chain damage.",
+"jumps_per_tower": 1,
+"name": "Lightning Rod",
+"rarity": "rare",
+"tag": "circuit",
+"tower": "coil"
+},
+"bank_shot": {
+"desc": "Ballista bolts that fly past another tower bounce off it toward a new foe.",
+"name": "Bank Shot",
+"rarity": "rare",
+"reach": 12.0,
+"tag": "bastion",
+"tower": "ballista"
+},
+"hoarder": {
+"cost_mult": 1.2,
+"desc": "Towers get +1% damage for every 10 unspent gold. RISK: towers cost 20% more.",
+"name": "Hoarder",
+"per_10_gold": 0.01,
+"rarity": "mythic",
+"tag": "wager"
+},
+"layaway": {
+"desc": "You can buy a tower without enough gold. The debt is paid from the gold you earn, and you keep nothing until it is paid off.",
+"name": "Layaway",
+"rarity": "rare",
+"tag": "salvage"
+},
+"speedrun": {
+"bonus_mult": 1.5,
+"desc": "Kill the last foe within 20s of the wave's last spawn: wave bonus +50%. RISK: foes move 10% faster.",
+"name": "Speedrun",
+"rarity": "rare",
+"speed_mult": 1.1,
+"tag": "wager",
+"window": 20.0
+},
+"sharpened_heads": {
+"desc": "Ballista basic damage +20%.",
+"mult": 1.2,
+"name": "Sharpened Heads",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "ballista"
+},
+"brass_tongue": {
+"desc": "Bell pulse is 25% wider and slows 10% more.",
+"name": "Brass Tongue",
+"radius_mult": 1.25,
+"rarity": "standard",
+"slow_add": 0.1,
+"tag": "circuit",
+"tower": "bell"
+},
+"heavy_charge": {
+"desc": "Mortar shells deal +20% damage.",
+"mult": 1.2,
+"name": "Heavy Charge",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "mortar"
+},
+"copper_coil": {
+"desc": "Coil range +25%.",
+"name": "Copper Coil",
+"range_mult": 1.25,
+"rarity": "standard",
+"tag": "circuit",
+"tower": "coil"
+},
+"lucky_coin": {
+"chance": 0.08,
+"desc": "8% of kills pay triple gold.",
+"mult": 3.0,
+"name": "Lucky Coin",
+"rarity": "standard",
+"tag": "salvage"
+},
+"spring_steel": {
+"desc": "Every C.D.S. trap takes 2 more hits before it needs re-arming.",
+"hits": 2,
+"name": "Spring Steel",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "cds"
+},
+"long_reach": {
+"desc": "You re-arm C.D.S. traps from twice as far away.",
+"name": "Long Reach",
+"radius_mult": 2.0,
+"rarity": "standard",
+"tag": "stride",
+"tower": "cds"
+},
+"trappers_stride": {
+"desc": "Each trap you re-arm gives +20% move speed for 2s (stacks without limit).",
+"name": "Trapper's Stride",
+"rarity": "rare",
+"speed": 0.2,
+"tag": "stride",
+"time": 2.0,
+"tower": "cds"
+},
+"cage_fee": {
+"desc": "Foes that die while held by a net or Tripwire, or right after a trap hit, drop +4 gold.",
+"gold": 4.0,
+"name": "Cage Fee",
+"rarity": "rare",
+"tag": "salvage",
+"tower": "cds",
+"window": 1.5
+},
+"snare_drum": {
+"desc": "A foe caught by a C.D.S. trap is marked (x1.5) for 3s, even with no Bell nearby.",
+"mark_mult": 1.5,
+"name": "Snare Drum",
+"rarity": "rare",
+"tag": "circuit",
+"time": 3.0,
+"tower": "cds"
+},
+"spring_cleaning": {
+"desc": "Firing the Tripwire re-arms every trap on the field, and each trap's next hit deals double.",
+"mult": 2.0,
+"name": "Spring Cleaning",
+"rarity": "mythic",
+"tag": "circuit",
+"tower": "cds"
+},
+"choir_practice": {
+"desc": "Quickening's aura reaches 40% further, and towers in it also recharge specials 10% faster.",
+"name": "Choir Practice",
+"range_mult": 1.4,
+"rarity": "standard",
+"rate": 1.1,
+"tag": "circuit",
+"tower": "bell"
+},
+"bare_steel": {
+"desc": "Foes whose armour was stripped by Shatter Pulse take +30% from every tower.",
+"mult": 1.3,
+"name": "Bare Steel",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "bell"
+},
+"vigil": {
+"desc": "Bell specials heal the core 3 HP. With Sanctuary, the special readies the 2 nearest towers.",
+"heal": 3.0,
+"name": "Vigil",
+"rarity": "rare",
+"ready": 2,
+"tag": "bastion",
+"tower": "bell"
+},
+"napalm": {
+"desc": "Burning ground lasts twice as long and slows foes standing in it by 25%.",
+"life_mult": 2.0,
+"name": "Napalm",
+"rarity": "standard",
+"slow": 0.25,
+"tag": "bastion",
+"tower": "mortar"
+},
+"flak_screen": {
+"air_mult": 1.4,
+"desc": "Mortar shells hit flyers for half damage even without Airburst. With Airburst: +40% to flyers.",
+"name": "Flak Screen",
+"plain_mult": 0.5,
+"rarity": "rare",
+"tag": "bastion",
+"tower": "mortar"
+},
+"faraday_suit": {
+"desc": "Storm Cloak lasts 2s longer, and you run 20% faster while it is on.",
+"name": "Faraday Suit",
+"rarity": "standard",
+"speed_mult": 1.2,
+"tag": "stride",
+"time": 2.0,
+"tower": "coil"
+},
+"static_cling": {
+"desc": "Foes shocked by a Coil take +20% from Ballista bolts for 2s.",
+"mult": 1.2,
+"name": "Static Cling",
+"rarity": "standard",
+"tag": "circuit",
+"time": 2.0,
+"tower": "coil"
+},
+"kick_em": {
+"desc": "Stunned, pinned or held foes take +35% from towers.",
+"mult": 1.35,
+"name": "Kick 'Em While Down",
+"rarity": "rare",
+"tag": "bastion"
+},
+"cross_training": {
+"desc": "A tower's second upgrade path can go to tier 2 (was tier 1).",
+"name": "Cross-Training",
+"rarity": "mythic",
+"tag": "circuit",
+"tiers": 1
+},
+"masterwork": {
+"desc": "A tower with a tier-3 path recharges its special 20% faster.",
+"name": "Masterwork",
+"rarity": "rare",
+"rate": 1.2,
+"tag": "circuit"
+},
+"proving_ground": {
+"desc": "A tower with no upgrades deals +40% damage.",
+"mult": 1.4,
+"name": "Proving Ground",
+"rarity": "standard",
+"tag": "bastion"
+},
+"full_roster": {
+"count": 5,
+"desc": "A tower type with 5 on the field: those towers attack 15% faster.",
+"name": "Full Roster",
+"rarity": "rare",
+"rate_mult": 0.87,
+"tag": "bastion"
+},
+"mixed_bag": {
+"desc": "Specials +5% for each tower type you have on the field (all 5 types: +25%).",
+"name": "Mixed Bag",
+"per_type": 0.05,
+"rarity": "rare",
+"tag": "circuit"
+},
+"franchise": {
+"desc": "Your runner's tower type can have 7 on the field. RISK: every other type is capped at 3.",
+"name": "Franchise",
+"other_cap": 3,
+"own_cap": 7,
+"rarity": "mythic",
+"tag": "wager"
+},
+"overtime": {
+"desc": "Each Endless wave you clear: +3% tower damage for the rest of the run.",
+"endless": true,
+"name": "Overtime",
+"per_wave": 0.03,
+"rarity": "rare",
+"tag": "salvage"
+},
+"afterglow": {
+"desc": "Glimmers hit by a Bell pulse or a Coil shock stay visible for 3s.",
+"name": "Afterglow",
+"rarity": "standard",
+"tag": "circuit",
+"time": 3.0
+},
+"keg_stand": {
+"desc": "Stamping out a Sapper keg makes that tower's next special +60%.",
+"name": "Keg Stand",
+"power": 0.6,
+"rarity": "rare",
+"tag": "greentext"
 }
 },
 "choices": 3,
@@ -451,8 +1174,23 @@ data = {
 "start": 70.0
 }
 },
-"rerolls_per_slot": 1,
+"rerolls_per_slot": 2,
+"frozen_slot_rerolls": 0,
+"draft_every": 2,
 "sets": {
+"greentext": {
+"color": Color(0.470588, 0.8, 0.290196, 1),
+"name": "Greentext",
+"tiers": [{
+"count": 2,
+"desc": "Kills drop +1 gold",
+"kill_gold_add": 1.0
+}, {
+"count": 4,
+"desc": "Specials +15% power",
+"special_power": 0.15
+}]
+},
 "bastion": {
 "color": Color(0.54902, 0.941176, 0.419608, 1),
 "name": "Bastion",

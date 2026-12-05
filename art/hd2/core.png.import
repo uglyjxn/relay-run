@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://d17nry4pw3axb"
+path="res://.godot/imported/core.png-8050d831a85a8a32c1f159589ecf3a6d.image"
+
+[deps]
+
+source_file="res://art/hd2/core.png"
+dest_files=["res://.godot/imported/core.png-8050d831a85a8a32c1f159589ecf3a6d.image"]
+
+[params]
+

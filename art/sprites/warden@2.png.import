@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cpaag3i65mmvp"
+path="res://.godot/imported/warden@2.png-c220fd5807a457cef177e8556a96a864.image"
+
+[deps]
+
+source_file="res://art/sprites/warden@2.png"
+dest_files=["res://.godot/imported/warden@2.png-c220fd5807a457cef177e8556a96a864.image"]
+
+[params]
+

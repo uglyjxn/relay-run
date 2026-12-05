@@ -1,0 +1,107 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_chars"]
+
+[resource]
+script = ExtResource("1_chars")
+notes = "Playable runners (0.13 character select, jan 2026-12-01). Each has hearts, a speed multiplier, an action on the dash button (dash / lantern / bash), a tower they pair with, and kit numbers read by scripts/kit.gd. lines = the text on the select card. no_augments = augments left out of that runner's drafts."
+data = {
+"default": "chuddy",
+"order": ["chuddy", "kestrel", "lamplighter", "warden"],
+"characters": {
+"chuddy": {
+"action": "dash",
+"chalk_life": 6.0,
+"chalk_spacing": 5.0,
+"chalk_split_count": 2,
+"chalk_split_deg": 10.0,
+"chalk_dmg_mult": 1.5,
+"color": Color(0.462745, 0.894118, 0.8, 1),
+"dash_charges": 1,
+"handoff_ready_frac": 0.7,
+"hp": 5,
+"lines": ["Chalk Line: Your trail stays 6 s. Ballista bolts crossing it split into 3 and deal +50%.", "Hot Hand-off (dash): Dash into a zone to fire it at 70% recharge.", "Grand Relay: Every 5th special, every Ballista fires its volley."],
+"name": "Chuddy",
+"no_augments": [],
+"relay_every": 5,
+"role": "Trailblazer",
+"speed_mult": 1.0,
+"sprite": "player",
+"tower": "ballista",
+"zone_mult": 1.2
+},
+"kestrel": {
+"action": "dash",
+"arc_extra_jumps": 3,
+"arc_power": 0.6,
+"color": Color(1, 0.690196, 0.376471, 1),
+"dash_charges": 2,
+"hp": 4,
+"lines": ["Static: Running fills a bar, standing drains it. Full bar: every Coil shock also arcs off you.", "Arc Dash: Dash into a zone to fire it, get the dash back and spend the bar (up to +60%, Coil +3 jumps).", "Thunder Run: Fill the bar 3 times, then for 5 s every zone you enter fires."],
+"name": "Kestrel",
+"no_augments": [],
+"rod_damage_mult": 1.5,
+"rod_range": 80.0,
+"role": "Storm Runner",
+"speed_mult": 1.2,
+"sprite": "kestrel",
+"static_drain_time": 3.0,
+"static_fill_time": 4.5,
+"thunder_fills": 3,
+"thunder_time": 5.0,
+"tower": "coil",
+"zone_mult": 1.0
+},
+"lamplighter": {
+"action": "lantern",
+"bell_lantern_radius_mult": 0.7,
+"color": Color(0.956863, 0.784314, 0.25098, 1),
+"dash_charges": 1,
+"festival_every": 4,
+"hp": 5,
+"lantern_cd": 2.0,
+"lantern_mark_mult": 1.5,
+"lantern_mark_time": 1.0,
+"lantern_max": 3,
+"lantern_pulse": 0.5,
+"lantern_radius": 52.0,
+"lantern_slow": 0.35,
+"lines": ["Lantern (instead of dash): Plant up to 3. A lantern in a zone fires it as soon as it is ready.", "Little Bells: Lanterns slow foes 35% and mark them (x1.5). Bell specials ring from every lantern.", "Festival: Every 4th lantern shot fires every tower with a lantern, cooldown or not."],
+"name": "Lamplighter",
+"no_augments": ["double_dash", "afterimage", "dash_strike", "live_wire", "ricochet_dash", "slipstream", "static_step", "slingshot", "blink_relay"],
+"role": "Planner",
+"speed_mult": 1.0,
+"sprite": "lamplighter",
+"tower": "bell",
+"zone_mult": 1.0
+},
+"warden": {
+"action": "bash",
+"bash_cooldown": 2.5,
+"bash_damage": 4.0,
+"bash_knockback": 40.0,
+"bash_reach": 10.0,
+"bash_speed": 330.0,
+"bash_stun": 0.3,
+"bash_time": 0.16,
+"block_hit_interval": 1.5,
+"color": Color(0.658824, 0.784314, 0.941176, 1),
+"dash_charges": 1,
+"hp": 8,
+"lines": ["Living Wall: Lane foes cannot walk past you. They stop and hit you instead.", "Shield Bash (instead of dash): Shoves foes back and spots them 12 s: +50% from all towers, x2 Mortar.", "Siege Order: Every 3rd Mortar special shells every spotted foe and stuns them 1.5 s."],
+"mortar_spot_mult": 2.0,
+"name": "Warden",
+"no_augments": [],
+"role": "Spotter",
+"siege_every": 3,
+"siege_stun": 1.5,
+"speed_mult": 0.9,
+"sprite": "warden",
+"spot_mult": 1.5,
+"spot_time": 12.0,
+"sprite_scale": 1.0,
+"tower": "mortar",
+"zone_mult": 1.0
+}
+}
+}

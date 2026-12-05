@@ -5,3 +5,10 @@ builds/
 *.pck
 __pycache__/
 *.pyc
+# local install drops and OS clutter
+_incoming_*/
+*.zip
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/

@@ -1,5 +1,5 @@
 """Relay Run sound effects, synthesised from scratch (original, no samples).
-Run: python3 sfx.py OUTDIR  -> OUTDIR/<name>.wav (variants as <name>_2.wav ...)"""
+Run: python3 sfx.py OUTDIR [name ...]  -> OUTDIR/<name>.wav (variants as <name>_2.wav ...)"""
 import sys, os
 import numpy as np
 from synth import *
@@ -433,6 +433,183 @@ def defeat():
     return reverb_mono(out, 0.35, 1.5, 2.8)
 
 
+# ------------------------------------------------------------------ 0.15 polish: runner kits, new foes, draft, warnings
+def zone_enter():
+    """Stepping into an activation zone: soft airy thump with a bright edge."""
+    d = 0.18
+    th = thud(320, 140, 0.12, 30) * 0.5
+    air = bp_sweep(noise(d), 900, 3200, 1.6) * env_exp(d, 22) * 0.35
+    return mix(th, air, click(0.004, 5000) * 0.2)
+
+
+def lantern_plant():
+    """Lantern set down: small glass clink and a warm flicker."""
+    out = np.zeros(n(0.4))
+    clink = additive(midi(93), 0.25, [1, 0, 0.4, 0, 0.2], inharm=0.02, decays=[14, 1, 20, 1, 28]) * 0.35
+    place(out, clink, 0)
+    flick = bp(noise(0.3), 300, 1400) * env_adsr(0.3, 0.05, 0.05, 0.6, 0.18) * 0.25
+    place(out, flick, 0.03)
+    place(out, thud(260, 160, 0.08, 40) * 0.4, 0)
+    return out
+
+
+def lantern_fire():
+    """A lantern fires a zone: whoomp of flame plus a rising chime."""
+    out = np.zeros(n(0.55))
+    whoomp = lp(noise(0.3), 1200) * env_adsr(0.3, 0.03, 0.08, 0.5, 0.18) * 0.6
+    place(out, whoomp, 0)
+    for i, m in enumerate([79, 86]):
+        place(out, additive(midi(m), 0.3, [1, 0.3, 0.1], decays=[10, 14, 20]) * 0.3, 0.05 + i * 0.06)
+    return reverb_mono(out, 0.2, 0.5)
+
+
+def bash():
+    """Shield bash: heavy wooden-metal shove."""
+    d = 0.3
+    body = thud(180, 60, 0.22, 16)
+    clang = additive(330, 0.25, [1, 0.5, 0.6, 0.3], inharm=0.015, decays=[14, 16, 20, 24]) * 0.35
+    crunch = bp(noise(0.1), 500, 3000) * env_exp(0.1, 35) * 0.5
+    return drive(mix(body, clang, crunch), 2.0)
+
+
+def static_full():
+    """Kestrel's static bar fills: crackle rising into a buzz."""
+    d = 0.45
+    buzz = lp(saw(np.geomspace(110, 220, n(d)), d, 20), 2400) * env_adsr(d, 0.15, 0.05, 0.6, 0.2) * 0.3
+    crk = hp(noise(d), 3000) * (R.uniform(0, 1, n(d)) > 0.96) * env_adsr(d, 0.2, 0.05, 0.8, 0.1) * 0.6
+    ping = additive(midi(96), 0.2, [1, 0.2]) * env_exp(0.2, 20) * 0.25
+    out = mix(buzz, crk)
+    place(out, ping, 0.3)
+    return out
+
+
+def thunder_run():
+    """Thunder Run starts: thunder roll and electric fanfare."""
+    out = np.zeros(n(1.0))
+    roll = lp(noise(0.9), 500) * env_adsr(0.9, 0.05, 0.2, 0.6, 0.5) * 0.8
+    place(out, roll, 0)
+    place(out, special_coil()[: n(0.5)] * 0.5, 0)
+    for i, m in enumerate([74, 81, 86]):
+        place(out, brass(m, 0.35, 0.8) * 0.18, 0.12 + i * 0.08)
+    return drive(out, 1.3)
+
+
+def chalk_split():
+    """Chalk split: dry scratch and a bright twang pair."""
+    d = 0.18
+    scratch = bp(noise(d), 2500, 7000) * env_exp(d, 30) * 0.4
+    tw = mix(shoot(1)[: n(0.15)] * 0.4, sine(midi(88), 0.1) * env_exp(0.1, 35) * 0.2)
+    out = np.zeros(n(d))
+    place(out, scratch, 0)
+    place(out, tw, 0.02)
+    return out
+
+
+def brood_pop():
+    """Broodsack bursts: wet pop and scatter."""
+    d = 0.35
+    pop = thud(700, 120, 0.12, 25)
+    wet = lp(noise(0.25), 1600) * env_exp(0.25, 16) * 0.6
+    patter = bp(noise(0.3), 1500, 5000) * (R.uniform(0, 1, n(0.3)) > 0.93) * env_exp(0.3, 10) * 0.5
+    out = np.zeros(n(d))
+    place(out, mix(pop, wet), 0)
+    place(out, patter, 0.05)
+    return drive(out, 1.5)
+
+
+def sapper_fuse():
+    """Sapper lights a keg: hiss of a fuse."""
+    d = 0.6
+    hiss = hp(noise(d), 2500) * env_adsr(d, 0.02, 0.05, 0.7, 0.2) * 0.4
+    sp = hp(noise(d), 4000) * (R.uniform(0, 1, n(d)) > 0.97) * env_adsr(d, 0.02, 0.05, 0.8, 0.2) * 0.6
+    return mix(hiss, sp, click(0.006, 3000) * 0.5)
+
+
+def glimmer():
+    """Glimmer fades out: soft descending glass shimmer."""
+    out = np.zeros(n(0.6))
+    for i, m in enumerate([96, 91, 87, 84]):
+        place(out, additive(midi(m), 0.3, [1, 0.2], decays=[12, 18]) * 0.18, i * 0.05)
+    return reverb_mono(out, 0.4, 0.7)
+
+
+def card_deal():
+    """Draft card slides in: paper whoosh and a tap."""
+    d = 0.16
+    sw = bp_sweep(noise(d), 3000, 1200, 1.2) * env_adsr(d, 0.02, 0.03, 0.6, 0.08) * 0.4
+    tap = mix(click(0.005, 2500) * 0.4, thud(500, 300, 0.04, 60) * 0.25)
+    out = np.zeros(n(d))
+    place(out, sw, 0)
+    place(out, tap, 0.1)
+    return out
+
+
+def reroll():
+    """Card flip on reroll: quick flutter and a pluck."""
+    out = np.zeros(n(0.3))
+    for i in range(4):
+        place(out, bp(noise(0.02), 2000, 6000) * env_exp(0.02, 150) * 0.4, i * 0.025)
+    place(out, additive(midi(81), 0.18, [1, 0.4, 0.2], decays=[18, 24, 30]) * 0.3, 0.11)
+    return out
+
+
+def reveal_rare():
+    """A Rare draft: two-chord shimmer."""
+    out = np.zeros(n(0.9))
+    for i, m in enumerate([72, 76, 79, 84]):
+        place(out, additive(midi(m), 0.6, [1, 0.3, 0.15], decays=[5, 8, 12]) * 0.2, i * 0.04)
+    return reverb_mono(out, 0.35, 0.9)
+
+
+def reveal_mythic():
+    """A Mythic draft: glittering rise and a bright chord."""
+    out = np.zeros(n(1.4))
+    for i, m in enumerate([72, 76, 79, 83, 86, 91, 95]):
+        place(out, additive(midi(m), 0.4, [1, 0.25], decays=[8, 12]) * 0.16, i * 0.045)
+    for m in [79, 83, 86, 91]:
+        place(out, brass(m, 0.8, 0.9) * 0.1, 0.35)
+    return reverb_mono(out, 0.4, 1.2)
+
+
+def set_bonus():
+    """Set bonus reached: lock-in clunk plus a three-note rise."""
+    out = np.zeros(n(0.7))
+    place(out, thud(300, 150, 0.1, 30) * 0.5, 0)
+    for i, m in enumerate([79, 84, 88]):
+        place(out, additive(midi(m), 0.35, [1, 0.3, 0.12], decays=[8, 12, 16]) * 0.3, 0.06 + i * 0.07)
+    return reverb_mono(out, 0.25, 0.6)
+
+
+def heartbeat():
+    """Core in danger: low double heartbeat."""
+    out = np.zeros(n(0.6))
+    place(out, thud(70, 45, 0.16, 18), 0)
+    place(out, thud(60, 40, 0.18, 16) * 0.75, 0.2)
+    return lp(out, 400)
+
+
+def sting_elite():
+    """Elite wave: short dissonant horn stab and drum."""
+    out = np.zeros(n(1.0))
+    for m in [50, 56, 62]:
+        place(out, brass(m, 0.6, 0.9) * 0.22, 0)
+    place(out, drum_hit(110, 0.5) * 0.7, 0)
+    place(out, drum_hit(90, 0.5) * 0.6, 0.2)
+    return reverb_mono(out, 0.3, 0.9)
+
+
+def sting_final():
+    """Last wave: rising horn line over drums."""
+    out = np.zeros(n(1.6))
+    for i, m in enumerate([50, 53, 57, 62]):
+        place(out, brass(m, 0.5, 0.8) * 0.24, i * 0.18)
+        place(out, drum_hit(100 - i * 6, 0.4) * 0.5, i * 0.18)
+    for m in [50, 57, 62, 66]:
+        place(out, brass(m, 0.9, 1.0) * 0.14, 0.75)
+    place(out, drum_hit(70, 0.9) * 0.8, 0.75)
+    return reverb_mono(out, 0.3, 1.2)
+
+
 # ------------------------------------------------------------------ bank
 BANK = {
     # name: (generator(s), peak level)
@@ -474,12 +651,33 @@ BANK = {
     "boss_kill": ([boss_kill], 0.95),
     "victory": ([victory], 0.85),
     "defeat": ([defeat], 0.8),
+    # 0.15 polish
+    "zone_enter": ([zone_enter], 0.45),
+    "lantern_plant": ([lantern_plant], 0.55),
+    "lantern_fire": ([lantern_fire], 0.6),
+    "bash": ([bash], 0.75),
+    "static_full": ([static_full], 0.55),
+    "thunder_run": ([thunder_run], 0.85),
+    "chalk_split": ([chalk_split], 0.4),
+    "brood_pop": ([brood_pop], 0.65),
+    "sapper_fuse": ([sapper_fuse], 0.5),
+    "glimmer": ([glimmer], 0.45),
+    "card_deal": ([card_deal], 0.45),
+    "reroll": ([reroll], 0.55),
+    "reveal_rare": ([reveal_rare], 0.6),
+    "reveal_mythic": ([reveal_mythic], 0.75),
+    "set_bonus": ([set_bonus], 0.65),
+    "heartbeat": ([heartbeat], 0.7),
+    "sting_elite": ([sting_elite], 0.8),
+    "sting_final": ([sting_final], 0.85),
 }
 
 
-def build(outdir):
+def build(outdir, only=None):
     os.makedirs(outdir, exist_ok=True)
     for name, (gens, peak) in BANK.items():
+        if only and name not in only:
+            continue
         for i, g in enumerate(gens):
             x = trim_tail(hp(g(), 25))
             x = fade(x, 0.0005, 0.01)
@@ -490,4 +688,5 @@ def build(outdir):
 
 
 if __name__ == "__main__":
-    build(sys.argv[1] if len(sys.argv) > 1 else "out_sfx")
+    # python3 sfx.py OUTDIR [name ...]  -> only the named sounds (0.15: keeps the older files untouched)
+    build(sys.argv[1] if len(sys.argv) > 1 else "out_sfx", sys.argv[2:] or None)

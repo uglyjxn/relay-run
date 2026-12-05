@@ -1,4 +1,4 @@
-# Relay Run: project rules
+# chud-run (formerly Relay Run): project rules
 
 Persistent rules for anyone (human or Claude) working in this folder.
 
@@ -20,8 +20,8 @@ Persistent rules for anyone (human or Claude) working in this folder.
   `user://settings.cfg`. The run save is `user://run_save.json` (`scripts/save.gd`).
 - Bolts, shells and enemies are pooled (`Game._acquire/_release`). Anything pooled must reset
   every field in `setup()`.
-- Art style is "Warm & Soft" (jan's pick): 24 px towers, 16 px runner/small foes, 32 px boss,
-  coloured outlines, 5 tones, no dither. World sprites are PNGs in `art/sprites/` (imported as
+- Art style since 0.24 is style B "Painted" (see below). Before: "Warm & Soft": 24 px towers, 16 px runner/small foes, 32 px boss,
+  coloured outlines, 5 tones, no dither (still used for the hearts). World sprites are PNGs in `art/sprites/` (imported as
   Image), loaded by `scripts/art.gd`; HUD hearts stay text grids. The enemy sprites added in 0.3
   come from `tools/sprites.py`. Since 0.4 the sprites carry stronger depth shading (jan's option B:
   raised bases on towers, core, Heavy, Breaker), made by `tools/make_depth_sprites.sh` from the flat
@@ -30,19 +30,126 @@ Persistent rules for anyone (human or Claude) working in this folder.
   effects, `scripts/music.gd` picks the loop for the day step / boss. Never add unlicensed audio (CC0 or own only). Keep lanes, build spots, activation zones,
   flyers, elites and cooldown states readable.
 
+## Style-B art (0.24, jan 2026-12-04)
+- jan scrapped the old unit art and picked style B "Painted" (no outlines, 8 soft tones, deep AO; Sea of Stars-like
+  but original). Units, towers, core are SDF 3D models in `tools/art_b/` rendered to atlases in `art/hd2/` +
+  `scripts/hd2_meta.gd` (`build_game.py` then `install_game.py`, then `godot --headless --import`). Never hand-edit hd2 PNGs.
+- jan's fixes that must stay: runners have no visible human faces (hats / hoods / void faces with glowing eyes),
+  the Breaker is a dark indigo Grunt/Heavy chief with spiked iron and no plants, the Hunter looks like the game icon.
+- Units: 5 facings (s, se, e, ne, n; west mirrored), flyers s/se/n; `Art.dir_frame` picks the view, `Art.draw_at_foot`
+  draws by the model origin (feet). Towers: `Art.aim_key` (32 aim steps), `Art.swing_key` (bell), C.D.S. `@frame`.
+  Muzzle / pivot points come from the meta, never from pixel guesses. Looks only: keep the benchmark checksum.
+- Floors: jan picked Old Town Square (Alpha) and Mountain Pass (Switchback), calm and lit (jan: maps were "too busy",
+  units must stand out). Keep floors low-contrast and muted; props at the edges. Night light is the additive
+  `<floor>_lamps` layer (`day_night.light_add`).
+
+## Maps (0.10, jan 2026-12-01)
+- Displayed title is "chud-run" (folder stays piss1). Title-screen map selector: "Alpha Map" (the 0.9
+  map) and "Switchback" (plain ground, no background yet, zigzag lane, one entrance, early-round-style
+  stream waves, no boss). Maps are listed in `data/maps.tres`; each has its own arena + waves table.
+- Flyers follow the lanes on every map (jan: free flyers did not fit in).
+
+## Polish (0.15, jan 2026-12-01)
+- jan approved the 0.15 polish plan except screen fades between title / select / game (title flow unchanged).
+  Juice lives in `scripts/fx.gd` (corpses, dust, merged outlined numbers), HUD feedback in `scripts/hud.gd`
+  (coin flights to the purse, low-core edge, edge warnings, draft deal / flip, end screen count-up).
+  Ready zones show no READY label in the world any more (the glow and the bottom bar say it).
+
+## Tower motion (0.16, jan 2026-12-02)
+- jan approved the motion mock-up (https://claude.ai/artifact/3HPcWEeL5zC3TKuM9UYhQw). Towers split into base +
+  head (`Art.HEAD_CUT`, RotSprite-style rotation cached in 64 steps; Coil = column + orb); the Ballista head is
+  drawn in code (`Art._ballista_head`, 3 reload frames). Motion is looks only: never delay or move an attack
+  for an animation. Numbers in `towers.tres` → `motion`. A new turning tower look needs a HEAD_CUT entry; check it
+  with `--test=motionshots` (the C.D.S. does not turn and has none).
+
+## 0.17 (jan 2026-12-02)
+- Augments have no max caps any more (jan: remove every "max X%" limit). Don't add new caps.
+- Drafts prefer cards not yet shown this run (`Game.seen_augments`, saved).
+- Ids kept after reworks: `pickpocket` = Magnet Dash, `overclock` = Underdog.
+- 5th tower: Cockcage Distribution System (id `cds`, card name "C.D.S."): traps on the lane the runner re-arms by
+  walking over them, Tripwire special. Its sprites come from the approved snarewright mock-ups (no HEAD_CUT:
+  it does not turn); the dispense animation is `cds@0-3` per look, picked by `Tower.dispense_key`.
+- Placement markers only show for augments the player owns.
+
+## Ground life (0.18, jan 2026-12-02)
+- jan approved the ground mock-up (https://claude.ai/artifact/M2Xq7WZTFx46sWruNS8dzB): the old planters are paved over
+  in the Old Town Square floor (made by `tools/floors/floor_ground.gd` from `tools/floors/src-0.17/`), and `scripts/ambience.gd`
+  adds pigeons, blowing leaves, butterflies / fireflies / moths. Switchback's plain ground is baked by `Arena.bake_ground`.
+  Looks only, drawn under towers and foes (z -4), numbers in the arena tables -> `ambience`. Never put ambience on the lane.
+
+## Difficulty, Endless and damage breakdown (0.19, jan 2026-12-02)
+- Normal is 15 waves on both maps (Alpha: Breaker on 15; Switchback: no boss, crowns from 6). Every wave has a
+  `threat` line shown in the wave preview; keep one when adding waves. Waves 1-3 stay gentle and there must be no
+  single-wave cliff (0.17 died on wave 4); check with the bots (`--spend`) on both maps, compact and spread layouts.
+- Groups marked `exact` ignore count_mult / gap_mult. Endless settings live in each wave table under `endless`;
+  `scripts/endless.gd` only builds the waves (seeded, saved in the run save so a reload replays the same wave).
+  Every new run starts in Normal; Endless only after the Normal victory ("Continue to Endless" / "End Run").
+- Damage breakdown: every hit goes through `Game.damage_enemy`, which credits the HP actually removed to one row:
+  `tower:<kind>` (all towers of a kind, their bolts / shells / bleed / fire / traps), `aug:<id>` for augments that
+  deal damage themselves (pass the credit), `runner` for kit hits. Buff augments add to the tower's row. Anything
+  new that deals damage must pass a credit or a tower, and a pooled projectile must reset `credit` in setup().
+
+## Tower cap (0.20, jan 2026-12-03)
+- At most `economy.max_per_kind` (5) towers of each type on the field (jan's answer to maxed builds coasting with
+  surplus gold). `Game.kind_full()` guards `place_tower_at`; the build cards show "n/5" and FULL. Any future augment
+  or kit that creates, copies or converts towers must respect the cap (check `kind_full`). `--test=towercap`.
+
+## Drafts and Workshop 2 (0.20, jan 2026-12-03)
+- 143 augments: jan picked 23 of the 32 Workshop 2 cards (https://claude.ai/artifact/RJWbUgMCH2dYjbtg5g52Ct). Cards with
+  `endless: true` (Overtime) are only offered in Endless. Franchise changes the per-type cap (`Game.kind_cap(kind)`).
+- Drafts: the start draft, then after waves 1, 3, 5 ... (`draft_every` 2; the Normal victory still offers Endless with a draft).
+  One card per draft can be frozen (`Game.frozen_id`, saved): it takes a slot in the next draft. jan: test that cards
+  work, no balance passes for this change.
+
+## Performance (0.21, jan 2026-12-03)
+- jan made a performance pass with ChatGPT (enemy grid for bolts / C.D.S., baked tower-head atlases in `art/tower_heads/`,
+  sprite-cached bolts and cages, rolling DPS window, spark / dust caps, Endless cap fix). Keep it.
+- During a wave the HUD and arena redraw at 30 fps. Anything that moves fast must not sit only on those canvases: coin
+  flights have their own layer in `Hud`, and the arena returns to full rate for flying cages / Ghost Runner.
+- Changing tower art or `HEAD_CUT` needs `tools/bake_tower_heads.gd` re-run (stale atlases win over the live rotation).
+- Arena `_draw` uses the global `randf` for the core jolt, so redraw rate can shift seeded bot results; keep new draw
+  code off the global RNG.
+
+## Profiler and benchmark (0.23, jan 2026-12-03)
+- jan asked for an in-game profiler to show what goes wrong: F9 overlay, F10 report (user://profiler/, clipboard), title
+  menu Benchmark (`scripts/bench.gd`, also `-- --bench`). New systems that run per frame get `Prof.begin/end` sections;
+  new world nodes with a `_draw` keep the `_draw` -> `_draw_body` wrapper so draw time shows up.
+- Performance changes must keep gameplay identical: compare the headless `--bench --bench-quit --bench-log` checksum
+  before / after, and keep the benchmark scenario fixed (change SEED or the scenario only on purpose, and say so).
+- Chalk Line crossing uses a grid (`Kit._chalk_grid`); per-point or per-bolt reads of `Kit.n()` / augment values in hot
+  loops are expensive with many augments: read them once outside the loop.
+
+## Exe icon (jan 2026-12-03)
+- jan picked the cute 16 px Hunter (`cutepix` in `tools/icon/icons.js`, pick page
+  https://claude.ai/artifact/KthS2KtdnCz15xFd28A1YT). `tools/icon/make_ico.js` writes `art/icon/hunter.ico` + `hunter_256.png`;
+  the export preset needs `application/modify_resources=true` for the icon to be embedded.
+
+## Runners (0.13, jan 2026-12-01)
+- *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
+  (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
+  logic in scripts/kit.gd. jan wants bold kits that boost towers, not small % tweaks.
+- A kit effect fired from a tower zone must not be centred on the runner or the tower (the runner is
+  always at the tower when it fires): jan rejected those ideas twice.
+
 ## Scope (alpha 0.4, agreed with jan on 2026-11-30)
-- One arena with a single entrance and one long lane, a central core, 12 waves. The two-entrance
+- One arena with a single entrance and one long lane, a central core, 12 waves (15 since 0.19). The two-entrance
   layout is kept in data for later levels only (jan's call), not used in this run. Elites in every wave from 6, boss
-  (The Breaker) on wave 12.
+  (The Breaker) on wave 15 (12 before 0.19).
 - Gold economy: start gold buys about 3 towers, kills and wave bonuses pay gold, gold also buys
   tower upgrades. A soft cap raises the price of every tower beyond the third. Selling refunds 50%.
-- 14 fixed build spots (no free placement). Towers can be moved between waves.
-- Four towers (Ballista, Bell, Mortar, Coil), each with 2 upgrade paths of 3 tiers that change
+- 0.16 (jan): free placement replaced the 14 fixed spots. Towers go anywhere off the lane / core / edge,
+  at least `tower_spacing` (22) apart, a little below the 26 px zone radius. Close Quarters / Lane Watch check
+  the tower's position (`near_core_dist`, `lane_side_dist`). `BUILD_SPOTS` stays in data only for the bots
+  and 0.15 saves. Towers can be moved (dragged) between waves.
+- Five towers since 0.17 (Ballista, Bell, Mortar, Coil, C.D.S.), each with 2 upgrade paths of 3 tiers that change
   behaviour, not only numbers. One path can reach tier 3 while the other stays at tier 1.
-- Seven enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
-  flyers), The Breaker (boss). The Mortar cannot hit flyers without its Airburst upgrade.
-- Augments: 52, 1 of 3 at the start and after every wave, 3 rarities, 5 synergy sets (incl. Wager =
-  risky high-reward). One reroll per card in every draft, reset each draft, no carry-over.
+- Ten enemy types: Grunt, Heavy, Mender (lane), Hunter (chases), Darter and Harrier (fast
+  flyers), The Breaker (boss), and since 0.12 (jan's picks): Broodsack (bursts into Mites), Sapper
+  (plants a keg by a tower, the runner stamps it out), Glimmer (flyer that fades unless the runner is near). The Mortar cannot hit flyers without its Airburst upgrade.
+- Augments: 120 (0.17; 16 of them runner-only, 4 per runner, field `runner` in augments.tres, kit numbers changed via `kit`; 143 since 0.20), 1 of 3 at the start and after every wave (every second wave since 0.20), 3 rarities, 6 synergy sets (incl. Wager =
+  risky high-reward, Greentext = jan's joke augments: chud / imageboard meme humour, kept self-deprecating
+  and absurd, no slurs or jokes about real groups). Two rerolls per card (0.20; one before) in every draft, reset each draft,
+  no carry-over. Since 0.14 every draft rolls ONE rarity for all its cards (jan).
 - Towers (0.4): base damage +30% over 0.3, special cooldowns and special effects both x2. Wave
   difficulty unchanged.
   Towers must stay the main damage source (target: runner damage well under 10% of the total).
@@ -53,6 +160,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
   levels, multiplayer/online.
 
 ## UI rules (0.7)
+- 0.14: the in-game UI is "Gilded" ornate (jan's pick): `scripts/ornate.gd` draws frames, bars, ribbons,
+  gems and buttons; draft card frames show rarity (bronze / silver / gold). The title screen is not
+  restyled yet: ask jan before changing it. UI font: Jersey 20 (jan picked it over Pixelify Sans, 0.14);
+  jan had the joke augments' ">greentext" card flavour lines removed, so keep cards to name + effect.
 - HUD bars must never cover build spots: the build bar starts at `Hud.BUILD_BAR_Y` (336) and the
   bottom planters sit at y 320. Check a new spot or bar height against the `--test=qol` check.
 - Anything that throws progress away needs a second press: selling an upgraded / older tower,

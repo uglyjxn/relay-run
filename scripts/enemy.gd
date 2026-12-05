@@ -3,9 +3,17 @@ extends Node2D
 ## All foes. Roles (from data/enemies.tres):
 ##   lane    - Grunt, Heavy, Mender: walk a fixed lane and attack the core
 ##   hunter  - chases the runner and lunges after a "!" warning
-##   diver   - Darter: flies straight at the core and bursts on it
-##   swooper - Harrier: flies around the runner and swoops through them
+##   diver   - Darter: flies fast along the lane and bursts on the core
+##   swooper - Harrier: flies along the lane, swoops through the runner when they come close,
+##             then returns to the lane; at the core it pecks at it
+## Since the map selector update flyers follow the lane on every map (they used to fly freely).
 ##   boss    - The Breaker: lane boss that jams towers and switches lanes
+## Alpha 0.12 (jan's picks from the enemy mock-ups):
+##   lane    - Broodsack bursts into Mites when it dies (Game._kill)
+##   sapper  - walks the lane, runs to the first tower in reach, plants a powder keg next to it
+##             (Game.plant_keg), then returns to the lane. The runner stamps the keg out by walking over it.
+##   phaser  - Glimmer: flies the lane and fades out (cannot be hit) for a moment every few seconds,
+##             unless the runner is close to it
 ## Enemies are pooled: setup() must reset every field.
 
 var game: Game
@@ -13,6 +21,8 @@ var kind: String = "grunt"
 var def: Dictionary = {}
 var role: String = "lane"
 var elite: bool = false
+var crown: Dictionary = {}
+var crown_speed: float = 1.0
 var hp: float = 1.0
 var max_hp: float = 1.0
 var lane: int = 0
@@ -23,6 +33,9 @@ var at_core: bool = false
 var vel: Vector2 = Vector2.ZERO
 var slow_t: float = 0.0
 var slow_amt: float = 0.0
+var leak_paid: bool = false
+var reached_core: bool = false     # 0.14 Doomer: paid once per foe
+var bump_t: float = 0.0            # 0.14 Gigachad: bulldoze cooldown on this foe
 var mark_t: float = 0.0
 var mark_mult: float = 1.0
 var stun_t: float = 0.0
@@ -43,25 +56,48 @@ var armor_break_t: float = 0.0
 var bleed_dps: float = 0.0
 var bleed_t: float = 0.0
 var bleed_tower: Tower = null
+var bleed_from_special: bool = false
+var bleed_credit: String = ""   # 0.19 damage breakdown rows of the bleed and the burn
 var burn_dps: float = 0.0
 var burn_t: float = 0.0
 var burn_tower: Tower = null
+var burn_credit: String = ""
 var dot_cd: float = 0.0
 var heal_t: float = 0.0       # Mender
 var slam_t: float = 0.0       # Breaker
 var switch_i: int = 0
 var switch_t: float = 0.0     # > 0 while the Breaker winds up a lane switch
 var scale_k: float = 1.0
+var plant_state: int = 0      # Sapper: 0 lane, 1 to the tower, 2 planting, 3 back to the lane, 4 done
+var plant_tower: Tower = null
+var plant_t: float = 0.0
+var back_progress: float = 0.0
+var phase_t: float = 0.0      # Glimmer: time in its fade cycle
+var spot_t: float = 0.0       # 0.13: spotted by the Warden's Shield Bash
+var lure_state: int = 0       # 0.17 Lure: 0 none, 1 walking to the runner, 2 back to the lane
+var lure_t: float = 0.0
+var lure_back: float = 0.0    # lane distance to return to
+var held_t: float = 0.0       # 0.17 C.D.S.: held in place by a net or wire (works on the boss too)
+var held_mult: float = 1.0    # tower damage taken while held
+var snared: Array = []        # 0.17 C.D.S.: traps / wires that already hit this foe
+var trap_t: float = 0.0       # 0.20 Cage Fee: just hit by a trap or wire
+var static_t: float = 0.0     # 0.20 Static Cling: shocked by a Coil
+var glow_t: float = 0.0       # 0.20 Afterglow: a Glimmer kept visible
 
 static var _next_uid: int = 1
 
 
-func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false) -> void:
+func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false, crown_id: String = "") -> void:
 	game = g
+	reached_core = false
+	leak_paid = false
+	bump_t = 0.0
 	kind = k
 	def = Balance.ENEMIES[k]
 	role = String(def["role"])
 	elite = is_elite
+	crown = Balance.CROWNS.get(crown_id, {}) if elite else {}
+	crown_speed = float(crown.get("speed_mult", 1.0))
 	max_hp = float(def["hp"]) * (float(Balance.ELITE["hp_mult"]) if elite else 1.0)
 	hp = max_hp
 	lane = lane_index
@@ -94,18 +130,37 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	bleed_dps = 0.0
 	bleed_t = 0.0
 	bleed_tower = null
+	bleed_credit = ""
+	bleed_from_special = false
 	burn_dps = 0.0
 	burn_t = 0.0
 	burn_tower = null
+	burn_credit = ""
 	dot_cd = 0.0
 	heal_t = float(def.get("heal_interval", 0.0)) * 0.5
 	slam_t = float(def.get("slam_interval", 0.0))
 	switch_i = 0
 	switch_t = 0.0
 	scale_k = float(Balance.ELITE["scale"]) if elite else 1.0
-	if role == "hunter" or role == "diver" or role == "swooper":
+	plant_state = 0
+	plant_tower = null
+	plant_t = 0.0
+	back_progress = 0.0
+	spot_t = 0.0
+	lure_state = 0
+	lure_t = 0.0
+	lure_back = 0.0
+	held_t = 0.0
+	held_mult = 1.0
+	snared = []
+	trap_t = 0.0
+	static_t = 0.0
+	glow_t = 0.0
+	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
+	if role == "hunter":
 		position = spawn_pos
 	else:
+		# lane walkers, the boss and (since the map update) flyers all start at the lane entrance
 		path = Balance.LANES[lane]
 		position = path[0]
 		path_i = 1
@@ -129,12 +184,36 @@ func is_flying() -> bool:
 	return bool(def.get("flying", false))
 
 
+## 0.16: the middle of the sprite (where bolts, lightning and tower heads aim).
+func body() -> Vector2:
+	return position + Vector2(0, -3.0 - (7.0 if is_flying() else 0.0))
+
+
 func is_boss() -> bool:
 	return role == "boss"
 
 
 func on_lane() -> bool:
-	return role == "lane" or role == "boss"
+	return role == "lane" or role == "boss" or role == "sapper"
+
+
+## Glimmer inside the fade part of its cycle (whether or not the runner holds it).
+func in_fade_window() -> bool:
+	if role != "phaser":
+		return false
+	var cyc: float = float(def["phase_cycle"])
+	return fmod(phase_t, cyc) >= cyc - float(def["phase_time"])
+
+
+## The runner keeps a Glimmer solid while close to it.
+func held_by_runner() -> bool:
+	var p: Player = game.player
+	return p != null and p.is_active() and p.position.distance_to(position) <= float(def.get("anchor_radius", 0.0))
+
+
+## Faded out: towers cannot target or hit it.
+func is_phased() -> bool:
+	return not dead and in_fade_window() and not held_by_runner() and glow_t <= 0.0
 
 
 func is_marked() -> bool:
@@ -144,7 +223,7 @@ func is_marked() -> bool:
 func armor() -> float:
 	if armor_break_t > 0.0:
 		return 0.0
-	return float(def["armor"]) + (float(Balance.ELITE["armor_add"]) if elite else 0.0)
+	return float(def["armor"]) + (float(Balance.ELITE["armor_add"]) if elite else 0.0) + float(crown.get("armor_add", 0.0))
 
 
 func stun(t: float) -> void:
@@ -162,11 +241,18 @@ func place_on_lane(li: int, dist: float) -> void:
 	path_i = int(info[1])
 	progress = maxf(0.0, dist)
 	at_core = path_i >= path.size()
+	game.enemy_relocated()
 
 
 ## Push a lane walker back down its lane (Harpoon, Concussion).
 func pull_back(dist: float) -> void:
 	if not on_lane() or path.is_empty():
+		return
+	if role == "sapper" and plant_state != 0 and plant_state != 4:
+		# knocked back mid-errand: back on the lane; it keeps its keg if it had not planted yet
+		place_on_lane(lane, back_progress - dist)
+		plant_state = 4 if plant_state == 3 else 0
+		plant_tower = null
 		return
 	place_on_lane(lane, progress - dist)
 
@@ -178,8 +264,13 @@ func update(delta: float) -> void:
 	line_cd = maxf(0.0, line_cd - delta)
 	fire_cd = maxf(0.0, fire_cd - delta)
 	mark_t = maxf(0.0, mark_t - delta)
+	spot_t = maxf(0.0, spot_t - delta)
+	bump_t = maxf(0.0, bump_t - delta)
 	attack_anim = maxf(0.0, attack_anim - delta)
 	armor_break_t = maxf(0.0, armor_break_t - delta)
+	trap_t = maxf(0.0, trap_t - delta)
+	static_t = maxf(0.0, static_t - delta)
+	glow_t = maxf(0.0, glow_t - delta)
 	_update_dots(delta)
 	if dead:
 		return
@@ -187,17 +278,29 @@ func update(delta: float) -> void:
 		slow_t -= delta
 	else:
 		slow_amt = 0.0
+	if held_t > 0.0:
+		held_t -= delta   # 0.17 C.D.S. nets and wires hold any foe, the boss included
+		vel = Vector2.ZERO
+		lunge_state = 0
+		queue_redraw()
+		return
 	if stun_t > 0.0:
 		stun_t -= delta
 		lunge_state = 0
 		queue_redraw()
 		return
-	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0)
+	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * crown_speed * game.contract_speed * game.foe_speed_mult(self)
+	if lure_state != 0:
+		_update_lure(delta, speed)
+		queue_redraw()
+		return
 	match role:
 		"hunter": _update_hunter(delta, speed)
 		"diver": _update_diver(delta, speed)
 		"swooper": _update_swooper(delta, speed)
 		"boss": _update_boss(delta, speed)
+		"sapper": _update_sapper(delta, speed)
+		"phaser": _update_phaser(delta, speed)
 		_:
 			_update_lane(delta, speed)
 			if kind == "mender":
@@ -219,16 +322,23 @@ func _update_dots(delta: float) -> void:
 	dot_cd = 0.5
 	var flags: int = Game.DMG_PIERCE_ARMOR | Game.DMG_QUIET
 	if bleed_t > 0.0:
-		game.damage_enemy(self, bleed_dps * 0.5, false, position, "tower", bleed_tower if is_instance_valid(bleed_tower) else null, flags)
+		game.damage_enemy(self, bleed_dps * 0.5, false, position, "tower", bleed_tower if is_instance_valid(bleed_tower) else null, flags | (Game.DMG_FROM_SPECIAL if bleed_from_special else 0), bleed_credit)
 	if burn_t > 0.0 and not dead:
-		game.damage_enemy(self, burn_dps * 0.5, false, position, "tower", burn_tower if is_instance_valid(burn_tower) else null, flags)
+		game.damage_enemy(self, burn_dps * 0.5, false, position, "tower", burn_tower if is_instance_valid(burn_tower) else null, flags, burn_credit)
 
 
 func _update_lane(delta: float, speed: float) -> void:
 	if at_core:
 		_attack_core(delta)
 		return
-	var step: float = speed * delta
+	if game.kit.blocks(self):
+		vel = Vector2.ZERO   # 0.13 Warden: Living Wall
+		return
+	_advance(speed * delta, speed)
+
+
+## Move `step` along the lane, corner by corner. Sets at_core at the lane's end.
+func _advance(step: float, speed: float) -> void:
 	while step > 0.0 and path_i < path.size():
 		var target: Vector2 = path[path_i]
 		var to: Vector2 = target - position
@@ -245,6 +355,132 @@ func _update_lane(delta: float, speed: float) -> void:
 			step = 0.0
 	if path_i >= path.size():
 		at_core = true
+		if role != "diver":
+			game.charge_leak(self)
+
+
+## Closest point on the lane segment the flyer is on, and the lane distance there: [point, dist].
+func _lane_anchor() -> Array:
+	var i: int = clampi(path_i, 1, path.size() - 1)
+	var a: Vector2 = path[i - 1]
+	var b: Vector2 = path[i]
+	var q: Vector2 = Geometry2D.get_closest_point_to_segment(position, a, b)
+	var d: float = 0.0
+	for k in i - 1:
+		d += (path[k] as Vector2).distance_to(path[k + 1])
+	return [q, d + a.distance_to(q)]
+
+
+## Flyers off the lane (after a swoop or a push) fly back to it, then follow it again.
+func _fly_lane(delta: float, speed: float) -> void:
+	if at_core:
+		return
+	var info: Array = _lane_anchor()
+	var q: Vector2 = info[0]
+	if position.distance_to(q) > 3.0:
+		var i: int = clampi(path_i, 1, path.size() - 1)
+		var ahead: Vector2 = q + ((path[i] as Vector2) - q).limit_length(10.0)
+		var desired: Vector2 = (ahead - position).normalized() * speed
+		vel = vel.move_toward(desired, 600.0 * delta)
+		position += vel * delta
+		progress = float(info[1])
+		return
+	position = q
+	progress = float(info[1])
+	_advance(speed * delta, speed)
+
+
+func _update_sapper(delta: float, speed: float) -> void:
+	var run: float = speed * float(def["run_speed"]) / maxf(1.0, float(def["speed"]))
+	match plant_state:
+		0:
+			_update_lane(delta, speed)
+			if not at_core:
+				var t: Tower = game.sapper_target(self)
+				if t != null:
+					plant_tower = t
+					back_progress = progress
+					plant_state = 1
+		1:
+			if not is_instance_valid(plant_tower) or not game.towers.has(plant_tower):
+				plant_state = 3
+				return
+			var away: Vector2 = position - plant_tower.position
+			if away.length() < 0.5:
+				away = Vector2.DOWN
+			var spot: Vector2 = plant_tower.position + away.normalized() * (Balance.TOWER_RADIUS + 8.0)
+			if _move_to(spot, run, delta):
+				plant_state = 2
+				plant_t = float(def["plant_time"])
+				vel = Vector2.ZERO
+		2:
+			plant_t -= delta
+			if plant_t <= 0.0:
+				if is_instance_valid(plant_tower) and game.towers.has(plant_tower):
+					game.plant_keg(self, plant_tower)
+				plant_tower = null
+				plant_state = 3
+		3:
+			var back: Vector2 = Game.lane_point(lane, back_progress)[0]
+			if _move_to(back, run, delta):
+				place_on_lane(lane, back_progress)
+				plant_state = 4
+		_:
+			_update_lane(delta, speed)
+
+
+## 0.17 Lure: lane foes near a still runner step off the lane toward them, then walk back.
+func lure(time: float) -> void:
+	if role != "lane" or at_core or lure_state != 0:
+		return
+	lure_state = 1
+	lure_t = time
+	lure_back = progress
+
+
+func _update_lure(delta: float, speed: float) -> void:
+	if lure_state == 1:
+		lure_t -= delta
+		var p: Player = game.player
+		if lure_t <= 0.0 or p == null or not p.is_active():
+			lure_state = 2
+		elif position.distance_to(p.position) > radius + 8.0:
+			_move_to(p.position, speed, delta)
+		return
+	var back: Vector2 = Game.lane_point(lane, lure_back)[0]
+	if _move_to(back, speed, delta):
+		place_on_lane(lane, lure_back)
+		lure_state = 0
+
+
+## Hold in place for `t` seconds (0.17 C.D.S.); towers deal `mult` x damage meanwhile.
+func hold(t: float, mult: float = 1.0) -> void:
+	if t >= held_t:
+		held_mult = mult
+	held_t = maxf(held_t, t)
+
+
+## Walk straight to `to`; true once there.
+func _move_to(to: Vector2, spd: float, delta: float) -> bool:
+	var d: Vector2 = to - position
+	var l: float = d.length()
+	if l <= spd * delta or l < 0.5:
+		position = to
+		return true
+	vel = d / l * spd
+	position += vel * delta
+	return false
+
+
+func _update_phaser(delta: float, speed: float) -> void:
+	var was_fading: bool = in_fade_window()
+	phase_t += delta
+	if not was_fading and in_fade_window() and not held_by_runner():
+		Sfx.play("glimmer", randf_range(0.95, 1.08), 0.25)   # 0.15: it shimmers away
+	if at_core:
+		_attack_core(delta)
+		return
+	_fly_lane(delta, speed)
 
 
 func _update_boss(delta: float, speed: float) -> void:
@@ -270,29 +506,26 @@ func _update_boss(delta: float, speed: float) -> void:
 
 
 func _update_diver(delta: float, speed: float) -> void:
+	# fly the lane, then dive into the core from the lane's end
+	if not at_core:
+		_advance(speed * delta, speed)
+		if not at_core:
+			return
 	var to: Vector2 = Balance.CORE_POS - position
 	var dist: float = to.length()
-	if dist < Balance.CORE_RADIUS + radius:
+	if dist < Balance.CORE_RADIUS + radius + 2.0:
 		game.diver_hit(self)
 		return
-	var dir: Vector2 = to / maxf(dist, 0.01)
-	var wob: float = sin(anim * 6.0) * float(def["wobble"]) * clampf(dist / 120.0, 0.0, 1.0)
-	vel = dir * speed + dir.orthogonal() * wob * 4.0
+	vel = to / maxf(dist, 0.01) * speed
 	position += vel * delta
 
 
 func _update_swooper(delta: float, speed: float) -> void:
 	var p: Player = game.player
-	if not p.is_active():
-		# runner is down: harass the core instead
-		var tc: Vector2 = Balance.CORE_POS - position
-		if tc.length() < Balance.CORE_RADIUS + radius + 4.0:
-			_attack_core(delta)
-			vel = Vector2.ZERO
-			return
-		vel = vel.move_toward(tc.normalized() * speed, 400.0 * delta)
-		position += vel * delta
-		return
+	if at_core:
+		# end of the lane: peck at the core (still swoops if the runner comes close)
+		_attack_core(delta)
+		vel = vel.move_toward(Vector2.ZERO, 400.0 * delta)
 	lunge_cd = maxf(0.0, lunge_cd - delta)
 	var to: Vector2 = p.position - position
 	var dist: float = to.length()
@@ -308,27 +541,25 @@ func _update_swooper(delta: float, speed: float) -> void:
 		return
 	if lunge_state == 2:
 		lunge_t -= delta
-		vel = lunge_dir * float(def["swoop_speed"]) * (1.0 - slow_amt * 0.5)
+		vel = lunge_dir * float(def["swoop_speed"]) * crown_speed * game.contract_speed * (1.0 - slow_amt * 0.5)
 		position += vel * delta
 		_chaser_contact(p)
 		if lunge_t <= 0.0:
 			lunge_state = 0
 			lunge_cd = float(def["swoop_cd"])
 			vel *= 0.4
+			if at_core and position.distance_to(path[path.size() - 1]) > 4.0:
+				at_core = false   # knocked off the lane's end: fly back to it first
+				path_i = path.size() - 1
+		position.x = clampf(position.x, -20.0, Balance.ARENA.x + 20.0)
+		position.y = clampf(position.y, 0.0, Balance.ARENA.y + 10.0)
 		return
-	if lunge_cd <= 0.0 and dist < float(def["orbit"]) + 22.0:
+	# the runner comes close to the lane: wind up a swoop through them
+	if p.is_active() and lunge_cd <= 0.0 and dist < float(def["orbit"]) + 22.0:
 		lunge_state = 1
 		lunge_t = float(def["swoop_windup"])
 		return
-	# circle the runner at orbit distance
-	orbit_a += delta * 1.8
-	var want: Vector2 = p.position + Vector2.from_angle(orbit_a) * float(def["orbit"])
-	var d2: Vector2 = want - position
-	var desired: Vector2 = d2.normalized() * speed if d2.length() > 2.0 else Vector2.ZERO
-	vel = vel.move_toward(desired, 500.0 * delta)
-	position += vel * delta
-	position.x = clampf(position.x, -20.0, Balance.ARENA.x + 20.0)
-	position.y = clampf(position.y, 0.0, Balance.ARENA.y + 10.0)
+	_fly_lane(delta, speed)
 
 
 func _update_hunter(delta: float, speed: float) -> void:
@@ -354,7 +585,7 @@ func _update_hunter(delta: float, speed: float) -> void:
 		return
 	if lunge_state == 2:
 		lunge_t -= delta
-		vel = lunge_dir * float(def["lunge_speed"]) * (1.0 - slow_amt * 0.5)
+		vel = lunge_dir * float(def["lunge_speed"]) * crown_speed * game.contract_speed * (1.0 - slow_amt * 0.5)
 		position += vel * delta
 		_hunter_push()
 		_chaser_contact(p)
@@ -410,12 +641,40 @@ func _push_out(center: Vector2, min_dist: float) -> void:
 
 
 func _attack_core(delta: float) -> void:
+	if not reached_core:
+		reached_core = true
+		game.on_foe_reached_core(self)
 	game.damage_core(float(def["core_dps"]) * (1.5 if elite else 1.0) * delta, kind)
 	if attack_anim <= 0.0:
 		attack_anim = 0.5
 
 
+## 0.15: hand the last frame this foe showed to Fx, which squashes, tips and fades it.
+func leave_corpse(fx: Fx) -> void:
+	var fly: bool = is_flying()
+	var fps: float = 12.0 if fly else 8.0
+	var key: String = Art.frame(kind, anim * fps)
+	var h: float = Art.height(key) * scale_k
+	var lift: float = (7.0 + sin(anim * 5.0) * 1.5) if fly else 0.0
+	if Art.hd2.has(kind):
+		var df: Array = Art.dir_frame(kind, anim * fps, vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position))
+		# the corpse is drawn centred on its feet minus half its height: line the cell's foot up with ours
+		var fk: String = df[0]
+		var fh: float = Art.height(fk) * scale_k
+		var footy: float = Art.hd2_foot(fk).y * scale_k
+		var feet: Vector2 = Vector2(0, radius * (0.7 + 4.0 / maxf(1.0, radius)) if fly else radius * 0.6)
+		fx.corpse(fk, position + feet + Vector2(0, fh - footy), 0.0, df[1], scale_k, -1.0 if vel.x < 0.0 else 1.0)
+		return
+	fx.corpse(key, position + Vector2(0, -3.0 + h * 0.5), lift, vel.x < -1.0, scale_k, -1.0 if vel.x < 0.0 else 1.0)
+
+
 func _draw() -> void:
+	Prof.begin(&"draw foes")
+	_draw_body()
+	Prof.end(&"draw foes")
+
+
+func _draw_body() -> void:
 	var r: float = radius
 	var fly: bool = is_flying()
 	var lift: float = 0.0
@@ -424,6 +683,9 @@ func _draw() -> void:
 	# shadow (flyers cast a small one further down)
 	draw_set_transform(Vector2(0, r * 0.7 + (4.0 if fly else 0.0)), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, r * (0.7 if fly else 1.0), Color(0, 0, 0, 0.25 if fly else 0.35))
+	if slow_amt > 0.0 and slow_t > 0.0:
+		# 0.16: a frost ring turns under slowed foes
+		draw_arc(Vector2.ZERO, r * (0.7 if fly else 1.0) + 2.0, anim * 4.0, anim * 4.0 + 4.5, 16, Color(0.6, 0.87, 1.0, 0.85), 1.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if elite:
 		var ga: float = 0.18 + 0.08 * sin(anim * 4.0)
@@ -444,6 +706,17 @@ func _draw() -> void:
 	var bob: float = 0.0
 	var fps: float = 12.0 if fly else 8.0 * clampf(vel.length() / maxf(1.0, float(def["speed"])), 0.5, 1.5)
 	var fkey: String = Art.frame(kind, anim * fps)
+	# 0.24 style-B art: a view per facing (s / se / e / ne / n, west mirrored), drawn by the feet
+	var hd: bool = Art.hd2.has(kind)
+	var hd_flip: bool = false
+	var feet: Vector2 = Vector2(0, r * 0.6)
+	if hd:
+		var face: Vector2 = vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position)
+		var df: Array = Art.dir_frame(kind, anim * fps, face)
+		fkey = df[0]
+		hd_flip = df[1]
+		if fly:
+			feet = Vector2(0, r * 0.7 + 4.0 - sin(anim * 5.0) * 1.5)
 	var mod: Color = Color.WHITE
 	if slow_amt > 0.0:
 		mod = Color(0.75, 0.85, 1.25)
@@ -451,8 +724,22 @@ func _draw() -> void:
 		mod = Color(1.25, 0.9, 0.8)
 	if stun_t > 0.0:
 		mod = Color(1.3, 1.3, 0.6)
+	var phased: bool = is_phased()
+	if role == "phaser":
+		var cyc: float = float(def["phase_cycle"])
+		var to_fade: float = cyc - float(def["phase_time"]) - fmod(phase_t, cyc)
+		if phased:
+			mod.a = 0.28
+		elif in_fade_window():
+			# the runner holds it: a teal tether ring shows why it stays solid
+			draw_arc(Vector2(0, -lift), r + 5.0, 0.0, TAU, 20, Color("8af0e8", 0.8), 1.0)
+		elif to_fade < 0.4 and fmod(to_fade * 16.0, 2.0) > 1.0:
+			mod.a = 0.6   # flicker just before it fades
 	var flashing: bool = flash_t > 0.0
 	var h: float = Art.height(kind) * scale_k
+	if hd:
+		# h is used as "twice the height of the sprite top above the foe" by the labels and the crown
+		h = 2.0 * maxf(4.0, Art.hd2_foot(fkey).y * scale_k - feet.y - lift)
 	if lunge_state == 1 or switch_t > 0.0:
 		flashing = fmod((lunge_t if lunge_state == 1 else switch_t) * 14.0, 2.0) > 1.0
 		off += Vector2(randf_range(-1, 1), 0)
@@ -465,15 +752,36 @@ func _draw() -> void:
 	var flip: bool = vel.x < -1.0
 	if role == "diver":
 		flip = vel.x < 0.0
-	Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
+	if role == "sapper" and plant_state == 2:
+		off += Vector2(0, 1.5)   # crouched over the keg
+		if fmod(plant_t * 10.0, 2.0) > 1.0:
+			draw_rect(Rect2(Vector2(randf_range(-4, 4), -h * 0.5 - 2.0), Vector2(2, 2)), Color("ffd070"))
+	if hd:
+		Art.draw_at_foot(self, fkey, off + Vector2(0, lift) + feet, flashing, hd_flip, mod, scale_k)
+	else:
+		Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
 	if elite:
 		# crown pip
+		var crown_color: Color = Color(String(crown.get("color", "ffd84a")))
 		var cy: float = -h * 0.5 - 6.0 - lift + bob * 2.0
 		draw_rect(Rect2(-4, cy, 8, 3), Color("1a1424"))
-		draw_rect(Rect2(-3, cy, 6, 2), Color("ffd84a"))
-		draw_rect(Rect2(-4, cy - 2, 2, 2), Color("ffd84a"))
-		draw_rect(Rect2(-1, cy - 3, 2, 3), Color("ffd84a"))
-		draw_rect(Rect2(2, cy - 2, 2, 2), Color("ffd84a"))
+		draw_rect(Rect2(-3, cy, 6, 2), crown_color)
+		draw_rect(Rect2(-4, cy - 2, 2, 2), crown_color)
+		draw_rect(Rect2(-1, cy - 3, 2, 3), crown_color)
+		draw_rect(Rect2(2, cy - 2, 2, 2), crown_color)
+	if held_t > 0.0:
+		# 0.17 C.D.S.: a rope net thrown over the foe (corner weights hang down)
+		var nr: float = h * 0.5 + 1.0
+		var nc: Vector2 = off + Vector2(0, -3.0)
+		var rope: Color = Color(0.89, 0.79, 0.54, 0.9)
+		for i2 in 3:
+			var o: float = (i2 - 1) * nr * 0.6
+			draw_line(nc + Vector2(-nr, o - nr * 0.4), nc + Vector2(nr, o + nr * 0.4), rope, 1.0)
+			draw_line(nc + Vector2(-nr, o + nr * 0.4), nc + Vector2(nr, o - nr * 0.4), rope, 1.0)
+		for sx in [-1.0, 1.0]:
+			draw_rect(Rect2(nc + Vector2(sx * nr - 1.0, nr * 0.6), Vector2(2, 2)), Color(0.35, 0.3, 0.3))
+		if held_mult > 1.0:
+			draw_arc(nc, nr + 2.0, 0.0, TAU, 20, Color(0.89, 0.79, 0.54, 0.5 + 0.3 * sin(anim * 8.0)), 1.0)
 	if kind == "mender" and heal_t < 0.4:
 		draw_arc(Vector2(0, -3), r + 3.0 + (0.4 - heal_t) * 10.0, 0.0, TAU, 16, Color(0.55, 0.95, 0.45, heal_t * 2.0), 1.0)
 	if stun_t > 0.0:
@@ -483,7 +791,7 @@ func _draw() -> void:
 	if bleed_t > 0.0 or burn_t > 0.0:
 		if fmod(anim * 10.0, 2.0) < 1.0:
 			draw_rect(Rect2(Vector2(randf_range(-r, r), randf_range(-r, 0) - lift), Vector2(1, 2)), Color("ff6a3a") if burn_t > 0.0 else Color("d04040"))
-	if hp < max_hp and not is_boss():
+	if hp < max_hp and not is_boss() and not phased:
 		var w: float = maxf(10.0, r * 2.0)
 		var y: float = -h * 0.5 - 6.0 - lift - (5.0 if elite else 0.0)
 		draw_rect(Rect2(-w * 0.5, y, w, 2), Color(0, 0, 0, 0.7))

@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c2h46afvtun8u"
+path="res://.godot/imported/keg.png-e09765f6252bd8cf6dc06aa5e88b3fe6.image"
+
+[deps]
+
+source_file="res://art/hd2/keg.png"
+dest_files=["res://.godot/imported/keg.png-e09765f6252bd8cf6dc06aa5e88b3fe6.image"]
+
+[params]
+

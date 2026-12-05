@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://c1tqhn6q43rfm"
+path="res://.godot/imported/mite@3.png-fae1c9d5e139e36c96a75f8f6321c917.image"
+
+[deps]
+
+source_file="res://art/sprites/mite@3.png"
+dest_files=["res://.godot/imported/mite@3.png-fae1c9d5e139e36c96a75f8f6321c917.image"]
+
+[params]
+

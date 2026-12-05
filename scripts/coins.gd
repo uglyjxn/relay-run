@@ -7,6 +7,11 @@ extends Node2D
 var game: Game
 var items: Array[Dictionary] = []   # {pos, value, t, fly, vel}
 var anim: float = 0.0
+## 0.23: colours parsed once (they were parsed from strings for every coin every frame)
+const COIN_RIM: Color = Color("5a3a08")
+const COIN_GOLD: Color = Color("ffd84a")
+const COIN_SHINE: Color = Color("fff4b0")
+const COIN_SHADOW: Color = Color(0.04, 0.02, 0.08, 0.35)
 
 
 func _ready() -> void:
@@ -32,7 +37,7 @@ func update(delta: float) -> void:
 	anim += delta
 	var p: Vector2 = game.player.position
 	var reach: float = Balance.econ("pickup_radius") * game.pickup_mult()
-	var life: float = Balance.econ("coin_life")
+	var life: float = Balance.econ("coin_life") * game.coin_life_mult()
 	for i in range(items.size() - 1, -1, -1):
 		var c: Dictionary = items[i]
 		c["t"] = float(c["t"]) + delta
@@ -60,6 +65,18 @@ func update(delta: float) -> void:
 	queue_redraw()
 
 
+## 0.17 Magnet Dash: every coin within `radius` of `at` flies to the runner.
+func magnet(at: Vector2, radius: float) -> int:
+	var n: int = 0
+	for c: Dictionary in items:
+		if not bool(c["fly"]) and (c["pos"] as Vector2).distance_to(at) <= radius:
+			c["fly"] = true
+			n += 1
+	if n > 0:
+		game.fx.ring(at, 6.0, radius, 0.3, Color("ffd84a"), 1.0)
+	return n
+
+
 ## Wave cleared: everything left on the field flies home and is counted.
 func collect_all() -> void:
 	for c: Dictionary in items:
@@ -74,13 +91,25 @@ func clear() -> void:
 
 
 func _collect(c: Dictionary, at: Vector2) -> void:
-	game.earn(int(c["value"]), at)
+	# 0.15: the coin flies on to the purse in the top bar (the HUD counts it in when it lands)
+	var v: int = int(c["value"])
+	if game.has_upgrade("hit_and_run") and game.player.is_dashing():
+		v = int(round(v * game.aug.v("hit_and_run", "mult")))   # 0.17 Hit and Run
+	var got: int = game.earn(v, at, false)
+	if game.hud != null:
+		game.hud.coin_fly(c["pos"], got)
 	game.stats["coins"] = int(game.stats.get("coins", 0)) + 1
 	Sfx.play("coin", randf_range(0.95, 1.1), 0.04)
 
 
 func _draw() -> void:
-	var life: float = Balance.econ("coin_life")
+	Prof.begin(&"draw coins")
+	_draw_body()
+	Prof.end(&"draw coins")
+
+
+func _draw_body() -> void:
+	var life: float = Balance.econ("coin_life") * game.coin_life_mult()
 	for c: Dictionary in items:
 		var t: float = float(c["t"])
 		if not bool(c["fly"]) and t > life - 5.0 and fmod(t * 6.0, 1.0) < 0.35:
@@ -90,13 +119,13 @@ func _draw() -> void:
 		var r: float = 2.5 if v < 4 else (3.5 if v < 10 else 4.5)
 		var bob: float = 0.0 if bool(c["fly"]) else roundf(sin(anim * 4.0 + pos.x) * 1.0)
 		draw_set_transform(pos + Vector2(0, 3), 0.0, Vector2(1.0, 0.45))
-		draw_circle(Vector2.ZERO, r, Color(0.04, 0.02, 0.08, 0.35))
+		draw_circle(Vector2.ZERO, r, COIN_SHADOW)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var spin: float = absf(cos(anim * 3.0 + pos.y * 0.1))
 		var w: float = maxf(1.0, r * spin)
 		var cp: Vector2 = pos + Vector2(0, -2 + bob)
 		draw_set_transform(cp, 0.0, Vector2(w / r, 1.0))
-		draw_circle(Vector2.ZERO, r + 1.0, Color("5a3a08"))
-		draw_circle(Vector2.ZERO, r, Color("ffd84a"))
-		draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.45, Color("fff4b0"))
+		draw_circle(Vector2.ZERO, r + 1.0, COIN_RIM)
+		draw_circle(Vector2.ZERO, r, COIN_GOLD)
+		draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.45, COIN_SHINE)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

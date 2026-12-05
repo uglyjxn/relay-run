@@ -10,6 +10,8 @@ var anim: float = 0.0
 var floor_tex: Texture2D = null
 var lamps_tex: Texture2D = null
 var lanterns_tex: Texture2D = null
+## 0.18: maps without floor art get a baked ground with a little life (arena table -> ambience -> ground)
+var ground_tex: Texture2D = null
 ## current look, blended toward the step of the wave being played / about to be played
 var tint: Color = Color.WHITE
 var lamps: float = 0.0
@@ -19,12 +21,72 @@ var _from: Dictionary = {}
 var _blend: float = 1.0
 
 
+## 0.24: world units per floor texel (the style-B floors are 1707 px wide, the old ones 853).
+var floor_k: float = Art.HD_TEXEL
+## 0.24: lit floors (day_night.light_add): the lamps layer is light, added on top of the tinted floor
+## by its own child canvas item with an additive material, scaled by how dark the tint is.
+var _light_node: Node2D = null
+var _light_drawn: float = -1.0
+
+
 func _ready() -> void:
 	z_index = -10
+	_light_node = Node2D.new()
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_light_node.material = mat
+	_light_node.draw.connect(_draw_lights)
+	add_child(_light_node)
+	load_floor()
+
+
+## (Re)load the floor layers of the current map (also when the title's map selector changes).
+func load_floor() -> void:
+	floor_tex = null
+	lamps_tex = null
+	lanterns_tex = null
+	ground_tex = null
+	step = -1
+	_from = {}
+	tint = Color.WHITE
+	lamps = 0.0
+	lanterns = 0.0
 	if Balance.FLOOR != "":
 		floor_tex = _tex("%s_base" % Balance.FLOOR)
 		lamps_tex = _tex("%s_lamps" % Balance.FLOOR)
-		lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
+		if not light_add():
+			lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
+		if floor_tex != null:
+			floor_k = Balance.ARENA.x / float(floor_tex.get_width())
+	else:
+		ground_tex = bake_ground(Balance.AMBIENCE.get("ground", {}))
+	if game != null and game.ambience != null:
+		game.ambience.reset()
+	_light_drawn = -1.0
+	if _light_node != null:
+		_light_node.queue_redraw()
+	queue_redraw()
+
+
+func light_add() -> bool:
+	return bool(Balance.DAY_NIGHT.get("light_add", false))
+
+
+## 0.24: how strongly the lamp light shows: lamps (0..1) times how far the tint is towards night.
+func light_amount() -> float:
+	var lum: float = tint.r * 0.3 + tint.g * 0.59 + tint.b * 0.11
+	var night: float = float(Balance.DAY_NIGHT.get("night_luma", 0.34))
+	return lamps * clampf((1.0 - lum) / maxf(0.05, 1.0 - night), 0.0, 1.0)
+
+
+func _draw_lights() -> void:
+	if not light_add() or lamps_tex == null or floor_tex == null:
+		return
+	var a: float = light_amount()
+	_light_drawn = a
+	if a <= 0.01:
+		return
+	_light_node.draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, a))
 
 
 func _tex(key: String) -> Texture2D:
@@ -68,15 +130,44 @@ func _update_day_night(delta: float) -> void:
 	tint = (f["tint"] as Color).lerp(to["tint"] as Color, k)
 	lamps = lerpf(float(f["lamps"]), float(to["lamps"]), k)
 	lanterns = lerpf(float(f["lanterns"]), float(to["lanterns"]), k)
+	if light_add() and _light_node != null and absf(light_amount() - _light_drawn) > 0.004:
+		_light_node.queue_redraw()
+
+
+var _combat_redraw_t: float = 1.0 / 60.0
+
+
+## 0.21: thrown C.D.S. cages and the Ghost Runner move fast, so they keep the arena at full rate.
+func _moving_art() -> bool:
+	if game.ghost_pos != Vector2.INF:
+		return true
+	for tr: Dictionary in game.traps:
+		if float(tr["fly"]) > 0.0:
+			return true
+	return false
 
 
 func _process(delta: float) -> void:
 	anim += delta
 	_update_day_night(delta)
+	# Reuse canvas commands while the arena is calm. Keep the impact animation at full refresh.
+	if game.state == Game.State.WAVE and not game.paused and game.core_jolt <= 0.0 and not _moving_art():
+		_combat_redraw_t += delta
+		if _combat_redraw_t < 1.0 / 30.0:
+			return
+		_combat_redraw_t = fmod(_combat_redraw_t, 1.0 / 30.0)
+	else:
+		_combat_redraw_t = 1.0 / 60.0
 	queue_redraw()
 
 
 func _draw() -> void:
+	Prof.begin(&"draw arena")
+	_draw_body()
+	Prof.end(&"draw arena")
+
+
+func _draw_body() -> void:
 	if floor_tex != null:
 		_draw_art_floor()
 	else:
@@ -86,27 +177,124 @@ func _draw() -> void:
 
 
 func _draw_art_floor() -> void:
-	draw_texture(floor_tex, Vector2.ZERO, tint)
+	draw_texture_rect(floor_tex, Rect2(Vector2.ZERO, floor_tex.get_size() * floor_k), false, tint)
+	if light_add():
+		return   # the light layer is drawn additively by _light_node
 	if lamps > 0.01 and lamps_tex != null:
 		var flicker: float = 0.96 + 0.04 * sin(anim * 7.0) * sin(anim * 2.3)
-		draw_texture(lamps_tex, Vector2.ZERO, Color(1, 1, 1, lamps * flicker))
+		draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, lamps * flicker))
 	if lanterns > 0.01 and lanterns_tex != null:
-		draw_texture(lanterns_tex, Vector2.ZERO, Color(1, 1, 1, lanterns))
+		draw_texture_rect(lanterns_tex, Rect2(Vector2.ZERO, lanterns_tex.get_size() * floor_k), false, Color(1, 1, 1, lanterns))
 
 
+## Maps without floor art (Switchback, for now): one plain colour, no background.
 func _draw_tile_floor() -> void:
-	# floor tiles
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color("2e262c"))
-	for x in range(0, int(Balance.ARENA.x), 16):
-		for y in range(int(Balance.PLAY_TOP), int(Balance.PLAY_BOTTOM), 16):
-			if (x / 16 + y / 16) % 2 == 0:
-				draw_rect(Rect2(x, y, 16, 16), Color("322a30"))
-	# a few pebbles so the floor is not flat
+	if ground_tex != null:
+		draw_texture_rect(ground_tex, Rect2(Vector2.ZERO, ground_tex.get_size() * Art.HD_TEXEL), false)
+	else:
+		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color("2e262c"))
+
+
+## 0.18: plain ground with a little life, baked once per map at the HD texel size: soft lighter and
+## darker patches, grit, pebbles, grass tufts at the edges of the patches, a few cracks and dry leaves.
+## Kept dark and low-contrast so the lane, towers and foes still read first. Nothing goes on the lane.
+static func bake_ground(g: Dictionary) -> Texture2D:
+	var img: Image = bake_ground_image(g)
+	return null if img == null else ImageTexture.create_from_image(img)
+
+
+static func bake_ground_image(g: Dictionary) -> Image:
+	if g.is_empty():
+		return null
+	var k: float = 1.0 / Art.HD_TEXEL
+	var w: int = int(round(Balance.ARENA.x * k))
+	var h: int = int(round(Balance.ARENA.y * k))
+	var img: Image = Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var base: Color = g.get("base", Color("2e262c"))
+	img.fill(base)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in 90:
-		var p: Vector2 = Vector2(rng.randf_range(0, Balance.ARENA.x), rng.randf_range(Balance.PLAY_TOP, Balance.PLAY_BOTTOM))
-		draw_rect(Rect2(p.floor(), Vector2(1, 1)), Color("40363a"))
+	rng.seed = int(g.get("seed", 7))
+	var lane_pad: float = float(g.get("lane_pad", 14.0))
+	# soft patches: blobs of slightly lighter / darker ground
+	for i in int(g.get("patches", 40)):
+		var c: Vector2 = Vector2(rng.randf_range(0, w), rng.randf_range(0, h))
+		var r: float = rng.randf_range(10, 34) * k
+		var col: Color = base.lightened(0.035) if rng.randf() < 0.6 else base.darkened(0.07)
+		for j in int(r * 1.4):
+			var q: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * r * sqrt(rng.randf()) * Vector2(1.0, 0.45)
+			_blob(img, q, rng.randf_range(1.5, 3.5) * k, col)
+	# grit
+	for i in int(g.get("grit", 2600)):
+		var x: int = rng.randi() % w
+		var y: int = rng.randi() % h
+		var under: Color = img.get_pixel(x, y)
+		img.set_pixel(x, y, under.lightened(0.1) if rng.randf() < 0.5 else under.darkened(0.18))
+	# cracks
+	for i in int(g.get("cracks", 14)):
+		var p: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		var a: float = rng.randf() * TAU
+		for j in rng.randi_range(5, 11):
+			a += rng.randf_range(-0.7, 0.7)
+			var n: Vector2 = p + Vector2.from_angle(a) * 2.0
+			_px(img, p, base.darkened(0.35))
+			_px(img, p + Vector2(0, 1), base.lightened(0.05))
+			p = n
+	# pebbles: a dark side, a lit top
+	for i in int(g.get("pebbles", 110)):
+		var p: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		var pc: Color = (g.get("pebble", Color("6a5e62")) as Color).lightened(rng.randf_range(-0.1, 0.12))
+		var big: bool = rng.randf() < 0.3
+		_px(img, p + Vector2(0, 1), base.darkened(0.35))
+		_px(img, p, pc)
+		if big:
+			_px(img, p + Vector2(1, 0), pc.darkened(0.15))
+			_px(img, p + Vector2(1, 1), base.darkened(0.35))
+		_px(img, p + Vector2(0, -1) if big else p, pc.lightened(0.25))
+	# grass tufts in small clumps
+	var greens: Array = g.get("grass", [Color("3e5a36"), Color("4a6a3c"), Color("587a44")])
+	for i in int(g.get("tufts", 70)):
+		var c: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		for j in rng.randi_range(1, 4):
+			var b: Vector2 = c + Vector2(rng.randf_range(-6, 6), rng.randf_range(-3, 3))
+			for s in rng.randi_range(3, 5):
+				var lean: float = rng.randf_range(-1.2, 1.2)
+				var hgt: int = rng.randi_range(2, 4)
+				var gc: Color = greens[rng.randi() % greens.size()]
+				for y in hgt:
+					_px(img, b + Vector2(s - 2 + roundf(lean * y / hgt), -y), gc.lightened(0.08 * y))
+			if rng.randf() < 0.15:
+				_px(img, b + Vector2(0, -4), [Color("e8d8f0"), Color("e8c84a")][rng.randi() % 2])
+	# dry leaves
+	var leaf: Array = g.get("leaves", [Color("8a5a32"), Color("a0683a"), Color("7a4a2e")])
+	for i in int(g.get("dry_leaves", 50)):
+		var p: Vector2 = _off_lane(rng, w, h, k, lane_pad)
+		var lc: Color = leaf[rng.randi() % leaf.size()]
+		_px(img, p, lc)
+		_px(img, p + Vector2(1, 0), lc.lightened(0.12))
+		_px(img, p + Vector2(1, 1), base.darkened(0.25))
+	return img
+
+
+static func _off_lane(rng: RandomNumberGenerator, w: int, h: int, k: float, pad: float) -> Vector2:
+	for i in 40:
+		var p: Vector2 = Vector2(rng.randi_range(2, w - 3), rng.randi_range(2, h - 3))
+		if Game.distance_to_lanes(p / k) > pad and (p / k).distance_to(Balance.CORE_POS) > Balance.CORE_RADIUS + 10.0:
+			return p
+	return Vector2(-10, -10)
+
+
+static func _px(img: Image, p: Vector2, c: Color) -> void:
+	var x: int = int(p.x)
+	var y: int = int(p.y)
+	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height():
+		img.set_pixel(x, y, c)
+
+
+static func _blob(img: Image, c: Vector2, r: float, col: Color) -> void:
+	for y in range(int(c.y - r), int(c.y + r) + 1):
+		for x in range(int(c.x - r), int(c.x + r) + 1):
+			if Vector2(x, y).distance_to(c) <= r:
+				_px(img, Vector2(x, y), col)
 
 
 func _draw_lane_and_ground() -> void:
@@ -124,17 +312,22 @@ func _draw_lane_and_ground() -> void:
 		var total: float = 0.0
 		for i in pts.size() - 1:
 			total += pts[i].distance_to(pts[i + 1])
+		var lines: PackedVector2Array = PackedVector2Array()
 		var d: float = fmod(anim * 14.0, 24.0)
 		while d < total:
 			var info: Array = _point_on(pts, d)
 			var pos: Vector2 = info[0]
 			var dir: Vector2 = info[1]
 			var n: Vector2 = dir.orthogonal()
-			draw_line(pos - dir * 3.0 + n * 3.0, pos, chev, 1.0)
-			draw_line(pos - dir * 3.0 - n * 3.0, pos, chev, 1.0)
+			lines.append(pos - dir * 3.0 + n * 3.0)
+			lines.append(pos)
+			lines.append(pos - dir * 3.0 - n * 3.0)
+			lines.append(pos)
 			d += 24.0
-		# lane entrance marker
-		var start: Vector2 = pts[1]
+		draw_multiline(lines, chev, 1.0)
+		# lane entrance marker, just inside the arena where the lane comes in
+		var in_dir: Vector2 = (pts[1] - pts[0]).normalized()
+		var start: Vector2 = pts[0].clamp(Vector2.ZERO, Balance.ARENA) + in_dir * 26.0
 		Hud.text(self, start + Vector2(0, -14), Game.lane_name(li), 7, Color("f4e0c0") if art else Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
 	# burning ground (Firebed) and craters (Skyfall)
 	for g: Dictionary in game.ground:
@@ -149,39 +342,98 @@ func _draw_lane_and_ground() -> void:
 		else:
 			draw_circle(gp, gr, Color(0.25, 0.2, 0.2, 0.35 * k))
 			draw_arc(gp, gr, 0.0, TAU, 24, Color(0.75, 0.75, 1.0, 0.4 * k), 1.0)
+	# 0.12: Sapper kegs. A dashed fuse line to the tower it will jam, a burning-down ring, and a
+	# pulsing stamp circle that says "walk over me".
+	for kg: Dictionary in game.kegs:
+		var kp: Vector2 = kg["pos"]
+		var left: float = clampf(float(kg["t"]) / float(kg["fuse"]), 0.0, 1.0)
+		var tw: Tower = kg["tower"]
+		if is_instance_valid(tw):
+			var dl: Vector2 = tw.position - kp
+			var n: int = int(dl.length() / 5.0)
+			for j in n:
+				if j % 2 == 0:
+					draw_line(kp + dl * (float(j) / n), kp + dl * (float(j + 1) / n), Color(1.0, 0.6, 0.25, 0.7), 1.0)
+		var urgent: bool = left < 0.35
+		var pr: float = float(kg["r"]) + sin(anim * (14.0 if urgent else 7.0)) * 1.5
+		draw_arc(kp, pr, 0.0, TAU, 20, Color("9ff0ff", 0.55), 1.0)
+		draw_arc(kp, 8.0, -PI * 0.5, -PI * 0.5 + TAU * left, 20, Color("ff5a3a") if urgent else Color("ffb050"), 2.0)
+		Art.draw_sprite(self, "keg", kp)
+		if fmod(anim * 12.0, 2.0) > 1.0:
+			draw_rect(Rect2(kp + Vector2(1, -10), Vector2(2, 2)), Color("fff0a0"))
+	_draw_cds()
+	_draw_ghost()
+
+
+## 0.17 C.D.S.: cage traps on the lane (spent ones say "run over me") and Tripwires.
+func _draw_cds() -> void:
+	for w: Dictionary in game.wires:
+		var k: float = clampf(float(w["t"]) / 0.6, 0.0, 1.0)
+		var a: Vector2 = w["a"]
+		var b: Vector2 = w["b"]
+		var col: Color = Color(0.9, 0.86, 0.95, 0.9 * k)
+		draw_line(a + Vector2(0, 1), b + Vector2(0, 1), Color(0, 0, 0, 0.35 * k), 1.0)
+		draw_line(a, b, col, 1.0)
+		var g: float = fmod(anim * 0.8, 1.0)
+		draw_rect(Rect2(a.lerp(b, g) - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.8 * k))
+		for e: Vector2 in [a, b]:
+			draw_rect(Rect2(e + Vector2(-1.5, -4), Vector2(3, 5)), Color(0.18, 0.12, 0.1, k))
+			draw_rect(Rect2(e + Vector2(-1.5, -4), Vector2(3, 1)), Color(0.78, 0.63, 0.98, k))
+	for tr: Dictionary in game.traps:
+		var tw: Tower = tr["tower"]
+		if not is_instance_valid(tw):
+			continue
+		var pos: Vector2 = tr["pos"]
+		var alpha: float = 1.0
+		if float(tr["life"]) >= 0.0:
+			alpha = clampf(float(tr["life"]) / 0.8, 0.0, 1.0)
+		var fly: float = float(tr["fly"])
+		if fly > 0.0:
+			var k2: float = 1.0 - fly / float(tr["fly_total"])
+			var at: Vector2 = (tr["from"] as Vector2).lerp(pos, k2) + Vector2(0, -sin(k2 * PI) * 18.0)
+			draw_set_transform(pos.lerp(tr["from"], 1.0 - k2) + Vector2(0, 3), 0.0, Vector2(1.0, 0.4))
+			draw_circle(Vector2.ZERO, 3.0, Color(0, 0, 0, 0.3))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_cage(at, tw, true, 1.0, k2 * 6.0)
+			continue
+		var armed: bool = int(tr["hits"]) > 0
+		if not armed:
+			# pulsing "stamp me" ring in the runner's colour, like a Sapper keg
+			var pr: float = float(tw.def["rearm_radius"]) + sin(anim * 6.0 + pos.x) * 1.2
+			draw_arc(pos, pr, 0.0, TAU, 20, Color(0.62, 0.94, 1.0, 0.55 * alpha), 1.0)
+		var pk: float = float(tr["pop"])
+		_cage(pos + Vector2(0, -pk * 8.0), tw, armed, alpha, 0.0)
+		if armed:
+			for h in int(tr["hits"]):
+				draw_rect(Rect2(pos + Vector2(-0.5 * int(tr["hits"]) * 2.0 + h * 2.0, 4.5), Vector2(1, 1)), Color(tw.color().lightened(0.4), alpha))
+
+
+## A small padlocked cage: armed it stands up with spikes, spent it lies flat and dull.
+func _cage(c: Vector2, tw: Tower, armed: bool, alpha: float, spin: float) -> void:
+	if armed:
+		var i: int = int(tw.lvl(0) >= 1) + 2 * int(tw.lvl(1) >= 1)
+		draw_set_transform(c, spin, Vector2(1.25, 1.25))
+		draw_texture_rect(Art.combat_shapes.cages[i], CombatShapes.CAGE_RECT, false, Color(1, 1, 1, alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var rect: Rect2 = CombatShapes.CAGE_RECT
+		rect.position += c
+		draw_texture_rect(Art.combat_shapes.cages[4], rect, false, Color(1, 1, 1, alpha))
+
+
+## 0.17 Ghost Runner: a see-through copy of the runner, 3 s behind.
+func _draw_ghost() -> void:
+	if game.state != Game.State.WAVE or game.ghost_pos == Vector2.INF:
+		return
+	var key: String = game.character if Art.tex.has(game.character) else "player"
+	var bob: float = sin(anim * 6.0) * 1.0
+	Art.draw_sprite(self, key, game.ghost_pos + Vector2(0, -6 + bob), false, false, Color(0.7, 0.85, 1.0, 0.38), Art.WORLD)
 
 
 func _draw_spots_and_core() -> void:
-	var art: bool = floor_tex != null
-	# build spots (with floor art the planters are in the art; only build-mode outlines are drawn)
-	for i in Balance.BUILD_SPOTS.size():
-		var p: Vector2 = Balance.BUILD_SPOTS[i]
-		var occupied: bool = game.tower_at_spot(i) != null
-		var building: bool = game.state == Game.State.BUILD
-		var col: Color = Color("96786e") if not building else Color("d0b0a0")
-		if building and game.hover_spot == i:
-			col = Color("ffffff")
-		if art:
-			if building:
-				var w: float = 2.0 if game.hover_spot == i else 1.0
-				draw_set_transform(p + Vector2(0, -1), 0.0, Vector2(1.0, 0.72))
-				draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 32, Color(col, 0.9), w)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		else:
-			var pts: PackedVector2Array = PackedVector2Array([p + Vector2(0, -11), p + Vector2(13, 0), p + Vector2(0, 11), p + Vector2(-13, 0), p + Vector2(0, -11)])
-			draw_colored_polygon(pts, Color(0.16, 0.12, 0.15, 0.9))
-			draw_polyline(pts, col, 1.0)
-			if not occupied:
-				draw_rect(Rect2(p - Vector2(1, 1), Vector2(2, 2)), col)
-		if building:
-			# tag hints: C = near core (Close Quarters), L = lane side (Lane Watch)
-			var tag: String = ""
-			if p.distance_to(Balance.CORE_POS) <= Balance.NEAR_CORE_DIST:
-				tag += "C"
-			if Game.distance_to_lanes(p) <= Balance.LANE_SIDE_DIST:
-				tag += "L"
-			if tag != "":
-				Hud.text(self, p + Vector2(0, 20), tag, 7, Color("3a2a2a") if art and lamps < 0.5 else Color("d0b0a0"), HORIZONTAL_ALIGNMENT_CENTER)
+	# 0.16: no fixed build spots; in the build phase the placement preview is drawn instead
+	if game.state == Game.State.BUILD:
+		_draw_placement()
 	# core
 	var cp: Vector2 = Balance.CORE_POS
 	draw_circle(cp, Balance.CORE_RADIUS + 3.0, Color(0.2, 0.6, 0.9, 0.12 + 0.05 * sin(anim * 3.0)))
@@ -189,7 +441,10 @@ func _draw_spots_and_core() -> void:
 	draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.4))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var bob: float = sin(anim * 2.0) * 1.5
-	Art.draw_sprite(self, "core", cp + Vector2(0, -6 + bob), game.core_flash > 0.0, false, Color.WHITE, Art.WORLD)
+	var jolt: Vector2 = Vector2.ZERO
+	if game.core_jolt > 0.0:
+		jolt = Vector2(randf_range(-1.5, 1.5), randf_range(-1.0, 1.0)) * (game.core_jolt / 0.22) * 1.5   # 0.15
+	Art.draw_sprite(self, "core", cp + Vector2(0, -6 + bob) + jolt.round(), game.core_flash > 0.0, false, Color.WHITE, Art.WORLD)
 	var hpk: float = game.core_hp / game.core_max()
 	draw_rect(Rect2(cp + Vector2(-14, 14), Vector2(28, 3)), Color(0, 0, 0, 0.8))
 	draw_rect(Rect2(cp + Vector2(-14, 14), Vector2(28 * hpk, 3)), Color("5ad2ff") if hpk > 0.35 else Color("ff5a5a"))
@@ -204,3 +459,103 @@ func _point_on(pts: PackedVector2Array, dist: float) -> Array:
 			return [pts[i] + dir * d, dir]
 		d -= l
 	return [pts[pts.size() - 1], Vector2.RIGHT]
+
+
+## 0.16 free placement preview: the areas Close Quarters / Lane Watch reward (when owned), the
+## spacing rings of nearby towers, and a ghost of the next tower with its zone (red = can't build).
+func _draw_placement() -> void:
+	# 0.17: the zones that position augments care about, brighter while the preview is inside them
+	var hp: Vector2 = game.hover_pos
+	var hov: bool = game.hover_on and game.hover_tower == null or game.drag_tower != null
+	if game.has_upgrade("far_flung"):
+		# Far Flung: shading grows with distance from the core (one band per 50 px)
+		for k in range(1, 9):
+			draw_arc(Balance.CORE_POS, 50.0 * k, 0.0, TAU, 72, Color(1.0, 0.82, 0.35, 0.03 + 0.025 * k), 1.0)
+	if game.has_upgrade("close_quarters"):
+		var inside_c: bool = hov and Game.is_near_core(hp)
+		if inside_c:
+			draw_circle(Balance.CORE_POS, Balance.NEAR_CORE_DIST, Color(0.35, 0.82, 1.0, 0.08))
+		_dashed_ring(Balance.CORE_POS, Balance.NEAR_CORE_DIST, Color(0.35, 0.82, 1.0, 0.85 if inside_c else 0.45), 40)
+	if game.has_upgrade("lane_watch"):
+		var inside_l: bool = hov and Game.is_lane_side(hp)
+		for lane: Array in Balance.LANES:
+			draw_polyline(PackedVector2Array(lane), Color(0.88, 0.48, 0.35, 0.16 if inside_l else 0.07), Balance.LANE_SIDE_DIST * 2.0)
+	if not game.hover_on:
+		return
+	var p: Vector2 = game.hover_pos
+	var moving: Tower = game.drag_tower
+	var over: Tower = game.hover_tower if moving == null else null
+	if over != null:
+		# pointing at a tower: it is the one a click selects or drags
+		draw_arc(over.position, Balance.TOWER_RADIUS + 5.0, 0.0, TAU, 28, Color(1, 1, 1, 0.8), 1.0)
+		return
+	var ok: bool = game.hover_block == ""
+	var kind: String = moving.kind if moving != null else game.selected_kind
+	var c: Color = Color(Balance.TOWERS[kind]["color"]) if ok else Color("ff5a5a")
+	# spacing rings of the towers around the preview
+	for t: Tower in game.towers:
+		if t == moving:
+			continue
+		var d: float = t.home.distance_to(p)
+		if d < Balance.TOWER_SPACING * 2.2:
+			var close: bool = d < Balance.TOWER_SPACING
+			draw_arc(t.home, Balance.TOWER_SPACING, 0.0, TAU, 32, Color(1, 0.35, 0.35, 0.8) if close else Color(1, 1, 1, 0.22), 1.0)
+	draw_circle(p, Balance.ZONE_RADIUS, Color(c, 0.1))
+	_dashed_ring(p, Balance.ZONE_RADIUS, Color(c, 0.85), 18)
+	if moving == null:
+		var rng: float = float(Balance.TOWERS[kind].get("range", 0.0))
+		if ok and kind != "bell" and rng > 0.0:
+			draw_arc(p, rng, 0.0, TAU, 64, Color(c, 0.18), 1.0)
+		var key: String = kind
+		Art.draw_sprite(self, key, p + Vector2(0, 4.0 - Art.height(key) * 0.5), false, false, Color(1, 1, 1, 0.5) if ok else Color(1, 0.45, 0.45, 0.45), Art.WORLD)
+	if not ok:
+		draw_line(p + Vector2(-4, -4), p + Vector2(4, 4), Color("ff5a5a"), 2.0)
+		draw_line(p + Vector2(-4, 4), p + Vector2(4, -4), Color("ff5a5a"), 2.0)
+		return
+	# 0.17 Hermit: its 120 px ring, red while another tower stands inside
+	if game.has_upgrade("hermit"):
+		var lonely: bool = game.hermit_free(p, moving)
+		_dashed_ring(p, game.aug.v("hermit", "radius"), Color(0.47, 0.8, 0.29, 0.7) if lonely else Color(1, 0.35, 0.35, 0.7), 36)
+		if not lonely:
+			for t2: Tower in game.towers:
+				if t2 != moving and t2.position.distance_to(p) <= game.aug.v("hermit", "radius"):
+					draw_arc(t2.position, Balance.TOWER_RADIUS + 3.0, 0.0, TAU, 20, Color(1, 0.35, 0.35, 0.8), 1.0)
+	# 0.17 Twin Towers: a link to the same-type partner within reach
+	if game.has_upgrade("twin_towers"):
+		var mate: Tower = game.twin_partner_at(kind, p, moving)
+		draw_arc(p, game.aug.v("twin_towers", "radius"), 0.0, TAU, 48, Color(c, 0.2), 1.0)
+		if mate != null:
+			var mid: Vector2 = (p + mate.position) * 0.5
+			for i in 10:
+				var a: Vector2 = p.lerp(mate.position, i / 10.0)
+				var b: Vector2 = p.lerp(mate.position, (i + 0.5) / 10.0)
+				draw_line(a, b, Color(c.lightened(0.3), 0.9), 2.0)
+			draw_circle(mid, 2.5, Color(c.lightened(0.5)))
+	# a core gem = near core (Close Quarters), a lane chevron = lane side (Lane Watch)
+	var icons: Array[String] = []
+	if Game.is_near_core(p):
+		icons.append("core")
+	if Game.is_lane_side(p):
+		icons.append("lane")
+	var ix: float = p.x - (icons.size() - 1) * 5.0
+	for ic: String in icons:
+		_spot_icon(Vector2(ix, p.y + 18.0), ic)
+		ix += 10.0
+
+
+func _dashed_ring(c: Vector2, r: float, col: Color, segments: int) -> void:
+	for i in segments:
+		var a0: float = i * TAU / segments + anim * 0.6
+		draw_arc(c, r, a0, a0 + TAU / segments * 0.5, 4, col, 1.0)
+
+
+## 0.15: tiny build-spot hint icons (dark backing so they read on stone and at night).
+func _spot_icon(c: Vector2, kind: String) -> void:
+	draw_circle(c, 4.5, Color(0.1, 0.07, 0.09, 0.75))
+	if kind == "core":
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -3), c + Vector2(2.5, 0), c + Vector2(0, 3), c + Vector2(-2.5, 0)]), Color("5ad2ff"))
+		draw_rect(Rect2(c + Vector2(-0.5, -2), Vector2(1, 1)), Color(1, 1, 1, 0.9))
+	else:
+		var col: Color = Color("e07a5a")
+		draw_polyline(PackedVector2Array([c + Vector2(-2, -2.5), c + Vector2(1, 0), c + Vector2(-2, 2.5)]), col, 1.5)
+		draw_polyline(PackedVector2Array([c + Vector2(1, -2.5), c + Vector2(4, 0), c + Vector2(1, 2.5)]), Color(col, 0.6), 1.0)

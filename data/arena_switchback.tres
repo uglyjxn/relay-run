@@ -1,0 +1,118 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_swbk1"]
+
+[resource]
+script = ExtResource("1_swbk1")
+notes = "0.24 (style-B art): floor = the lit floor (art/floors/<floor>_base = day, <floor>_lamps = night light added on top, scaled by lamps and by how dark the tint is; day_night.light_add = true, night_luma = luma of the darkest tint). Switchback (map 2): Mountain Pass floor since 0.24 (before: plain ground, floor \"\"; 0.18: ambience -> ground bakes patches, grit, cracks, pebbles, grass tufts and dry leaves onto it, off the lane; the rest of ambience as in arena.tres), one entrance top-left, a zigzag lane that ends at the core in the lower middle. Same keys as arena.tres (0.16: build_spots are only suggested positions for the autopilot and old saves; towers stand anywhere valid). day_night tints the floor like the Alpha Map since 0.24. flyer_spawns is unused since flyers follow the lane."
+data = {
+"ambience": {
+"butterflies": 2,
+"fireflies": 10,
+"flock": 3,
+"ground": {
+"base": Color(0.18, 0.15, 0.17, 1),
+"cracks": 14,
+"dry_leaves": 50,
+"grass": [Color(0.243, 0.353, 0.212, 1), Color(0.29, 0.416, 0.235, 1), Color(0.345, 0.478, 0.267, 1)],
+"grit": 2600,
+"lane_pad": 14.0,
+"leaves": [Color(0.541, 0.353, 0.196, 1), Color(0.627, 0.408, 0.227, 1), Color(0.478, 0.29, 0.18, 1)],
+"patches": 40,
+"pebble": Color(0.416, 0.369, 0.384, 1),
+"pebbles": 110,
+"seed": 7,
+"tufts": 70
+},
+"lamps": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310)],
+"leaf_every": [3.0, 7.0],
+"leaf_max": 5,
+"moths": true,
+"pigeon_return": [8.0, 16.0],
+"pigeons": 3,
+"props": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310), Vector2(40, 30), Vector2(600, 26), Vector2(330, 345), Vector2(610, 330), Vector2(20, 340), Vector2(200, 28), Vector2(440, 30), Vector2(520, 345), Vector2(110, 345)],
+"scare_dist": 30.0,
+"wind": Vector2(24, 5)
+},
+"arena": Vector2(640, 360),
+"build_spots": [Vector2(200, 120), Vector2(320, 120), Vector2(440, 120), Vector2(60, 120), Vector2(560, 120), Vector2(570, 205), Vector2(70, 205), Vector2(220, 205), Vector2(330, 205), Vector2(440, 205), Vector2(180, 300), Vector2(300, 305), Vector2(420, 290), Vector2(540, 280)],
+"core_hp": 150.0,
+"core_pos": Vector2(320, 250),
+"core_radius": 17.0,
+"day_night": {
+"fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.34,
+"steps": [{
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Noon",
+"tint": Color(1, 1, 1, 1)
+}, {
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Golden hour",
+"tint": Color(1, 0.84, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Dusk",
+"tint": Color(0.67, 0.59, 0.77, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Night",
+"tint": Color(0.43, 0.455, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Night market",
+"tint": Color(0.41, 0.43, 0.64, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Deepest night",
+"tint": Color(0.31, 0.32, 0.52, 1)
+}],
+"waves_per_step": 2
+},
+"floor": "pass",
+"flyer_spawns": [],
+"hunter_spawns": [Vector2(320, 14), Vector2(652, 300), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-16, 80), Vector2(500, 80), Vector2(500, 160), Vector2(140, 160), Vector2(140, 250), Vector2(300, 250)]],
+"lane_names": ["ENTRANCE"],
+"lanes_two_entrances": [],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"accel": 1500.0,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 32.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0
+}

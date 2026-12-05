@@ -1,18 +1,25 @@
 extends Node
-## Relay Run balance sheet (autoload "Balance").
+## chud-run balance sheet (autoload "Balance").
 ## Every tunable number lives in the .tres tables in res://data/ (open them in the Godot
 ## inspector or a text editor). This script only loads them and exposes the values,
 ## so tuning never requires touching game logic.
 
+const MAPS_TABLE := "res://data/maps.tres"
 const TABLES := {
 	"arena": "res://data/arena.tres",
 	"towers": "res://data/towers.tres",
 	"enemies": "res://data/enemies.tres",
 	"waves": "res://data/waves.tres",
 	"augments": "res://data/augments.tres",
+	"characters": "res://data/characters.tres",
+	"contracts": "res://data/contracts.tres",
 }
 
-# ---------------------------------------------------------------- arena (data/arena.tres)
+# ---------------------------------------------------------------- maps (data/maps.tres)
+var MAPS: Array = []               # [{id, name, desc, arena, waves}] in title-screen order
+var MAP_ID: String = ""            # the map whose arena and waves are loaded
+
+# ---------------------------------------------------------------- arena (data/arena.tres or the map's table)
 var ARENA: Vector2 = Vector2(640, 360)
 var PLAY_TOP: float = 24.0
 var PLAY_BOTTOM: float = 340.0
@@ -23,7 +30,10 @@ var LANES: Array = []
 var LANE_NAMES: Array = []
 var HUNTER_SPAWNS: Array = []
 var FLYER_SPAWNS: Array = []
-var BUILD_SPOTS: Array = []
+var BUILD_SPOTS: Array = []   # 0.16: no longer shown; suggested positions for the autopilot and pre-0.16 saves
+var TOWER_SPACING: float = 22.0   # 0.16 free placement: least distance between two tower centres
+var LANE_CLEAR: float = 22.0      # ... between a tower centre and a lane's centre line
+var CORE_CLEAR: float = 32.0      # ... between a tower centre and the core
 var NEAR_CORE_DIST: float = 110.0
 var LANE_SIDE_DIST: float = 58.0
 var TIGHT_CIRCUIT_DIST: float = 150.0
@@ -31,6 +41,7 @@ var ZONE_RADIUS: float = 26.0
 var TOWER_RADIUS: float = 10.0
 var PLAYER: Dictionary = {}
 var JUICE: Dictionary = {}
+var AMBIENCE: Dictionary = {}       # 0.18 ground life (pigeons, leaves, bugs) and plain-ground details, see arena.tres
 var FLOOR: String = ""            # "town" = Old Town Square art in art/floors/, "" = plain tiles
 var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena.tres
 
@@ -38,25 +49,101 @@ var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena
 var TOWER_ORDER: Array = []
 var TOWERS: Dictionary = {}
 var ECONOMY: Dictionary = {}
+var MOTION: Dictionary = {}   # 0.16 tower motion (looks only)
 
 # ---------------------------------------------------------------- enemies & waves
 var ENEMIES: Dictionary = {}
 var ELITE: Dictionary = {}
+var CROWNS: Dictionary = {}
+var COUNTER_CROWN: Dictionary = {}
+var CONTRACTS: Dictionary = {}
 var WAVES: Array = []
+var ENDLESS: Dictionary = {}   # 0.19: the map's Endless settings (its wave table, key "endless")
 
 # ---------------------------------------------------------------- augments (data/augments.tres)
 var AUGMENTS: Dictionary = {}
 var AUGMENT_CHOICES: int = 3
 var REROLLS_PER_SLOT: int = 1
+var FROZEN_SLOT_REROLLS: int = 0
 var RARITIES: Dictionary = {}
 var SETS: Dictionary = {}
 var WAVE_COUNT_MULT: float = 1.0
 var WAVE_GAP_MULT: float = 1.0
 var WAVE_HP_SCALE: float = 1.0
 
+# ---------------------------------------------------------------- runners (data/characters.tres, 0.13)
+var DRAFT_EVERY: int = 1   # 0.20: a draft after waves 1, 1 + n, 1 + 2n, ...
+var CHARACTER_ORDER: Array = []
+var CHARACTERS: Dictionary = {}
+var DEFAULT_CHARACTER: String = "chuddy"
+
 
 func _init() -> void:
-	var a: Dictionary = _table("arena")
+	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
+	if m != null:
+		MAPS = m.data.get("maps", [])
+	var t: Dictionary = _table("towers")
+	TOWER_ORDER = t["order"]
+	TOWERS = t["towers"]
+	ECONOMY = t["economy"]
+	MOTION = t.get("motion", {})
+	var e: Dictionary = _table("enemies")
+	ENEMIES = e["enemies"]
+	ELITE = e["elite"]
+	CROWNS = e["crowns"]
+	COUNTER_CROWN = e["counter_crown"]
+	CONTRACTS = _table("contracts")
+	var g: Dictionary = _table("augments")
+	AUGMENTS = g["augments"]
+	AUGMENT_CHOICES = int(g["choices"])
+	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
+	FROZEN_SLOT_REROLLS = int(g["frozen_slot_rerolls"])
+	DRAFT_EVERY = maxi(1, int(g.get("draft_every", 1)))
+	RARITIES = g["rarities"]
+	SETS = g["sets"]
+	var ch: Dictionary = _table("characters")
+	CHARACTER_ORDER = ch["order"]
+	CHARACTERS = ch["characters"]
+	DEFAULT_CHARACTER = String(ch.get("default", "chuddy"))
+	select_map(default_map())
+
+
+func default_map() -> String:
+	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
+	var id: String = String(m.data.get("default", "")) if m != null else ""
+	if id == "" and not MAPS.is_empty():
+		id = String(MAPS[0]["id"])
+	return id
+
+
+func has_map(id: String) -> bool:
+	return map_index(id) >= 0
+
+
+func map_index(id: String) -> int:
+	for i in MAPS.size():
+		if String(MAPS[i]["id"]) == id:
+			return i
+	return -1
+
+
+func map_info(id: String = "") -> Dictionary:
+	var i: int = map_index(MAP_ID if id == "" else id)
+	return MAPS[i] if i >= 0 else {}
+
+
+func map_name(id: String = "") -> String:
+	return String(map_info(id).get("name", "?"))
+
+
+## Load a map's arena and wave tables (title-screen map selector, saves, --map=).
+## Unknown ids fall back to the default map. Everything reads these values live.
+func select_map(id: String) -> void:
+	if not has_map(id):
+		id = default_map()
+	MAP_ID = id
+	var info: Dictionary = map_info(id)
+	var a: Dictionary = _load(String(info.get("arena", TABLES["arena"])))
 	ARENA = a["arena"]
 	PLAY_TOP = float(a["play_top"])
 	PLAY_BOTTOM = float(a["play_bottom"])
@@ -66,8 +153,11 @@ func _init() -> void:
 	LANES = a["lanes"]
 	LANE_NAMES = a.get("lane_names", [])
 	HUNTER_SPAWNS = a["hunter_spawns"]
-	FLYER_SPAWNS = a["flyer_spawns"]
+	FLYER_SPAWNS = a.get("flyer_spawns", [])
 	BUILD_SPOTS = a["build_spots"]
+	TOWER_SPACING = float(a.get("tower_spacing", 22.0))
+	LANE_CLEAR = float(a.get("lane_clear", 22.0))
+	CORE_CLEAR = float(a.get("core_clear", 32.0))
 	NEAR_CORE_DIST = float(a["near_core_dist"])
 	LANE_SIDE_DIST = float(a["lane_side_dist"])
 	TIGHT_CIRCUIT_DIST = float(a["tight_circuit_dist"])
@@ -77,30 +167,23 @@ func _init() -> void:
 	JUICE = a["juice"]
 	FLOOR = String(a.get("floor", ""))
 	DAY_NIGHT = a.get("day_night", {})
-	var t: Dictionary = _table("towers")
-	TOWER_ORDER = t["order"]
-	TOWERS = t["towers"]
-	ECONOMY = t["economy"]
-	var e: Dictionary = _table("enemies")
-	ENEMIES = e["enemies"]
-	ELITE = e["elite"]
-	var wv: Dictionary = _table("waves")
+	AMBIENCE = a.get("ambience", {})
+	var wv: Dictionary = _load(String(info.get("waves", TABLES["waves"])))
 	WAVES = wv["waves"]
+	ENDLESS = wv.get("endless", {})
 	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
 	WAVE_GAP_MULT = float(wv.get("gap_mult", 1.0))
 	WAVE_HP_SCALE = float(wv.get("hp_scale", 1.0))
-	var g: Dictionary = _table("augments")
-	AUGMENTS = g["augments"]
-	AUGMENT_CHOICES = int(g["choices"])
-	REROLLS_PER_SLOT = int(g["rerolls_per_slot"])
-	RARITIES = g["rarities"]
-	SETS = g["sets"]
 
 
 func _table(id: String) -> Dictionary:
-	var res: BalanceTable = load(TABLES[id]) as BalanceTable
+	return _load(TABLES[id])
+
+
+func _load(path: String) -> Dictionary:
+	var res: BalanceTable = load(path) as BalanceTable
 	if res == null:
-		push_error("missing balance table " + id)
+		push_error("missing balance table " + path)
 		return {}
 	return res.data
 
@@ -126,3 +209,8 @@ func path_color(kind: String, path: int) -> Color:
 
 func econ(key: String) -> float:
 	return float(ECONOMY[key])
+
+
+## A runner's kit table ({} for "" = no kit, used by the older headless tests).
+func character(id: String) -> Dictionary:
+	return CHARACTERS.get(id, {})

@@ -1,7 +1,71 @@
 # chud-run version history
 
-Detailed notes for each alpha, newest first, carried over from the per-version sections of the 0.20 README.
-Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
+Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
+
+## New art: painted 3D-modelled sprites, animations and lit maps (0.24)
+
+jan scrapped the old unit art and picked style **B "Painted"** (no outlines, 8 soft tones, deep shading) from a
+style test, then approved the full set and picked one look per map.
+
+- **Every runner, foe, tower and the core** is now modelled in 3D and rendered to pixel art (`tools/art_b/`).
+  One texel is 0.375 world units, one screen pixel at the 1708x960 window. Sprites live in `art/hd2/` as atlases;
+  `scripts/hd2_meta.gd` describes them.
+- **Facing:** runners and walking foes have five views (front, front-side, side, back-side, back; the west side is
+  mirrored), flyers three. They turn to where they walk.
+- **Animations:** 4-frame walk cycles for every walker (legs, arms, body bob; Broodsack and Mites walk on six legs),
+  2-frame dash for the runners, 4-frame wing flaps / bob for the flyers.
+- **Towers:** two looks per upgrade path (tiers 1-2 and tier 3), so 5 looks per tower:
+  Ballista (Siege Rack: twin, then triple bolts and iron plates; Hawkeye: brass scope, then a barbed harpoon),
+  Bell (Toll: bigger bell and finial, then gold with a second bell; Ward: rune rings, then a ward crystal),
+  Mortar (Barrage: shell racks, then twin barrels; Flak: long steep barrel with fins, then brass bands),
+  Coil (Arc: bigger orb, then a storm ring; Capacitor: glowing jars, then a second orb mast),
+  C.D.S. (Barbs: roof spikes, then iron side plates; Nets: a net bundle, then a gallows net).
+  The Ballista and the Mortar are rendered at 32 aim angles (the Ballista with 3 reload frames: empty, bolt sliding in,
+  loaded), the Bell at 7 swing angles, the C.D.S. with 4 dispense frames. The Mortar now turns toward its target too.
+  Looks only: the benchmark checksum is the same as 0.23.
+- **Maps:** Alpha Map = Old Town Square, Switchback = Mountain Pass (jan's picks of the calm, lit round). The floors
+  were rendered in Godot with normal maps: by day the sun casts the props' shadows; at night the lamp light is a
+  separate layer added on top (`day_night.light_add`), so the lamps really light the ground as the map gets darker.
+  Switchback now has floor art and the same day-to-night steps.
+- Title screen, wave preview, build cards and the runner select use the new sprites.
+
+## Harder Normal waves (0.24)
+
+- Crowned foes keep their existing HP and base elite bonuses. Iron adds 6 armour, Swift moves 40% faster,
+  Warded takes half damage from specials, and Brood leaves 3 Grunts on death. The wave preview shows each crown type.
+- Starting on wave 10, crowns take 40% less damage from the tower type that recorded the most damage in the
+  previous wave. The preview names that tower type.
+- On both maps, waves 9–15 get one extra crown per wave and 25% less time between group starts.
+- Tower prices add 30% of base price for each tower past three total. The fourth and fifth towers of the same
+  type add another 50% and 100% of base price, respectively.
+- Each foe that leaks charges its baseline kill gold, including the usual crown multiplier and payout scaling.
+  Gold bottoms out at zero. Doomer still pays its existing bonus.
+- Freeze carries one card into the next draft with zero rerolls on its slot.
+- From wave 6 the preview offers one optional contract. Click its button or press V to accept or undo.
+  Contracts add two crowned Heavies, make foes 15% faster, or disable Bell slows for that wave.
+  Each cleared contract raises the next draft one rarity. A step past Mythic gives four card slots.
+- Save & Continue preserves crown rolls, the countered tower type, the frozen card and its reroll state,
+  and accepted contracts or pending rewards. A mid-wave Continue replays the wave.
+
+## Profiler, benchmark and smoother Chalk Line volleys (0.23)
+
+- **Profiler (F9):** an overlay with FPS, a frame-time graph (green under 16.7 ms, yellow under 33 ms, red above),
+  average / p95 / worst frame time, the 1% low, live counts (foes, bolts, shells, sparks, dust, numbers, decals, chalk
+  points, nodes, draw calls) and the milliseconds each game system took in the last 2 seconds.
+- **Profiler report (F10):** writes the last 10 seconds (frame times, every system, peak counts, your towers, augments,
+  settings, GPU / CPU) to `%APPDATA%\Godot\app_userdata\chud-run\profiler\report_<time>.txt` and copies it to the clipboard,
+  so you can paste it straight into a chat. Works any time, also when the overlay is closed.
+- **Benchmark (title menu):** a 40 s scripted test of the case that lagged: Chuddy runs a loop through five maxed
+  Ballistas (Storm Volley 3 + path 2 tier 1) laying chalk, against a steady stream of tough foes. Phase 1 is towers +
+  Chalk Line, phase 2 adds Splinter Bolts, Hail of Bolts and Thick Chalk. V-sync is off while it runs; the last
+  10 s of each phase are measured. The result shows on screen, is saved as `benchmark_<time>.txt` next to the reports
+  and copied to the clipboard. It never touches your saved run. From a shell: `chud-run.exe -- --bench`.
+- **The lag fix:** every bolt tested every chalk point every frame, and read the chalk width (which walks your augment
+  list) once per point. With 150+ bolts and a long trail that took up to 15 ms a frame. Bolts now test only the chalk
+  in the grid cells around them, and read the width once. Bolts also stop redrawing themselves after they leave the
+  muzzle. Gameplay is unchanged: the seeded benchmark replays to the same state, frame for frame.
+- Benchmark on the dev PC (Ryzen 7 5700X, RX 9060 XT, window 1708x960), phase 2: 1% low 30 -> about 100 fps,
+  worst frame 38-42 ms -> 13-15 ms, average 128 -> 187 fps.
 
 ## 23 new augments, 2 rerolls, drafts every second wave, Freeze (0.20)
 

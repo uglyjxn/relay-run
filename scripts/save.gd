@@ -6,18 +6,24 @@ extends RefCounted
 ## continuing replays the wave. The save is deleted when a run ends.
 
 const PATH := "user://run_save.json"
-const VERSION := 3
+const VERSION := 4
+const MIN_VERSION := 3
 
+static var disabled: bool = false   # 0.23: the benchmark never touches the run save
 static var _cache: Dictionary = {}
 static var _cached: bool = false
 
 
 static func snapshot(g: Game) -> Dictionary:
 	var towers: Array = []
+	var unmoved: Array = []
 	for t: Tower in g.towers:
-		towers.append({"kind": t.kind, "spot": t.spot, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
+		unmoved.append(t.unmoved_waves)
+		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "invested": t.invested, "f": t.first_path})
 	return {
 		"version": VERSION,
+		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
+		"character": g.character,   # 0.13 character select
 		"wave_index": g.wave_index,
 		"core_hp": g.core_hp,
 		"gold": g.gold,
@@ -32,6 +38,27 @@ static func snapshot(g: Game) -> Dictionary:
 		"draft": g.augment_options.duplicate() if g.state == Game.State.DRAFT else [],
 		"draft_rerolls": g.slot_rerolls.duplicate() if g.state == Game.State.DRAFT else [],
 		"last_wave_bonus": g.last_wave_bonus,
+		"frozen": g.frozen_id,
+		"carried_frozen_id": g.carried_frozen_id if g.state == Game.State.DRAFT else "",
+		"draft_rarity": g.draft_rarity if g.state == Game.State.DRAFT else "",
+		# 0.14 augments that keep state for the whole run
+		"skill_issue_hearts": g.skill_issue_hearts,
+		"copium_used": g.copium_used,
+		"held_bonus": g.held_bonus,
+		# 0.17
+		"coupon_count": g.coupon_count,
+		"seen_augments": g.seen_augments.duplicate(),
+		"layaway_debt": g.layaway_debt,
+		"unmoved": unmoved,
+		# 0.19 Endless: older saves have none of these and load as Normal runs
+		"endless": g.endless,
+		"endless_seed": g.endless_seed,
+		"crown_seed": g.crown_seed,
+		"counter_tower": g.counter_tower,
+		"accepted_contract": g.accepted_contract,
+		"contract_rewards": g.contract_rewards,
+		"endless_wave": g.endless_wave.duplicate(true) if g.in_endless_wave() else {},
+		"victory_offer": g.victory_offer,
 	}
 
 
@@ -39,21 +66,51 @@ static func apply(g: Game, d: Dictionary) -> void:
 	for t: Tower in g.towers:
 		t.queue_free()
 	g.towers.clear()
+	g.set_character(String(d.get("character", Balance.DEFAULT_CHARACTER)))
 	g.wave_index = int(d.get("wave_index", 0))
 	g.core_hp = float(d.get("core_hp", Balance.CORE_HP))
 	g.gold = int(d.get("gold", 0))
 	g.run_time = float(d.get("run_time", 0.0))
 	g.selected_kind = String(d.get("selected_kind", "ballista"))
+	g.skill_issue_hearts = int(d.get("skill_issue_hearts", 0))
+	g.copium_used = bool(d.get("copium_used", false))
+	g.held_bonus = int(d.get("held_bonus", 0))
+	g.coupon_count = int(d.get("coupon_count", 0))
+	g.layaway_debt = int(d.get("layaway_debt", 0))
+	g.endless = bool(d.get("endless", false))
+	g.endless_seed = int(d.get("endless_seed", 0))
+	g.crown_seed = String(d.get("crown_seed", str(g.endless_seed)))
+	g.counter_tower = String(d.get("counter_tower", ""))
+	g.accepted_contract = String(d.get("accepted_contract", ""))
+	g.contract_rewards = int(d.get("contract_rewards", 0))
+	g.contract_speed = 1.0
+	g.contract_bell_slow = true
+	g.frozen_id = String(d.get("frozen", ""))
+	g.carried_frozen_id = String(d.get("carried_frozen_id", ""))
+	g.wave_tower_damage.clear()
+	g.endless_wave = d.get("endless_wave", {})
+	g.victory_offer = false   # continue_run brings the offer back from the save
+	g.seen_augments.clear()
+	for sid: Variant in d.get("seen_augments", []):
+		g.seen_augments.append(String(sid))
+	var unmoved: Array = d.get("unmoved", [])
+	var ti: int = 0
 	g.aug.owned.clear()
 	for id: Variant in d.get("augments", []):
 		g.aug.add(String(id))
 	for td: Variant in d.get("towers", []):
 		var tdict: Dictionary = td
-		var t: Tower = g._create_tower(String(tdict["kind"]), int(tdict["spot"]))
+		# 0.16 saves keep the point; older saves name a build spot
+		var at: Vector2 = Vector2(float(tdict.get("x", 0.0)), float(tdict.get("y", 0.0)))
+		if not tdict.has("x"):
+			at = Balance.BUILD_SPOTS[clampi(int(tdict.get("spot", 0)), 0, Balance.BUILD_SPOTS.size() - 1)]
+		var t: Tower = g._create_tower(String(tdict["kind"]), at)
 		t.set_level(0, int(tdict.get("a", 0)))
 		t.set_level(1, int(tdict.get("b", 0)))
 		t.first_path = int(tdict.get("f", t.first_path))
 		t.invested = int(tdict.get("invested", 0))
+		t.unmoved_waves = int(unmoved[ti]) if ti < unmoved.size() else 0
+		ti += 1
 	var st: Dictionary = d.get("stats", {})
 	for k: String in st.keys():
 		g.stats[k] = st[k]
@@ -64,6 +121,8 @@ static func apply(g: Game, d: Dictionary) -> void:
 
 
 static func write(d: Dictionary) -> void:
+	if disabled:
+		return
 	var f: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null:
 		push_warning("could not write save")
@@ -78,8 +137,10 @@ static func read() -> Dictionary:
 		return {}
 	var txt: String = FileAccess.get_file_as_string(PATH)
 	var parsed: Variant = JSON.parse_string(txt)
-	if parsed is Dictionary and int((parsed as Dictionary).get("version", 0)) == VERSION:
-		return parsed
+	if parsed is Dictionary:
+		var version: int = int((parsed as Dictionary).get("version", 0))
+		if version >= MIN_VERSION and version <= VERSION:
+			return parsed
 	return {}
 
 
@@ -96,6 +157,8 @@ static func exists() -> bool:
 
 
 static func erase() -> void:
+	if disabled:
+		return
 	if FileAccess.file_exists(PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	_cached = false

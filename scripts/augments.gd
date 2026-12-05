@@ -10,7 +10,7 @@ var owned: Array[String] = []
 var anim: float = 0.0
 var last_unlock: String = ""        # set tag whose bonus the last add() unlocked
 var last_unlock_desc: String = ""
-var dmg_log: Array[Vector2] = []    # runner damage, for the debug overlay
+var _damage_window := DamageWindow.new()
 var total_damage: float = 0.0
 
 # Dash Strike / Ricochet Dash: foes already hit during the current dash
@@ -53,6 +53,22 @@ func add(id: String) -> void:
 		game.player.refresh_stats()
 
 
+## 0.15: runner-only augments change kit numbers. Returns `base` with every owned augment's
+## "kit" entry for `key` applied: {"add": x}, {"mult": x} or {"set": x}.
+func kit_value(key: String, base: float) -> float:
+	var val: float = base
+	for id: String in owned:
+		var k: Dictionary = Balance.AUGMENTS[id].get("kit", {})
+		if not k.has(key):
+			continue
+		var m: Dictionary = k[key]
+		if m.has("set"):
+			val = float(m["set"])
+		val += float(m.get("add", 0.0))
+		val *= float(m.get("mult", 1.0))
+	return val
+
+
 func v(id: String, key: String) -> float:
 	return float(Balance.AUGMENTS[id].get(key, 0.0))
 
@@ -71,6 +87,16 @@ func tag_count(tag: String) -> int:
 	var n: int = 0
 	for id: String in owned:
 		if String(Balance.AUGMENTS[id].get("tag", "")) == tag:
+			n += 1
+	return n
+
+
+## 0.14 Sigma Grindset: owned augments whose set has no other owned member.
+func lone_count() -> int:
+	var n: int = 0
+	for id: String in owned:
+		var tag: String = String(Balance.AUGMENTS[id].get("tag", ""))
+		if tag == "" or tag_count(tag) == 1:
 			n += 1
 	return n
 
@@ -100,23 +126,30 @@ func set_value(tag: String, key: String, default: float) -> float:
 
 func log_damage(amount: float, t: float) -> void:
 	total_damage += amount
-	dmg_log.append(Vector2(t, amount))
+	_damage_window.add(t, amount)
 
 
-func dps(now: float, window: float = 5.0) -> float:
-	while not dmg_log.is_empty() and dmg_log[0].x < now - window:
-		dmg_log.pop_front()
-	var s: float = 0.0
-	for d: Vector2 in dmg_log:
-		s += d.y
-	return s / window
+func dps(now: float) -> float:
+	return _damage_window.dps(now)
 
 
 ## Short live-state chips for the HUD: [text, colour]
 func status_chips() -> Array:
 	var out: Array = []
+	if has("mald") and game.mald_stacks > 0:
+		out.append(["Mald +%d%%" % int(v("mald", "per_heart") * game.mald_stacks * 100.0), Color("78cc4a")])
+	if has("greentext_saga") and game.state == Game.State.WAVE:
+		out.append([">saga %d/%d" % [mini(game.saga_lines, int(v("greentext_saga", "lines"))), int(v("greentext_saga", "lines"))], Color("78cc4a")])
+	if has("two_more_weeks") and game.held_bonus > 0:
+		out.append(["Held %dg" % game.held_bonus, Color("78cc4a")])
+	if has("cope") and game.cope_t > 0.0:
+		out.append(["Coping", Color("78cc4a")])
+	if has("grand_tour") and game.state == Game.State.WAVE and not game.tour_done:
+		out.append(["Tour %d/%d" % [game.tour_fired.size(), game.towers.size()], Color("9ff0ff")])
+	if has("copium_tank") and not game.copium_used:
+		out.append(["Copium", Color("78cc4a")])
 	if has("static_step"):
-		out.append(["Static %d/%d" % [charges, int(v("static_step", "max_charges"))], Color("9ff0ff")])
+		out.append(["Static %d" % charges, Color("9ff0ff")])
 	if has("shoulder_check"):
 		out.append(["Check " + ("READY" if shoulder_cd <= 0.0 else "%.0fs" % ceilf(shoulder_cd)), Color("9ff0ff")])
 	if has("dead_run"):
@@ -130,8 +163,13 @@ func status_chips() -> Array:
 		out.append(["Trip %d/2" % game.trip_others.size(), Color("8cf06b")])
 	if has("momentum") and game.momentum_links > 0 and game.run_time - game.last_special_t <= v("momentum", "window"):
 		out.append(["Momentum x%d" % game.momentum_links, Color("ffb050")])
-	if has("overclock") and not game.overclock_used and game.state == Game.State.WAVE:
-		out.append(["Overclock", Color("ffb050")])
+	if has("overclock") and game.state == Game.State.WAVE:
+		var n_ud: int = 0
+		for t: Tower in game.towers:
+			if game.is_underdog(t):
+				n_ud += 1
+		if n_ud > 0:
+			out.append(["Underdog x%d" % n_ud, Color("ffb050")])
 	if has("double_dash"):
 		out.append(["Dash %d/%d" % [game.player.dash_charges, game.player.max_dash_charges()], Color("9ff0ff")])
 	if has("tailwind") and game.player.tailwind_stacks > 0:
@@ -139,14 +177,14 @@ func status_chips() -> Array:
 	if has("blink_relay") and game.player.blink_ready:
 		out.append(["Blink READY", Color("9ff0ff")])
 	if has("coupon") and game.state == Game.State.BUILD:
-		out.append(["Coupon " + ("used" if game.coupon_used else "-40%"), Color("ffd84a")])
+		out.append(["Coupon FREE" if game.coupon_free_next() else "Coupon %d/%d" % [game.coupon_count % int(v("coupon", "every")), int(v("coupon", "every"))], Color("ffd84a")])
 	if has("scrapyard") and game.scrap_discount and game.state == Game.State.BUILD:
 		out.append(["Scrap -25%", Color("ffd84a")])
 	if has("battery_pack") and game.state == Game.State.WAVE:
 		var best: int = 0
 		for t: Tower in game.towers:
 			if t.kind == "coil" and t.is_ready():
-				best = maxi(best, mini(int(v("battery_pack", "max")), int(floor(t.ready_wait * v("battery_pack", "per_second")))))
+				best = maxi(best, int(floor(t.ready_wait * v("battery_pack", "per_second"))))
 		if best > 0:
 			out.append(["Battery +%d" % best, Color("5ad2ff")])
 	return out
@@ -170,12 +208,15 @@ func on_dash_start(from: Vector2) -> void:
 		s.setup(game, null, from, from, v("afterimage", "delay"), v("afterimage", "damage"), v("afterimage", "radius"), false)
 		s.ghost = true
 		s.source = "player"
+		s.credit = "aug:afterimage"
+	if has("pickpocket"):
+		game.coins.magnet(from, v("pickpocket", "radius"))   # 0.17 Magnet Dash
 	if has("static_step") and charges > 0:
 		var r: float = v("static_step", "radius")
 		var dmg: float = v("static_step", "damage_per_charge") * charges
 		for e: Enemy in game.enemies:
 			if not e.dead and e.position.distance_to(from) <= r + e.radius:
-				game.damage_enemy(e, dmg, false, e.position, "player")
+				game.damage_enemy(e, dmg, false, e.position, "player", null, 0, "aug:static_step")
 		game.fx.ring(from, 6.0, r, 0.3, Color("9ff0ff"), 2.0)
 		game.fx.spark(from, Color("9ff0ff"), 10, 90.0)
 		Sfx.play("zap", 0.8)
@@ -190,7 +231,7 @@ func on_dash_start(from: Vector2) -> void:
 		for i in mini(int(v("live_wire", "targets")), cands.size()):
 			var e2: Enemy = cands[i]
 			game.fx.lightning([from, e2.position] as Array[Vector2], Color("9ff0ff"), 0.15)
-			game.damage_enemy(e2, v("live_wire", "damage"), false, e2.position, "player")
+			game.damage_enemy(e2, v("live_wire", "damage"), false, e2.position, "player", null, 0, "aug:live_wire")
 		if not cands.is_empty():
 			Sfx.play("zap", 1.3, 0.05)
 
@@ -215,7 +256,7 @@ func try_shoulder_check(e: Enemy) -> bool:
 	e.stun(v("shoulder_check", "stun"))
 	e.lunge_state = 0
 	shoulder_cd = v("shoulder_check", "cooldown")
-	game.damage_enemy(e, v("shoulder_check", "damage"), false, e.position, "player")
+	game.damage_enemy(e, v("shoulder_check", "damage"), false, e.position, "player", null, 0, "aug:shoulder_check")
 	game.fx.text(e.position + Vector2(0, -14), "CHECK!", Color("ffd84a"), 8, 0.8)
 	game.add_shake(3.0)
 	Sfx.play("thump", 1.3)
@@ -228,19 +269,18 @@ func update(delta: float, player_in_zone: bool) -> void:
 	shoulder_cd = maxf(0.0, shoulder_cd - delta)
 	var p: Player = game.player
 	if has("dash_strike") and p.is_dashing():
-		_dash_contact(v("dash_strike", "damage"), v("dash_strike", "reach"))
+		_dash_contact(v("dash_strike", "damage"), v("dash_strike", "reach"), "aug:dash_strike")
 	if has("ricochet_dash") and p.is_dashing() and p.bounced:
-		_dash_contact(v("ricochet_dash", "damage"), v("ricochet_dash", "reach"))
+		_dash_contact(v("ricochet_dash", "damage"), v("ricochet_dash", "reach"), "aug:ricochet_dash")
 	if has("static_step") and p.is_active() and not p.is_dashing():
 		step_accum += p.distance_moved
 		while step_accum >= v("static_step", "step_px"):
 			step_accum -= v("static_step", "step_px")
-			if charges < int(v("static_step", "max_charges")):
-				steps += 1
-				if steps >= int(v("static_step", "steps_per_charge")):
-					steps = 0
-					charges += 1
-					game.fx.text(p.position + Vector2(0, -16), "CHARGE %d" % charges, Color("9ff0ff"), 7, 0.6)
+			steps += 1
+			if steps >= int(v("static_step", "steps_per_charge")):
+				steps = 0
+				charges += 1
+				game.fx.text(p.position + Vector2(0, -16), "CHARGE %d" % charges, Color("9ff0ff"), 7, 0.6)
 	if has("wake_trail"):
 		_update_trail(delta, player_in_zone)
 	if has("drag_line"):
@@ -248,14 +288,14 @@ func update(delta: float, player_in_zone: bool) -> void:
 	queue_redraw()
 
 
-func _dash_contact(dmg: float, reach: float) -> void:
+func _dash_contact(dmg: float, reach: float, credit: String) -> void:
 	var p: Player = game.player
 	for e: Enemy in game.enemies:
 		if e.dead or dash_hits.has(e.uid):
 			continue
 		if e.position.distance_to(p.position) <= e.radius + p.radius + reach:
 			dash_hits.append(e.uid)
-			game.damage_enemy(e, dmg, false, e.position, "player")
+			game.damage_enemy(e, dmg, false, e.position, "player", null, 0, credit)
 
 
 func _update_trail(delta: float, player_in_zone: bool) -> void:
@@ -280,7 +320,7 @@ func _update_trail(delta: float, player_in_zone: bool) -> void:
 		for n: Dictionary in trail:
 			if e.position.distance_to(n["pos"]) <= r + e.radius:
 				e.trail_cd = v("wake_trail", "tick")
-				game.damage_enemy(e, v("wake_trail", "damage"), false, e.position, "player")
+				game.damage_enemy(e, v("wake_trail", "damage"), false, e.position, "player", null, 0, "aug:wake_trail")
 				break
 
 
@@ -300,7 +340,7 @@ func _update_line() -> void:
 		var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.position, a, b)
 		if e.position.distance_to(q) <= v("drag_line", "width") + e.radius:
 			e.line_cd = v("drag_line", "tick")
-			game.damage_enemy(e, v("drag_line", "damage"), false, e.position, "player")
+			game.damage_enemy(e, v("drag_line", "damage"), false, e.position, "player", null, 0, "aug:drag_line")
 			game.fx.spark(e.position, Color("9ff0ff"), 3, 40.0)
 
 

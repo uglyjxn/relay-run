@@ -13,13 +13,18 @@ const NAMES: Array[String] = [
 	"heal", "core_hit", "hurt", "dash", "coin", "pick", "ui_click", "ui_hover", "place", "remove", "sell",
 	"upgrade", "denied", "ready", "relay", "special_ballista", "special_bell", "special_mortar", "special_coil",
 	"wave_start", "wave_clear", "boss_intro", "boss_roar", "boss_kill", "victory", "defeat",
+	# 0.15 polish
+	"zone_enter", "lantern_plant", "lantern_fire", "bash", "static_full", "thunder_run", "chalk_split",
+	"brood_pop", "sapper_fuse", "glimmer", "card_deal", "reroll", "reveal_rare", "reveal_mythic", "set_bonus",
+	"heartbeat", "sting_elite", "sting_final",
 ]
 
 ## Per-sound mix trims in dB. Frequent sounds sit lower so big moments stand out.
 const TRIM := {
 	"shoot": -9.0, "zap": -9.0, "pulse": -7.0, "lob": -6.0, "hit": -5.0, "kill": -3.0, "mark_pop": -6.0,
 	"coin": -5.0, "swoop": -6.0, "heal": -6.0, "ui_hover": -8.0, "ui_click": -3.0, "pick": -3.0, "thump": -4.0,
-	"ready": -4.0, "dash": -3.0,
+	"ready": -4.0, "dash": -3.0, "zone_enter": -6.0, "chalk_split": -8.0, "card_deal": -4.0, "glimmer": -6.0,
+	"heartbeat": -2.0, "sapper_fuse": -4.0,
 }
 
 ## Random pitch spread per play (1.0 = none). Repeating sounds get more.

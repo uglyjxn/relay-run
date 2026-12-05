@@ -13,6 +13,8 @@ var damage_numbers: bool = true
 var hit_stop: bool = true
 var debug_overlay: bool = false
 var game_speed: int = 1           # 0.7: x1 / x2 is remembered between runs
+var map: String = ""              # last map picked on the title screen ("" = the default map)
+var character: String = ""        # 0.13: last runner picked on the character select ("" = the default)
 var rebind_note: String = ""      # 0.7: shown on the Controls screen after a key moved between actions
 
 ## Rebindable actions, in the order the Controls screen lists them.
@@ -24,6 +26,7 @@ const ACTIONS := [
 	{"id": "move_right", "label": "Move right", "keys": [KEY_D, KEY_RIGHT], "joy": [JOY_BUTTON_DPAD_RIGHT], "axes": [[JOY_AXIS_LEFT_X, 1.0]]},
 	{"id": "dash", "label": "Dash", "keys": [KEY_SPACE, KEY_SHIFT], "joy": [JOY_BUTTON_A], "axes": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	{"id": "start", "label": "Start wave", "keys": [KEY_ENTER, KEY_KP_ENTER], "joy": [JOY_BUTTON_BACK], "axes": []},
+	{"id": "contract", "label": "Build: toggle contract", "keys": [KEY_V], "joy": [JOY_BUTTON_LEFT_STICK], "axes": []},
 	{"id": "place", "label": "Build: place tower", "keys": [KEY_F], "joy": [JOY_BUTTON_A], "axes": []},
 	{"id": "upgrade_1", "label": "Build: upgrade path 1", "keys": [KEY_Q], "joy": [JOY_BUTTON_X], "axes": []},
 	{"id": "upgrade_2", "label": "Build: upgrade path 2", "keys": [KEY_E], "joy": [JOY_BUTTON_Y], "axes": []},
@@ -31,15 +34,18 @@ const ACTIONS := [
 	{"id": "prev_tower", "label": "Build: previous tower type", "keys": [KEY_Z], "joy": [JOY_BUTTON_LEFT_SHOULDER], "axes": []},
 	{"id": "next_tower", "label": "Build: next tower type", "keys": [KEY_C, KEY_TAB], "joy": [JOY_BUTTON_RIGHT_SHOULDER], "axes": []},
 	{"id": "reroll", "label": "Augments: reroll", "keys": [KEY_R], "joy": [JOY_BUTTON_Y], "axes": []},
+	{"id": "freeze", "label": "Augments: freeze card", "keys": [KEY_F], "joy": [JOY_BUTTON_X], "axes": []},
 	{"id": "speed", "label": "Game speed x1 / x2", "keys": [KEY_G], "joy": [JOY_BUTTON_RIGHT_STICK], "axes": []},
 	{"id": "pause", "label": "Pause / menu", "keys": [KEY_ESCAPE, KEY_P], "joy": [JOY_BUTTON_START], "axes": []},
 	{"id": "mute", "label": "Mute", "keys": [KEY_M], "joy": [], "axes": []},
 	{"id": "debug", "label": "Debug overlay", "keys": [KEY_F3], "joy": [], "axes": []},
+	{"id": "profiler", "label": "Profiler overlay", "keys": [KEY_F9], "joy": [], "axes": []},
+	{"id": "profiler_report", "label": "Profiler: save report", "keys": [KEY_F10], "joy": [], "axes": []},
 ]
 ## Fixed (not rebindable) actions.
 const FIXED := {
 	"restart": [KEY_R],
-	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4],
+	"slot_1": [KEY_1], "slot_2": [KEY_2], "slot_3": [KEY_3], "slot_4": [KEY_4], "slot_5": [KEY_5],
 }
 
 var bindings: Dictionary = {}     # action id -> Array of keycodes (keyboard only)
@@ -49,6 +55,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	ensure_buses()
 	reset_bindings()
+	_migrate_old_user_dir()
 	load_settings()
 	apply()
 
@@ -85,9 +92,9 @@ func key_hint(id: String) -> String:
 ## Actions that are only read in one part of the game. Keys may be shared across contexts
 ## (R rerolls in a draft and nothing else uses it there), but not inside one.
 static func _context(id: String) -> String:
-	if id in ["place", "upgrade_1", "upgrade_2", "sell", "prev_tower", "next_tower", "start"]:
+	if id in ["place", "upgrade_1", "upgrade_2", "sell", "prev_tower", "next_tower", "start", "contract"]:
 		return "build"
-	if id == "reroll":
+	if id == "reroll" or id == "freeze":
 		return "draft"
 	return "any"
 
@@ -112,8 +119,18 @@ func rebind(id: String, keycode: int) -> void:
 	save_settings()
 
 
+var _window_checked := false
+
+
 func apply() -> void:
 	apply_input_map()
+	if not _window_checked and DisplayServer.get_name() != "headless":
+		_window_checked = true
+		# 0.9: the default window is 1708x960 (HD art = exact 2x2 pixels). Smaller screens get 1280x720.
+		var usable: Rect2i = DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
+		if usable.size.x < 1728 or usable.size.y < 1000:
+			DisplayServer.window_set_size(Vector2i(1280, 720))
+			DisplayServer.window_set_position(usable.position + (usable.size - Vector2i(1280, 720)) / 2)
 	ensure_buses()
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(0, volume <= 0.001)
@@ -192,11 +209,27 @@ func load_settings() -> void:
 	hit_stop = bool(cf.get_value("juice", "hit_stop", hit_stop))
 	debug_overlay = bool(cf.get_value("debug", "overlay", debug_overlay))
 	game_speed = clampi(int(cf.get_value("play", "game_speed", game_speed)), 1, 2)
+	map = String(cf.get_value("play", "map", map))
+	character = String(cf.get_value("play", "character", character))
 	for a: Dictionary in ACTIONS:
 		var id: String = a["id"]
 		if cf.has_section_key("keys", id):
 			var arr: Array = cf.get_value("keys", id, [])
 			bindings[id] = arr   # may be empty when its key was given to another action
+
+
+## The game was called "Relay Run" until the rename to chud-run, and Godot keeps user data in a
+## folder named after the game. Copy the old settings and saved run over once so nothing is lost.
+func _migrate_old_user_dir() -> void:
+	var here: String = OS.get_user_data_dir()
+	var old: String = here.get_base_dir().path_join("Relay Run")
+	if here.get_file() == "Relay Run" or not DirAccess.dir_exists_absolute(old):
+		return
+	for f: String in ["settings.cfg", "run_save.json"]:
+		var dst: String = here.path_join(f)
+		if not FileAccess.file_exists(dst) and FileAccess.file_exists(old.path_join(f)):
+			DirAccess.make_dir_recursive_absolute(here)
+			DirAccess.copy_absolute(old.path_join(f), dst)
 
 
 func save_settings() -> void:
@@ -210,6 +243,8 @@ func save_settings() -> void:
 	cf.set_value("juice", "hit_stop", hit_stop)
 	cf.set_value("debug", "overlay", debug_overlay)
 	cf.set_value("play", "game_speed", game_speed)
+	cf.set_value("play", "map", map)
+	cf.set_value("play", "character", character)
 	for id: String in bindings.keys():
 		cf.set_value("keys", id, bindings[id])
 	cf.save(PATH)
