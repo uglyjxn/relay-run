@@ -244,13 +244,14 @@ def rock():
 
 
 def redrock():
-    d1, d2, idx = pvoronoi(6, 91, aspect=1.6, jitter=1.0)
+    """calm sandstone mesa top: big soft slabs, faint cracks, wind-worn tone drifts"""
+    d1, d2, idx = pvoronoi(3, 91, aspect=1.4, jitter=1.0)
     e = (d2 - d1) * 0.5
     big = pfbm(64, 92); fine = pfbm(4, 93, 2)
-    lab = np.zeros((N, N), int); lab[e < 1.4] = 1; lab[(big > 0.6) & (e >= 1.4)] = 2
-    h = bevel(e, 8) * 0.5 + big * 0.3 + fine * 0.2
-    var = (hashf(idx) - 0.5) * 0.4 + (big - 0.5) * 1.0
-    return paint(lab, h, ['#b06e4e', '#8a5040', '#c08660'], var, strength=2.0), h
+    lab = np.zeros((N, N), int); lab[(e < 1.0) & (pfbm(16, 94) > 0.45)] = 1; lab[(big > 0.64) & (e >= 1.0)] = 2
+    h = bevel(e, 10) * 0.3 + big * 0.3 + fine * 0.2
+    var = (hashf(idx) - 0.5) * 0.2 + (big - 0.5) * 0.9
+    return paint(lab, h, ['#b8785a', '#9a6048', '#c4886a'], var, strength=1.6, var_k=0.06), h
 
 
 def waterbed():
@@ -417,7 +418,31 @@ def crops():
     return paint(lab, h, ['#5a8848', '#3c6038', '#6a5442'], var, strength=2.4, base_v=0.40), h
 
 
-ALL.update(crops=crops, planks_v=planks_v, gravel=gravel, lawn=lawn, hedge=hedge, face_hedge=face_hedge, flowerbed=flowerbed, roses=roses, tulips=tulips)
+def mossrock():
+    """big mossy slabs: the stone pad under a core on wild maps"""
+    d1, d2, idx = pvoronoi(5, 251, jitter=0.9)
+    e = (d2 - d1) * 0.5
+    big = pfbm(64, 252); fine = pfbm(4, 253, 2)
+    moss = (pfbm(32, 254) + (1 - np.clip(e / 6, 0, 1)) * 0.35) > 0.62
+    lab = np.zeros((N, N), int); lab[e < 1.6] = 1; lab[moss & (e >= 1.6)] = 2; lab[moss & (e < 1.6)] = 3
+    h = bevel(e, 7) * 0.6 + big * 0.2 + fine * 0.15
+    var = (hashf(idx) - 0.5) * 0.35 + (big - 0.5) * 0.8
+    return paint(lab, h, ['#9a948a', '#5e5a58', '#6a8a4e', '#4e6c40'], var, strength=2.2), h
+
+
+def wheat():
+    """ripe wheat field: golden rows of stalks"""
+    row = 16.0
+    fy = yy % row
+    big = pfbm(64, 261); fine = pfbm(2, 262, 1)
+    stalk = (np.sin(xx * 1.9 + pfbm(16, 263) * 9) > 0.2)
+    lab = np.where(np.abs(fy - row / 2) < 6, 0, 1); lab[(lab == 0) & stalk & (fine > 0.55)] = 2
+    h = np.clip(1 - np.abs(fy - row / 2) / 6, 0, 1) * 0.6 + fine * 0.2
+    var = (big - 0.5) * 1.0
+    return paint(lab, h, ['#d4b060', '#9a7a48', '#e8cc80'], var, strength=2.0, base_v=0.42), h
+
+
+ALL.update(wheat=wheat, mossrock=mossrock, crops=crops, planks_v=planks_v, gravel=gravel, lawn=lawn, hedge=hedge, face_hedge=face_hedge, flowerbed=flowerbed, roses=roses, tulips=tulips)
 
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)

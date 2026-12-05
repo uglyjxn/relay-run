@@ -35,7 +35,7 @@ MATS = {
     'cobble': dict(face='face_wall', kerb=0.16), 'flag': dict(face='face_wall', kerb=0.08), 'tiles': dict(face='face_wall', kerb=0.1),
     'planks': dict(face='planks'), 'planks_v': dict(face='planks'), 'rock': dict(face='face_rock'), 'redrock': dict(face='face_red'),
     'redsand': dict(face='face_red'), 'mud': dict(face='face_earth'), 'snow': dict(face='face_rock'),
-    'hedge': dict(face='face_hedge', block=True), 'flowerbed': dict(face='face_earth', block=True), 'roses': dict(face='face_earth', block=True), 'tulips': dict(face='face_earth', block=True), 'crops': dict(face='face_wall', block=True),
+    'hedge': dict(face='face_hedge', block=True, edge=True), 'flowerbed': dict(face='face_earth', block=True), 'roses': dict(face='face_earth', block=True), 'tulips': dict(face='face_earth', block=True), 'crops': dict(face='face_wall', block=True), 'mossrock': dict(face='face_rock'), 'wheat': dict(face='face_earth', block=True),
     'water': dict(water=True, off=-0.3, block=True), 'wall': dict(face='face_wall', block=True, tex='flag'),
 }
 
@@ -263,7 +263,7 @@ class Map:
             if kerb:
                 rim = m & (bd < 1.6)
                 rgb[rim] = rgb[rim] * (1 + kerb * 1.4) + 8
-            else:
+            elif MATS.get(nm, {}).get('edge'):
                 soft = m & (bd < 1.2)
                 shade_k[soft] *= 0.93
         # water: depth tint, shallow rim, foam at the shore, a few sparkles
@@ -348,7 +348,8 @@ class Map:
         # top surfaces higher than the texel along the sun ray throw shadow (scaled 0.55: low 3/4 view)
         for s in range(2, maxs, 1):
             dx = int(round(-d[0] * s)); dy = int(round(-d[1] * s))
-            src = np.roll(np.roll(Lp, -dy, 0), -dx, 1)   # level at p - d*s (towards the sun)
+            src = np.full_like(Lp, -9.0)                 # level at p - d*s (towards the sun), no wrap-around
+            src[max(0, -dy):H - max(0, dy), max(0, -dx):W - max(0, dx)] = Lp[max(0, dy):H - max(0, -dy), max(0, dx):W - max(0, -dx)]
             sh |= (src - L) * CLIFF * 0.8 / T > s
         sh &= ~self.face
         a = np.where(sh, 0.62, 1.0)

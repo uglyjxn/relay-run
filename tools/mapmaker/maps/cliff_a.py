@@ -19,7 +19,7 @@ SPEC = dict(
         dict(mat='dirt', shape=('lane', 30), warp=1.2),
         dict(mat='planks_v', shape=('rect', 378, 48, 414, 80), warp=0),
         dict(mat='planks_v', shape=('rect', 372, 150, 410, 182), warp=0),
-        dict(mat='flag', shape=('circle', (320, 272), 30), warp=0),
+        dict(mat='mossrock', shape=('circle', (320, 268), 24), warp=0.8, level=0.35),
     ],
     levels=[
         dict(shape=('poly', LEDGE2), level=1, warp=1.2),

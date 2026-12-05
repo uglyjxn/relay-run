@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ci8woap2j2np3"
+path="res://.godot/imported/canyon_base.png-661cadc19017882900dbbf3862784e79.image"
+
+[deps]
+
+source_file="res://art/floors/canyon_base.png"
+dest_files=["res://.godot/imported/canyon_base.png-661cadc19017882900dbbf3862784e79.image"]
+
+[params]
+

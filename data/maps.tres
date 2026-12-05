@@ -9,13 +9,13 @@ data = {
 "default": "alpha",
 "maps": [{
 "arena": "res://data/arena.tres",
-"desc": "Old Town Square. Fifteen waves. Elites from wave 6. Something big on wave 15. Then Endless.",
+"desc": "Red Canyon Oasis. Fifteen waves. Elites from wave 6. Something big on wave 15. Then Endless.",
 "id": "alpha",
 "name": "Alpha Map",
 "waves": "res://data/waves.tres"
 }, {
 "arena": "res://data/arena_switchback.tres",
-"desc": "Plain ground, a long zigzag lane. Fifteen waves of streams that keep getting heavier. No boss. Then Endless.",
+"desc": "Wild Cliffside, a road switching back down three terraces. Fifteen waves of streams that keep getting heavier. No boss. Then Endless.",
 "id": "switchback",
 "name": "Switchback",
 "waves": "res://data/waves_switchback.tres"

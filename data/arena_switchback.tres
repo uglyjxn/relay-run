@@ -24,21 +24,21 @@ data = {
 "seed": 7,
 "tufts": 70
 },
-"lamp_clear": 11.0,
-"lamps": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310)],
+"lamp_clear": 0.0,
+"lamps": [Vector2(60, 92), Vector2(560, 92), Vector2(250, 196), Vector2(480, 196), Vector2(200, 300)],
 "leaf_every": [3.0, 7.0],
 "leaf_max": 5,
 "moths": true,
 "pigeon_return": [8.0, 16.0],
 "pigeons": 3,
-"props": [Vector2(60, 120), Vector2(560, 120), Vector2(230, 205), Vector2(420, 205), Vector2(470, 310), Vector2(40, 30), Vector2(600, 26), Vector2(330, 345), Vector2(610, 330), Vector2(20, 340), Vector2(200, 28), Vector2(440, 30), Vector2(520, 345), Vector2(110, 345)],
+"props": [Vector2(60, 92), Vector2(560, 92), Vector2(250, 196), Vector2(480, 196), Vector2(200, 300), Vector2(20, 90), Vector2(600, 330), Vector2(30, 330), Vector2(25.7, 26.9), Vector2(161.9, 27.6), Vector2(545.7, 16.7), Vector2(620.5, 8.6), Vector2(92.8, 10.7), Vector2(587.2, 20.8), Vector2(358.8, 29.7), Vector2(446.6, 26.9), Vector2(119.8, 30), Vector2(49.4, 12.5), Vector2(502, 7.6), Vector2(313.8, 6.7), Vector2(368.3, 1.2), Vector2(263.7, 1), Vector2(208.4, 11.3), Vector2(466.1, 4.9), Vector2(574, 167.8), Vector2(629, 155), Vector2(630, 186.2), Vector2(598.1, 156.1), Vector2(567.8, 145.6), Vector2(510.1, 183.1), Vector2(248.6, 333.4), Vector2(128.3, 346.4), Vector2(160.3, 313), Vector2(86.3, 264.2), Vector2(416, 16.9), Vector2(357.2, 301.1), Vector2(362.7, 93.9), Vector2(35.7, 157.8), Vector2(606.4, 98.9), Vector2(524.4, 345.2), Vector2(548.9, 259.3), Vector2(78.8, 312.8), Vector2(452.3, 350.9), Vector2(84.3, 191.9), Vector2(490, 242.9), Vector2(606.1, 261), Vector2(50.9, 245.5), Vector2(533.8, 311), Vector2(496.7, 41.7), Vector2(280.5, 310.6), Vector2(389.7, 266.1), Vector2(397.5, 339.6), Vector2(347.2, 342.1), Vector2(295.4, 351.8), Vector2(633.4, 357.7), Vector2(63.1, 359), Vector2(481.9, 321), Vector2(120.6, 301.1)],
 "scare_dist": 30.0,
 "wind": Vector2(24, 5)
 },
 "arena": Vector2(640, 360),
-"build_spots": [Vector2(200, 120), Vector2(320, 120), Vector2(440, 120), Vector2(82, 128), Vector2(538, 128), Vector2(570, 205), Vector2(70, 205), Vector2(200, 205), Vector2(330, 205), Vector2(440, 205), Vector2(180, 300), Vector2(300, 305), Vector2(420, 290), Vector2(540, 280)],
+"build_spots": [Vector2(160, 204), Vector2(468, 100), Vector2(424, 104), Vector2(316, 104), Vector2(276, 104), Vector2(236, 100), Vector2(188, 100), Vector2(144, 100), Vector2(300, 204), Vector2(440, 192), Vector2(368, 192), Vector2(232, 296), Vector2(232, 244), Vector2(228, 192)],
 "core_hp": 150.0,
-"core_pos": Vector2(320, 250),
+"core_pos": Vector2(320, 270),
 "core_radius": 17.0,
 "day_night": {
 "fade_time": 2.0,
@@ -77,7 +77,7 @@ data = {
 }],
 "waves_per_step": 2
 },
-"floor": "pass",
+"floor": "cliff",
 "flyer_spawns": [],
 "hunter_spawns": [Vector2(320, 14), Vector2(652, 300), Vector2(-12, 330), Vector2(652, 40)],
 "juice": {
@@ -90,7 +90,7 @@ data = {
 "shake_special": 2.5
 },
 "lane_side_dist": 58.0,
-"lanes": [[Vector2(-16, 80), Vector2(500, 80), Vector2(500, 160), Vector2(140, 160), Vector2(140, 250), Vector2(300, 250)]],
+"lanes": [[Vector2(-16, 64), Vector2(482, 64), Vector2(488.6, 64.7), Vector2(495, 66.6), Vector2(500.9, 69.7), Vector2(506, 74), Vector2(510.3, 79.1), Vector2(513.4, 85), Vector2(515.3, 91.4), Vector2(516, 98), Vector2(516, 132), Vector2(515.3, 138.6), Vector2(513.4, 145), Vector2(510.3, 150.9), Vector2(506, 156), Vector2(500.9, 160.3), Vector2(495, 163.4), Vector2(488.6, 165.3), Vector2(482, 166), Vector2(144, 166), Vector2(137.4, 166.7), Vector2(131, 168.6), Vector2(125.1, 171.7), Vector2(120, 176), Vector2(115.7, 181.1), Vector2(112.6, 187), Vector2(110.7, 193.4), Vector2(110, 200), Vector2(110, 236), Vector2(110.7, 242.6), Vector2(112.6, 249), Vector2(115.7, 254.9), Vector2(120, 260), Vector2(125.1, 264.3), Vector2(131, 267.4), Vector2(137.4, 269.3), Vector2(144, 270), Vector2(300, 270)]],
 "lane_names": ["ENTRANCE"],
 "lanes_two_entrances": [],
 "near_core_dist": 110.0,
@@ -115,5 +115,6 @@ data = {
 "lane_clear": 22.0,
 "core_clear": 32.0,
 "tower_radius": 10.0,
-"zone_radius": 26.0
+"zone_radius": 26.0,
+"build_mask": true
 }

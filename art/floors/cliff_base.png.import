@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bud6syg7rbi0h"
+path="res://.godot/imported/cliff_base.png-5d657cdae717344eb2af11fb19e01c67.image"
+
+[deps]
+
+source_file="res://art/floors/cliff_base.png"
+dest_files=["res://.godot/imported/cliff_base.png-5d657cdae717344eb2af11fb19e01c67.image"]
+
+[params]
+

@@ -224,6 +224,120 @@ def bridge_rail():
     return m
 
 
+def palm(seed=0):
+    def f():
+        m = Model(); rng = np.random.default_rng(seed)
+        lean = rng.uniform(-0.25, 0.25)
+        top = np.array([lean * 30, 30, 0])
+        for i in range(6):
+            t0 = i / 6; t1 = (i + 1) / 6
+            m.add('cap', 'bark', a=tuple(top * t0), b=tuple(top * t1), ra=2.2 - t0, rb=2.2 - t1, k=0.6)
+        for i in range(7):
+            a = i / 7 * 6.28 + rng.uniform(-0.2, 0.2)
+            d = np.array([np.cos(a), 0, np.sin(a) * 0.8])
+            mid = top + d * 7 + np.array([0, 2, 0]); end = top + d * 14 + np.array([0, -4, 0])
+            m.add('cap', 'leaf', a=tuple(top), b=tuple(mid), ra=1.6, rb=1.3, paint=_leafy)
+            m.add('cap', 'leaf', a=tuple(mid), b=tuple(end), ra=1.3, rb=0.3, paint=_leafy)
+        m.add('sph', 'nut', c=tuple(top + np.array([0, -1.5, 1.5])), r=1.6)
+        return m
+    return f
+
+
+def cactus():
+    m = Model()
+    m.add('cap', 'leaf', a=(0, 0, 0), b=(0, 20, 0), ra=3.2, rb=2.8, paint=_leafy)
+    m.add('cap', 'leaf', a=(0, 9, 0), b=(6, 10, 0), ra=1.8, k=1)
+    m.add('cap', 'leaf', a=(6, 10, 0), b=(6, 16, 0), ra=1.8, rb=1.6, k=0.5)
+    m.add('cap', 'leaf', a=(0, 12, 0), b=(-5, 13, 0), ra=1.6, k=1)
+    m.add('cap', 'leaf', a=(-5, 13, 0), b=(-5, 18, 0), ra=1.6, rb=1.4, k=0.5)
+    m.add('sph', 'bloom', c=(0, 21, 0.5), r=1.2)
+    return m
+
+
+def reeds(seed=0):
+    def f():
+        m = Model(); rng = np.random.default_rng(seed)
+        for i in range(11):
+            x, z = rng.uniform(-6, 6), rng.uniform(-3, 3); h = rng.uniform(8, 15)
+            lean = rng.uniform(-1.5, 1.5)
+            m.add('cap', 'leaf', a=(x, 0, z), b=(x + lean, h, z), ra=0.6, rb=0.2)
+            if i % 3 == 0:
+                m.add('cap', 'bark', a=(x + lean * 0.9, h - 3, z), b=(x + lean, h + 0.5, z), ra=0.9, rb=0.8)
+        return m
+    return f
+
+
+def lilypads(seed=0):
+    def f():
+        m = Model(); rng = np.random.default_rng(seed)
+        for i in range(4):
+            x, z = rng.uniform(-8, 8), rng.uniform(-4, 4)
+            m.add('cyl', 'leaf', c=(x, 0.2, z), h=0.2, r=rng.uniform(2.2, 3.2))
+            if i == 1:
+                m.add('sph', 'bloom', c=(x, 1.0, z), r=1.0)
+        return m
+    return f
+
+
+def windmill():
+    m = Model()
+    m.add('cap', 'white', a=(0, 0, 0), b=(0, 36, 0), ra=12, rb=8.5, k=0.5)
+    m.add('cap', 'roof', a=(0, 35, 0), b=(0, 48, 0), ra=9.5, rb=1, k=0.5)
+    m.add('box', 'wood', c=(0, 7, 11.5), b=(3.5, 6.5, 0.6), r=0.3)
+    m.add('cyl', 'wood', c=(0, 40, 10.5), R=rot_x(deg(90)), h=1.5, r=1.6)
+    for i in range(4):
+        a = i * 1.5708 + 0.4
+        d = np.array([np.cos(a), np.sin(a), 0])
+        c = np.array([0, 40, 12.5])
+        m.add('box', 'sail', c=tuple(c + d * 14), R=rot_z(a), b=(12, 2.6, 0.3), r=0.2)
+        m.add('cap', 'wood', a=tuple(c), b=tuple(c + d * 26), ra=0.6)
+    return m
+
+
+def haystack():
+    m = Model()
+    m.add('ell', 'hay', c=(0, 6, 0), r=(9, 8, 8), paint=_leafy_hay)
+    m.add('sph', 'hay', c=(0, 12, 0), r=5, k=3, paint=_leafy_hay)
+    return m
+
+
+def _leafy_hay(lp, ln):
+    out = none_arr(len(lp))
+    out[(np.sin(lp[:, 1] * 1.4 + lp[:, 0] * 0.3) > 0.6)] = 'hay2'
+    return out
+
+
+def pillar(seed=0, broken=True):
+    def f():
+        m = Model(); rng = np.random.default_rng(seed)
+        h = rng.uniform(12, 22) if broken else 26
+        m.add('box', 'stone', c=(0, 1.5, 0), b=(5, 1.5, 5), r=0.4)
+        m.add('cyl', 'stone2', c=(0, h / 2 + 3, 0), h=h / 2, r=3.4)
+        if broken:
+            m.add('box', 'stone', c=(0, h + 3, 0), R=rot_z(rng.uniform(-0.4, 0.4)) @ rot_x(rng.uniform(-0.3, 0.3)), b=(4, 1.2, 4), sub=True)
+            m.add('ell', 'leaf', c=(1.5, h + 2.5, 1), r=(3.2, 1.6, 3), paint=_leafy)
+            m.add('ell', 'stone', c=(7, 1.4, 3), R=rot_y(0.6), r=(4, 1.6, 2.6))
+        else:
+            m.add('box', 'stone', c=(0, h + 3.5, 0), b=(4.6, 1.2, 4.6), r=0.4)
+        return m
+    return f
+
+
+def house(seed=0):
+    """small cottage: plaster walls, timber, steep roof (edges of the map)"""
+    def f():
+        m = Model()
+        m.add('box', 'white', c=(0, 10, 0), b=(18, 10, 12), r=0.6)
+        m.add('box', 'wood', c=(0, 20.5, 0), b=(18.6, 0.8, 12.6), r=0.3)
+        for s_ in (-1, 1):
+            m.add('box', 'roof', c=(0, 27, 6.5 * s_), R=rot_x(deg(-40 * s_)), b=(20, 0.9, 9.6), r=0.4)
+        m.add('box', 'wood', c=(-6, 7, 12.2), b=(3, 7, 0.4), r=0.2)
+        m.add('box', 'glass', c=(7, 12, 12.2), b=(3, 3, 0.4), r=0.2)
+        m.add('box', 'stone', c=(12, 30, -3), b=(2.2, 6, 2.2), r=0.3)
+        return m
+    return f
+
+
 STONE = {'stone': dict(base='#b8b0a4'), 'stone2': dict(base='#a49c90')}
 WOOD = {'wood': dict(base='#8a5e3c'), 'wood2': dict(base='#9c6c44'), 'iron': dict(base='#3e4458', spec=True)}
 LAMPG = {'iron': dict(base='#3e4458', spec=True), 'stone': dict(base='#a8a09a'),
@@ -268,4 +382,18 @@ def build_lib():
     lib['rail'] = L(bridge_rail, STONE, (80, 40), sc=2.4, block=0, anchor=0.75)
     lib['barrel'] = L(P.barrel, P.BARREL, (64, 64), sc=2.6, block=6)
     lib['crate'] = L(P.crate, P.CRATE, (64, 64), sc=2.6, yaw=25, block=6)
+    lib['palm0'] = L(palm(1), dict(tree_mats('#5e8a3e', '#4a7034', '#7aa04e', '#8a6a46'), nut=dict(base='#6a4a2e')), (150, 160), sc=3.4, block=9)
+    lib['palm1'] = L(palm(4), dict(tree_mats('#5e8a3e', '#4a7034', '#7aa04e', '#8a6a46'), nut=dict(base='#6a4a2e')), (150, 160), sc=3.4, block=9)
+    lib['cactus'] = L(cactus, dict(tree_mats('#5a8a5a', '#46704a', '#6e9e66'), bloom=dict(base='#f08aa0')), (50, 70), sc=2.6, block=7)
+    lib['reeds0'] = L(reeds(1), tree_mats('#6a8a4a', '#58784a', '#82a058', '#7a5a3e'), (60, 50), sc=2.6, block=0, anchor=0.8)
+    lib['reeds1'] = L(reeds(2), tree_mats('#6a8a4a', '#58784a', '#82a058', '#7a5a3e'), (60, 50), sc=2.6, block=0, anchor=0.8)
+    lib['lily'] = L(lilypads(1), dict(tree_mats('#5e8e50', '#4a7a44', '#76a462'), bloom=dict(base='#f4c8d8')), (60, 30), sc=2.6, block=0, anchor=0.6)
+    lib['windmill'] = L(windmill, dict(white=dict(base='#e4dccc'), roof=dict(base='#8a4a3a'), wood=dict(base='#7a5434'), sail=dict(base='#e8e0cc')), (180, 230), sc=2.6, block=24)
+    lib['haystack'] = L(haystack, dict(hay=dict(base='#d8b45a'), hay2=dict(base='#c09a48')), (60, 56), sc=2.6, block=9)
+    lib['fence_v'] = L(fence, WOOD, (40, 70), sc=2.4, yaw=90, block=0, anchor=0.85)
+    for i in range(3):
+        lib[f'pillar{i}'] = L(pillar(i), dict(STONE, **tree_mats()), (70, 110), sc=2.9, block=8)
+    lib['column'] = L(pillar(9, False), dict(STONE, **tree_mats()), (60, 120), sc=2.9, block=8)
+    lib['house0'] = L(house(0), dict(white=dict(base='#e6dccb'), wood=dict(base='#6a4630'), roof=dict(base='#8e4e3e'), glass=dict(base='#f0d890'), stone=dict(base='#8a8478')), (150, 140), sc=2.6, block=26)
+    lib['house1'] = L(house(1), dict(white=dict(base='#d8d0be'), wood=dict(base='#5e4a3a'), roof=dict(base='#4e6a8a'), glass=dict(base='#f0d890'), stone=dict(base='#8a8478')), (150, 140), sc=2.6, block=26)
     return lib

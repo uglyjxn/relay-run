@@ -248,8 +248,9 @@ func _spawn_frozen_line(from: Vector2, to: Vector2, n: int) -> Array[Enemy]:
 func _test_combo() -> void:
 	match step:
 		0:
-			game.place_tower("bell", 2)       # (264,140)
-			game.place_tower("ballista", 6)   # (180,150)
+			# 0.26: the 0.15 positions, set directly (the maps changed; the geometry of this check did not)
+			game._create_tower("bell", Vector2(264, 140))
+			game._create_tower("ballista", Vector2(180, 150))
 			game.player.position = Vector2(320, 230)
 			game.start_wave()
 			game.spawn_queue.clear()
@@ -1815,7 +1816,7 @@ func _test_maps() -> void:
 	# title selector: cycle to Switchback and back
 	game.menu_activate("map", 1)
 	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Map selector switches to Switchback and remembers it")
-	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "pass" and game.arena.floor_tex != null, "Switchback has its own lane and its own floor (0.24: Mountain Pass)")
+	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "cliff" and game.arena.floor_tex != null and Balance.BUILD_MASK != null, "Switchback has its own lane, floor and build mask (0.26: Wild Cliffside)")
 	check(game.player.position.distance_to(Balance.CORE_POS + Vector2(0, 34)) < 1.0, "The runner moves to the new core")
 	var item: Dictionary = {}
 	for it: Dictionary in game.menu_items_for("title"):
@@ -2243,8 +2244,7 @@ func _test_new_augments() -> void:
 	check(is_equal_approx(shell.aoe, float(Balance.TOWERS["mortar"]["aoe"]) * 1.35), "Big Payload: mortar blast 35%% wider (%.1f)" % shell.aoe)
 	_reset_augs()
 	game.aug.add("grounded")
-	game.place_tower("coil", 0)
-	var co: Tower = game.tower_at_spot(0)
+	var co: Tower = game._create_tower("coil", Vector2(590, 60))   # 0.26: a corner away from the other test foes
 	var sh: Enemy = _frozen_at("grunt", co.position + Vector2(30, 0), 5000.0)
 	sh.stun_t = 0.0
 	var fl: Enemy = _frozen_at("darter", co.position + Vector2(-40, 0), 5000.0)
@@ -2567,26 +2567,18 @@ func _test_ambience() -> void:
 	var keep_map: String = Settings.map
 	game.set_map("alpha")
 	var amb: Ambience = game.ambience
-	# floor art: no planter hedge left on any old build spot, no warm patch on them in the lamp layer
-	var base: Image = load("res://art/floors/town_base.png") as Image
-	var lamps: Image = load("res://art/floors/town_lamps.png") as Image
-	var green: int = 0
-	var warm: int = 0
-	var k: float = 1.0 / Art.HD_TEXEL
+	# 0.26: floor art comes from the map maker; every suggested spot is build ground and pigeons keep off blocked ground
+	var bad: int = 0
 	for s: Vector2 in Balance.BUILD_SPOTS:
-		for dy in range(-9, 10, 3):
-			for dx in range(-12, 13, 3):
-				var c: Color = base.get_pixel(int((s.x + dx) * k), int((s.y + dy) * k))
-				if c.g > c.r + 0.04:
-					green += 1
-		var near_lamp: bool = false
-		for l: Vector2 in amb.cfg("lamps", []):
-			if l.distance_to(s) < 52.0:
-				near_lamp = true
-		if not near_lamp and lamps.get_pixel(int(s.x * k), int(s.y * k)).a > 0.02:
-			warm += 1
-	check(green < 6, "Old planters are paved over (%d green samples on the 14 old spots)" % green)
-	check(warm == 0, "Lamp layer has no warm patch on the old spots any more")
+		if not Balance.build_ground(s):
+			bad += 1
+	check(game.arena.floor_tex != null and game.arena.lamps_tex != null and Balance.BUILD_MASK != null and bad == 0,
+			"Map floor, lamp layer and build mask load; all %d suggested spots are build ground (%d bad)" % [Balance.BUILD_SPOTS.size(), bad])
+	var off: int = 0
+	for p: Dictionary in amb.pigeons:
+		if not Balance.build_ground(p["pos"]):
+			off += 1
+	check(off == 0, "Pigeons land on open ground only (%d on water, walls or cliffs)" % off)
 	check(amb.z_index < 0 and not amb.z_as_relative, "Ambience draws under towers and foes (z %d)" % amb.z_index)
 	# pigeons
 	check(amb.pigeons.size() == int(amb.cfg("pigeons", 0)), "Alpha Map has %d pigeons" % amb.pigeons.size())
