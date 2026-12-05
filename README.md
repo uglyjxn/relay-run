@@ -25,7 +25,7 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
   they scree-slide down it (faster), dash into one and they vault it at full dash speed, as smooth as dashing on flat ground.
   Both shift from day to night as the run goes on. Endless mode opens after a Normal victory.
 - **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
-- **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
+- **Eight towers** (Ballista, Bell, Mortar, Coil, C.D.S.; Prism Relay, Spore Still and Kite Winch since 0.29), each with two upgrade paths of three tiers and its own look per path,
   at most five of each type on the field.
 - **Fifteen foe types** (the Bulwark since 0.25; Kilnback, Standardbearer, Threadkeeper and Tollwing since 0.28) plus crowned elites, a boss, and optional contracts from wave 6.
 - **143 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
@@ -73,7 +73,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
 | Build: left-click open ground | | Buy the selected tower type there (the ghost shows if it fits) |
 | Build: F | A | Buy the selected tower type where the runner stands |
-| Build: 1–5, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
+| Build: 1–8, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
 | Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2. On a finished tower the maxed path's card buys Overcharge (0.25) |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
@@ -167,6 +167,9 @@ Each tower has two paths of three tiers. One path can go to tier 3 while the oth
 | Mortar (120) | Shells on ground groups / Lane Bombardment: 3 near-instant shells on the biggest groups | **Barrage**: Cluster Shells (3 bomblets), Firebed (burning ground), Carpet Bombing (special walks 8 shells up the busiest lane) | **Flak**: Airburst (hits flyers), Concussion (stun + knock back), Skyfall (special ×2 vs elites and boss, craters slow) |
 | C.D.S. (95, 0.17) | Throws cage traps onto the lane (3 hits; run over a spent one to re-arm it) / Tripwire: a wire across the lane, 60 + root 2 s | **Barbs**: Serrated Spikes (5 hits, bleed), Minefield (last hit explodes, 6 traps), Killing Floor (wires on every lane stretch in range drop traps) | **Nets**: Skyhook Nets (traps hold flyers), Snag Line (wires hold elites, held foes take +50%), Gallows Net (special nets the biggest foe, boss too, x2 damage) |
 | Coil (110) | Shocks the nearest foe (range 140) / chain lightning that starts at you | **Arc**: Fork (shock jumps to 2 more foes), Overload (every 3rd shock chains 4), Storm Cloak (special wraps you in static for 4 s) | **Capacitor**: Conductor (chain starts farther, +2 jumps), Ground Rod (special makes every tower fire at once), Relay Coil (any other special also fires a ready Coil) |
+| Prism Relay (115, 0.29) | A beam on the foe furthest along, 4 per 0.25 s, charging +0.25x per tick up to x3 while it stays on one foe (hits flyers) / Refraction: a 230 px piercing beam down the busiest line, 85 to each foe | **Focus**: Steady Lens (a new target keeps 60% of the charge), Burning Focus (charges to x4, ignores armour at full charge), Solar Lance (Refraction up to x2 with the charge, ignores armour) | **Split Lens**: Split Lens (second beam at 50%), Twin Prism (second beam 100%, range +15%), Rainbow Fan (Refraction fans 5 beams at 75%) |
+| Spore Still (105, 0.29) | Seeds a spore cloud under ground foes (14/s, 6 s, up to 4; spreads to foes not yet in a cloud) / Full Bloom: every cloud bursts for 80, older clouds up to x2 | **Corrosion**: Acid Spores (clouds strip armour), Caustic Bloom (+50%, ignores armour), Rot Bloom (clouds x2; kills in a cloud seed a new one) | **Mycelium**: Deep Roots (+3 s, 5 clouds), Spreading Mats (35% wider, slow 20%, 6 clouds), Fruiting Body (clouds grow back after the bloom) |
+| Kite Winch (100, 0.29) | Tethers the nearest flyer (a ground foe if none) for 2.5 s: slow 45% (ground 25%), 10/s / Reel In: tethered flyers are pulled down for 3 s (not flyers then, so the Mortar and spore clouds reach them) and take +40% damage | **Twin Spool**: Twin Spool (2 tethers), Steel Line (slow 60%, x3 tether damage), Storm Reel (Reel In pulls down every flyer in range, stun 1.5 s) | **Ground Crew**: Stake Down (6 s down), Pile On (+80% while down), Crash Landing (120 around each reeled-in foe) |
 
 Alpha 0.4 tower tuning: basic damage +30% (Ballista 15.6, Coil 14.3, Mortar 20.8; Bell slows last 30% longer),
 special cooldowns doubled (Ballista 18 s, Bell 20 s, Coil 16 s, Mortar 24 s) and special effects doubled
@@ -393,6 +396,7 @@ godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits a
 godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title and runner select (0.24)
 godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
 godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
+godot --headless --fixed-fps 60 -- --test=towers28   # 0.29: Prism Relay charge / Split Lens / Refraction, Spore clouds / Full Bloom / regrow / Rot Bloom, Kite Winch tethers / Reel In / Crash Landing, cap (add --shots=DIR under a window for pictures)
 godot --headless --fixed-fps 60 -- --test=cds        # 0.17: C.D.S. traps, re-arm, max traps, flyers, Tripwire, all 6 tiers, dispense frames
 godot --fixed-fps 60 -- --test=cdsshots --shots=DIR  # needs a window: placement markers, C.D.S. panel, traps / wires in a wave
 godot --headless --fixed-fps 60 -- --test=ambience  # 0.18: planters paved over, pigeons scatter / land / freeze on pause, leaves, day and night bugs, Switchback ground
@@ -412,6 +416,7 @@ godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the 
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
 godot --headless --fixed-fps 60 -- --autopilot=D --seed=1 --map=switchback   # bot on Switchback, towers along the zigzag
 godot --headless --fixed-fps 60 -- --autopilot=E --seed=1   # 0.17: Lane Split with a C.D.S. instead of the Bell
+godot --headless --fixed-fps 60 -- --autopilot=F --seed=1 --smart --kinds=ballista,prism,spore,winch,mortar   # 0.29: the new towers (--kinds = what the smart bot buys)
 ```
 
 Tests and bots always start on the Alpha Map unless you add `--map=<id>` (ids in data/maps.tres).

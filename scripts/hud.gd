@@ -301,7 +301,7 @@ const BUILD_BAR_Y := 336.0
 
 
 func build_card_rect(i: int) -> Rect2:
-	return Rect2(4 + i * 90, BUILD_BAR_Y + 2, 87, 21)   # 0.17: five tower cards
+	return Rect2(4 + i * 68, BUILD_BAR_Y + 2, 66, 21)   # 0.28: eight tower cards (0.17: five, 87 wide)
 
 
 func tower_name_rect() -> Rect2:
@@ -705,16 +705,16 @@ func _draw_build_bar() -> void:
 				draw_rect(r.grow(-1), Color(d["color"], 0.12))
 			Art.draw_sprite(self, kind, r.position + Vector2(9, 12), false, false, Color.WHITE if afford and not full else Color(0.6, 0.6, 0.6), 0.6)
 			text(self, r.position + Vector2(19, 9), "%d %s" % [i + 1, d.get("card_name", d["name"])], 7, d["color"])
+			# 0.28: eight cards, so the price sits on the second line (the tooltip has the short text)
 			var dx: float = _deny_off("card:" + kind)
-			_coin(r.position + Vector2(r.size.x - 26 + dx, 6))
-			text(self, r.position + Vector2(r.size.x - 20 + dx, 9), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
+			_coin(r.position + Vector2(22 + dx, 15))
+			text(self, r.position + Vector2(28 + dx, 18), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
 			# 0.20: how many of this type stand, out of the cap; a full type greys out and says so
 			var cnt: String = "%d/%d" % [game.kind_count(kind), game.kind_cap(kind)]
 			if full:
 				draw_rect(r.grow(-1), Color(0, 0, 0, 0.4))
-				text(self, r.position + Vector2(19, 18), "FULL " + cnt, 7, Color("ff7a6a"))
+				text(self, r.position + Vector2(r.size.x - 3, 18), "FULL", 7, Color("ff7a6a"), HORIZONTAL_ALIGNMENT_RIGHT)
 			else:
-				text(self, r.position + Vector2(19, 18), String(d["short"]), 7, DIM)
 				# a small count badge on the icon, like a stack count
 				var bw: float = text_width(cnt, 7) + 3.0
 				draw_rect(Rect2(r.position + Vector2(2, 13), Vector2(bw, 7)), Color(0, 0, 0, 0.6))
@@ -722,13 +722,12 @@ func _draw_build_bar() -> void:
 		if hovered >= 0:
 			var hk: String = Balance.TOWER_ORDER[hovered]
 			var cap_note: String = ("  All %d built: sell one to build another." % game.kind_cap(hk)) if game.kind_full(hk) else ""
-			_tooltip(build_card_rect(hovered), "%s (%dg, %d/%d built). %s%s" % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), game.kind_count(hk), game.kind_cap(hk), _tower_blurb(hk), cap_note])
-		var info: Rect2 = Rect2(458, by + 2, 178, 21)
+			_tooltip(build_card_rect(hovered), "%s (%dg, %d/%d built). %s%s  Click ground: buy, tower: select/drag, %s: sell." % [Balance.TOWERS[hk]["name"], game.tower_cost(hk), game.kind_count(hk), game.kind_cap(hk), _tower_blurb(hk), cap_note, Settings.key_hint("sell")])
+		var info: Rect2 = Rect2(550, by + 2, 86, 21)
 		_panel(info)
 		var tax: int = roundi(game.tower_tax(game.selected_kind) * 100.0)
-		var selected: String = Game.damage_row_name("tower:" + game.selected_kind)
-		text(self, info.position + Vector2(5, 9), "Towers %d   %s +%d%% price" % [game.towers.size(), selected, tax], 7, TXT)
-		text(self, info.position + Vector2(5, 18), "Click ground: buy  tower: select/drag  %s: sell" % Settings.key_hint("sell"), 7, DIM)
+		text(self, info.position + Vector2(5, 9), "Towers %d" % game.towers.size(), 7, TXT)
+		text(self, info.position + Vector2(5, 18), "next +%d%% price" % tax, 7, DIM)
 	_draw_wave_preview()
 	# 0.16: the label over the placement preview (or over the tower under the mouse)
 	if game.hover_on and game.state == Game.State.BUILD and focus_free():
@@ -779,6 +778,9 @@ func _tower_blurb(kind: String) -> String:
 		"mortar": return "Shells ground groups (not flyers). Special: bombards the biggest groups."
 		"coil": return "Shocks the nearest foe. Special: chain lightning that starts at you."
 		"cds": return "Throws cage traps onto the lane (3 hits each); run over a spent one to re-arm it. Special: Tripwire roots and hurts foes crossing the lane."
+		"prism": return "Holds a beam on the foe furthest along; it charges to x3 damage the longer it stays on one foe. Hits flyers. Special: Refraction, a piercing beam down the busiest line."
+		"spore": return "Seeds spore clouds under ground foes (up to 4) that hurt anything walking through. Special: Full Bloom bursts every cloud; older clouds hit harder."
+		"winch": return "Tethers the nearest flyer (ground foes if none) and slows it. Special: Reel In pulls tethered flyers down for 3s: the Mortar can hit them and they take +40% damage."
 	return String(Balance.TOWERS[kind].get("short", ""))
 
 
@@ -1235,7 +1237,7 @@ func _draw_title() -> void:
 	Art.draw_sprite(self, "hunter", Vector2(320 - tw * 0.5 - 34, 54), false, false, Color.WHITE, 1.7 if Art.hd2.has("hunter") else 2.0)
 	Art.draw_sprite(self, "hunter", Vector2(320 + tw * 0.5 + 34, 54), false, true, Color.WHITE, 1.7 if Art.hd2.has("hunter") else 2.0)
 	Ornate.shadow_text(self, Vector2(320, 72), "CHUD-RUN", 32, Ornate.pal()["title"] if _ornate() else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "cds", "bulwark", "harrier", "mender"]
+	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "cds", "prism", "harrier", "mender"]
 	for i in title_art.size():
 		var key: String = title_art[i]
 		Art.draw_sprite(self, key, Vector2(128 + i * 48, 120), false, key in ["harrier", "mender"], Color.WHITE, 1.4 if Art.hd2.has(key) else 2.0)

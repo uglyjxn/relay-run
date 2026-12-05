@@ -32,6 +32,7 @@ var async_started: bool = false
 var reloading: bool = false
 var endless_target: int = 0   # 0.19 --endless=N: after the Normal victory play N Endless waves
 var spend_all: bool = false   # 0.19 --spend: once the plan is done keep buying upgrades and towers
+var smart_kinds: Array[String] = ["ballista", "mortar", "coil", "bell"]   # 0.28 --kinds=a,b,c: what the smart bot buys
 var smart: bool = false   # 0.25 --smart: spend all gold every build phase like a player (no fixed plan after the start layout)
 
 const LAYOUTS := {
@@ -44,6 +45,8 @@ const LAYOUTS := {
 	"D": [["ballista", 0], ["mortar", 9], ["bell", 6]],
 	# 0.17: Lane Split with the C.D.S. in the Bell's place (Alpha Map)
 	"E": [["ballista", 0], ["mortar", 4], ["cds", 6]],
+	# 0.28: Core Ring with the new towers (Prism Relay, Spore Still; the smart bot adds Kite Winches)
+	"F": [["ballista", 2], ["prism", 3], ["spore", 7]],
 }
 ## Purchases between waves, in order: ["buy", kind, spot] or ["up", tower index, path].
 ## The bot saves up for the next entry instead of skipping it.
@@ -97,10 +100,14 @@ func _ready() -> void:
 			spend_all = true
 		if a == "--smart":
 			smart = true
+		if a.begins_with("--kinds="):
+			smart_kinds.clear()
+			for k: String in a.split("=")[1].split(","):
+				smart_kinds.append(k)
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
-		plan = PLANS[param]
-		var p: Array = PREFS[{"C": "A", "D": "B", "E": "B"}.get(param, param)]
+		plan = PLANS.get(param, PLANS["A"])
+		var p: Array = PREFS[{"C": "A", "D": "B", "E": "B", "F": "A"}.get(param, param)]
 		for s: String in p:
 			prefs.append(s)
 	print("[autopilot] mode=%s param=%s stage=%s" % [mode, param, stage])
@@ -190,6 +197,7 @@ func _run_async(name: String) -> void:
 		"polish": await _test_polish()
 		"augments4": await _test_augments4()
 		"cds": await _test_cds()
+		"towers28": await _test_towers28()
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
@@ -644,7 +652,7 @@ func _spend_smart() -> void:
 			for tw: Tower in game.towers:
 				counts[tw.kind] = int(counts.get(tw.kind, 0)) + 1
 			var kind: String = ""
-			for k: String in ["ballista", "mortar", "coil", "bell"]:
+			for k: String in smart_kinds:
 				if game.kind_full(k):
 					continue
 				if kind == "" or int(counts.get(k, 0)) < int(counts.get(kind, 0)):
@@ -1556,6 +1564,158 @@ func _test_bulwark() -> void:
 					count[mi] += 1
 	check(count[0] >= 7 and count[1] >= 8, "Bulwarks walk in the Normal waves of both maps (%d / %d groups)" % [count[0], count[1]])
 	check(Art.hd2.has("bulwark"), "The Bulwark has its style-B atlas")
+	finish()
+
+
+## 0.28 towers: Prism Relay, Spore Still, Kite Winch (from the ChatGPT pack, jan's go).
+func _clear_foes() -> void:
+	for e: Enemy in game.enemies:
+		if e.max_hp < 1.0e6:
+			e.dead = true
+	await _wait(0.1)
+
+
+func _row(k: String) -> float:
+	return float((game.stats.get("damage_by", {}) as Dictionary).get("tower:" + k, 0.0))
+
+
+func _test_towers28() -> void:
+	check(Balance.TOWER_ORDER.size() == 8 and Balance.TOWER_ORDER.slice(5) == ["prism", "spore", "winch"], "Prism Relay, Spore Still and Kite Winch are towers 6-8 %s" % str(Balance.TOWER_ORDER))
+	for k: String in ["prism", "spore", "winch"]:
+		for look: String in [k, k + "_0_1", k + "_0_2", k + "_1_1", k + "_1_2"]:
+			check(Art.hd2.has(look) and Art.tex.has(look + "@0") and Art.tex.has(look + "@3"), "%s has its 4 action frames" % look)
+		check(game.hud.build_card_rect(Balance.TOWER_ORDER.find(k)).end.x < 550.0, "The %s build card fits in the bar" % k)
+		check(Balance.tier(k, 0, 3).has("desc") and Balance.tier(k, 1, 3).has("desc"), "%s has two upgrade paths of 3 tiers" % k)
+	game.gold = 5000
+	check(game.place_tower("prism", 7), "A Prism Relay can be bought")
+	_empty_wave()
+	for t0: Tower in game.towers.duplicate():
+		game.towers.erase(t0)
+		t0.queue_free()
+	game.player.position = Vector2(600, 40)
+	# ---- Prism Relay: the beam charges on one foe
+	var pr: Tower = game._create_tower("prism", Vector2(150, 80))
+	var g1: Enemy = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	await _wait(0.6)
+	check(pr.beam_target == g1, "The beam locks on a foe in range")
+	var hp0: float = g1.hp
+	await _wait(0.5)
+	var early: float = hp0 - g1.hp
+	await _wait(2.0)
+	hp0 = g1.hp
+	await _wait(0.5)
+	var late: float = hp0 - g1.hp
+	check(late > early * 2.0, "The beam charges: %.0f per 0.5s early, %.0f after 3s" % [early, late])
+	check(is_equal_approx(pr.beam_ramp, game.prism_ramp_max(pr)), "Charge caps at x%.0f" % game.prism_ramp_max(pr))
+	await _shot("t28_prism_beam")
+	var gfly: Enemy = _frozen_at("harrier", Vector2(150, 120), 1.0e5)
+	g1.dead = true
+	await _wait(0.6)
+	check(pr.beam_target == gfly and gfly.hp < 1.0e5, "The beam hits flyers too")
+	check(pr.beam_ramp < 2.0, "A new target starts the charge again (%.2f)" % pr.beam_ramp)
+	await _clear_foes()
+	# Split Lens: a second beam
+	pr.set_level(1, 1)
+	var a1: Enemy = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	var a2: Enemy = _frozen_at("grunt", Vector2(110, 80), 1.0e5)
+	await _wait(0.8)
+	check(a1.hp < 1.0e5 and a2.hp < 1.0e5, "Split Lens: two foes take beam damage")
+	await _clear_foes()
+	# Refraction pierces a line of foes
+	var line: Array[Enemy] = []
+	for i in 5:
+		line.append(_frozen_at("grunt", Vector2(180 + i * 30, 80), 5000.0))
+	pr.attack_timer = 999.0
+	game.trigger_special(pr)
+	var n_hit: int = 0
+	for e: Enemy in line:
+		n_hit += 1 if e.hp < 5000.0 else 0
+	check(n_hit == 5, "Refraction pierces the whole line (%d of 5)" % n_hit)
+	if shot_dir != "":
+		await _wait(0.05)
+	await _shot("t28_refraction")
+	check(_row("prism") > 0.0, "Prism damage is credited to its row")
+	await _clear_foes()
+	game.towers.erase(pr)
+	pr.queue_free()
+	# ---- Spore Still: clouds under ground foes, not flyers
+	var sp: Tower = game._create_tower("spore", Vector2(150, 80))
+	var s1: Enemy = _frozen_at("grunt", Vector2(190, 90), 1.0e5)
+	var sf: Enemy = _frozen_at("harrier", Vector2(190, 90), 1.0e5)
+	await _wait(2.0)
+	check(game.spore_clouds(sp).size() >= 1, "Spore Still seeds a cloud on a ground foe")
+	check(s1.hp < 1.0e5 and is_equal_approx(sf.hp, 1.0e5), "The cloud hurts the ground foe, not the flyer above it")
+	var more: Array[Enemy] = []
+	for q: Vector2 in [Vector2(120, 130), Vector2(200, 40), Vector2(100, 50), Vector2(150, 150), Vector2(230, 110)]:
+		more.append(_frozen_at("grunt", q, 1.0e5))
+	await _wait(9.0)
+	await _shot("t28_spore_clouds")
+	check(game.spore_clouds(sp).size() <= int(Balance.TOWERS["spore"]["max_clouds"]), "At most %d clouds (%d)" % [int(Balance.TOWERS["spore"]["max_clouds"]), game.spore_clouds(sp).size()])
+	hp0 = s1.hp
+	var n_before: int = game.spore_clouds(sp).size()
+	var by_s1: bool = false
+	for c: Dictionary in game.spore_clouds(sp):
+		by_s1 = by_s1 or (c["pos"] as Vector2).distance_to(s1.position) < 30.0
+	sp.attack_timer = 999.0
+	game.trigger_special(sp)
+	if shot_dir != "":
+		await _wait(0.05)
+	await _shot("t28_full_bloom")
+	check(n_before > 0 and game.spore_clouds(sp).is_empty(), "Full Bloom bursts all %d clouds" % n_before)
+	check(not by_s1 or s1.hp < hp0 - 40.0, "The burst hurts the foe in the cloud (%.0f)" % (hp0 - s1.hp))
+	sp.set_level(1, 3)
+	sp.attack_timer = 0.0
+	await _wait(0.2)
+	game.trigger_special(sp)
+	check(not game.spore_clouds(sp).is_empty(), "Fruiting Body: the clouds grow back after the bloom")
+	# Rot Bloom: a foe dying in a cloud seeds another
+	sp.set_level(0, 3)
+	var c0: Dictionary = game.spore_clouds(sp)[0]
+	var rot: Enemy = _frozen_at("grunt", c0["pos"], 10.0)
+	game.damage_enemy(rot, 100.0, false, rot.position, "tower", sp)
+	check(not game._spore_pending.is_empty(), "Rot Bloom: a kill in a cloud seeds a new one")
+	check(_row("spore") > 0.0, "Spore damage is credited to its row")
+	await _clear_foes()
+	game.towers.erase(sp)
+	sp.queue_free()
+	game.ground.clear()
+	# ---- Kite Winch: tether the flyer, Reel In grounds it
+	var wn: Tower = game._create_tower("winch", Vector2(150, 80))
+	var wg: Enemy = _frozen_at("grunt", Vector2(170, 80), 1.0e5)
+	var wf: Enemy = _frozen_at("harrier", Vector2(220, 80), 1.0e5)
+	await _wait(0.6)
+	check(wn.tethers.size() == 1 and wn.tethers[0] == wf and wf.tether_by == wn, "The Winch tethers the flyer first, though the grunt is nearer")
+	check(wf.slow_amt >= float(Balance.TOWERS["winch"]["slow"]) - 0.01, "A tethered flyer is slowed")
+	check(wf.is_flying(), "Before Reel In the flyer flies")
+	await _shot("t28_winch_tether")
+	wn.attack_timer = 999.0
+	game.trigger_special(wn)
+	check(not wf.is_flying() and wf.grounded_t > 0.0, "Reel In pulls the flyer down")
+	if shot_dir != "":
+		await _wait(0.05)
+	await _shot("t28_reel_in")
+	hp0 = wf.hp
+	game.damage_enemy(wf, 100.0, false, wf.position, "other", null, Game.DMG_PIERCE_ARMOR | Game.DMG_QUIET)
+	check(absf((hp0 - wf.hp) - 100.0 * float(Balance.TOWERS["winch"]["ground_mult"])) < 1.0, "Grounded foes take +40%% damage (%.0f)" % (hp0 - wf.hp))
+	await _wait(float(Balance.TOWERS["winch"]["ground_time"]) * 1.25 + 0.3)
+	check(wf.is_flying(), "After a few seconds it flies again")
+	wn.set_level(0, 1)
+	wn.attack_timer = 0.0
+	await _wait(1.6)
+	check(wn.tethers.size() == 2, "Twin Spool holds 2 tethers (%d)" % wn.tethers.size())
+	wn.set_level(1, 3)
+	var near: Enemy = _frozen_at("grunt", wf.position + Vector2(8, 0), 1.0e5)
+	game.trigger_special(wn)
+	check(near.hp < 1.0e5, "Crash Landing hurts foes next to the reeled-in flyer")
+	check(_row("winch") > 0.0, "Winch damage is credited to its row")
+	# a new wave drops every line
+	game._reset_towers28()
+	check(wn.tethers.is_empty() and wn.beam_target == null, "Lines and beams reset between waves")
+	wg.dead = true
+	# the cap still holds for the new types
+	for i in 5:
+		game._create_tower("spore", Vector2(60 + i * 30, 330))
+	check(game.kind_full("spore"), "Five Spore Stills fill the type (cap %d)" % game.kind_cap("spore"))
 	finish()
 
 
@@ -3162,7 +3322,7 @@ func _test_qol() -> void:
 		var sp: Vector2 = Balance.BUILD_SPOTS[i]
 		check(sp.y + 14.0 <= Hud.BUILD_BAR_Y, "Bottom planter %d (y %d) is above the build bar (y %d)" % [i, int(sp.y), int(Hud.BUILD_BAR_Y)])
 	var r0: Rect2 = game.hud.upgrade_rect(1)
-	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(Balance.TOWER_ORDER.size() - 1).end.x < 458.0, "Build bar cards fit inside the 24 px bar")
+	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(Balance.TOWER_ORDER.size() - 1).end.x < 550.0, "Build bar cards fit inside the 24 px bar")
 	# sell confirmation
 	game.place_tower("ballista", 2)
 	var t: Tower = game.tower_at_spot(2)
@@ -3615,7 +3775,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 17 and Balance.SETS.has("greentext"), "17 joke augments in the Greentext set (0.20: + Keg Stand)")
-	check(int(rar["standard"]) == 59 and int(rar["rare"]) == 54 and int(rar["mythic"]) == 30, "Rarities 59 / 54 / 30 (0.20: incl. 16 runner-only) %s" % str(rar))
+	check(int(rar["standard"]) == 62 and int(rar["rare"]) == 57 and int(rar["mythic"]) == 30, "Rarities 62 / 57 / 30 (0.28: + 6 for the new towers) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -4066,7 +4226,7 @@ func _test_augments5() -> void:
 	game.forced_augment = "-"
 	game.gold = 20000
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 143, "143 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 149, "149 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
 		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
 	# ---- C.D.S.
@@ -4680,7 +4840,7 @@ func _test_cds() -> void:
 	SaveGame.erase()
 	game.instant_coins = true
 	var p: Player = game.player
-	check(Balance.TOWER_ORDER.size() == 5 and Balance.TOWER_ORDER[4] == "cds", "The C.D.S. is the 5th tower %s" % str(Balance.TOWER_ORDER))
+	check(Balance.TOWER_ORDER.size() >= 5 and Balance.TOWER_ORDER[4] == "cds", "The C.D.S. is the 5th tower %s" % str(Balance.TOWER_ORDER))
 	check(game.hud.build_card_rect(4).end.x < 458.0, "Five build cards fit left of the info panel")
 	for k: String in ["cds", "cds@0", "cds@3", "cds_0_1@2", "cds_0_2", "cds_1_1@1", "cds_1_2@3"]:
 		check(Art.tex.has(k), "Sprite %s loads" % k)

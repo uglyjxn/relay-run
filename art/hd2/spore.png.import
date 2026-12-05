@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bj54hb882mv0b"
+path="res://.godot/imported/spore.png-9b202acfd7ef17520d6825b92be4a2ba.image"
+
+[deps]
+
+source_file="res://art/hd2/spore.png"
+dest_files=["res://.godot/imported/spore.png-9b202acfd7ef17520d6825b92be4a2ba.image"]
+
+[params]
+

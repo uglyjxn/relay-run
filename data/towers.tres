@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_sl6ga")
-notes = "0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
+notes = "0.28: Prism Relay (prism), Spore Still (spore), Kite Winch (winch) from the ChatGPT pack (jan). 0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
 "economy": {
 "coin_life": 25.0,
@@ -36,7 +36,7 @@ data = {
 "stuck_bolt_time": 0.9,
 "turn_rate": 9.0
 },
-"order": ["ballista", "bell", "mortar", "coil", "cds"],
+"order": ["ballista", "bell", "mortar", "coil", "cds", "prism", "spore", "winch"],
 "towers": {
 "cds": {
 "blurb": "Throws cage traps onto the lane; run over spent ones to re-arm them. Special: Tripwire.",
@@ -226,6 +226,187 @@ data = {
 "slow": 0.45,
 "slow_time": 2.1,
 "special_cd": 20.0
+},
+"prism": {
+"beam_carry": 0.0,
+"blurb": "Focuses a beam on one foe that grows stronger the longer it holds. Special: Refraction.",
+"card_name": "Prism",
+"color": Color(0.862745, 0.478431, 0.811765, 1),
+"cost": 115,
+"damage": 4.0,
+"interval": 0.25,
+"name": "Prism Relay",
+"row_name": "Prism Relays",
+"paths": [{
+"color": Color(1, 0.8, 0.45, 1),
+"name": "Focus",
+"tiers": [{
+"beam_carry": 0.6,
+"cost": 70,
+"desc": "Switching targets keeps 60% of the beam's charge.",
+"name": "Steady Lens"
+}, {
+"cost": 150,
+"desc": "Beam charges to x4 (was x3); at full charge it ignores armour.",
+"name": "Burning Focus",
+"ramp_max": 4.0
+}, {
+"cost": 300,
+"desc": "Refraction grows with the beam's charge (up to x2) and ignores armour.",
+"lance_mult": 1.0,
+"name": "Solar Lance"
+}]
+}, {
+"color": Color(0.6, 0.85, 1, 1),
+"name": "Split Lens",
+"tiers": [{
+"cost": 70,
+"desc": "A second beam hits another foe for 50%.",
+"name": "Split Lens",
+"split_mult": 0.5
+}, {
+"cost": 140,
+"desc": "The second beam hits for 100%; range +15%.",
+"name": "Twin Prism",
+"range_mult": 1.15,
+"split_mult": 1.0
+}, {
+"cost": 290,
+"desc": "Refraction fans out into 5 beams.",
+"fan_beams": 5,
+"fan_deg": 22.0,
+"fan_mult": 0.75,
+"name": "Rainbow Fan"
+}]
+}],
+"ramp_max": 3.0,
+"ramp_per_tick": 0.25,
+"range": 125.0,
+"refract_damage": 85.0,
+"refract_length": 230.0,
+"refract_width": 9.0,
+"short": "beam: charges up",
+"special_cd": 17.0
+},
+"spore": {
+"blurb": "Seeds spore clouds on the lane that hurt ground foes. Special: Full Bloom bursts them.",
+"bloom_age_mult": 1.0,
+"bloom_damage": 80.0,
+"bloom_radius_mult": 1.6,
+"card_name": "Spore",
+"cloud_dps": 14.0,
+"cloud_life": 6.0,
+"cloud_radius": 18.0,
+"color": Color(0.717647, 0.831373, 0.454902, 1),
+"cost": 105,
+"interval": 1.5,
+"max_clouds": 4,
+"name": "Spore Still",
+"row_name": "Spore Stills",
+"paths": [{
+"color": Color(0.658824, 0.878431, 0.290196, 1),
+"name": "Corrosion",
+"tiers": [{
+"cost": 65,
+"desc": "Clouds strip armour from foes inside them.",
+"name": "Acid Spores"
+}, {
+"bloom_mult": 1.5,
+"cost": 140,
+"desc": "Full Bloom deals +50% and ignores armour.",
+"name": "Caustic Bloom"
+}, {
+"cost": 300,
+"desc": "Clouds hurt twice as much; foes dying in one seed a new cloud.",
+"dps_mult": 2.0,
+"name": "Rot Bloom"
+}]
+}, {
+"color": Color(0.85098, 0.6, 0.494118, 1),
+"name": "Mycelium",
+"tiers": [{
+"cost": 70,
+"desc": "Clouds last 3s longer; 5 at once.",
+"life_add": 3.0,
+"max_clouds": 5,
+"name": "Deep Roots"
+}, {
+"cost": 140,
+"desc": "Clouds are 35% wider and slow 20%; 6 at once.",
+"max_clouds": 6,
+"name": "Spreading Mats",
+"radius_mult": 1.35,
+"slow": 0.2
+}, {
+"cost": 290,
+"desc": "After Full Bloom the clouds grow back where they were.",
+"name": "Fruiting Body"
+}]
+}],
+"range": 115.0,
+"short": "lane clouds",
+"special_cd": 18.0
+},
+"winch": {
+"blurb": "Tethers flyers and slows them. Special: Reel In pulls them down where every tower can hit them.",
+"card_name": "Winch",
+"color": Color(0.372549, 0.815686, 0.690196, 1),
+"cost": 100,
+"ground_mult": 1.4,
+"ground_slow": 0.25,
+"ground_time": 3.0,
+"interval": 1.2,
+"max_tethers": 1,
+"name": "Kite Winch",
+"row_name": "Kite Winches",
+"paths": [{
+"color": Color(0.454902, 0.733333, 0.894118, 1),
+"name": "Twin Spool",
+"tiers": [{
+"cost": 70,
+"desc": "Holds 2 tethers at once.",
+"max_tethers": 2,
+"name": "Twin Spool"
+}, {
+"cost": 140,
+"desc": "Tethers slow 60% and deal x3 damage.",
+"name": "Steel Line",
+"slow": 0.6,
+"tether_mult": 3.0
+}, {
+"cost": 300,
+"desc": "Reel In pulls down every flyer in range and stuns them 1.5s.",
+"name": "Storm Reel",
+"stun": 1.5
+}]
+}, {
+"color": Color(0.85098, 0.709804, 0.454902, 1),
+"name": "Ground Crew",
+"tiers": [{
+"cost": 60,
+"desc": "Reeled-in foes stay down 6s (was 3s).",
+"ground_time": 6.0,
+"name": "Stake Down"
+}, {
+"cost": 140,
+"desc": "Grounded foes take +80% damage (was +40%).",
+"ground_mult": 1.8,
+"name": "Pile On"
+}, {
+"cost": 280,
+"desc": "Reeling in slams foes into the ground: 120 damage around each.",
+"impact_damage": 120.0,
+"impact_radius": 30.0,
+"name": "Crash Landing"
+}]
+}],
+"range": 140.0,
+"reel_stun": 0.6,
+"short": "tether flyers",
+"slow": 0.45,
+"special_cd": 16.0,
+"tether_dps": 10.0,
+"tether_time": 2.5
 },
 "coil": {
 "blurb": "Shocks the nearest foe. Special: chain lightning around you.",

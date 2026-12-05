@@ -2,6 +2,29 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## ChatGPT's towers: Prism Relay, Spore Still, Kite Winch (0.29)
+
+Batch 2 of the ChatGPT pack (jan's go, check page https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq). ChatGPT's
+`tower_models.py` came with 4 action frames and no upgrade looks; `tools/art_b/models6.py` keeps its models and adds
+the path looks (stage 1 and 2 of both paths), rendered by `build_game.py` as `frames` atlases (`<look>@0-3`).
+
+- **Prism Relay** (`prism`, 115): a beam on the foe furthest along that ticks 4 times a second and charges while it
+  stays on one foe (x1 to x3); it hits flyers. Special Refraction: a piercing beam (230 px) down the busiest line.
+  Paths Focus (Steady Lens / Burning Focus / Solar Lance) and Split Lens (Split Lens / Twin Prism / Rainbow Fan).
+- **Spore Still** (`spore`, 105): seeds clouds under ground foes (up to 4, prefers foes not yet in a cloud) that hurt
+  ground foes 14/s. Special Full Bloom: every cloud bursts, older clouds hit harder. Paths Corrosion (Acid Spores /
+  Caustic Bloom / Rot Bloom) and Mycelium (Deep Roots / Spreading Mats / Fruiting Body).
+- **Kite Winch** (`winch`, 100): tethers the nearest flyer (a ground foe if none) and slows it. Special Reel In:
+  tethered flyers are pulled down (`Enemy.grounded_t`: not a flyer for 3 s, so the Mortar and spore clouds reach
+  it) and take +40% damage. This answers our flag that Reel In only helped the Mortar. Paths Twin Spool (Twin Spool /
+  Steel Line / Storm Reel) and Ground Crew (Stake Down / Pile On / Crash Landing).
+- 6 augments (149 in all): Hot Lens, Kaleidoscope, Bloom Season, Thick Fog, Long Line, Kite Fight.
+- Build bar: 8 cards (66 px, price on the second line, the short text moved to the tooltip with the controls);
+  keys 1-8. The damage breakdown names them Prism Relays / Spore Stills / Kite Winches (`row_name`).
+- `fx.beam` (straight fading beams), spore clouds drawn by the arena, tethers and the Prism beam drawn by the tower.
+- Tests: `--test=towers28` (49 checks, `--shots=DIR` for pictures). Smart bot: `--autopilot=F` (Core Ring with
+  Ballista, Prism, Spore) and `--kinds=` (what the smart bot buys).
+
 ## ChatGPT's foes and maps: Kilnback, Standardbearer, Threadkeeper, Tollwing, three new maps (0.28)
 
 jan had ChatGPT use the project's own tools (tools/art_b SDF models, tools/mapmaker specs) to make foes, towers and

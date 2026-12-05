@@ -99,6 +99,10 @@ var next_line: float = 0.0    # 0.28 Threadkeeper: lane distance of the next tri
 var line_wind: float = 0.0    # > 0 while it spins a line
 var line_side: float = 1.0
 var carried: int = 0          # 0.28 Tollwing: stolen gold
+var spore_cd: float = 0.0     # 0.28 Spore Still cloud tick
+var grounded_t: float = 0.0   # 0.28 Kite Winch Reel In: a flyer pulled down (not flying, takes more damage)
+var grounded_mult: float = 1.0
+var tether_by: Tower = null   # 0.28 Kite Winch holding this foe
 
 static var _next_uid: int = 1
 
@@ -182,6 +186,10 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	line_wind = 0.0
 	line_side = 1.0 if (uid % 2) == 0 else -1.0
 	carried = 0
+	spore_cd = 0.0
+	grounded_t = 0.0
+	grounded_mult = 1.0
+	tether_by = null
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
@@ -216,7 +224,7 @@ func is_chaser() -> bool:
 
 
 func is_flying() -> bool:
-	return bool(def.get("flying", false))
+	return bool(def.get("flying", false)) and grounded_t <= 0.0
 
 
 ## 0.16: the middle of the sprite (where bolts, lightning and tower heads aim).
@@ -339,6 +347,8 @@ func update(delta: float) -> void:
 	static_t = maxf(0.0, static_t - delta)
 	glow_t = maxf(0.0, glow_t - delta)
 	haste_t = maxf(0.0, haste_t - delta)
+	spore_cd = maxf(0.0, spore_cd - delta)
+	grounded_t = maxf(0.0, grounded_t - delta)
 	_update_dots(delta)
 	if dead:
 		return

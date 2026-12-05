@@ -1165,6 +1165,7 @@ func start_wave() -> void:
 	ground.clear()
 	kegs.clear()
 	triplines.clear()
+	_reset_towers28()
 	timers.clear()
 	aug.reset_wave()
 	kit.reset_wave()
@@ -1213,6 +1214,7 @@ func _wave_cleared() -> void:
 	ground.clear()
 	kegs.clear()
 	triplines.clear()
+	_reset_towers28()
 	timers.clear()
 	cloak_t = 0.0
 	trapper_until.clear()
@@ -1747,7 +1749,7 @@ func _build_input(event: InputEvent) -> void:
 	if event.is_action_pressed("start"):
 		start_wave()
 		return
-	for i in mini(5, Balance.TOWER_ORDER.size()):
+	for i in mini(8, Balance.TOWER_ORDER.size()):
 		if event.is_action_pressed("slot_%d" % (i + 1)):
 			selected_kind = Balance.TOWER_ORDER[i]
 			# keyboard: 1-4 picks the tower type (0.16: build where you stand with Place)
@@ -2211,6 +2213,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 	Prof.begin(&"towers")
 	for t: Tower in towers:
 		t.update(dt)
+	_update_winch(dt)
 	Prof.end(&"towers")
 	Prof.begin(&"foes")
 	for e: Enemy in enemies:
@@ -2512,6 +2515,7 @@ func add_ground(kind: String, pos: Vector2, radius: float, life: float, value: f
 
 
 func _update_ground(dt: float) -> void:
+	_spore_reseed_pending()
 	for i in range(ground.size() - 1, -1, -1):
 		var g: Dictionary = ground[i]
 		g["t"] = float(g["t"]) - dt
@@ -2534,6 +2538,8 @@ func _update_ground(dt: float) -> void:
 					if bool(g.get("from_special", false)):
 						flags |= DMG_FROM_SPECIAL
 					damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, flags, String(g.get("credit", "")))
+			elif g["kind"] == "spore":
+				_spore_touch(e, g)
 			else:
 				e.slow_amt = maxf(e.slow_amt, float(g["v"]))
 				e.slow_t = maxf(e.slow_t, 0.2)
@@ -2822,6 +2828,9 @@ func _fire_special(t: Tower, power: float) -> void:
 						_special_bell(t, power * aug.v("echo_chamber", "power")))
 		"mortar": _special_bombard(t, power)
 		"coil": _special_coil(t, power)
+		"prism": _special_prism(t, power)
+		"spore": _special_spore(t, power)
+		"winch": _special_winch(t, power)
 
 
 func _return_trip(t: Tower) -> void:
@@ -3341,6 +3350,12 @@ func tower_basic_attack(t: Tower) -> bool:
 			kit.rod_arc(t, cdmg)
 			Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
 			return true
+		"prism":
+			return _prism_tick(t, dmg_mult)
+		"spore":
+			return _spore_attack(t)
+		"winch":
+			return _winch_attack(t)
 	return false
 
 
@@ -3466,6 +3481,10 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		if has_upgrade("glass_engine"):
 			dmg *= aug.v("glass_engine", "mult")
 		dmg *= aug_tower_mult(e, tw)
+	if e.grounded_t > 0.0:
+		dmg *= e.grounded_mult   # 0.28 Kite Winch Reel In
+	if source == "tower" and has_upgrade("kite_fight") and e.tether_by != null and is_instance_valid(e.tether_by):
+		dmg *= aug.v("kite_fight", "mult")
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
@@ -3593,6 +3612,8 @@ static func damage_row_name(row: String) -> String:
 	if row.begins_with("tower:"):
 		var kind: String = row.substr(6)
 		var td: Dictionary = Balance.TOWERS.get(kind, {})
+		if td.has("row_name"):
+			return String(td["row_name"])   # 0.29: plural for the breakdown when "+s" reads wrong
 		var n: String = String(td.get("card_name", td.get("name", kind.capitalize())))
 		return n + ("s" if not n.ends_with(".") and not n.ends_with("s") else "")
 	if row.begins_with("aug:"):
@@ -3633,6 +3654,7 @@ func rolled_kill_gold(value: float) -> int:
 
 func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tower = null) -> void:
 	e.dead = true
+	_spore_on_kill(e)
 	stats["kills"] = int(stats["kills"]) + 1
 	var g: float = enemy_gold_value(e) * aug.set_value("salvage", "kill_gold_mult", 1.0)
 	if e.elite and has_upgrade("bounty_board"):
@@ -4029,6 +4051,8 @@ func range_mult(t: Tower) -> float:
 		m *= aug.v("hermit", "range_mult")
 	if t.kind == "coil" and has_upgrade("copper_coil"):
 		m *= aug.v("copper_coil", "range_mult")
+	if t.kind == "winch" and has_upgrade("long_line"):
+		m *= aug.v("long_line", "range_mult")
 	return m
 
 
@@ -4410,3 +4434,418 @@ func _update_cds(dt: float) -> void:
 				w["drop_t"] = tw2.tv(0, 3, "drop_every")
 				var at: Vector2 = Game.lane_point(int(w["lane"]), maxf(8.0, float(w["dist"]) - randf_range(10.0, 40.0)))[0]
 				_add_trap(tw2, w["pos"], at, 0.25, tw2.tv(0, 3, "drop_life"))
+
+
+# ================================================================ 0.28 towers from the ChatGPT pack (jan)
+## Prism Relay: a beam on one foe that charges up the longer it holds (ticks every `interval`).
+## Spore Still: clouds on the ground that hurt ground foes; Full Bloom bursts them.
+## Kite Winch: tethers (flyers first) that slow; Reel In grounds flyers so every tower can hit them.
+
+var _spore_pending: Array[Dictionary] = []
+
+
+func _reset_towers28() -> void:
+	_spore_pending.clear()
+	for t: Tower in towers:
+		t.beam_target = null
+		t.beam2_target = null
+		t.beam_ramp = 1.0
+		t.beam_vis = 0.0
+		t.tethers.clear()
+		t.tether_left.clear()
+		t.tether_uid.clear()
+
+
+func _beam_ok(t: Tower, e: Enemy, uid: int, r: float) -> bool:
+	return e != null and is_instance_valid(e) and not e.dead and e.uid == uid and not e.is_phased() \
+		and e.position.distance_to(t.position) <= r
+
+
+func prism_ramp_max(t: Tower) -> float:
+	return t.tv(0, 2, "ramp_max") if t.lvl(0) >= 2 else float(t.def["ramp_max"])
+
+
+## 0.0 at a fresh beam, 1.0 at full charge.
+func prism_charge(t: Tower) -> float:
+	var rmax: float = prism_ramp_max(t)
+	return clampf((t.beam_ramp - 1.0) / maxf(0.01, rmax - 1.0), 0.0, 1.0)
+
+
+func _prism_pick(t: Tower, r: float, other: Enemy) -> Enemy:
+	var best: Enemy = null
+	var bp: float = -1.0
+	for e: Enemy in enemies:
+		if e.dead or e.is_phased() or e == other or e.position.distance_to(t.position) > r:
+			continue
+		# the foe furthest along its lane (flyers and chasers count by how close they are to the core)
+		var prog: float = e.progress if e.on_lane() else 2000.0 - e.position.distance_to(Balance.CORE_POS)
+		if e.at_core:
+			prog += 10000.0
+		if prog > bp:
+			bp = prog
+			best = e
+	return best
+
+
+func _prism_tick(t: Tower, dmg_mult: float) -> bool:
+	var d: Dictionary = t.def
+	var r: float = t.attack_range()
+	if not _beam_ok(t, t.beam_target, t.beam_uid, r):
+		var nt: Enemy = _prism_pick(t, r, null)
+		if nt == null:
+			t.beam_target = null
+			t.beam2_target = null
+			t.beam_ramp = 1.0
+			return false
+		var carry: float = t.tv(0, 1, "beam_carry") if t.lvl(0) >= 1 else float(d["beam_carry"])
+		t.beam_ramp = 1.0 + (t.beam_ramp - 1.0) * carry
+		t.beam_target = nt
+		t.beam_uid = nt.uid
+		Sfx.play("zap", 1.7, 0.2)
+	else:
+		var step: float = float(d["ramp_per_tick"]) * (aug.v("hot_lens", "ramp_mult") if has_upgrade("hot_lens") else 1.0)
+		t.beam_ramp = minf(prism_ramp_max(t), t.beam_ramp + step)
+	var flags: int = DMG_QUIET
+	if t.lvl(0) >= 2 and t.beam_ramp >= prism_ramp_max(t) - 0.001:
+		flags |= DMG_PIERCE_ARMOR
+	var e: Enemy = t.beam_target
+	_beam_hit(t, e, float(d["damage"]) * t.beam_ramp * dmg_mult, flags)
+	t.beam_vis = 0.32
+	t.aim = (e.position - t.position).normalized()
+	# Split Lens: a second beam on another foe, sharing the charge
+	if t.lvl(1) >= 1:
+		if not _beam_ok(t, t.beam2_target, t.beam2_uid, r) or t.beam2_target == e:
+			t.beam2_target = _prism_pick(t, r, e)
+			t.beam2_uid = t.beam2_target.uid if t.beam2_target != null else -1
+		if t.beam2_target != null:
+			var sm: float = t.tv(1, 2, "split_mult") if t.lvl(1) >= 2 else t.tv(1, 1, "split_mult")
+			_beam_hit(t, t.beam2_target, float(d["damage"]) * t.beam_ramp * dmg_mult * sm, flags)
+	else:
+		t.beam2_target = null
+	return true
+
+
+func _beam_hit(t: Tower, e: Enemy, amount: float, flags: int) -> void:
+	var dealt: float = damage_enemy(e, amount, false, e.body(), "tower", t, flags)
+	if dealt > 0.0 and Settings.damage_numbers:
+		fx.damage(e.uid, e.position + Vector2(0, -8), dealt, t.color().lerp(Color.WHITE, 0.45), 7, 0.6)
+	if randf() < 0.35:
+		fx.spark(e.body(), t.color().lightened(0.3), 1, 30.0)
+
+
+## Refraction: a piercing beam along the line that hits the most foes (Rainbow Fan: 5 beams).
+func _special_prism(t: Tower, power: float) -> void:
+	var d: Dictionary = t.def
+	var reach: float = float(d["refract_length"])
+	var dir: Vector2 = _volley_aim(t, reach, 0.12)
+	var mult: float = power
+	var flags: int = 0
+	if t.lvl(0) >= 3:
+		mult *= 1.0 + t.tv(0, 3, "lance_mult") * prism_charge(t)
+		flags |= DMG_PIERCE_ARMOR
+	var dirs: Array[Vector2] = [dir]
+	var per: float = 1.0
+	if t.lvl(1) >= 3:
+		var n: int = int(t.tv(1, 3, "fan_beams"))
+		var step: float = deg_to_rad(t.tv(1, 3, "fan_deg"))
+		dirs.clear()
+		for i in n:
+			dirs.append(dir.rotated((i - (n - 1) * 0.5) * step))
+		per = t.tv(1, 3, "fan_mult")
+	var from: Vector2 = t.position + t.muzzle()
+	var width: float = float(d["refract_width"])
+	var hit: Array[Enemy] = []
+	for bd: Vector2 in dirs:
+		var to: Vector2 = from + bd * reach
+		for e: Enemy in enemies:
+			if e.dead or e.is_phased() or hit.has(e):
+				continue
+			var q: Vector2 = Geometry2D.get_closest_point_to_segment(e.position, from, to)
+			if q.distance_to(e.position) <= width + e.radius:
+				hit.append(e)
+		fx.beam(from, to, t.color(), 4.0, 0.45)
+		fx.beam(from, to, Color("fff2dc"), 1.5, 0.3)
+	for e: Enemy in hit:
+		if has_upgrade("kaleidoscope") and not e.dead:
+			e.mark_t = maxf(e.mark_t, aug.v("kaleidoscope", "mark_time"))
+			e.mark_mult = maxf(e.mark_mult, aug.v("kaleidoscope", "mark_mult"))
+		damage_enemy(e, float(d["refract_damage"]) * mult * per, true, e.body(), "tower", t, flags)
+		fx.spark(e.body(), Color("ffd4ed"), 5, 60.0)
+	fx.flash(from, 8.0, 0.15, Color("ffd4ed"))
+	Sfx.play("special_coil", 1.35)
+
+
+# ---- Spore Still
+func spore_max(t: Tower) -> int:
+	if t.lvl(1) >= 2:
+		return int(t.tv(1, 2, "max_clouds"))
+	if t.lvl(1) >= 1:
+		return int(t.tv(1, 1, "max_clouds"))
+	return int(t.def["max_clouds"])
+
+
+func spore_radius(t: Tower) -> float:
+	return float(t.def["cloud_radius"]) * (t.tv(1, 2, "radius_mult") if t.lvl(1) >= 2 else 1.0)
+
+
+func spore_life(t: Tower) -> float:
+	return float(t.def["cloud_life"]) + (t.tv(1, 1, "life_add") if t.lvl(1) >= 1 else 0.0)
+
+
+func spore_dps(t: Tower) -> float:
+	return float(t.def["cloud_dps"]) * basic_damage_mult(t) * (t.tv(0, 3, "dps_mult") if t.lvl(0) >= 3 else 1.0)
+
+
+func spore_clouds(t: Tower) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for g: Dictionary in ground:
+		if g["kind"] == "spore" and g["tw"] == t:
+			out.append(g)
+	return out
+
+
+## Seeds a cloud (or refreshes one already there). The oldest cloud makes room past the cap.
+func _spore_seed(t: Tower, pos: Vector2, from_special: bool = false) -> void:
+	var r: float = spore_radius(t)
+	var life: float = spore_life(t)
+	var clouds: Array[Dictionary] = spore_clouds(t)
+	for c: Dictionary in clouds:
+		if (c["pos"] as Vector2).distance_to(pos) < r * 0.8:
+			c["t"] = life
+			c["life"] = life
+			c["v"] = spore_dps(t)
+			return
+	if clouds.size() >= spore_max(t):
+		var oldest: Dictionary = clouds[0]
+		for c2: Dictionary in clouds:
+			if float(c2["t"]) < float(oldest["t"]):
+				oldest = c2
+		ground.erase(oldest)
+	add_ground("spore", pos, r, life, spore_dps(t), t, from_special)
+	var g: Dictionary = ground[ground.size() - 1]
+	g["acid"] = t.lvl(0) >= 1
+	g["slow"] = (t.tv(1, 2, "slow") if t.lvl(1) >= 2 else 0.0) + (aug.v("thick_fog", "slow") if has_upgrade("thick_fog") else 0.0)
+	fx.dust_ring(pos, r * 0.7, 6, Color(0.72, 0.83, 0.45, 0.6))
+
+
+func _spore_attack(t: Tower) -> bool:
+	var r: float = t.attack_range()
+	var cr: float = spore_radius(t)
+	var best: Enemy = null
+	var best_n: float = 0.0
+	for e: Enemy in enemies:
+		if e.dead or e.is_phased() or e.is_flying() or e.position.distance_to(t.position) > r:
+			continue
+		var n: float = 0.0
+		for o: Enemy in enemies:
+			if not o.dead and not o.is_flying() and o.position.distance_to(e.position) <= cr * 1.4:
+				n += 1.0
+		# spread out: a foe already standing in one of this still's clouds is worth much less
+		for c: Dictionary in ground:
+			if c["kind"] == "spore" and c["tw"] == t and (c["pos"] as Vector2).distance_to(e.position) < float(c["r"]):
+				n *= 0.25
+				break
+		if n > best_n:
+			best_n = n
+			best = e
+	if best == null:
+		return false
+	var lead: Vector2 = best.vel * 0.5 if not best.at_core else Vector2.ZERO
+	var at: Vector2 = best.position + lead
+	if at.distance_to(t.position) > r:
+		at = best.position
+	fx.beam(t.position + t.muzzle(), at, Color(0.72, 0.83, 0.45, 0.5), 1.5, 0.2)
+	_spore_seed(t, at)
+	Sfx.play("lob", 1.6, 0.1)
+	return true
+
+
+func _spore_touch(e: Enemy, g: Dictionary) -> void:
+	if bool(g.get("acid", false)):
+		e.armor_break_t = maxf(e.armor_break_t, 0.3)
+	var sl: float = float(g.get("slow", 0.0))
+	if sl > 0.0:
+		e.slow_amt = maxf(e.slow_amt, sl)
+		e.slow_t = maxf(e.slow_t, 0.2)
+	if e.spore_cd <= 0.0:
+		e.spore_cd = 0.5
+		var tw: Tower = g["tw"] if is_instance_valid(g["tw"]) else null
+		var flags: int = DMG_PIERCE_ARMOR | DMG_QUIET if bool(g.get("acid", false)) else DMG_QUIET
+		damage_enemy(e, float(g["v"]) * 0.5, false, e.position, "tower", tw, flags, String(g.get("credit", "")))
+
+
+## Rot Bloom: a foe that dies in a cloud seeds a new one (seeded on the next frame, outside the ground loop).
+func _spore_on_kill(e: Enemy) -> void:
+	if e.is_flying():
+		return
+	for g: Dictionary in ground:
+		if g["kind"] != "spore" or not is_instance_valid(g["tw"]):
+			continue
+		var tw: Tower = g["tw"]
+		if tw.lvl(0) >= 3 and e.position.distance_to(g["pos"]) <= float(g["r"]) + e.radius:
+			_spore_pending.append({"tw": tw, "pos": e.position})
+			return
+
+
+func _spore_reseed_pending() -> void:
+	if _spore_pending.is_empty():
+		return
+	var todo: Array[Dictionary] = _spore_pending.duplicate()
+	_spore_pending.clear()
+	for p: Dictionary in todo:
+		if is_instance_valid(p["tw"]):
+			_spore_seed(p["tw"], p["pos"])
+
+
+## Full Bloom: every cloud of this still bursts; older clouds hit harder. Fruiting Body: they grow back.
+func _special_spore(t: Tower, power: float) -> void:
+	var d: Dictionary = t.def
+	var clouds: Array[Dictionary] = spore_clouds(t)
+	if clouds.is_empty() and _spore_attack(t):
+		clouds = spore_clouds(t)
+		clouds[0]["t"] = float(clouds[0]["life"]) * 0.5   # a fresh emergency cloud counts as half grown
+	if clouds.is_empty():
+		fx.text(t.position + Vector2(0, -30), "no clouds", t.color(), 7)
+		return
+	var mult: float = power * (t.tv(0, 2, "bloom_mult") if t.lvl(0) >= 2 else 1.0)
+	if has_upgrade("bloom_season"):
+		mult *= aug.v("bloom_season", "mult")
+	var flags: int = DMG_PIERCE_ARMOR if t.lvl(0) >= 2 else 0
+	var regrow: bool = t.lvl(1) >= 3
+	for c: Dictionary in clouds:
+		var age: float = 1.0 - clampf(float(c["t"]) / maxf(0.01, float(c["life"])), 0.0, 1.0)
+		var dmg: float = float(d["bloom_damage"]) * mult * (1.0 + float(d["bloom_age_mult"]) * age)
+		var pos: Vector2 = c["pos"]
+		var rr: float = float(c["r"]) * float(d["bloom_radius_mult"])
+		var targets: Array[Enemy] = []
+		for e: Enemy in enemies:
+			if not e.dead and not e.is_phased() and e.position.distance_to(pos) <= rr + e.radius:
+				targets.append(e)
+		for e2: Enemy in targets:
+			damage_enemy(e2, dmg, true, e2.position, "tower", t, flags)
+		fx.ring(pos, float(c["r"]) * 0.5, rr, 0.4, t.color(), 2.0)
+		fx.smoke(pos, 8, Color(0.72, 0.83, 0.45, 0.5), rr * 0.5, 18.0, 3.0, 0.8)
+		if regrow:
+			c["t"] = float(c["life"])
+		else:
+			ground.erase(c)
+	if regrow:
+		fx.text(t.position + Vector2(0, -36), "REGROW", t.color().lightened(0.3), 7, 0.9)
+	Sfx.play("brood_pop", 0.8)
+
+
+# ---- Kite Winch
+func winch_max(t: Tower) -> int:
+	return int(t.tv(0, 1, "max_tethers")) if t.lvl(0) >= 1 else int(t.def["max_tethers"])
+
+
+func _winch_attack(t: Tower) -> bool:
+	var r: float = t.attack_range()
+	if t.tethers.size() >= winch_max(t):
+		# full: re-wind the lines it already holds
+		for i in t.tether_left.size():
+			t.tether_left[i] = float(t.def["tether_time"])
+		return true
+	var pick: Enemy = null
+	var bd: float = r
+	for pass_i in 2:
+		for e: Enemy in enemies:
+			if e.dead or e.is_phased() or t.tethers.has(e) or (e.tether_by != null and is_instance_valid(e.tether_by) and e.tether_by != t):
+				continue
+			if pass_i == 0 and not e.is_flying():
+				continue
+			var dd: float = e.position.distance_to(t.position)
+			if dd <= bd:
+				bd = dd
+				pick = e
+		if pick != null:
+			break
+	if pick == null:
+		return false
+	t.tethers.append(pick)
+	t.tether_left.append(float(t.def["tether_time"]))
+	t.tether_uid.append(pick.uid)
+	pick.tether_by = t
+	t.aim = (pick.position - t.position).normalized()
+	Sfx.play("swoop", 1.5, 0.15)
+	return true
+
+
+func _update_winch(dt: float) -> void:
+	for t: Tower in towers:
+		if t.kind != "winch" or t.tethers.is_empty():
+			continue
+		var r: float = t.attack_range() * 1.4
+		t.tether_tick -= dt
+		var tick: bool = t.tether_tick <= 0.0
+		if tick:
+			t.tether_tick = 0.5
+		var dps: float = float(t.def["tether_dps"]) * basic_damage_mult(t) * (t.tv(0, 2, "tether_mult") if t.lvl(0) >= 2 else 1.0)
+		for i in range(t.tethers.size() - 1, -1, -1):
+			var e: Enemy = t.tethers[i]
+			t.tether_left[i] -= dt
+			var ok: bool = is_instance_valid(e) and not e.dead and e.uid == t.tether_uid[i] and t.tether_left[i] > 0.0 \
+				and e.position.distance_to(t.position) <= r
+			if not ok:
+				if is_instance_valid(e) and e.tether_by == t:
+					e.tether_by = null
+				t.tethers.remove_at(i)
+				t.tether_left.remove_at(i)
+				t.tether_uid.remove_at(i)
+				continue
+			var fly: bool = bool(e.def.get("flying", false))
+			var sl: float = (t.tv(0, 2, "slow") if t.lvl(0) >= 2 else float(t.def["slow"])) if fly else float(t.def["ground_slow"])
+			e.slow_amt = maxf(e.slow_amt, sl)
+			e.slow_t = maxf(e.slow_t, 0.2)
+			if tick:
+				damage_enemy(e, dps * 0.5, false, e.body(), "tower", t, DMG_QUIET)
+
+
+## Reel In: tethered foes (Storm Reel: every flyer in range) are pulled down. Grounded foes are
+## not flyers for a while (the Mortar and spore clouds reach them) and take extra damage.
+func _special_winch(t: Tower, power: float) -> void:
+	var d: Dictionary = t.def
+	var r: float = t.attack_range()
+	var targets: Array[Enemy] = []
+	for e: Enemy in t.tethers:
+		if is_instance_valid(e) and not e.dead:
+			targets.append(e)
+	if t.lvl(0) >= 3:
+		for e2: Enemy in enemies:
+			if not e2.dead and not e2.is_phased() and e2.is_flying() and e2.position.distance_to(t.position) <= r and not targets.has(e2):
+				targets.append(e2)
+	if targets.is_empty():
+		var f: Enemy = _nearest_enemy(t.position, r * 1.2, false, true)
+		if f == null:
+			f = _nearest_enemy(t.position, r, false)
+		if f != null:
+			targets.append(f)
+	if targets.is_empty():
+		fx.text(t.position + Vector2(0, -30), "nothing to reel", t.color(), 7)
+		return
+	var gt: float = (t.tv(1, 1, "ground_time") if t.lvl(1) >= 1 else float(d["ground_time"])) * power
+	var gm: float = t.tv(1, 2, "ground_mult") if t.lvl(1) >= 2 else float(d["ground_mult"])
+	var st: float = t.tv(0, 3, "stun") if t.lvl(0) >= 3 else float(d["reel_stun"])
+	var from: Vector2 = t.position + t.muzzle()
+	var grounded: int = 0
+	for e3: Enemy in targets:
+		fx.beam(from, e3.body(), Color("cfaf7b"), 1.5, 0.35)
+		if bool(e3.def.get("flying", false)):
+			e3.grounded_t = maxf(e3.grounded_t, gt)
+			e3.grounded_mult = gm
+			grounded += 1
+			fx.text(e3.position + Vector2(0, -18), "REELED IN", t.color().lightened(0.3), 7, 0.9)
+		e3.stun(st)
+		fx.dust_ring(e3.position, 10.0, 8)
+		if t.lvl(1) >= 3:
+			var ir: float = t.tv(1, 3, "impact_radius")
+			fx.ring(e3.position, 4.0, ir, 0.35, Color("d9b574"), 2.0)
+			var near: Array[Enemy] = []
+			for o: Enemy in enemies:
+				if not o.dead and not o.is_phased() and o.position.distance_to(e3.position) <= ir + o.radius:
+					near.append(o)
+			for o2: Enemy in near:
+				damage_enemy(o2, t.tv(1, 3, "impact_damage") * power, true, o2.position, "tower", t)
+	stats["reeled"] = int(stats.get("reeled", 0)) + grounded
+	add_shake(juice("shake_special") * 0.5)
+	Sfx.play("slam", 1.3)

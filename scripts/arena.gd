@@ -339,6 +339,19 @@ func _draw_lane_and_ground() -> void:
 			for j in 5:
 				var fp: Vector2 = gp + Vector2.from_angle(j * 1.3 + anim * 2.0) * gr * 0.6 * fmod(anim * 0.7 + j * 0.37, 1.0)
 				draw_rect(Rect2(fp, Vector2(2, 2)), Color(1.0, 0.75, 0.3, k))
+		elif g["kind"] == "spore":
+			# 0.28 Spore Still: a soft cloud with drifting motes; acid clouds (Corrosion) read yellower
+			var age: float = float(g["life"]) - float(g["t"])
+			var a: float = clampf(age / 0.35, 0.0, 1.0) * clampf(float(g["t"]) / 0.8, 0.0, 1.0)
+			var sc: Color = Color("b7d474") if not bool(g.get("acid", false)) else Color("d8e84a")
+			draw_circle(gp, gr, Color(sc, 0.2 * a))
+			draw_arc(gp, gr, 0.0, TAU, 24, Color(sc, 0.35 * a), 1.0)
+			draw_circle(gp + Vector2(-gr * 0.3, -gr * 0.15), gr * 0.62, Color(sc, 0.12 * a))
+			draw_circle(gp + Vector2(gr * 0.32, gr * 0.1), gr * 0.55, Color(sc, 0.12 * a))
+			for j in 6:
+				var ph: float = fmod(anim * 0.45 + j * 0.173, 1.0)
+				var mp: Vector2 = gp + Vector2.from_angle(j * 1.05 + anim * 0.6) * gr * 0.75 * (0.3 + 0.7 * fmod(j * 0.61, 1.0)) + Vector2(0, -ph * 6.0)
+				draw_rect(Rect2(mp, Vector2(1.5, 1.5)), Color(Color("faf3af"), a * (1.0 - ph)))
 		else:
 			draw_circle(gp, gr, Color(0.25, 0.2, 0.2, 0.35 * k))
 			draw_arc(gp, gr, 0.0, TAU, 24, Color(0.75, 0.75, 1.0, 0.4 * k), 1.0)

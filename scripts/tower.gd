@@ -36,6 +36,18 @@ var wave_specials: int = 0
 var ghost_inside: bool = false     # 0.17 Ghost Runner
 var unmoved_waves: int = 0         # 0.17 Rent Control: waves cleared since placed or moved        # 0.17 Underdog: specials fired this wave
 var shock_count: int = 0          # Coil Overload counter
+# 0.28 Prism Relay: the beam's target and charge (charge 1 = base damage, up to ramp_max)
+var beam_target: Enemy = null
+var beam2_target: Enemy = null
+var beam_ramp: float = 1.0
+var beam_vis: float = 0.0          # looks only: how long the beam line still shows
+var beam_uid: int = -1
+var beam2_uid: int = -1
+# 0.28 Kite Winch: tethered foes and their time left
+var tethers: Array[Enemy] = []
+var tether_left: Array[float] = []
+var tether_uid: Array[int] = []
+var tether_tick: float = 0.0
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
 var fresh_paint: bool = false     # 0.14 Fresh Paint: placed or moved this build phase
 var keg_boost: bool = false       # 0.20 Keg Stand: a keg by this tower was stamped out
@@ -99,6 +111,8 @@ func attack_range() -> float:
 	var r: float = float(def.get("range", 0.0))
 	if kind == "ballista" and lvl(1) >= 1:
 		r *= tv(1, 1, "range_mult")
+	if kind == "prism" and lvl(1) >= 2:
+		r *= tv(1, 2, "range_mult")
 	if game != null:
 		r *= game.range_mult(self)
 	return r
@@ -153,6 +167,7 @@ func update(delta: float) -> void:
 	anim += delta
 	motion(delta)
 	fire_flash = maxf(0.0, fire_flash - delta)
+	beam_vis = maxf(0.0, beam_vis - delta)
 	special_flash = maxf(0.0, special_flash - delta)
 	denied_flash = maxf(0.0, denied_flash - delta)
 	ready_pop = maxf(0.0, ready_pop - delta)
@@ -269,6 +284,8 @@ func _draw_body() -> void:
 	var key: String = look
 	if kind == "cds":
 		key = dispense_key(key)
+	elif kind == "prism" or kind == "spore" or kind == "winch":
+		key = frame_key28(key)
 	var P: Dictionary = Art.tower_parts(key)
 	# 0.16: firing squashes the tower on its base (the Mortar squashes hard and springs back);
 	# a special squashes harder. Buying or upgrading makes it bounce (pop_t).
@@ -314,6 +331,56 @@ func _draw_body() -> void:
 		Hud.text(self, Vector2(0, -26), str(ceili(cooldown)), 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and is_ready() and player_inside:
 		Fx.outlined(self, Vector2(0, -28), "STEP OUT", 7, c.lightened(0.3), 0.95)
+
+
+## 0.28: the 4 action frames of the Prism Relay (charge glow), Spore Still (puff) and Kite Winch
+## (spool turning). Looks only.
+func frame_key28(key: String) -> String:
+	var f: int = 0
+	match kind:
+		"prism":
+			if spec_t < 0.35:
+				f = 3
+			elif beam_vis > 0.0:
+				f = 1 + mini(1, int(game.prism_charge(self) * 2.0))
+		"spore":
+			if spec_t < 0.4:
+				f = 3
+			elif fire_t < 0.45:
+				f = 1 + int(fire_t / 0.15) % 3
+		"winch":
+			if spec_t < 0.4 or not tethers.is_empty():
+				f = int(anim * (12.0 if spec_t < 0.4 else 5.0)) % 4
+	var k: String = "%s@%d" % [key, f]
+	return k if Art.tex.has(k) else key
+
+
+## 0.28: the Prism beam(s) and Kite Winch tethers, drawn from the tower (looks only).
+func _draw_lines28() -> void:
+	if game.state != Game.State.WAVE:
+		return
+	var m: Vector2 = muzzle() - Vector2(0, 4)
+	if kind == "prism" and beam_vis > 0.0:
+		var ch: float = game.prism_charge(self)
+		var a: float = clampf(beam_vis / 0.32, 0.0, 1.0)
+		for bt: Enemy in [beam_target, beam2_target]:
+			if bt == null or not is_instance_valid(bt) or bt.dead:
+				continue
+			var to: Vector2 = bt.body() - position - Vector2(0, 4)
+			var w: float = 1.2 + ch * 1.8
+			draw_line(m, to, Color(color(), 0.25 * a), w * 3.0)
+			draw_line(m, to, Color(color().lerp(Color("ffd4ed"), ch), 0.9 * a), w)
+			draw_line(m, to, Color(1, 1, 1, 0.8 * a), maxf(0.6, w * 0.35))
+			draw_circle(to, 1.5 + ch * 2.0, Color(1, 0.95, 1, 0.7 * a))
+	elif kind == "winch":
+		for e: Enemy in tethers:
+			if not is_instance_valid(e) or e.dead:
+				continue
+			var to2: Vector2 = e.body() - position - Vector2(0, 4)
+			var mid: Vector2 = (m + to2) * 0.5 + Vector2(0, 6.0 + sin(anim * 3.0) * 1.5)   # a little sag
+			var pts: PackedVector2Array = PackedVector2Array([m, m.lerp(mid, 0.5) + Vector2(0, 1.5), mid, mid.lerp(to2, 0.5) + Vector2(0, 1.5), to2])
+			draw_polyline(pts, Color(0.1, 0.07, 0.05, 0.5), 2.0)
+			draw_polyline(pts, Color("cfaf7b"), 1.0)
 
 
 ## 0.17 C.D.S.: the 4-frame dispense (cage drops out, a new one slides in) after each throw.
@@ -370,6 +437,7 @@ func _draw_hd2(look: String, key: String, mod: Color, kick: float, sk: float) ->
 				ang += sin(anim * 1.3 + position.x) * 0.04
 			key = Art.swing_key(look, ang)
 	Art.draw_at_foot(self, key, off, flashing, false, mod)
+	_draw_lines28()
 	if not in_wave or not is_ready() or jam_t > 0.0:
 		return
 	# a glint at the muzzle while the special is ready
@@ -429,6 +497,8 @@ func snap_aim() -> void:
 
 ## A basic attack went off: recoil, flash and smoke (Bell: it swings and rings).
 func fired() -> void:
+	if kind == "prism":
+		return   # 0.28: the beam ticks four times a second; it shows as the beam, not as shots
 	fire_flash = 0.12
 	fire_t = 0.0
 	var fx: Fx = game.fx
@@ -474,6 +544,14 @@ func special_fired() -> void:
 		"cds":
 			fx.dust(position + Vector2(0, 4), 6, 10.0)
 			fx.spark(m, color().lightened(0.4), 6, 50.0)
+		"prism":
+			fx.flash(m, 9.0, 0.18, Color("ffd4ed"))
+			fx.ring(m, 2.0, 18.0, 0.3, color(), 1.5)
+		"spore":
+			fx.smoke(m, 10, Color(0.72, 0.83, 0.45, 0.6), 3.0, 18.0, 2.6, 0.8)
+		"winch":
+			fx.dust(position + Vector2(0, 4), 6, 10.0)
+			fx.spark(m, Color("cfaf7b"), 5, 40.0)
 		"bell":
 			swing_t = 0.0
 			swing_a = _mv("bell_swing_special", 0.55)

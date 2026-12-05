@@ -64,7 +64,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - jan had ChatGPT make foes, towers and maps with our tools and said to add all of it in batches (check page
   https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq). Batch 1 (0.28): Kilnback, Standardbearer, Threadkeeper, Tollwing
   (`tools/art_b/models5.py`, rendered ~25% bigger than ChatGPT's concepts) and the maps Slate Quarry, Frostgate Pass,
-  Ashen Cloister. Next: the towers Prism Relay, Spore Still, Kite Winch, then the twist maps.
+  Ashen Cloister. Batch 2 (0.29): the towers Prism Relay (`prism`), Spore Still (`spore`), Kite Winch (`winch`),
+  art `tools/art_b/models6.py` (4 action frames per look, `Tower.frame_key28`). Next: the twist maps.
+- Kite Winch Reel In grounds flyers (`Enemy.grounded_t`: `is_flying()` is false, extra damage); anything that checks
+  "is this a flyer" must use `is_flying()`, not `def["flying"]`, so grounded foes count as ground foes.
+- The build bar has 8 cards (keys 1-8); a 9th tower needs a new bar layout.
 - Foe alternate states draw from their own atlases via `Enemy.look()`; numbers in enemies.tres. Threadkeeper lines
   only ever slow the runner (never block, never touch towers or foes).
 - Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
