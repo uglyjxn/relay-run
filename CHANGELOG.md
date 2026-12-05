@@ -23,7 +23,10 @@ the path looks (stage 1 and 2 of both paths), rendered by `build_game.py` as `fr
   keys 1-8. The damage breakdown names them Prism Relays / Spore Stills / Kite Winches (`row_name`).
 - `fx.beam` (straight fading beams), spore clouds drawn by the arena, tethers and the Prism beam drawn by the tower.
 - Tests: `--test=towers28` (49 checks, `--shots=DIR` for pictures). Smart bot: `--autopilot=F` (Core Ring with
-  Ballista, Prism, Spore) and `--kinds=` (what the smart bot buys).
+  Ballista, Prism, Spore) and `--kinds=` (what the smart bot buys). All headless suites pass.
+- Bot tuning: Prism 4 per tick (was 3), a new target keeps 35% of the charge; spore clouds 14/s, bloom 80;
+  tether 10/s. Layout F seeds 1-4: lost on waves 14, 7, 13, 10 (Alpha A seed 2: wave 10). Seed 2 dies on wave 7 with
+  4 towers; the smart bot rates towers by damage and under-buys the Kite Winch.
 
 ## ChatGPT's foes and maps: Kilnback, Standardbearer, Threadkeeper, Tollwing, three new maps (0.28)
 

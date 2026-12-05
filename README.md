@@ -465,6 +465,11 @@ the end screen and checks that the restart is clean.
 
 ## Known issues / alpha limits
 
+- 0.29: the new towers are checked by `--test=towers28` and the smart bot (layout F, Ballista + Prism + Spore, buying
+  Kite Winches too): seeds 1-4 lost on waves 14, 7, 13, 10 (Alpha A seed 2 for comparison: wave 10). Seed 2 loses
+  on wave 7 with only 4 towers. The bot rates towers by damage, so it under-buys the Kite Winch (support: tethers,
+  Reel In) and never times Reel In for flyers. Not yet played by hand.
+
 - A 0.23 save already on wave 10 or later starts tracking the previous wave damage leader after its first clear in 0.24. A rewarded rarity can fall back if it runs out of eligible cards.
 
 - Balance comes from bot runs. The bot follows a fixed shopping list and keeps unspent gold late in
