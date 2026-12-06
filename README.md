@@ -31,7 +31,7 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - **Eight towers** (Ballista, Bell, Mortar, Coil, C.D.S.; Prism Relay, Spore Still and Kite Winch since 0.29), each with two upgrade paths of three tiers and its own look per path,
   at most five of each type on the field.
 - **Fifteen foe types** (the Bulwark since 0.25; Kilnback, Standardbearer, Threadkeeper and Tollwing since 0.28) plus crowned elites, a boss, and optional contracts from wave 6.
-- **165 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
+- **189 augments** in drafts of three (tower cards only once you have built that tower, 0.34), with rerolls, a frozen card and six synergy sets.
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
@@ -257,7 +257,9 @@ in total). Runner augments change kit numbers through a `kit` entry in `data/aug
 
 Wager augments are risky: each has a reward and a cost written on its card (for example Glass Engine:
 towers +40% damage, but the core loses 40 max HP; Bounty Hunter: 4 cards per draft, but 2 extra elites
-every wave from wave 3). Tower augments show the tower's name on the card.
+every wave from wave 3). Tower augments show the tower's name on the card. Since 0.34 a tower card is only offered once you have built that
+tower this run (your runner's own tower counts from the start; selling does not lock it again). Combo cards that name
+two towers need both (`needs` / `needs_any` in augments.tres).
 The pause menu lists what each one you own does. Runner damage (cyan numbers) stays small on purpose.
 
 ## Settings
@@ -428,6 +430,8 @@ godot --fixed-fps 60 -- --test=endlessshots --shots=DIR  # needs a window: victo
 godot --headless --fixed-fps 60 -- --test=reflect   # 0.33b: foes at the core take back the core damage they deal (armour ignored), Core row, kills
 godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (tower special, direct-damage augment, buff augment, DoT, no overkill, save)
 godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
+godot --headless --fixed-fps 60 -- --test=gating     # 0.34: tower cards wait for their tower, runner's tower counts, save keeps the list
+godot --headless --fixed-fps 60 -- --test=augments34 # 0.34: the 24 Prism / Spore / Winch / C.D.S. augments each do their thing
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
 godot --headless --fixed-fps 60 -- --test=cliff     # 0.27: climb (time, 6 mantle frames), scree slide (time, skid), ledge-dash vault at dash speed, blocked vault ends, sideways, both maps' masks

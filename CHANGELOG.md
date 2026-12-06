@@ -2,6 +2,34 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Tower-gated drafts and 24 new tower augments (0.34)
+
+jan asked that tower augments only show up for towers you have built, and for more augments for the newer towers
+(pick page https://claude.ai/artifact/9dXpRVYPdmgxVNLGqNFazt; jan took all 24). 189 augments.
+
+- **Gated drafts.** A card with a `tower` joins drafts once a tower of that kind was placed this run (`Game.built_kinds`,
+  saved; selling does not lock it again). The runner's own tower counts from the start, so the start draft can show its
+  cards. `needs` (all listed towers) / `needs_any` in augments.tres for combo cards: Static Cling needs a Ballista too,
+  Afterglow a Bell or a Coil, Kite in a Storm a Coil, Shell Game a Mortar. Placing the first tower of a kind says
+  "<TOWER> AUGMENTS UNLOCKED (n)". Old saves count the towers on the field. `--test=gating`.
+- **Prism Relay:** Relay Chain (a Refraction through another Prism fires it too), Sun Dial (running in range: x2 charge,
+  no charge loss on retarget), Burning Glass (Refraction scorches its line 4 s, 20/s), Focal Point (two Prisms on one
+  foe: x2 charge, +25%), Polished Lens (+20% range, +15% beam), Prism Break (mythic: a full-beam kill opens 2 extra
+  full-charge beams for 3 s).
+- **Spore Still:** Spore Trail (after Full Bloom the lane you run sprouts up to 6 clouds), Chain Bloom (a burst sets off
+  other stills' clouds at 70%, their cooldown stays), Spore Pods (deaths in clouds drop pods; run over one: nearest still
+  -2 s), Hay Fever (clouds hurt flyers at 50%), Overgrowth (+25% cloud life, +1 cloud), Carrier (mythic: bloom survivors
+  carry spores 4 s that hurt foes beside them).
+- **Kite Winch:** Cutting Line (ground foes crossing a held tether take 15, once per line), Zip Line (mythic: dash into a
+  Winch zone while it holds a line and ride it to the foe: 60 damage + grounded), Kite in a Storm (Coil +40% on tethered
+  foes, the shock runs down the line at 50%), Sky Anchor (mythic: reeled flyers stay down all wave), Spool Back
+  (tethered kill: Winch -2 s), Strong Twine (+2 s tethers, +30%).
+- **C.D.S.:** Trap Line (Tripwire also wires neighbouring armed traps up to 90 px apart), Decoy Cage (hunters go for
+  spent cages near them), Hair Trigger (re-arming snaps for x3 trap damage within 20 px), Shell Game (Mortar blasts
+  re-arm spent cages), Bulk Order (+2 traps), Cage Fight (mythic: two held foes within 40 px take x2).
+- Logic in `scripts/aug34.gd` (`Game.a34`), numbers in augments.tres. Full Bloom is split into `_spore_burst` (same
+  order of hits). Benchmark checksum unchanged against 0.33 (1113549139). `--test=augments34` checks every card.
+
 ## Core hits hurt the attacker (0.33b)
 
 jan: "when an enemy reaches the core, each hit it gets on the core it takes the same dmg".

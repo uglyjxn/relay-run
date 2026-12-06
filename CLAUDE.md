@@ -201,6 +201,12 @@ Persistent rules for anyone (human or Claude) working in this folder.
   https://claude.ai/artifact/L7Sw6BjUM6WYqgkwrKxS1C). All eight share one palette (`models8.COMMON8` = models7.COMMON + gold
   trim): one main hue per runner + a tower accent; a new runner needs a hue none of the others uses.
 
+## Gated drafts (0.34, jan 2026-12-06)
+- Tower augments (`tower` in augments.tres) only join drafts once that tower was built this run (`Game.built_kinds`,
+  saved, never re-locked by selling); the runner's own tower counts from the start. Combo cards use `needs` (all) /
+  `needs_any`. A new tower card must have `tower`; a card naming a second tower needs `needs`.
+- 0.34 tower cards (jan took all 24 of https://claude.ai/artifact/9dXpRVYPdmgxVNLGqNFazt) live in `scripts/aug34.gd`.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,
