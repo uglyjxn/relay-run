@@ -4221,7 +4221,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 17 and Balance.SETS.has("greentext"), "17 joke augments in the Greentext set (0.20: + Keg Stand)")
-	check(int(rar["standard"]) == 70 and int(rar["rare"]) == 61 and int(rar["mythic"]) == 34, "Rarities 70 / 61 / 34 (0.28: + 6 for the new towers, 0.32: + 16 runner cards) %s" % str(rar))
+	check(int(rar["standard"]) == 80 and int(rar["rare"]) == 70 and int(rar["mythic"]) == 39, "Rarities 80 / 70 / 39 (0.28: + 6 for the new towers, 0.32: + 16 runner cards, 0.34: + 24 tower cards) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -4672,7 +4672,7 @@ func _test_augments5() -> void:
 	game.forced_augment = "-"
 	game.gold = 20000
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 165, "165 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 189, "189 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
 		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
 	# ---- C.D.S.
