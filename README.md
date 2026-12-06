@@ -1,4 +1,4 @@
-# chud-run (alpha 0.25)
+# chud-run (alpha 0.32)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -25,30 +25,28 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - **Cliff moves (0.27):** walk up a ledge and the runner jumps and mantles over it (slower than walking), walk off one and
   they scree-slide down it (faster), dash into one and they vault it at full dash speed, as smooth as dashing on flat ground.
   Both shift from day to night as the run goes on. Endless mode opens after a Normal victory.
-- **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
+- **Eight runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar);
+  since 0.32 Vesper (Prism Relay), Bracken (Spore Still), Rook (Kite Winch) and Latch (C.D.S.).
+- **Map select (0.32):** *New run* opens a grid of map cards (picture, difficulty, best wave, which runners cleared it), then the runner select.
 - **Eight towers** (Ballista, Bell, Mortar, Coil, C.D.S.; Prism Relay, Spore Still and Kite Winch since 0.29), each with two upgrade paths of three tiers and its own look per path,
   at most five of each type on the field.
 - **Fifteen foe types** (the Bulwark since 0.25; Kilnback, Standardbearer, Threadkeeper and Tollwing since 0.28) plus crowned elites, a boss, and optional contracts from wave 6.
-- **143 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
+- **165 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
 
-## What's new in 0.25
+## What's new in 0.32
 
-jan picked 16 suggestions from the 0.24 review. Full notes: [CHANGELOG.md](CHANGELOG.md).
+Four new runners for the newer towers (ChatGPT's concepts, finished with jan) and a map select. Full notes: [CHANGELOG.md](CHANGELOG.md).
 
-- **Smoother Normal:** the 0.24 Harder Normal rules come in step by step (crowns from wave 9, shorter gaps from 11,
-  counter-crown from 12) instead of all on wave 9; waves 4-8 are a bit harder; late waves have less HP per foe and more
-  foes, so they end sooner.
-- **Coil rework** (range 140, harder shocks, Fork hits 2 more foes), **Ballista** a notch weaker, **Sanctuary** heals 2.
-- **Overcharge:** a finished tower can keep taking gold: +10% damage, speed and special power per level.
-- **Bulwark:** a new lane foe behind a shell shield that stops Ballista bolts from the front.
-- **HUD:** tower icons with cooldown pies in the bottom bar (ready first), an arrow to the nearest ready zone, a wave
-  progress bar, filling zone pies, Alt for ranges, clearer crowds and crowns, a Gilded title screen.
-- **Smart bot** and `tools/bot_report.py` for balance runs.
+- **Vesper** (Prism Relay): Afterglow, Laser Jump, Light Show. **Bracken** (Spore Still): Popcorn, Toadstool Toss
+  (replaces the dash), Backblast. **Rook** (Kite Winch, hovers): Low Hook, Springboard, Bowling Drop.
+  **Latch** (C.D.S.): Easy Pickings, Repo Run, Return to Sender. Each has 4 own augment cards (165 in all).
+- **Map select:** *New run* opens a grid of map cards with a picture, a difficulty tier, your best wave and a pip for
+  each runner who cleared the map; then the runner select, now two rows of four with a detail panel.
 
-0.24 (painted art, lit maps, Harder Normal) and older notes: [CHANGELOG.md](CHANGELOG.md).
+0.25 to 0.31 notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Launch
 
@@ -86,10 +84,11 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per newly rolled card) |
 | Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft with 0 rerolls (press again to unfreeze) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
-| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback, Slate Quarry, Frostgate Pass, Ashen Cloister, Cinder Switchyard, Tidemill Floodway, Waystone Divide) |
+| New run: arrows + Enter, or click a map card | D-pad + A | Choose the map (0.32: a grid of 8 cards; Esc goes back) |
 | Build (Cinder Switchyard): click a signal lever, or stand on it and press Place | Place button on the lever | Send the flagged reserve packet down that road next wave |
 | Wave (Waystone Divide): dash into a waystone | Dash into a waystone | Come out at the other stone (shared 6 s cooldown; leave the stone you arrived at before it can carry you back) |
-| New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
+| After the map: arrows + Enter, or click a card | D-pad + A | Choose the runner (2 rows of 4; Esc goes back to the maps) |
+| Wave (Bracken): dash key | A | Toadstool Toss instead of a dash (5 s cooldown) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | Hold Alt | | Show every tower's attack range, in a wave too (0.25) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
@@ -243,6 +242,15 @@ Lamplighter: Spare Wick (Standard, 4 lanterns), Long Wick (Standard, lantern rad
 (Rare, Festival every 3rd lantern shot), Beacon (Mythic, a tower with a lantern in its zone recharges 25% faster).
 Warden: Iron Rim (Standard, bash every 1.8s), Shove Off (Standard, knockback +60%, stun +0.3s), Field Glasses
 (Rare, the bash spots every foe within 60 px), Siege Master (Mythic, Siege Order every 2nd Mortar special).
+New in 0.32 (runner-only):
+Vesper: Long Exposure (Standard, Light Show 16s), Wide Aperture (Standard, Laser Jump ring +50% wider, +30%),
+Slow Burn (Rare, Afterglow 4s and +50%), Mirror Step (Mythic, a Laser Jump gives the dash back, every 2s).
+Bracken: Deep Pockets (Standard, toss every 3.5s), Springy Cap (Standard, 5 bounces), Puffball (Rare, Popcorn
++50% wider and harder), Gale Bloom (Mythic, Backblast twice as far plus a 0.6s stun).
+Rook: Updraft (Standard, Springboard every 1.8s), Heavy Ball (Standard, skids +50% further, +0.5s knockdown),
+Steel Line (Rare, skids hit twice as hard), Two Hooks (Mythic, Low Hook holds 2 extra lines).
+Latch: Sticky Fingers (Standard, Repo Run grabs from 50% further), Long Leash (Standard, Return to Sender reaches
+50% further), Cheap Shot (Rare, Easy Pickings x3), Open House (Mythic, Easy Pickings lasts 2 tower hits).
 For everyone: Rest Stop (Standard, Stride), Loose Change (Standard, Salvage), Hard Hat (Standard, Bastion),
 Encore (Rare, Circuit), Last Stand (Rare, Bastion), All In (Mythic, Wager: towers +40%, but 1 reroll per draft
 in total). Runner augments change kit numbers through a `kit` entry in `data/augments.tres` (add / mult / set).
@@ -322,7 +330,7 @@ dictionary) or in a text editor:
 - `contracts.tres`: contract offers, reinforcement groups, reward and unlock wave
 - `waves.tres`: the 15 wave scripts (time, type, lane, count, gap, elite, exact, hp_mult, threat) and the `endless` settings
 - `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls per card
-- `characters.tres`: the four runners (hearts, speed, action, kit numbers, card text, augments left out)
+- `characters.tres`: the eight runners (hearts, speed, action, kit numbers, card text, augments left out)
 
 Game logic reads them through `scripts/balance.gd` and holds no balance numbers.
 
@@ -398,7 +406,8 @@ godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screensho
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
 godot --headless --fixed-fps 60 -- --test=foes28     # 0.28: Kilnback shell / sprint, Standardbearer rally + break, Threadkeeper lines (trip, dash cut, owner dies), Tollwing loot
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
-godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
+godot --headless --fixed-fps 60 -- --test=characters # 0.13: eight runners (0.32), every kit part of the first four, save keeps the runner, select screen
+godot --headless --fixed-fps 60 -- --test=runners32  # 0.32: Vesper, Bracken, Rook, Latch: all 12 kit parts and their 16 own cards
 godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, runner-only drafts, new sounds, merged numbers, corpses, coins to purse, warnings
 godot --headless --fixed-fps 60 -- --test=floodway     # 0.31: shelves flood / drain mid-wave, flooded towers stop, no building there, save
 godot --headless --fixed-fps 60 -- --test=waystone     # 0.31: two lanes, dash warp between the stones, cooldown, arrival stone blocked, no zones on the way
@@ -406,7 +415,7 @@ godot --headless --fixed-fps 60 -- --test=switchyard   # 0.30: two roads, levers
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
 godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
-godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title and runner select (0.24)
+godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title, map select (0.32) and runner select (0.24)
 godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
 godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
 godot --headless --fixed-fps 60 -- --test=towers28   # 0.29: Prism Relay charge / Split Lens / Refraction, Spore clouds / Full Bloom / regrow / Rot Bloom, Kite Winch tethers / Reel In / Crash Landing, cap (add --shots=DIR under a window for pictures)

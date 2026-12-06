@@ -83,6 +83,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
   only ever slow the runner (never block, never touch towers or foes).
 - Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
 
+## Tower runners and map select (0.32, jan 2026-12-06)
+- Runners 5-8 (ChatGPT concepts, finished with jan): Vesper (Prism), Bracken (Spore Still, action "throw" = Toadstool
+  Toss instead of a dash), Rook (Kite Winch, hovers: `hover_height` lift drawn in `Player._draw_body`, `rook_idle`
+  atlas when landed), Latch (C.D.S.). Art: `tools/art_b/models7.py` (x1.2 scale). Kit fixes jan approved: Light Show =
+  2nd Refraction beam along the last dash (never a sweep round the tower), Low Hook = extra Winch line on a ground foe,
+  toss without a Still slows. The Breaker is exempt from Return to Sender and Bowling Drop, half Backblast.
+- New Run flow: title -> map select (`maps` screen, 4 per row, `tier` in maps.tres, records in Settings.records) ->
+  runner select (2 rows of 4). A 9th map or runner needs a new grid layout in `Hud.menu_item_rect`.
+
 ## Maps (0.10, jan 2026-12-01)
 - Displayed title is "chud-run" (folder stays piss1). Title-screen map selector: "Alpha Map" (the 0.9
   map) and "Switchback" (plain ground, no background yet, zigzag lane, one entrance, early-round-style
