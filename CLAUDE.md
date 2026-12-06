@@ -83,6 +83,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
   only ever slow the runner (never block, never touch towers or foes).
 - Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
 
+## Core reflect (0.33b, jan 2026-12-06)
+- A foe attacking the core takes back the same damage it deals (`Enemy._attack_core`, `enemies.tres` -> `core_reflect`),
+  one armour-piercing hit per 0.5 s, credited to the "core" row. New core-attack code must keep feeding it.
+
 ## Tower runners and map select (0.32, jan 2026-12-06)
 - Runners 5-8 (ChatGPT concepts, finished with jan): Vesper (Prism), Bracken (Spore Still, action "throw" = Toadstool
   Toss instead of a dash), Rook (Kite Winch, hovers: `hover_height` lift drawn in `Player._draw_body`, `rook_idle`
