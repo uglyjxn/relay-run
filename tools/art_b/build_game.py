@@ -77,6 +77,8 @@ def _job(args):
 
 
 def _posed(rig, fn, ph, amount=1.0, lean=0.0):
+    if rig in R7.POSES:
+        return R7.POSES[rig](fn(), ph, amount, lean)
     return anim.pose(fn(), rig, ph, amount, lean)
 
 
@@ -139,14 +141,13 @@ def build(OUT, only=None, workers=4):
                 else:
                     kw = dict(rig=rig, fn=fn, ph=0.25 + 0.5 * (c - 4), amount=1.5, lean=14.0)
                 jobs.append((key, r, c, (_posed, kw, mats, S, yaw, SC * R7_SCALE.get(key, 1.0), (0.5, 0.88))))
-    for key, poses in R7.ACTIONS.items():   # 0.32: the two kit-action poses per facing
-        if not want(key + '_action'):
+    for key in R7.IDLE:   # 0.32: standing-still view (Rook lands)
+        if not want(key + '_idle'):
             continue
         rig, fn, mats, S = WALKERS[key]
-        plan[key + '_action'] = dict(kind='unit', dirs=list(DIRS), cols=2, frames=2, dash=0, S=S, anchor=(0.5, 0.88))
+        plan[key + '_idle'] = dict(kind='unit', dirs=list(DIRS), cols=1, frames=1, dash=0, S=S, anchor=(0.5, 0.88))
         for r, (dn, yaw) in enumerate(DIRS.items()):
-            for c, p in enumerate(poses):
-                jobs.append((key + '_action', r, c, (_freepose, dict(rig=rig, fn=fn, p=p), mats, S, yaw, SC * R7_SCALE[key], (0.5, 0.88))))
+            jobs.append((key + '_idle', r, 0, (anim.pose, dict(model=fn(), name=rig, phase=0.0, amount=0.0), mats, S, yaw, SC * R7_SCALE[key], (0.5, 0.88))))
     for key in RUNNERS:
         ck = key + '_cliff'
         if not want(ck):

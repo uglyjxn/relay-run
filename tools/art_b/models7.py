@@ -1,6 +1,7 @@
 """0.32 runner workshop (ChatGPT concept, jan 2026-12-06): Vesper (Prism), Bracken (Spore Still), Rook (Kite Winch),
 Latch (C.D.S.). Models + rigs from ChatGPT's runner_models.py, unchanged; build_game.py renders them x R7_SCALE so they
 stand as tall as the first four runners. ACTIONS = the two kit-action poses per runner (<key>_action atlases)."""
+import copy
 import anim
 from math import cos, sin, tau
 
@@ -14,6 +15,11 @@ COMMON = {
 }
 VESPER = dict(
     COMMON, hood=dict(base='#564E82'), brim=dict(base='#715D9B'),
+    crystal=dict(base='#7d62b6', spec=True, spec_t=0.82), facet=dict(base='#cfa8e8', spec=True, spec_t=0.78),
+    gilt=dict(base='#cb994b', spec=True),
+    ray_r=dict(ramp=glow('#a0405a', '#ff8fa8', '#ffe0e8'), emit=True),
+    ray_y=dict(ramp=glow('#a07a30', '#ffd870', '#fff4d0'), emit=True),
+    ray_c=dict(ramp=glow('#307a80', '#80e8e0', '#e0fff8'), emit=True),
     coat=dict(base='#514A73'), trim=dict(base='#CF9A61',spec=True),
     plate=dict(base='#A887BC',spec=True), metal=dict(base='#705886'),
     glass=dict(ramp=glow('#633B7A','#BE80C4','#F3BCE3'),emit=True),
@@ -75,6 +81,30 @@ def vesper():
     m.add('box','plate',c=(2.0,15.2,-5.22),R=rot_z(deg(-20)),b=(2.31,2.42,.48),r=.38)
     return m
 
+def vesper_prism():
+    """0.32 (jan): Vesper's hood is a crystal prism (triangular, apex up, gilt edges, a little spectrum off one side)."""
+    m=body(.91,18.75)
+    H,W,Y0=12.8,6.6,18.4              # pyramid height, base half width, base height
+    m.add('pyr','crystal',c=(0,Y0,0),w=W,h=H,rr=.35)
+    # gilt edges: the front two rising edges and the front base edge
+    ap=np.array((0,Y0+H+.2,0)); fl=np.array((-W-.15,Y0,W+.15)); fr=np.array((W+.15,Y0,W+.15))
+    for a_,b_ in ((ap,fl),(ap,fr),(fl,fr)):
+        m.add('cap','gilt',a=tuple(a_),b=tuple(b_),ra=.4)
+    m.add('ell','crystal',c=(0,21.7,W*.7),r=(3.6,3.2,2.6),sub=True)     # the face opening
+    m.add('ell','void',c=(0,21.7,W*.7-1.6),r=(3.3,2.9,1.6))
+    eyes(m,21.9,W*.7-.15,1.35,.62)
+    m.add('sph','ray_r',c=tuple(ap+np.array((0,.3,0))),r=.7)
+    # refraction: a tiny spectrum leaving the right face
+    o=np.array((W*.45,Y0+H*.42,W*.2))
+    for mat,ang in (('ray_r',-8),('ray_y',-20),('ray_c',-32)):
+        d=np.array((cos(deg(ang)),sin(deg(ang)),.25))
+        m.add('cap',mat,a=tuple(o+d*1.6),b=tuple(o+d*5.4),ra=.34,rb=.2)
+    m.add('ell','brim',c=(0,19.65,.3),r=(6.1,2.4,5.14))
+    m.add('cap','coat',a=(-1.8,17.4,-4.4),b=(-6.3,7.8,-7.8),ra=3.35,rb=1.35)
+    m.add('box','metal',c=(2.4,14.5,-4.2),R=rot_z(deg(-20)),b=(2.95,3.5,1.25),r=.68)
+    m.add('box','plate',c=(2.0,15.2,-5.22),R=rot_z(deg(-20)),b=(2.31,2.42,.48),r=.38)
+    return m
+
 def bracken():
     m=body(1.02,18.1)
     hood(m,22.95,6.5)
@@ -90,6 +120,33 @@ def bracken():
         m.add('cyl','pack',c=(x,13.5,z),h=h,r=1.42,rr=.35)
         m.add('cyl','glass',c=(x,14.5,z-.8),h=h*.48,r=1.04,rr=.43)
         m.add('cyl','trim',c=(x,13.65+h,z),h=.44,r=1.52,rr=.25)
+    return m
+
+def bracken_short():
+    """0.32 (jan): Bracken at about half his height, same width: stubby legs, squat body, the same wide cap."""
+    m=Model()
+    for sx in (-1,1):
+        m.add('ell','boot',c=(sx*3.3,1.55,.8),r=(2.55,1.65,3.2),k=0)
+        m.add('cap','pants',a=(sx*3.3,2.5,0),b=(sx*3.0,4.6,0),ra=2.0,rb=2.3,k=1.0)
+    m.add('ell','coat',c=(0,6.9,-.6),r=(5.9,3.3,4.6),k=.75)
+    m.add('box','trim',c=(0,4.9,2.7),b=(4.6,.6,1.1),r=.3)
+    for sx in (-1,1):
+        m.add('cap','coat',a=(sx*5.4,8.9,0),b=(sx*6.3,5.3,2.2),ra=1.7,rb=1.3)
+        m.add('sph','glove',c=(sx*6.4,4.9,2.5),r=1.45)
+    m.add('ell','hood',c=(0,10.6,0),r=(6.3,3.6,5.5),k=.6)
+    m.add('ell','void',c=(0,10.4,4.3),r=(3.6,2.3,2.3))
+    eyes(m,10.55,6.25,1.35,.6)
+    m.add('ell','hood',c=(0,8.7,1.0),r=(6.2,1.3,5.1))
+    m.add('ell','gill',c=(0,12.9,0),r=(9.85,1.1,7.95))
+    m.add('ell','brim',c=(-.9,13.85,-.3),R=rot_z(deg(-7)),r=(9.32,2.5,7.42))
+    for x,z,r in [(-3.7,1.75,1.5),(2.1,3.3,1.4),(4.1,-.82,1.15),(-2.2,-4.05,1.1)]:
+        m.add('sph','patches',c=(x,15.9-(abs(x)*.2+abs(z)*.2),z),r=r*.9)
+    m.add('box','pack',c=(-4.3,6.9,-3.2),R=rot_z(deg(12)),b=(3.0,2.7,2.3),r=.9)
+    m.add('cap','trim',a=(3.7,8.6,3.2),b=(-2.8,5.0,3.8),ra=.65)
+    for x,z,h in [(-5.2,-5.6,2.6),(-2.2,-5.3,2.2)]:
+        m.add('cyl','pack',c=(x,6.6,z),h=h,r=1.35,rr=.35)
+        m.add('cyl','glass',c=(x,7.3,z-.75),h=h*.48,r=1.0,rr=.4)
+        m.add('cyl','trim',c=(x,6.75+h,z),h=.42,r=1.45,rr=.25)
     return m
 
 def rook():
@@ -132,8 +189,8 @@ def latch():
     return m
 
 RUNNERS={
-    'vesper':(vesper,VESPER,dict(hip=11.0,legx=2.97,arm_x=4.8,arm_y=(8,19.2),sh=18.75,keep=('brim','metal','plate'),A=24,B=22,bob=.9)),
-    'bracken':(bracken,BRACKEN,dict(hip=10.4,legx=3.32,arm_x=5.5,arm_y=(8,19.5),sh=18.1,keep=('pack','trim','glass'),A=22,B=18,bob=.85)),
+    'vesper':(vesper_prism,VESPER,dict(hip=11.0,legx=2.97,arm_x=4.8,arm_y=(8,19.2),sh=18.75,keep=('brim','metal','plate','crystal','facet','gilt','ray_r','ray_y','ray_c'),A=24,B=22,bob=.9)),
+    'bracken':(bracken_short,BRACKEN,dict(hip=4.6,legx=3.2,arm_x=5.0,arm_y=(3,9.5),sh=8.9,keep=('pack','trim','glass'),A=26,B=18,bob=.55)),
     'rook':(rook,ROOK,dict(hip=11.0,legx=2.8,arm_x=4.6,arm_y=(8,19.5),sh=18.7,keep=('brim','trim','cloth','metal','pack'),A=29,B=22,bob=1.05)),
     'latch':(latch,LATCH,dict(hip=10.6,legx=3.77,arm_x=6.0,arm_y=(8,19.5),sh=18.4,keep=('trim','metal','pack'),A=22,B=20,bob=.9)),
 }
@@ -153,3 +210,37 @@ ACTIONS={
 
 for _k, (_fn, _mats, _rig) in RUNNERS.items():
     anim.RIG.setdefault(_k, _rig)
+
+
+def rook_hover(model, phase=0.0, amount=1.0, lean=0.0):
+    """0.32 (jan): Rook hovers low instead of walking (the game lifts the sprite, `hover` in characters.tres) and
+    lands when she stands still (rook_idle). Legs hang and paddle a little, the cloth tails flutter; the dash
+    (lean > 0) hovers too, leaned well forward with legs and arms swept back."""
+    cfg = anim.RIG['rook']
+    m = copy.deepcopy(model)
+    dash = lean > 0.0
+    ph = phase * 2 * np.pi
+    sn = np.sin(ph)
+    for pr in m.prims:
+        g = anim.part_of(pr, cfg)
+        if g in ('legL', 'legR'):
+            sg = -1 if g == 'legL' else 1
+            back = 48.0 if dash else 20.0 + 7.0 * sn * sg
+            anim.move(pr, rot_x(deg(back)), (sg * cfg['legx'], cfg['hip'], 0), (0, 0, 0))
+        elif g in ('armL', 'armR'):
+            sg = -1 if g == 'armL' else 1
+            back = 55.0 if dash else 12.0 + 5.0 * sn * sg
+            anim.move(pr, rot_x(deg(back)) @ rot_z(deg(sg * 10.0)), (sg * cfg['arm_x'], cfg['sh'], 0), (0, 0, 0))
+        elif pr.mat in ('cloth',) or (pr.mat == 'metal' and pr.kind == 'cap'):
+            x = float(pr.p['a'][0]) if 'a' in pr.p else 0.0
+            sg = 1 if x > 0 else -1
+            flap = (14.0 if dash else 9.0) * np.sin(ph * (2 if dash else 1) + 1.0)
+            anim.move(pr, rot_z(deg(sg * flap)), (sg * 2.7, 17.6, -4.9), (0, 0, 0))
+    tip = 30.0 if dash else 7.0
+    for pr in m.prims:
+        anim.move(pr, rot_x(deg(tip)), (0, cfg['hip'], 0), (0, 0, 0))
+    return m
+
+
+POSES = {'rook': rook_hover}      # runners whose walk / dash frames use their own pose
+IDLE = ('rook',)                  # runners with a <key>_idle atlas (standing still looks different from frame 0)
