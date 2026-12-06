@@ -15,6 +15,7 @@ import cliffmoves as CM
 import models5 as F5
 import models6 as T6
 import models7 as R7
+import models8 as M8
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
@@ -25,8 +26,9 @@ AIM = 32
 SWING = [-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36]
 
 WALKERS = {  # game key: (rig name, model fn, mats, canvas)
-    'player': ('chuddy', A.chuddy, A.CHUDDY_MATS, 96), 'kestrel': ('kestrel', M.kestrel, M.KESTREL_MATS, 96),
-    'lamplighter': ('lamplighter', M.lamplighter, M.LAMP_MATS, 120), 'warden': ('warden', M.warden, M.WARDEN_MATS, 104),
+    # 0.33 (jan's picks 2026-12-06, models8): Chuddy A bolt beanie, Kestrel B coil pack, Lamplighter B bell staff, Warden A mortar helm
+    'player': ('chuddy', M8.chuddy_a, M8.CHUDDY8, 96), 'kestrel': ('kestrel', M8.kestrel_b, M8.KESTREL8, 104),
+    'lamplighter': ('lamplighter', M8.lamp_b, M8.LAMP8, 120), 'warden': ('warden', M8.warden_a, M8.WARDEN8, 104),
     'grunt': ('grunt', A.grunt, A.GRUNT_MATS, 104), 'heavy': ('heavy', M.heavy, M.HEAVY_MATS, 120),
     'mender': ('mender', M.mender, M.MENDER_MATS, 88), 'hunter': ('hunter', M.hunter, M.HUNTER_MATS, 104),
     'sapper': ('sapper', M.sapper, M.SAPPER_MATS, 88), 'broodsack': ('broodsack', M.broodsack, M.BROOD_MATS, 112),
