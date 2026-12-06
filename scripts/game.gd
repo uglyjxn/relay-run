@@ -47,6 +47,7 @@ var game_speed: int = 1             # x1 / x2 (alpha 0.6), toggled with G or the
 var aug: Augments
 var kit: Kit                        # 0.13: the runner's character kit
 var a34: Aug34                      # 0.34: augments for the newer towers (scripts/aug34.gd)
+var p36: Paths36                    # 0.36: the third upgrade path of every tower (scripts/paths36.gd)
 var character: String = ""          # 0.13: id in data/characters.tres ("" = no kit, older tests)
 var augment_options: Array[String] = []
 var traps: Array[Dictionary] = []    # 0.17 C.D.S. cage traps on the lane
@@ -212,7 +213,9 @@ func _ready() -> void:
 	aug = Augments.new()
 	aug.game = self
 	a34 = Aug34.new()
+	p36 = Paths36.new()
 	a34.game = self
+	p36.game = self
 	player = Player.new()
 	player.setup(self)
 	world.add_child(player)
@@ -537,20 +540,49 @@ func upgrade_block_reason(t: Tower, path: int) -> String:
 	var next: int = t.lvl(path) + 1
 	if Balance.tier(t.kind, path, next).is_empty():
 		return "MAX"
-	var other: int = t.lvl(1 - path)
 	var sec: int = int(Balance.econ("max_secondary_tier")) + (int(aug.v("cross_training", "tiers")) if has_upgrade("cross_training") else 0)
-	if next > sec and other > sec:
+	var used: int = 0
+	for q in t.levels.size():
+		if q == path or t.lvl(q) <= 0:
+			continue
+		used += 1
+		if next > sec and t.lvl(q) > sec:
+			return "LOCKED"
+	# 0.36: three paths per tower, at most max_paths (2) of them in use
+	if t.lvl(path) == 0 and used >= int(Balance.ECONOMY.get("max_paths", 2)):
 		return "LOCKED"
 	return ""
+
+
+## 0.36: why a path is locked, for the panel and the refusal banner.
+func lock_text(t: Tower, path: int) -> String:
+	if t.lvl(path) == 0:
+		var used: int = 0
+		for q in t.levels.size():
+			if q != path and t.lvl(q) > 0:
+				used += 1
+		if used >= int(Balance.ECONOMY.get("max_paths", 2)):
+			return "two other paths in use"
+	return "another path is past tier %d" % int(Balance.econ("max_secondary_tier"))
 
 
 ## 0.25 Overcharge (late gold sink): once neither path can take another tier, the tower can be
 ## Overcharged during the build phase: each level adds damage, attack speed and special power;
 ## the price grows by economy.overcharge.growth per level. No cap (the 5-per-type cap is untouched).
 func overcharge_block_reason(t: Tower) -> String:
-	if upgrade_block_reason(t, 0) == "" or upgrade_block_reason(t, 1) == "":
-		return "NOT DONE"
+	for p in t.levels.size():
+		if upgrade_block_reason(t, p) == "":
+			return "NOT DONE"
 	return ""
+
+
+## 0.36: the path that reached tier 3 (or the highest one), -1 if none was bought.
+func max_path(t: Tower) -> int:
+	var best: int = -1
+	for p in t.levels.size():
+		if t.lvl(p) > 0 and (best < 0 or t.lvl(p) > t.lvl(best)):
+			best = p
+	return best
 
 
 func overcharge_cost(t: Tower) -> int:
@@ -566,7 +598,7 @@ func try_overcharge(t: Tower) -> bool:
 	if t == null or state != State.BUILD or overcharge_block_reason(t) != "":
 		return false
 	var cost: int = overcharge_cost(t)
-	if not spend(cost, "up:%d" % (0 if upgrade_block_reason(t, 0) == "MAX" else 1)):
+	if not spend(cost, "up:%d" % maxi(0, max_path(t))):
 		return false
 	t.overcharge += 1
 	t.invested += cost
@@ -637,7 +669,7 @@ func cooldown_rate(t: Tower) -> float:
 		r *= aug.v("overclock", "rate")
 	if has_upgrade("choir_practice") and quickening_bell(t) != null:
 		r *= aug.v("choir_practice", "rate")
-	if has_upgrade("masterwork") and (t.lvl(0) >= 3 or t.lvl(1) >= 3):
+	if has_upgrade("masterwork") and t.levels.max() >= 3:
 		r *= aug.v("masterwork", "rate")
 	return r
 
@@ -1325,7 +1357,7 @@ func _wave_cleared() -> void:
 		banner("DOUBLE!" if clean else "NOTHING: the core was hit", 2.0)
 	if has_upgrade("dividend"):
 		for t: Tower in towers:
-			bonus += int(aug.v("dividend", "per_tier")) * (t.lvl(0) + t.lvl(1))
+			bonus += int(aug.v("dividend", "per_tier")) * (t.lvl(0) + t.lvl(1) + t.lvl(2))
 	if has_upgrade("savings_vault"):
 		bonus += int(floor(gold * aug.v("savings_vault", "rate")))
 	if has_upgrade("speedrun") and wave_time - last_spawn_t <= aug.v("speedrun", "window"):
@@ -1584,7 +1616,7 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	if reason == "MAX" and overcharge_block_reason(t) == "":
 		return try_overcharge(t)   # 0.25: the maxed path's button buys Overcharge
 	if reason != "":
-		banner("%s path is %s" % [Balance.path_name(t.kind, path), "maxed" if reason == "MAX" else "locked (other path is past tier 1)"], 1.5)
+		banner("%s path is %s" % [Balance.path_name(t.kind, path), "maxed" if reason == "MAX" else "locked (%s)" % lock_text(t, path)], 1.5)
 		Sfx.play("denied")
 		return false
 	var cost: int = upgrade_cost(t, path)
@@ -1643,7 +1675,7 @@ func request_sell(t: Tower) -> void:
 	sell_armed_t = 2.5
 	selected_tower = t
 	Sfx.play("denied", 1.4)
-	banner("Sell %s %d-%d for +%dg?  Press %s or right-click again" % [t.def["name"], t.lvl(0), t.lvl(1), sell_value(t), Settings.key_hint("sell")], 2.5)
+	banner("Sell %s %d-%d-%d for +%dg?  Press %s or right-click again" % [t.def["name"], t.lvl(0), t.lvl(1), t.lvl(2), sell_value(t), Settings.key_hint("sell")], 2.5)
 
 
 ## Old name kept for tests: removing a tower sells it.
@@ -1823,7 +1855,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					return
 				open_menu("pause")
 				return
-			if event.is_action_pressed("speed"):
+			# 0.36: in the build phase the controller's right-stick click buys path 3 (it is also the speed button)
+			if event.is_action_pressed("speed") and not (event is InputEventJoypadButton and state == State.BUILD and focus_tower() != null):
 				toggle_speed()
 				return
 			if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -1865,6 +1898,8 @@ func _build_input(event: InputEvent) -> void:
 		try_upgrade(focus_tower(), 0)
 	if event.is_action_pressed("upgrade_2"):
 		try_upgrade(focus_tower(), 1)
+	if event.is_action_pressed("upgrade_3"):
+		try_upgrade(focus_tower(), 2)
 	if event.is_action_pressed("sell"):
 		var ft: Tower = focus_tower()
 		if ft != null:
@@ -1878,7 +1913,7 @@ func _build_input(event: InputEvent) -> void:
 				return
 			var ft2: Tower = focus_tower()
 			if ft2 != null:
-				for pi in 2:
+				for pi in ft2.levels.size():
 					if hud.upgrade_rect(pi).has_point(mp):
 						try_upgrade(ft2, pi)
 						return
@@ -2369,6 +2404,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			e.update(dt)
 	_update_ground(dt)
 	a34.update(dt)
+	p36.update(dt)   # 0.36 third paths
 	_update_kegs(dt)
 	_update_triplines(dt)
 	_update_cloak(dt)
@@ -2725,6 +2761,9 @@ func _update_zones(dt: float) -> void:
 			any_inside = true
 		if inside and not t.player_inside:
 			_on_zone_enter(t)
+			p36.zone_enter(t)   # 0.36: any visit counts, ready or not
+		elif t.player_inside and not inside:
+			p36.zone_exit(t)
 		t.player_inside = inside
 		# 0.15 Rest Stop: stand still in a recharging zone to cut its cooldown once per wave
 		if has_upgrade("rest_stop") and inside and not t.rested and not t.is_ready() and player.vel.length() < 10.0:
@@ -2800,7 +2839,7 @@ func attack_interval_mult(t: Tower) -> float:
 		m *= aug.v("full_roster", "rate_mult")
 	if t.overcharge > 0:
 		m /= overcharge_mult(t, "rate")
-	return m
+	return m * p36.rate_mult(t)
 
 
 func basic_damage_mult(t: Tower) -> float:
@@ -2813,7 +2852,7 @@ func basic_damage_mult(t: Tower) -> float:
 		m *= aug.v("lane_watch", "dmg_mult")
 	if t.overcharge > 0:
 		m *= overcharge_mult(t, "damage")
-	return m
+	return m * p36.basic_mult(t)
 
 
 func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) -> void:
@@ -3049,6 +3088,7 @@ func _special_ballista(t: Tower, power: float) -> void:
 		hb.pierce_left = 999
 		Sfx.play("special_ballista", 0.7)
 		return
+	p36.crossfire(t, power)   # 0.36 Crossfire
 	var dir: Vector2 = _volley_aim(t, reach, half_fan)
 	t.aim = dir
 	t.snap_aim()
@@ -3100,6 +3140,7 @@ func _special_bell(t: Tower, power: float) -> void:
 			e.stun(t.tv(0, 3, "stun"))
 		marked += 1
 	kit.bell_echo(radius, mark_time, mult, d)
+	p36.requiem(t, power, radius)   # 0.36 Requiem: strikes after the fresh marks
 	fx.ring(t.position, 10.0, radius, 0.6, Color("ff4fd8"), 3.0)
 	fx.ring(t.position, 6.0, radius * 0.7, 0.45, Color("f4d24a"), 2.0)
 	fx.text(t.position + Vector2(0, -18), "MARKED x%d" % marked if marked > 0 else "no targets", Color("ff4fd8"), 8, 1.0)
@@ -3141,6 +3182,7 @@ func _special_bombard(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
 	var aoe: float = float(d["bombard_aoe"]) * (1.0 + 0.2 * (power - 1.0))
 	var flyers: bool = mortar_flyers(t)
+	p36.bunker_buster(t, power)   # 0.36 Bunker Buster
 	if has_upgrade("danger_close"):
 		_danger_close(t, power, aoe, flyers)
 	# 0.13 Warden: Siege Order shells every spotted foe; spotted foes are bombarded first
@@ -3313,6 +3355,7 @@ func _special_coil(t: Tower, power: float) -> void:
 		start_range *= t.tv(1, 1, "start_range_mult")
 		jumps += int(t.tv(1, 1, "jumps_add"))
 	jumps += kit.coil_extra_jumps()
+	p36.thunderhead(t, power)   # 0.36 Thunderhead
 	var dmg: float = float(d["chain_damage"]) * power
 	var origin: Vector2 = kit.special_origin()
 	var first: Enemy = _nearest_enemy(origin, start_range, false)
@@ -3373,8 +3416,8 @@ func tower_basic_attack(t: Tower) -> bool:
 	match t.kind:
 		"ballista":
 			var rng_px: float = t.attack_range()
-			var target: Enemy = null
-			if t.lvl(1) >= 1:
+			var target: Enemy = p36.painted_target(t, rng_px)   # 0.36 Tracer Run: painted foes first
+			if target == null and t.lvl(1) >= 1:
 				target = _nearest_enemy(t.position, rng_px, false, true)
 			if target == null:
 				target = _furthest_lane_enemy(t.position, rng_px)
@@ -3435,6 +3478,7 @@ func tower_basic_attack(t: Tower) -> bool:
 						e.armor_break_t = t.tv(1, 2, "shatter_time")
 					if e.role == "phaser" and has_upgrade("afterglow"):
 						e.glow_t = aug.v("afterglow", "time")
+					p36.bell_pulse(t, e)   # 0.36 Knell
 					any = true
 			if any:
 				fx.ring(t.position, 6.0, bell_radius(t), 0.5, Color("f4d24a", 0.7), 1.0)
@@ -3465,7 +3509,7 @@ func tower_basic_attack(t: Tower) -> bool:
 				return false
 			var lead: Vector2 = best.vel * float(d["flight"]) * 0.8 if not best.at_core else Vector2.ZERO
 			var s: Shell = new_shell()
-			var aoe_b: float = float(d["aoe"]) * (aug.v("big_payload", "aoe_mult") if has_upgrade("big_payload") else 1.0)
+			var aoe_b: float = float(d["aoe"]) * (aug.v("big_payload", "aoe_mult") if has_upgrade("big_payload") else 1.0) * p36.shell_aoe_mult(t)
 			s.setup(self, t, t.position + t.muzzle(), best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, aoe_b, false)
 			Sfx.play("lob", 1.0, 0.1)
 			return true
@@ -3519,8 +3563,8 @@ func track_target(t: Tower) -> Enemy:
 	match t.kind:
 		"ballista":
 			var r: float = t.attack_range()
-			var e: Enemy = null
-			if t.lvl(1) >= 1:
+			var e: Enemy = p36.painted_target(t, r)
+			if e == null and t.lvl(1) >= 1:
 				e = _nearest_enemy(t.position, r, false, true)
 			if e == null:
 				e = _furthest_lane_enemy(t.position, r)
@@ -3646,6 +3690,8 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 			dmg *= aug.v("glass_engine", "mult")
 		dmg *= aug_tower_mult(e, tw)
 		dmg *= a34.tower_mult(e, tw)
+		dmg *= p36.tower_mult(e, tw)   # 0.36 third paths
+		dmg *= float(Balance.ECONOMY.get("tower_damage_mult", 1.0))   # 0.36 (jan): all towers +20%
 	if e.grounded_t > 0.0:
 		dmg *= e.grounded_mult   # 0.28 Kite Winch Reel In
 	if e.pickings > 0 and source == "tower" and not (flags & DMG_QUIET):
@@ -3655,7 +3701,7 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		fx.text(e.position + Vector2(0, -20), "x%s" % str(snappedf(pm, 0.1)).trim_suffix(".0"), Color("ffd27a"), 7, 0.5)
 	if source == "tower" and has_upgrade("kite_fight") and e.tether_by != null and is_instance_valid(e.tether_by):
 		dmg *= aug.v("kite_fight", "mult")
-	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
+	var armor: float = 0.0 if (flags & DMG_PIERCE_ARMOR) or (source == "tower" and p36.pierces(tw)) else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
 	if e.elite and (special or (flags & DMG_FROM_SPECIAL) != 0):
@@ -3671,6 +3717,7 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 	if tw != null and is_instance_valid(tw):
 		tw.log_damage(dealt, run_time)
 		a34.after_hit(e, dealt, tw)
+		p36.after_hit(e, tw, special, flags)
 	elif source == "player":
 		aug.log_damage(dealt, run_time)
 	if not (flags & DMG_QUIET):
@@ -4496,6 +4543,7 @@ func _special_cds(t: Tower, power: float) -> void:
 		fx.lightning([t.position + t.muzzle(), q2] as Array[Vector2], t.color().lightened(0.3), 0.2)
 		fx.dust(q2, 4, 6.0)
 	a34.trap_line(t, power, cds_cast)   # 0.34 Trap Line
+	p36.iron_maiden(t)   # 0.36 Iron Maiden
 	# Gallows Net: the biggest foe on the map (the boss too) is netted
 	if t.lvl(1) >= 3:
 		var big: Enemy = null
@@ -4561,6 +4609,7 @@ func _update_cds(dt: float) -> void:
 				var boost: float = float(tr.get("boost", 1.0))
 				tr["boost"] = 1.0
 				damage_enemy(e, float(tw.def["trap_damage"]) * basic_damage_mult(tw) * boost, false, pos, "tower", tw)
+				p36.trap_hit(tw, e)   # 0.36 Lockdown
 				if kit.is_char("latch") and not e.dead:
 					e.pickings = int(kit.n("pickings_hits", 1.0))
 				fx.spark(pos, Color("e8e0f0"), 4, 50.0)
@@ -4639,6 +4688,8 @@ func _reset_towers28() -> void:
 	_spore_pending.clear()
 	if a34 != null:
 		a34.reset()
+	if p36 != null:
+		p36.reset()
 	for t: Tower in towers:
 		t.beam_target = null
 		t.beam2_target = null
@@ -4703,6 +4754,7 @@ func _prism_tick(t: Tower, dmg_mult: float) -> bool:
 		var step: float = float(d["ramp_per_tick"]) * (aug.v("hot_lens", "ramp_mult") if has_upgrade("hot_lens") else 1.0)
 		step *= a34.prism_step_mult(t, t.beam_target)   # 0.34 Sun Dial, Focal Point
 		t.beam_ramp = minf(prism_ramp_max(t), t.beam_ramp + step)
+	p36.link_charge(t)   # 0.36 Linked Lenses
 	var flags: int = DMG_QUIET
 	if t.lvl(0) >= 2 and t.beam_ramp >= prism_ramp_max(t) - 0.001:
 		flags |= DMG_PIERCE_ARMOR
@@ -4804,6 +4856,7 @@ func _special_prism(t: Tower, power: float) -> void:
 	fx.flash(from0, 8.0, 0.15, Color("ffd4ed"))
 	Sfx.play("special_coil", 1.35)
 	a34.burn(t, segs)                         # 0.34 Burning Glass
+	p36.light_wall(t, power)                  # 0.36 Light Wall
 	a34.refraction_chain(t, segs, power)      # 0.34 Relay Chain
 	if top:
 		a34.prism_chain.clear()
@@ -4947,6 +5000,7 @@ func _special_spore(t: Tower, power: float) -> void:
 		clouds[0]["t"] = float(clouds[0]["life"]) * 0.5   # a fresh emergency cloud counts as half grown
 	if clouds.is_empty():
 		fx.text(t.position + Vector2(0, -30), "no clouds", t.color(), 7)
+		p36.fairy_ring(t)
 		return
 	var pushed: Array[int] = []
 	var hit: Array[Enemy] = []
@@ -4974,6 +5028,7 @@ func _special_spore(t: Tower, power: float) -> void:
 		if not e3.dead and not survivors.has(e3):
 			survivors.append(e3)
 	a34.after_bloom(t, survivors)   # 0.34 Spore Trail, Carrier
+	p36.fairy_ring(t)   # 0.36 Fairy Ring
 	Sfx.play("brood_pop", 0.8)
 
 
@@ -5109,6 +5164,7 @@ func _update_winch(dt: float) -> void:
 ## not flyers for a while (the Mortar and spore clouds reach them) and take extra damage.
 func _special_winch(t: Tower, power: float) -> void:
 	var d: Dictionary = t.def
+	p36.kite_swarm(t, power)   # 0.36 Kite Swarm (before the reel, so the kites take untethered foes)
 	var r: float = t.attack_range()
 	var targets: Array[Enemy] = []
 	for e: Enemy in t.tethers:

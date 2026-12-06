@@ -107,6 +107,10 @@ func _ready() -> void:
 			smart_kinds.clear()
 			for k: String in a.split("=")[1].split(","):
 				smart_kinds.append(k)
+	# 0.36: the older suites check exact damage numbers from before the global +20% tower damage;
+	# they run with it off. --test=paths36 checks the multiplier itself.
+	if mode == "test" and param != "paths36":
+		Balance.ECONOMY["tower_damage_mult"] = 1.0
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
 		plan = PLANS.get(param, PLANS["A"])
@@ -221,6 +225,7 @@ func _run_async(name: String) -> void:
 		"drafts": await _test_drafts()
 		"gating": await _test_gating()
 		"augments34": await _test_augments34()
+		"paths36": await _test_paths36()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -599,7 +604,7 @@ func _spend_rest() -> void:
 		var best_p: int = -1
 		var best_c: int = 1 << 30
 		for tw: Tower in game.towers:
-			for p in 2:
+			for p in tw.levels.size():
 				if game.upgrade_block_reason(tw, p) != "":
 					continue
 				var c: int = game.upgrade_cost(tw, p)
@@ -640,8 +645,8 @@ func _spend_smart() -> void:
 		var best: Array = []
 		for tw: Tower in game.towers:
 			var share: float = 0.6 if tw.kind == "bell" else tw.total_damage / top_dmg
-			var main: int = 0 if tw.lvl(0) >= tw.lvl(1) else 1
-			for p in 2:
+			var main: int = maxi(0, game.max_path(tw))   # 0.36: three paths
+			for p in tw.levels.size():
 				if game.upgrade_block_reason(tw, p) != "":
 					continue
 				var c: int = game.upgrade_cost(tw, p)
@@ -6570,3 +6575,216 @@ func _test_augments34() -> void:
 	check(dh > 190.0, "Cage Fight: two held foes side by side take double (%.0f)" % dh)
 	await _a34_reset()
 	game.set_character("")
+
+
+# ------------------------------------------------------------ 0.36 third upgrade paths (jan's picks)
+func _p36_reset() -> void:
+	await _a34_reset()
+	game.p36.reset()
+
+
+func _p36_tower(kind: String, at: Vector2, tier: int) -> Tower:
+	var t: Tower = _a34_tower(kind, at)
+	t.set_level(2, tier)
+	return t
+
+
+func _test_paths36() -> void:
+	SaveGame.erase()
+	game.set_character("")
+	game.forced_augment = "-"
+	check(is_equal_approx(float(Balance.ECONOMY["tower_damage_mult"]), 1.2) and is_equal_approx(float(Balance.COUNTER_CROWN["damage_mult"]), 0.8), "G1 towers x1.2, G2 counter-crown 0.8")
+	var names: Array[String] = []
+	for k: String in ["ballista", "bell", "mortar", "coil", "cds", "prism", "spore", "winch"]:
+		var paths: Array = Balance.TOWERS[k]["paths"]
+		names.append(Balance.path_name(k, 2))
+		check(paths.size() == 3 and (paths[2]["tiers"] as Array).size() == 3, "%s has a third path with 3 tiers (%s)" % [k, Balance.path_name(k, 2)])
+	check(names == ["Spotter", "Knell", "Siege Gun", "Overvolt", "Iron Cages", "Lattice", "Fairy Ring", "Kite Corps"], "Third paths are jan's picks (%s)" % ", ".join(names))
+	game._start_run()
+	game._enter_build("")
+	game.gold = 99999
+	# ---------------- path rules: 2 of 3 paths, one past tier 1
+	game.place_tower("ballista", 7)
+	var b: Tower = game.towers[game.towers.size() - 1]
+	check(game.try_upgrade(b, 2) and game.try_upgrade(b, 0), "Path 3 and path 1 can both be bought")
+	check(game.upgrade_block_reason(b, 1) == "LOCKED" and game.lock_text(b, 1) == "two other paths in use", "A third path is locked once two are in use")
+	check(game.try_upgrade(b, 2) and game.try_upgrade(b, 2), "Path 3 goes to tier 3")
+	check(game.upgrade_block_reason(b, 0) == "LOCKED" and b.lvl(2) == 3 and game.max_path(b) == 2, "The other path stays at tier 1 (%d-%d-%d)" % [b.lvl(0), b.lvl(1), b.lvl(2)])
+	check(b.look_key().contains("_2_"), "Tower shows its path-3 look (%s)" % b.look_key())
+	var snap: Dictionary = SaveGame.snapshot(game)
+	var td: Dictionary = (snap["towers"] as Array)[(snap["towers"] as Array).size() - 1]
+	check(int(td["c"]) == 3 and int(td["a"]) == 1, "The save keeps the third path")
+	# ---------------- the global buff in the damage numbers
+	_empty_wave()
+	check(game.state == Game.State.WAVE, "A test wave runs")
+	await _p36_reset()
+	var g: Enemy = _frozen_at("grunt", Vector2(300, 100), 1000.0)
+	var bt: Tower = _a34_tower("ballista", Vector2(300, 60))
+	var h0: float = g.hp
+	game.damage_enemy(g, 50.0, false, g.position, "tower", bt)
+	check(is_equal_approx(h0 - g.hp, maxf(1.0, 60.0 - g.armor())), "Tower hits deal +20%% (%.1f)" % (h0 - g.hp))
+	h0 = g.hp
+	game.damage_enemy(g, 50.0, false, g.position, "player")
+	check(is_equal_approx(h0 - g.hp, maxf(1.0, 50.0 - g.armor())), "Runner hits are unchanged")
+	# ---------------- Ballista: Spotter
+	await _p36_reset()
+	var b1: Tower = _p36_tower("ballista", Vector2(300, 60), 1)
+	game.p36.zone_exit(b1)
+	check(is_equal_approx(game.p36.rate_mult(b1), 1.0 / 1.5), "Fresh Quiver: leaving the zone fires 50% faster")
+	b1.set_level(2, 2)
+	var near: Enemy = _frozen_at("grunt", Vector2(300, 90), 1.0e5)
+	var far: Enemy = _frozen_at("grunt", Vector2(300, 120), 1.0e5)
+	far.paint_t = 3.0
+	game.p36.any_paint = true
+	check(game.p36.painted_target(b1, 200.0) == far and is_equal_approx(game.p36.tower_mult(far, b1), 1.4) and is_equal_approx(game.p36.tower_mult(near, b1), 1.0), "Tracer Run: painted foes are shot first and take +40%")
+	game.player.position = near.position
+	game.player.dash_t = 0.1
+	await _wait(0.05)
+	check(near.paint_t > 0.0, "Tracer Run: the runner's dash paints foes")
+	await _p36_reset()
+	var bx: Tower = _p36_tower("ballista", Vector2(200, 60), 3)
+	var by: Tower = _a34_tower("ballista", Vector2(320, 60))
+	var tgt: Enemy = _frozen_at("grunt", Vector2(320, 110), 1.0e5)
+	game.p36.crossfire(bx, 1.0)
+	await _wait(0.6)
+	check(tgt.hp < 1.0e5 and _row("ballista") > 0.0, "Crossfire: the special makes the other Ballistas fire a volley (%.0f)" % (1.0e5 - tgt.hp))
+	# ---------------- Bell: Knell
+	await _p36_reset()
+	var bl: Tower = _p36_tower("bell", Vector2(300, 60), 1)
+	var g2: Enemy = _frozen_at("grunt", Vector2(300, 80), 1000.0)
+	h0 = g2.hp
+	game.p36.bell_pulse(bl, g2)
+	check(h0 - g2.hp >= 10.0, "Iron Clapper: every pulse hits (%.1f)" % (h0 - g2.hp))
+	bl.set_level(2, 2)
+	var el: Enemy = _frozen_at("grunt", Vector2(300, 90), 1.0e5, true)
+	h0 = el.hp
+	game.p36.bell_pulse(bl, el)
+	check(h0 - el.hp >= 1.0e5 * 0.03 * 0.6, "Death Knell: pulses take 3%% of an elite's max HP (%.0f)" % (h0 - el.hp))
+	g2.hp = 100.0
+	game.p36.bell_pulse(bl, g2)
+	check(g2.dead, "Death Knell: a weak foe under 15% is finished off")
+	bl.set_level(2, 3)
+	var r1: Enemy = _frozen_at("grunt", Vector2(320, 70), 1.0e5)
+	var r2: Enemy = _frozen_at("grunt", Vector2(280, 70), 1.0e5)
+	game.p36.requiem(bl, 1.0, 60.0)
+	check(r1.hp <= 1.0e5 - 150.0 and r2.hp <= 1.0e5 - 150.0, "Requiem: the special strikes every foe in the ring")
+	# ---------------- Mortar: Siege Gun
+	await _p36_reset()
+	var mo: Tower = _p36_tower("mortar", Vector2(300, 60), 1)
+	check(is_equal_approx(game.p36.basic_mult(mo), 1.6) and is_equal_approx(game.p36.shell_aoe_mult(mo), 0.8), "Heavy Shells: +60% damage, smaller blast")
+	mo.set_level(2, 2)
+	var hv: Enemy = _frozen_at("heavy", Vector2(300, 100), 1.0e5, true)
+	var gr: Enemy = _frozen_at("grunt", Vector2(340, 100), 1.0e5)
+	check(is_equal_approx(game.p36.tower_mult(hv, mo), 1.5) and is_equal_approx(game.p36.tower_mult(gr, mo), 1.0) and game.p36.pierces(mo), "Shaped Charge: +50% on big foes, shells ignore armour")
+	mo.set_level(2, 3)
+	hv.max_hp = 2.0e7
+	hv.hp = 2.0e7
+	game.p36.bunker_buster(mo, 1.0)
+	await _wait(0.4)
+	check(2.0e7 - hv.hp >= 900.0 * 2.0, "Bunker Buster: a heavy shell on the toughest foe, x2 on elites (%.0f)" % (2.0e7 - hv.hp))
+	hv.dead = true
+	# ---------------- Coil: Overvolt
+	await _p36_reset()
+	var co: Tower = _p36_tower("coil", Vector2(100, 60), 1)
+	check(is_equal_approx(game.p36.basic_mult(co), 1.35), "High Voltage: shocks +35%")
+	co.set_level(2, 2)
+	var hv2: Enemy = _frozen_at("heavy", Vector2(100, 100), 1.0e5)
+	var a0: float = hv2.armor()
+	for i in 3:
+		game.damage_enemy(hv2, 30.0, false, hv2.position, "tower", co)
+	check(hv2.melt_n == 3 and is_equal_approx(hv2.armor(), maxf(0.0, a0 - 3.0)), "Arc Welder: each shock melts 1 armour (%.0f -> %.0f)" % [a0, hv2.armor()])
+	co.set_level(2, 3)
+	var big: Enemy = _frozen_at("grunt", Vector2(140, 100), 1.0e4, true)
+	hv2.hp = 500.0
+	h0 = big.hp
+	game.p36.thunderhead(co, 1.0)
+	check(h0 - big.hp >= 1.0e4 * 0.1 * 0.6, "Thunderhead: strikes the toughest foe for 10%% of its max HP (%.0f, %s)" % [h0 - big.hp, str(big.dead)])
+	# ---------------- C.D.S.: Iron Cages
+	await _p36_reset()
+	var lp: Vector2 = Game.lane_point(0, 260.0)[0]
+	var cd: Tower = _p36_tower("cds", lp + Vector2(0, -36), 1)
+	var hv3: Enemy = _frozen_at("heavy", lp, 1.0e5, true)
+	check(is_equal_approx(game.p36.tower_mult(hv3, cd), 2.0) and game.p36.pierces(cd), "Bear Traps: traps deal x2 to big foes and ignore armour")
+	cd.set_level(2, 2)
+	game.p36.trap_hit(cd, hv3)
+	check(hv3.locked_once and hv3.held_t > 0.0, "Lockdown: the first trap an elite steps on holds it")
+	cd.set_level(2, 3)
+	game.p36.iron_maiden(cd)
+	check(cd.p36.has("maiden"), "Iron Maiden: the special stands a maiden on the lane")
+	var mp: Vector2 = cd.p36["maiden"]["pos"]
+	var vic: Enemy = _frozen_at("grunt", mp, 1.0e5, true)
+	await _wait(0.1)
+	check(1.0e5 - vic.hp >= 1200.0 and not cd.p36.has("maiden"), "... the first elite to reach it takes a big hit (%.0f)" % (1.0e5 - vic.hp))
+	# ---------------- Prism Relay: Lattice
+	await _p36_reset()
+	var pa: Tower = _p36_tower("prism", lp + Vector2(-30, -40), 1)
+	var pb: Tower = _p36_tower("prism", lp + Vector2(30, -40), 1)
+	pb.beam_ramp = game.prism_ramp_max(pb) * 0.8
+	game.p36.link_charge(pa)
+	check(is_equal_approx(pa.beam_ramp, pb.beam_ramp), "Linked Lenses: nearby Prisms share the highest charge")
+	pa.set_level(2, 2)
+	pa.beam_ramp = 0.0
+	game.p36.zone_enter(pa)
+	check(is_equal_approx(pa.beam_ramp, game.prism_ramp_max(pa)), "Sun Shard: a zone visit fully charges the beam")
+	pa.set_level(2, 3)
+	var wv: Enemy = _frozen_at("grunt", lp, 1.0e5)
+	wv.lane = 0
+	game.p36.light_wall(pa, 1.0)
+	check(game.p36.walls.size() == 1, "Light Wall: the special lays a wall across the lane")
+	var w: Dictionary = game.p36.walls[0]
+	var wmid: Vector2 = ((w["a"] as Vector2) + (w["b"] as Vector2)) * 0.5
+	var wf: Enemy = _frozen_at("grunt", wmid, 1.0e5)
+	await _wait(0.6)
+	check(wf.hp < 1.0e5 and wf.slow_amt >= 0.39, "... foes on it burn and slow (%.0f)" % (1.0e5 - wf.hp))
+	# ---------------- Spore Still: Fairy Ring
+	await _p36_reset()
+	var sp: Tower = _p36_tower("spore", lp + Vector2(0, -40), 1)
+	var sg: Enemy = _frozen_at("grunt", lp + Vector2(40, 0), 1.0e5)
+	game.add_ground("spore", sg.position, 14.0, 5.0, 1.0, sp)
+	game.player.position = sg.position
+	await _wait(0.05)
+	check(sg.hp <= 1.0e5 - 30.0, "Trodden Caps: walking into a cloud bursts it (%.0f)" % (1.0e5 - sg.hp))
+	await _p36_reset()
+	sp = _p36_tower("spore", lp + Vector2(0, -40), 2)
+	game.p36.zone_enter(sp)
+	var n0: int = game.ground.size()
+	for i in 6:
+		game.player.position = Game.lane_point(0, 200.0 + i * 25.0)[0]
+		await _wait(0.03)
+	check(game.ground.size() >= n0 + 3, "Footprints: after a zone visit, running the lane leaves clouds (%d)" % (game.ground.size() - n0))
+	game.ground.clear()
+	game.player.position = Vector2(600, 40)
+	sp.set_level(2, 3)
+	game.p36.fairy_ring(sp)
+	check(game.ground.size() == 6, "Fairy Ring: Full Bloom grows 6 clouds on the lane (%d)" % game.ground.size())
+	# ---------------- Kite Winch: Kite Corps
+	await _p36_reset()
+	var wi: Tower = _p36_tower("winch", lp + Vector2(0, -50), 1)
+	var tf: Enemy = _frozen_at("grunt", lp, 1.0e5)
+	wi.tethers.append(tf)
+	wi.tether_left.append(5.0)
+	wi.tether_uid.append(tf.uid)
+	tf.tether_by = wi
+	game.player.position = ((wi.position + wi.muzzle()) + tf.body()) * 0.5
+	game.p36._line_cut(wi)
+	check(wi.tethers.is_empty() and tf.hp <= 1.0e5 - 80.0 and tf.tether_by == null, "Line Cutter: dashing through a line snaps it for a big hit")
+	wi.set_level(2, 2)
+	game.p36.zone_enter(wi)
+	check(is_equal_approx(game.p36.rate_mult(wi), 1.0 / 1.4), "Quick Reel: a zone visit reels 40% faster")
+	wi.set_level(2, 3)
+	game.player.position = Vector2(600, 40)
+	tf.dead = true
+	var ks: Array[Enemy] = []
+	for i in 4:
+		ks.append(_frozen_at("grunt", lp + Vector2(i * 8 - 12, 0), 1.0e5))
+	game.p36.kite_swarm(wi, 1.0)
+	check((wi.p36.get("swarm", []) as Array).size() == 3, "Kite Swarm: the special sends 3 kites")
+	await _wait(0.6)
+	var hurt: int = 0
+	for k: Enemy in ks:
+		if k.hp < 1.0e5 and k.slow_amt >= 0.34:
+			hurt += 1
+	var dbg: String = ""
+	for k: Enemy in ks:
+		dbg += " %.0f/%.2f" % [1.0e5 - k.hp, k.slow_amt]
+	check(hurt >= 3, "... kited foes are slowed and take line damage (%d:%s)" % [hurt, dbg])

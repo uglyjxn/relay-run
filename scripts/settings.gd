@@ -33,6 +33,7 @@ const ACTIONS := [
 	{"id": "place", "label": "Build: place tower", "keys": [KEY_F], "joy": [JOY_BUTTON_A], "axes": []},
 	{"id": "upgrade_1", "label": "Build: upgrade path 1", "keys": [KEY_Q], "joy": [JOY_BUTTON_X], "axes": []},
 	{"id": "upgrade_2", "label": "Build: upgrade path 2", "keys": [KEY_E], "joy": [JOY_BUTTON_Y], "axes": []},
+	{"id": "upgrade_3", "label": "Build: upgrade path 3", "keys": [KEY_T], "joy": [JOY_BUTTON_RIGHT_STICK], "axes": []},
 	{"id": "sell", "label": "Build: sell tower", "keys": [KEY_X], "joy": [JOY_BUTTON_B], "axes": []},
 	{"id": "prev_tower", "label": "Build: previous tower type", "keys": [KEY_Z], "joy": [JOY_BUTTON_LEFT_SHOULDER], "axes": []},
 	{"id": "next_tower", "label": "Build: next tower type", "keys": [KEY_C, KEY_TAB], "joy": [JOY_BUTTON_RIGHT_SHOULDER], "axes": []},
@@ -97,7 +98,7 @@ func key_hint(id: String) -> String:
 ## Actions that are only read in one part of the game. Keys may be shared across contexts
 ## (R rerolls in a draft and nothing else uses it there), but not inside one.
 static func _context(id: String) -> String:
-	if id in ["place", "upgrade_1", "upgrade_2", "sell", "prev_tower", "next_tower", "start", "contract"]:
+	if id in ["place", "upgrade_1", "upgrade_2", "upgrade_3", "sell", "prev_tower", "next_tower", "start", "contract"]:
 		return "build"
 	if id == "reroll" or id == "freeze":
 		return "draft"

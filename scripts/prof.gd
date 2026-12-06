@@ -217,7 +217,7 @@ static func report(title: String, n: int = HIST, extra: String = "") -> String:
 	if g != null:
 		var tw: PackedStringArray = []
 		for t: Tower in g.towers:
-			tw.append("%s %d-%d" % [t.kind, t.lvl(0), t.lvl(1)])
+			tw.append("%s %d-%d-%d" % [t.kind, t.lvl(0), t.lvl(1), t.lvl(2)])
 		lines.append("map %s   runner %s   wave %d%s   speed x%d" % [Balance.MAP_ID, g.character, g.wave_index + 1, " (Endless)" if g.endless else "", g.game_speed])
 		lines.append("towers: %s" % ", ".join(tw))
 		lines.append("augments: %s" % ", ".join(PackedStringArray(g.aug.owned)))

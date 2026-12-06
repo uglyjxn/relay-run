@@ -48,7 +48,7 @@ T6_TOWERS = {'prism': (T6.prism_relay, T6.PRISM_MATS, -12, 6.4 + 1.2 + 23.7),
              'spore': (T6.spore_still, T6.STILL_MATS, 17, 5.6 + 1.2 + 12.0),
              'winch': (T6.kite_winch, T6.WINCH_MATS, -14, 5.8 + 1.2 + 24.0)}
 F5_SCALE = {'kilnback': 1.15 * 1.2, 'standardbearer': 1.2, 'threadkeeper': 1.3, 'tollwing': 1.3}
-LOOKS = {'': None, '_0_1': (0, 1), '_0_2': (0, 2), '_1_1': (1, 1), '_1_2': (1, 2)}
+LOOKS = {'': None, '_0_1': (0, 1), '_0_2': (0, 2), '_1_1': (1, 1), '_1_2': (1, 2), '_2_1': (2, 1), '_2_2': (2, 2)}   # 0.36: third path
 
 KEG_MATS = {'keg': dict(base='#9a6a3e'), 'hoop': dict(base='#4a4f62', spec=True), 'fuse': dict(base='#d8c49a'),
             'spark': dict(ramp=glow('#a03010', '#ff9a2a', '#ffe080'), emit=True)}
@@ -269,7 +269,7 @@ def build(OUT, only=None, workers=4):
         if tw == 'bell':
             m['pivot'] = pr((0, top + 20.0, 0)); m['muzzle'] = [pr((0, top + 8.0, 0))]
         if tw == 'coil':
-            r_ = 4.0 + (0.8 if lk and lk[0] == 0 else 0) + (0.6 if lk == (0, 2) else 0)
+            r_ = 4.0 + (0.8 if lk and lk[0] == 0 else 0) + (0.6 if lk == (0, 2) else 0) + (0.5 if lk == (2, 2) else 0)
             cxy = pr((0, top + 30.0, 0)); rr = r_ * sc
             m['orb'] = [round(cxy[0] - rr), round(cxy[1] - rr), round(2 * rr), round(2 * rr)]
             m['muzzle'] = [cxy]; m['pivot'] = cxy

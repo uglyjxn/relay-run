@@ -1,4 +1,4 @@
-# chud-run (alpha 0.35)
+# chud-run (alpha 0.36)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -28,13 +28,20 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - **Eight runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar);
   since 0.32 Vesper (Prism Relay), Bracken (Spore Still), Rook (Kite Winch) and Latch (C.D.S.).
 - **Map select (0.32):** *New run* opens a grid of map cards (picture, difficulty, best wave, which runners cleared it), then the runner select.
-- **Eight towers** (Ballista, Bell, Mortar, Coil, C.D.S.; Prism Relay, Spore Still and Kite Winch since 0.29), each with two upgrade paths of three tiers and its own look per path,
+- **Eight towers** (Ballista, Bell, Mortar, Coil, C.D.S.; Prism Relay, Spore Still and Kite Winch since 0.29), each with three upgrade paths of three tiers (0.36; two in use per tower) and its own look per path,
   at most five of each type on the field.
 - **Fifteen foe types** (the Bulwark since 0.25; Kilnback, Standardbearer, Threadkeeper and Tollwing since 0.28) plus crowned elites, a boss, and optional contracts from wave 6.
 - **189 augments** in drafts of three (tower cards only once you have built that tower, 0.34), with rerolls, a frozen card and six synergy sets.
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
+
+## What's new in 0.36
+
+Every tower has a third upgrade path (jan's picks: Spotter, Knell, Siege Gun, Overvolt, Iron Cages, Lattice, Fairy
+Ring, Kite Corps). A tower can use two of its three paths: one up to tier 3, the other up to tier 1. All tower damage
+is +20% and counter-crowned elites resist their tower less (0.8 instead of 0.6), so late elites melt faster. The runner
+hop movement (Space jumps, Shift dashes) is in this build. Full notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## What's new in 0.35
 
@@ -86,7 +93,7 @@ kegs need ground contact.
 | Build: F | A | Buy the selected tower type where the runner stands |
 | Build: 1–8, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
-| Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2. On a finished tower the maxed path's card buys Overcharge (0.25) |
+| Build: Q / E / T or click the card | X / Y / right stick click | Buy the next tier of upgrade path 1 / 2 / 3 (0.36: two of the three paths per tower). On a finished tower the maxed path's card buys Overcharge (0.25) |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
 | Build: drag a tower | | Move it anywhere valid (drop on another tower to swap; Esc cancels) |
 | Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
@@ -95,7 +102,7 @@ kegs need ground contact.
 | Augment pick: 1–4, arrows + Enter, click | D-pad + A | Pick an augment |
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per newly rolled card) |
 | Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft with 0 rerolls (press again to unfreeze) |
-| G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
+| G, or click the ▶▶ button top-right | Right stick click (not while a tower is selected in a build) | Game speed x1 / x2 (during build and waves) |
 | New run: arrows + Enter, or click a map card | D-pad + A | Choose the map (0.32: a grid of 8 cards; Esc goes back) |
 | Build (Cinder Switchyard): click a signal lever, or stand on it and press Place | Place button on the lever | Send the flagged reserve packet down that road next wave |
 | Wave (Waystone Divide): dash into a waystone | Dash into a waystone | Come out at the other stone (shared 6 s cooldown; leave the stone you arrived at before it can carry you back) |
@@ -446,6 +453,7 @@ godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (to
 godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
 godot --headless --fixed-fps 60 -- --test=gating     # 0.34: tower cards wait for their tower, runner's tower counts, save keeps the list
 godot --headless --fixed-fps 60 -- --test=augments34 # 0.34: the 24 Prism / Spore / Winch / C.D.S. augments each do their thing
+godot --headless --fixed-fps 60 -- --test=paths36   # 0.36: third paths (2-of-3 rule, save, all 24 tiers), +20% tower damage, counter-crown 0.8
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
 godot --headless --fixed-fps 60 -- --test=cliff     # 0.27: climb (time, 6 mantle frames), scree slide (time, skid), ledge-dash vault at dash speed, blocked vault ends, sideways, both maps' masks

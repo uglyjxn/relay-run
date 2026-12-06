@@ -23,7 +23,8 @@ BASE_MATS = {'stone': STONE, 'stonedk': dict(base='#6a6272'), 'stonetop': dict(b
 BALLISTA_MATS = dict(BASE_MATS, wood=dict(base='#a8703e'), wooddk=dict(base='#6e4428'), iron=dict(base='#59607a', spec=True),
                      string=dict(ramp=WHITE('#efe6cf')), bolt=dict(base='#c8a070'), tip=dict(base='#c8ccd6', spec=True),
                      fletch=dict(base='#c8413e'), fletchg=dict(base='#4a9a5a'), brass=dict(base='#e0b65a', spec=True),
-                     irondk=dict(base='#353a4c'), lens=dict(ramp=glow('#2a5a7a', '#7ad0ff', '#d0f4ff'), emit=True), rope=dict(base='#c8a870'))
+                     irondk=dict(base='#353a4c'), lens=dict(ramp=glow('#2a5a7a', '#7ad0ff', '#d0f4ff'), emit=True), rope=dict(base='#c8a870'),
+                     flag=dict(base='#d8463a'), flagw=dict(base='#efe6cf'), paint=dict(ramp=glow('#8a1a10', '#ff5a3a', '#ffc0a0'), emit=True))
 
 def ballista(aim=0.0, look=None, load=0):
     """look: None or (path, stage). path 0 Siege Rack (more bolts, iron), path 1 Hawkeye (sight, harpoon).
@@ -74,13 +75,27 @@ def ballista(aim=0.0, look=None, load=0):
         m.add('sph', 'lens', c=P((2.6, 6.25, 5.6)), r=1.0)
         if st == 2:   # rope coil for the harpoon
             m.add('tor', 'rope', c=P((-4.0, 1.5, -5.0)), R=R @ rot_x(deg(90)), k=0, r=0.9); m.prims[-1].p['R'] = 2.6
+    if p == 2:   # 0.36 Spotter: a red tracer pennant on the plinth (stage 2: a spotting mast with a paint lamp + spyglass)
+        x0, z0 = -10.0, -6.0
+        hgt = 16.0 if st < 2 else 24.0
+        m.add('cap', 'wooddk', a=(x0, top - 1.0, z0), b=(x0, top + hgt, z0), ra=0.7, rb=0.55)
+        m.add('box', 'flag', c=(x0 - 3.2, top + hgt - 2.4, z0), b=(3.0, 1.9, 0.25), r=0.15)
+        m.add('box', 'flagw', c=(x0 - 3.2, top + hgt - 2.4, z0 + 0.1), b=(3.0, 0.5, 0.25), r=0.1)
+        if st == 2:
+            m.add('cyl', 'irondk', c=(x0, top + 13.0, z0), h=0.5, r=3.0, rr=0.3)           # crow's nest
+            m.add('tor', 'iron', c=(x0, top + 14.2, z0), k=0, r=0.4); m.prims[-1].p['R'] = 3.0
+            m.add('sph', 'paint', c=(x0 + 1.8, top + 16.0, z0 + 1.6), r=1.4)              # red paint lamp
+            m.add('cap', 'brass', a=(x0 - 1.5, top + 15.0, z0 + 0.5), b=(x0 + 1.5, top + 16.2, z0 + 4.0), ra=0.6, rb=0.8)
+            m.add('box', 'flag', c=(x0 + 3.0, top + 9.0, z0), b=(2.2, 1.4, 0.25), r=0.15)
     return m
 
 
 BELL_MATS = dict(BASE_MATS, wood=dict(base='#8a5a3a'), roof=dict(base='#3f6b8a'), roofdk=dict(base='#2f4f6a'),
                  bronze=dict(base='#d09a3a', spec=True, spec_t=0.85), rope=dict(base='#d8c49a'), clap=dict(base='#59607a'),
                  gold=dict(base='#f0c860', spec=True, spec_t=0.85), rune=dict(ramp=glow('#2a5a9a', '#6ac8ff', '#d0f4ff'), emit=True),
-                 ward=dict(ramp=glow('#2a4aa0', '#6aa8ff', '#b8e0ff', '#f0fbff'), emit=True))
+                 ward=dict(ramp=glow('#2a4aa0', '#6aa8ff', '#b8e0ff', '#f0fbff'), emit=True),
+                 ironbell=dict(base='#4a4e60', spec=True, spec_t=0.8), roofblk=dict(base='#2e2c3a'), roofblkdk=dict(base='#1f1e28'),
+                 hammer=dict(base='#59607a', spec=True), haft=dict(base='#6e4428'), knell=dict(ramp=glow('#5a1a3a', '#c84a6a', '#ffb0c0'), emit=True))
 
 def bell(look=None, swing=0.0):
     """path 0 Toll (bigger bronze, then gold + second bell), path 1 Ward (runes, then a ward crystal).
@@ -95,11 +110,12 @@ def bell(look=None, swing=0.0):
         m.add('box', 'wood', c=(7.0 * s, top + 5.0, 0), b=(1.0, 1.0, 5.0), r=0.3)
     m.add('box', 'wood', c=(0, top + 20.5, 0), b=(8.6, 1.2, 1.4), r=0.4)  # beam
     # pitched roof
+    knell2 = p == 2 and st == 2
     for s in (-1, 1):
-        m.add('box', 'roof', c=(5.4 * s, top + 25.0, 0), R=rot_z(deg(-32 * s)), b=(6.8, 0.9, 8.2), r=0.4)
-    m.add('cap', 'roofdk', a=(0, top + 28.6, -8.2), b=(0, top + 28.6, 8.2), ra=1.2)
+        m.add('box', 'roofblk' if knell2 else 'roof', c=(5.4 * s, top + 25.0, 0), R=rot_z(deg(-32 * s)), b=(6.8, 0.9, 8.2), r=0.4)
+    m.add('cap', 'roofblkdk' if knell2 else 'roofdk', a=(0, top + 28.6, -8.2), b=(0, top + 28.6, 8.2), ra=1.2)
     # bronze bell: flared cup with a lip, swinging about the beam
-    bz = 'gold' if (p == 0 and st == 2) else 'bronze'
+    bz = 'gold' if (p == 0 and st == 2) else ('ironbell' if (p == 2 and st == 2) else 'bronze')
     big = 1.15 if p == 0 else 1.0
     piv = np.array([0, top + 20.0, 0]); Rs = rot_z(swing)
     Q = lambda v: piv + Rs @ (np.asarray(v, float) - piv)
@@ -116,6 +132,16 @@ def bell(look=None, swing=0.0):
     if p == 0 and st == 2:   # second little bell hanging at the side
         m.add('cap', 'bronze', a=(-9.5, top + 14.0, 3.0), b=(-9.5, top + 10.0, 3.0), ra=1.6, rb=2.8)
         m.add('cap', 'rope', a=(-7.5, top + 20.0, 3.0), b=(-9.5, top + 14.0, 3.0), ra=0.35)
+    if p == 2:   # 0.36 Knell: iron bands on the bell and a striking hammer on a post (stage 2: iron bell, black roof, 2 hammers)
+        for yy in (top + 15.5, top + 11.5):
+            m.add('tor', 'hammer', c=Q((0, yy, 0)), R=Rs, k=0, r=0.45); m.prims[-1].p['R'] = 3.6 + (top + 18.0 - yy) * 0.33
+        sides = (1,) if st < 2 else (1, -1)
+        for s_ in sides:
+            m.add('cap', 'haft', a=(10.0 * s_, top - 0.5, -2.0), b=(10.0 * s_, top + 13.0, -2.0), ra=0.6)
+            m.add('cap', 'haft', a=(10.0 * s_, top + 12.0, -2.0), b=(6.0 * s_, top + 10.0, -1.0), ra=0.45)
+            m.add('box', 'hammer', c=(5.8 * s_, top + 10.0, -1.0), b=(1.0, 1.7, 1.2), r=0.35)
+        if st == 2:
+            m.add('sph', 'knell', c=(0, top + 30.0, 0), r=1.3)
     if p == 1 and st == 2:   # ward crystal on the roof
         m.add('cap', 'ward', a=(0, top + 29.0, 0), b=(0, top + 37.0, 0), ra=2.4, rb=0.3)
         m.add('cap', 'ward', a=(0, top + 29.0, 0), b=(0, top + 26.5, 0), ra=2.4, rb=0.3)
@@ -124,7 +150,8 @@ def bell(look=None, swing=0.0):
 
 MORTAR_MATS = dict(BASE_MATS, iron=dict(base='#4f566c', spec=True), irondk=dict(base='#2e3244'), brass=dict(base='#e0b65a', spec=True),
                    shell=dict(base='#3a3e4e', spec=True), fuse=dict(base='#d8c49a'), wood=dict(base='#8a5a34'),
-                   ember=dict(ramp=glow('#7a2400', '#ff7a30', '#ffc080'), emit=True), fin=dict(base='#b8433e'))
+                   ember=dict(ramp=glow('#7a2400', '#ff7a30', '#ffc080'), emit=True), fin=dict(base='#b8433e'),
+                   sack=dict(base='#a8905e'), buster=dict(base='#c8402e'))
 
 def mortar(aim=0.0, look=None):
     """path 0 Barrage (shell racks, then twin barrels), path 1 Flak (long steep barrel with fins)"""
@@ -151,6 +178,17 @@ def mortar(aim=0.0, look=None):
         if st == 2:
             for yy in (4.0, 8.0):
                 m.add('tor', 'brass', c=P((0, 11.0, 0.5)) + Rb @ np.array([0, yy, 0]), R=Rb, k=0, r=0.6); m.prims[-1].p['R'] = 4.8
+    elif p == 2:   # 0.36 Siege Gun: one long heavy barrel with iron bands (stage 2: bigger, brass muzzle ring)
+        Rb = R @ rot_x(deg(34))
+        L = 9.0 if st < 2 else 10.5
+        rad = 5.6 if st < 2 else 6.4
+        c0 = P((0, 9.5, 0.5))
+        m.add('cyl', 'iron', c=c0, R=Rb, h=L, r=rad, rr=1.2, paint=bp)
+        m.add('cyl', 'irondk', c=c0 + Rb @ np.array([0, L + 0.1, 0]), R=Rb, h=3.5, r=rad - 2.0, rr=0.3, sub=True, k=0.4)
+        for yy in ((-3.0, 3.0) if st < 2 else (-5.0, 0.0, 5.0)):
+            m.add('tor', 'irondk', c=c0 + Rb @ np.array([0, yy, 0]), R=Rb, k=0, r=0.7); m.prims[-1].p['R'] = rad + 0.2
+        if st == 2:
+            m.add('tor', 'brass', c=c0 + Rb @ np.array([0, L - 0.3, 0]), R=Rb, k=0, r=0.8); m.prims[-1].p['R'] = rad + 0.1
     elif p == 0 and st == 2:   # twin barrels
         for s_ in (-1, 1):
             c0 = P((3.8 * s_, 8.5, 1.0))
@@ -163,6 +201,14 @@ def mortar(aim=0.0, look=None):
     shells = [(9.0, 5.0), (7.0, 8.0), (10.5, 2.0)]
     if p == 0:
         shells += [(-9.0, 5.0), (-7.0, 8.0), (-10.5, 2.0)]
+    if p == 2:
+        shells = [(9.0, 5.0)]
+        for (x, z) in ((-9.5, 5.5), (-11.0, 1.5), (-7.5, 8.5)):
+            m.add('ell', 'sack', c=(x, top + 1.0, z), r=(2.4, 1.4, 1.8))
+        if st == 2:   # the Bunker Buster round, standing on the plinth
+            m.add('cap', 'shell', a=(10.5, top, -4.0), b=(10.5, top + 7.0, -4.0), ra=2.4, rb=2.4)
+            m.add('cap', 'buster', a=(10.5, top + 7.0, -4.0), b=(10.5, top + 10.5, -4.0), ra=2.4, rb=0.3)
+            m.add('tor', 'brass', c=(10.5, top + 2.0, -4.0), k=0, r=0.4); m.prims[-1].p['R'] = 2.5
     for (x, z) in shells:
         m.add('sph', 'shell', c=(x, top + 2.0, z), r=2.2)
     m.add('cap', 'fuse', a=(9.0, top + 4.0, 5.0), b=(9.6, top + 5.5, 5.4), ra=0.4)
@@ -172,7 +218,9 @@ def mortar(aim=0.0, look=None):
 
 COIL_MATS = dict(BASE_MATS, copper=dict(base='#d0753a', spec=True), copperdk=dict(base='#8a4a2a'), iron=dict(base='#4f566c', spec=True),
                  glass=dict(base='#bfe6f2', spec=True), orb=dict(ramp=glow('#2a6a9a', '#3a9ad8', '#58c8f0', '#8ae0ff', '#b8f2ff'), emit=True),
-                 spark=dict(ramp=glow('#4ab0e0', '#c8f8ff'), emit=True))
+                 spark=dict(ramp=glow('#4ab0e0', '#c8f8ff'), emit=True),
+                 hazard=dict(base='#e8c040'), hazdk=dict(base='#2a2a34'), insul=dict(base='#e8e0d0', spec=True),
+                 hot=dict(ramp=glow('#4a1a8a', '#7a4ae0', '#a67af8', '#d4b8ff', '#f4ecff'), emit=True))
 
 def coil(look=None):
     """path 0 Arc (bigger orb + crown, then a storm ring), path 1 Capacitor (glass jars, then a second orb mast)"""
@@ -189,8 +237,22 @@ def coil(look=None):
     for i in range(4):
         a = deg(45 + 90 * i)
         m.add('cap', 'copper', a=(np.sin(a) * 3.2, top + 25.5, np.cos(a) * 3.2), b=(np.sin(a) * 4.6, top + 31.0, np.cos(a) * 4.6), ra=0.7, rb=0.4)
-    orb_r = 4.0 + (0.8 if p == 0 else 0) + (0.6 if p == 0 and st == 2 else 0)
-    m.add('sph', 'orb', c=(0, top + 30.0, 0), r=orb_r)
+    orb_r = 4.0 + (0.8 if p == 0 else 0) + (0.6 if p == 0 and st == 2 else 0) + (0.5 if p == 2 and st == 2 else 0)
+    m.add('sph', 'hot' if (p == 2 and st == 2) else 'orb', c=(0, top + 30.0, 0), r=orb_r)
+    if p == 2:   # 0.36 Overvolt: hazard-striped base ring + white insulators (stage 2: violet white-hot orb, lightning spike)
+        def hz(lp, ln):
+            out = none_arr(len(lp))
+            a = np.degrees(np.arctan2(lp[:, 0], lp[:, 2]))
+            out[((a + 360) % 30) < 15] = 'hazdk'
+            return out
+        m.add('cyl', 'hazard', c=(0, top + 0.6, 0), h=0.6, r=10.5, rr=0.3, paint=hz)
+        for i in range(3):
+            a = deg(30 + 120 * i)
+            for j in range(3):
+                m.add('cyl', 'insul', c=(np.sin(a) * 7.5, top + 1.2 + j * 1.5, np.cos(a) * 7.5), h=0.5, r=1.4 - j * 0.2, rr=0.25)
+        if st == 2:
+            m.add('cap', 'iron', a=(0, top + 30.0 + orb_r - 0.5, 0), b=(0, top + 30.0 + orb_r + 6.0, 0), ra=0.7, rb=0.15)
+            m.add('tor', 'hot', c=(0, top + 30.0, 0), R=rot_z(deg(70)), k=0, r=0.4); m.prims[-1].p['R'] = 7.0
     if p == 0 and st == 2:
         m.add('tor', 'spark', c=(0, top + 30.0, 0), R=rot_x(deg(18)), k=0, r=0.45); m.prims[-1].p['R'] = 8.0
     if p == 1:
@@ -210,7 +272,9 @@ def coil(look=None):
 CDS_MATS = dict(BASE_MATS, cab=dict(base='#b8433e'), cabdk=dict(base='#7a2a32'), trim=dict(base='#e0b65a', spec=True),
                 glass=dict(base='#9ad0d8'), cage=dict(base='#59607a', spec=True), lock=dict(base='#e0b65a', spec=True),
                 sign=dict(ramp=glow('#7a4a10', '#ffd060', '#fff0b0'), emit=True), slot=dict(ramp=['#1a1020'] * 9),
-                spike=dict(base='#c8ccd6', spec=True), net=dict(base='#c8b088'), rope=dict(base='#c8a870'), wood=dict(base='#8a5a34'))
+                spike=dict(base='#c8ccd6', spec=True), net=dict(base='#c8b088'), rope=dict(base='#c8a870'), wood=dict(base='#8a5a34'),
+                strap=dict(base='#3a3e4e', spec=True), rivet=dict(base='#c8ccd6', spec=True), maiden=dict(base='#4a4f62', spec=True),
+                maidendk=dict(base='#2a2d3a'))
 
 def cds(look=None, frame=0):
     """path 0 Barbs (spikes, then iron plates), path 1 Nets (net bundle, then a gallows arm).
@@ -249,6 +313,28 @@ def cds(look=None, frame=0):
         if st == 2:
             for s_ in (-1, 1):
                 m.add('box', 'cage', c=(8.4 * s_, top + 12.0, 0), b=(0.6, 9.0, 5.0), r=0.3)
+    if p == 2:   # 0.36 Iron Cages: iron straps round the cabinet + a bear trap (stage 2: an Iron Maiden stands at its side)
+        for yy in (top + 4.0, top + 20.0):
+            m.add('box', 'strap', c=(0, yy, 0), b=(7.9, 0.7, 6.3), r=0.3)
+            for x in (-6.0, 6.0):
+                m.add('sph', 'rivet', c=(x, yy, 6.4), r=0.45)
+        tx, tz = -8.0, 7.5   # open bear trap on the plinth
+        m.add('cyl', 'strap', c=(tx, top + 0.4, tz), h=0.4, r=3.4, rr=0.2)
+        m.add('sph', 'rivet', c=(tx, top + 0.9, tz), r=0.8)
+        for s_ in (-1, 1):
+            m.add('box', 'strap', c=(tx + 3.0 * s_, top + 2.0, tz), R=rot_z(deg(-25 * s_)), b=(0.4, 2.0, 2.8), r=0.15)
+            for zz in (-1.8, 0.0, 1.8):
+                m.add('cap', 'spike', a=(tx + 2.4 * s_, top + 3.6, tz + zz), b=(tx + 1.5 * s_, top + 4.8, tz + zz), ra=0.4, rb=0.1)
+        if st == 2:
+            mx, mz = -11.0, -2.0
+            m.add('cap', 'maiden', a=(mx, top, mz), b=(mx, top + 17.0, mz), ra=3.4, rb=2.6)
+            m.add('sph', 'maiden', c=(mx, top + 19.5, mz), r=2.8)
+            m.add('box', 'maidendk', c=(mx + 0.4, top + 9.0, mz + 3.0), b=(1.9, 7.0, 0.4), r=0.3)   # door seam
+            for yy in (top + 3.0, top + 7.0, top + 11.0, top + 15.0):
+                rr_ = 3.4 - (yy - top) / 17.0 * 0.8
+                m.add('sph', 'rivet', c=(mx + 1.6, yy, mz + rr_ * 0.85), r=0.55)
+                m.add('sph', 'rivet', c=(mx - 1.6, yy, mz + rr_ * 0.85), r=0.55)
+            m.add('box', 'strap', c=(mx, top + 19.3, mz + 2.2), b=(1.6, 0.4, 0.4), r=0.15)   # face slit
     if p == 1:   # net bundle on the roof
         m.add('ell', 'net', c=(-3.5, top + 26.5, -1.0), r=(4.0, 2.2, 3.4))
         if st == 2:   # gallows arm with a hanging net

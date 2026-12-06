@@ -18,6 +18,7 @@ PRISM_MATS = dict(
     facet=dict(base='#d795cf', spec=True, spec_t=0.8),
     vein=dict(ramp=glow('#763274', '#dc75cf', '#ffd4ed'), emit=True),
     flare=dict(ramp=glow('#ba488e', '#f991c9', '#fff2dc'), emit=True),
+    mirror=dict(base='#c8d8e8', spec=True, spec_t=0.7), sun=dict(ramp=glow('#b8741a', '#ffc84a', '#fff4c0', '#ffffff'), emit=True),
 )
 
 STILL_MATS = dict(
@@ -30,6 +31,7 @@ STILL_MATS = dict(
     spores=dict(ramp=glow('#699840', '#b7d474', '#faf3af'), emit=True),
     acid=dict(ramp=glow('#4f7a20', '#a8e04a', '#eaffb0'), emit=True), rust=dict(base='#9a4e32'),
     shroom=dict(base='#c0604e'), root=dict(base='#d8cfae'),
+    fairy=dict(ramp=glow('#5a2a9a', '#a070e8', '#e0c8ff'), emit=True), stalk=dict(base='#e8e0cc'),
 )
 
 WINCH_MATS = dict(
@@ -39,6 +41,7 @@ WINCH_MATS = dict(
     cloth=dict(base='#b66658'), seam=dict(base='#edb286'), vane=dict(base='#59858a'),
     lantern=dict(ramp=glow('#267575', '#62bfd0', '#cff2e8'), emit=True),
     cloth2=dict(base='#5e8aa0'), sack=dict(base='#b49a6a'),
+    cloth3=dict(base='#e0a040'), sock=dict(base='#e8e0d0'), blade=dict(base='#c8ccd6', spec=True),
 )
 
 def gem(m, center, half_width, half_height, width_z, front_mat, side_mat, yaw=0.0, lean=0.0):
@@ -88,6 +91,22 @@ def prism_relay(phase=0, look=None):
             if st >= 2:
                 m.add('cap', 'frame', a=(s * 5.3, top + 5.5, .7), b=(s * 9.6, top + 9.0, .7), ra=.7, rb=.5)
                 gem(m, (s * 10.4, top + 10.2, 1.2), 1.8, 1.8, 1.0, 'facet', 'quartz', lean=deg(-s * 15))
+    if p == 2:   # 0.36 Lattice: two mirror panels on gilt posts linked by a rod (stage 2: a third panel + a sun shard on top)
+        posts = [(-12.0, 5.5), (12.0, 5.5)] + ([(-12.5, -5.0)] if st >= 2 else [])
+        for x, z in posts:
+            ry = rot_y(deg(np.degrees(np.arctan2(-x * .4, 1.0))))
+            m.add('cap', 'gilt', a=(x, top - .5, z), b=(x, top + 10.0, z), ra=.6, rb=.5)
+            m.add('box', 'gilt', c=(x, top + 13.0, z), R=ry, b=(2.9, 3.5, .25), r=.15)
+            m.add('box', 'mirror', c=(x, top + 13.0, z + .3), R=ry, b=(2.5, 3.1, .3), r=.2)
+        m.add('cap', 'gilt', a=(-12.0, top + 9.0, 5.5), b=(-6.0, top + 4.0, 2.0), ra=.4)
+        m.add('cap', 'gilt', a=(12.0, top + 9.0, 5.5), b=(6.0, top + 4.0, 2.0), ra=.4)
+        if st >= 2:
+            sc = np.array((0, cy + 12.5, 0))
+            m.add('cap', 'gilt', a=(0, cy + 8.6, 0), b=(0, cy + 9.6, 0), ra=.7)
+            m.add('cap', 'sun', a=tuple(sc + (0, -2.6, 0)), b=tuple(sc + (0, 4.0, 0)), ra=2.4, rb=.3)
+            m.add('cap', 'sun', a=tuple(sc + (0, -2.6, 0)), b=tuple(sc + (0, -4.2, 0)), ra=2.4, rb=.3)
+            for s2 in (-1, 1):
+                m.add('cap', 'sun', a=tuple(sc + (s2 * 1.4, -1.6, .5)), b=tuple(sc + (s2 * 3.8, .6, .5)), ra=1.0, rb=.2)
     return m
 
 def spore_still(phase=0, look=None):
@@ -133,6 +152,20 @@ def spore_still(phase=0, look=None):
             for a in (20, 140, 250):
                 d = np.array((sin(deg(a)), 0, cos(deg(a))))
                 m.add('cap', 'root', a=tuple(d * 7.0 + np.array((0, top - .3, 0))), b=tuple(d * 12.6 + np.array((0, top - 2.6, 0))), ra=.5, rb=.3)
+    if p == 2:   # 0.36 Fairy Ring: glowing pale caps in a ring round the plinth (stage 2: a full ring + one tall glowing toadstool)
+        n = 6 if st < 2 else 11
+        for i in range(n):
+            a = deg(200 + i * (300 / (n - 1) if st < 2 else 360 / n))
+            x, z = sin(a) * 11.6, cos(a) * 11.6
+            k = 1.0 + .25 * ((i * 7) % 3) / 2
+            m.add('cap', 'stalk', a=(x, top - .3, z), b=(x, top + 2.2 * k, z), ra=.5 * k)
+            m.add('ell', 'fairy', c=(x, top + 2.4 * k, z), r=(1.6 * k, .9 * k, 1.6 * k))
+        if st >= 2:
+            x, z = -9.5, -6.5
+            m.add('cap', 'stalk', a=(x, top - .3, z), b=(x, top + 9.0, z), ra=.9, rb=.7)
+            m.add('ell', 'fairy', c=(x, top + 9.5, z), r=(3.4, 1.8, 3.4))
+            for dx, dz in ((1.0, 2.0), (-1.6, 1.2), (1.8, -.8)):
+                m.add('sph', 'stalk', c=(x + dx, top + 10.6, z + dz), r=.45)
     return m
 
 def kite_winch(phase=0, look=None):
@@ -182,6 +215,20 @@ def kite_winch(phase=0, look=None):
             m.add('tor', 'iron', c=(9.5, top + .8, -3.0), R=rot_x(deg(90)), r=.55).p['R'] = 2.2
             m.add('cap', 'iron', a=(7.3, top + .8, -3.0), b=(7.0, top + 3.0, -3.0), ra=.5, rb=.3)
             m.add('cap', 'iron', a=(11.7, top + .8, -3.0), b=(12.0, top + 3.0, -3.0), ra=.5, rb=.3)
+    if p == 2:   # 0.36 Kite Corps: a striped windsock pole and a line-cutter blade (stage 2: a train of 3 small kites on the main line)
+        x0, z0 = -10.0, -5.0
+        m.add('cap', 'iron', a=(x0, top - .5, z0), b=(x0, top + 15.0, z0), ra=.5, rb=.4)
+        for i in range(3):
+            m.add('cap', 'cloth' if i % 2 == 0 else 'sock', a=(x0 - .5 - i * 2.2, top + 14.4 - i * .5, z0), b=(x0 - 2.7 - i * 2.2, top + 13.9 - i * .5, z0),
+                  ra=1.3 - i * .25, rb=1.1 - i * .25)
+        m.add('box', 'blade', c=(6.8, top + 9.2, 2.0), R=rot_z(deg(-30)), b=(.3, 1.8, .9), r=.15)
+        if st >= 2:
+            for i, f in enumerate((.35, .55, .75)):
+                a0 = np.array((2.6, top + 21.4, -3.1))
+                pt = a0 + (np.array(down) - a0) * 0 + np.array((-4.5 - 3.6 * i, -2.5 - 2.4 * i, 1.5))
+                m.add('box', ('cloth3', 'cloth2', 'cloth3')[i], c=tuple(pt), R=rot_z(deg(45 - 10 * i)), b=(2.4, 2.4, .5), r=.15)
+                m.add('cap', 'seam', a=tuple(pt + np.array((0, -1.9, 0))), b=tuple(pt + np.array((.8, -3.3, .2))), ra=.35, rb=.2)
+            m.add('cap', 'rope', a=(2.6, top + 21.4, -3.1), b=(-11.7, top + 11.6, -1.6), ra=.3)
     return m
 
 TOWERS = {
