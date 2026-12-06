@@ -136,7 +136,8 @@ static func hint(ci: CanvasItem, c: Vector2, parts: Array[String]) -> void:
 		if s.begins_with("["):
 			keycap(ci, Vector2(x, c.y - 9), s.substr(1, s.length() - 2))
 		else:
-			Hud.text(ci, Vector2(x, c.y), s, 8, P["dim"])
+			Hud.text(ci, Vector2(x + 1, c.y + 1), s, 8, Color(0, 0, 0, 0.85))
+			Hud.text(ci, Vector2(x, c.y), s, 8, P["txt"])
 		x += widths[i] + 3.0
 
 
@@ -150,3 +151,56 @@ static func tier_gems(ci: CanvasItem, p: Vector2, tier: String) -> float:
 		if t != null:
 			ci.draw_texture(t, (p + Vector2(i * 8, 0)).round())
 	return 32.0
+
+
+# ------------------------------------------------------------------ 0.35: the painted menu scene
+## Spots in the scene from tools/ui_art/make_bg.py (it prints them): core foot, lamp heads, towers beside the lane.
+const BG_CORE := Vector2(486, 186)
+const BG_LAMPS: Array[Vector2] = [Vector2(205, 341), Vector2(231, 309), Vector2(206, 281), Vector2(120, 258), Vector2(232, 245), Vector2(315, 236), Vector2(403, 228), Vector2(434, 222), Vector2(473, 217)]
+const BG_TOWERS: Array[Vector3] = [Vector3(260, 309, 0.78), Vector3(124, 264, 0.62), Vector3(302, 247, 0.56), Vector3(380, 236, 0.52), Vector3(455, 228, 0.5)]
+const BG_TOWER_KEYS: Array[String] = ["ballista", "bell", "coil", "mortar", "prism"]
+
+
+## The menu scene (sky, drifting clouds, valley with the lane, the core on its mesa, towers along the lane).
+## shade > 0 darkens it for the map / runner select so the cards stay readable.
+static func scene(ci: CanvasItem, size: Vector2, t: float, shade: float = 0.0) -> void:
+	var sky: Texture2D = tex("bg_sky")
+	if sky == null:
+		backdrop(ci, size)
+		return
+	ci.draw_texture_rect(sky, Rect2(Vector2.ZERO, size), false)
+	var cl: Texture2D = tex("bg_clouds")
+	if cl != null:
+		var off: float = fposmod(round(t * 3.0), cl.get_width())
+		for k in 2:
+			ci.draw_texture(cl, Vector2(off - cl.get_width() * k, 60))
+	var night: bool = skin == "crystal"
+	var land: Texture2D = tex("bg_land")
+	if land != null:
+		ci.draw_texture_rect(land, Rect2(Vector2.ZERO, size), false)
+	# towers beside the lane (far ones a little hazy)
+	for i in BG_TOWERS.size():
+		var s: Vector3 = BG_TOWERS[i]
+		var key: String = BG_TOWER_KEYS[i % BG_TOWER_KEYS.size()]
+		if Art.tex.has(key):
+			var hz: float = clampf((300.0 - s.y) / 90.0, 0.0, 1.0)
+			var mod: Color = Color(1, 1, 1).lerp(Color(0.55, 0.6, 0.85) if night else Color(0.95, 0.8, 0.75), hz * 0.45)
+			if night:
+				mod = mod.darkened(0.35)
+			var h: float = Art.tex[key].get_size().y * float(Art.tex_scale.get(key, 1.0)) * s.z
+			Art.draw_sprite(ci, key, Vector2(s.x, s.y - h * 0.42), false, s.x > 320.0, mod, s.z)
+	# the core crystal on its plinth, with a soft pulse of light
+	var pulse: float = 0.5 + 0.5 * sin(t * 2.0)
+	var glow: Color = Color("6fe3ff")
+	for r in [14.0, 9.0, 5.0]:
+		ci.draw_circle(BG_CORE + Vector2(0, -8), r + pulse, Color(glow, (0.10 if not night else 0.16) * (16.0 - r) / 11.0))
+	if Art.tex.has("core"):
+		Art.draw_sprite(ci, "core", BG_CORE + Vector2(0, -8 + round(sin(t * 1.5))), false, false, Color.WHITE, 0.62)
+	if night:
+		# a thin beam into the sky and glowing lamps
+		ci.draw_rect(Rect2(BG_CORE.x - 1, 0, 2, BG_CORE.y - 14), Color(glow, 0.10 + 0.05 * pulse))
+		for lp: Vector2 in BG_LAMPS:
+			ci.draw_circle(lp, 3.0, Color(glow, 0.18))
+			ci.draw_rect(Rect2(lp, Vector2(1, 1)), Color("e0fbff"))
+	if shade > 0.0:
+		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(pal()["shade"], shade))

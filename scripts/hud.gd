@@ -385,7 +385,8 @@ func _draw_body() -> void:
 			if game.menu_screen() == "title":
 				_draw_title()
 				return
-			UiKit.backdrop(self, Balance.ARENA)   # 0.35: pixel backdrop behind the map / runner select and settings
+			UiKit.scene(self, Balance.ARENA, anim, 0.66)   # 0.35: the menu scene, darkened, behind the selects and settings
+			UiKit.vignette(self, Balance.ARENA)
 			if game.menu_screen() == "character":
 				_draw_character_select()
 				return
@@ -1243,8 +1244,7 @@ func _draw_title() -> void:
 	# the hand-made CHUD-RUN logo (art/ui/<skin>/logo.png) on top, pixel buttons, and the eight runners
 	# idling on either side of the menu.
 	var P: Dictionary = UiKit.pal()
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), P["shade"])
-	UiKit.vignette(self, Balance.ARENA)
+	UiKit.scene(self, Balance.ARENA, anim)   # jan: an actual custom background, not the dimmed map
 	var bob: float = round(sin(anim * 1.6) * 1.0)
 	UiKit.logo(self, Vector2(320, 12 + bob))
 	# runners: four left of the menu facing in, four right of it
@@ -1255,7 +1255,7 @@ func _draw_title() -> void:
 		var left: bool = i < 4
 		var j: int = i % 4
 		var x: float = (58.0 + j * 44.0) if left else (582.0 - j * 44.0)
-		var y: float = 300.0 - (j * 5.0 if left else j * 5.0)
+		var y: float = 309.0 - j * 2.0   # on the foreground ledges
 		draw_set_transform(Vector2(x, y + 1), 0.0, Vector2(1.0, 0.35))
 		draw_circle(Vector2.ZERO, 13.0, Color(0, 0, 0, 0.35))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
