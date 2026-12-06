@@ -98,6 +98,8 @@ func _ready() -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--ui-style="):
 			Ornate.style = a.get_slice("=", 1)
+		if a.begins_with("--ui-skin="):
+			UiKit.set_skin(a.get_slice("=", 1))
 		if a.begins_with("--ui-font="):
 			Hud.load_font(a.get_slice("=", 1))
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -338,10 +340,10 @@ func freeze_rect(i: int) -> Rect2:
 func menu_item_rect(i: int, n: int) -> Rect2:
 	match game.menu_screen():
 		"title":
-			# 0.19: with a save, "Continue run" is two lines high (the save info sits under the label)
+			# 0.35: pixel buttons under the logo. With a save, "Continue run" is taller (save info under the label)
 			if SaveGame.exists():
-				return Rect2(220, 150, 200, 26) if i == 0 else Rect2(220, 160 + i * 19, 200, 16)
-			return Rect2(220, 150 + i * 19, 200, 16)
+				return Rect2(232, 120, 176, 32) if i == 0 else Rect2(232, 130 + i * 27, 176, 23)
+			return Rect2(232, 128 + i * 27, 176, 23)
 		"pause":
 			return Rect2(36, 104 + i * 19, 236, 16)
 		"settings":
@@ -350,10 +352,10 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 			return Rect2(110, 48 + i * 14.0, 420, 13)
 		"character":
 			# 0.32: eight runners, two rows of four compact cards (the detail panel sits below)
-			return Rect2(12 + (i % 4) * 155, 44 + (i / 4) * 74, 149, 68)
+			return Rect2(12 + (i % 4) * 155, 46 + (i / 4) * 72, 149, 68)
 		"maps":
 			# 0.32: map cards, four per row (the selected map's details sit below)
-			return Rect2(12 + (i % 4) * 155, 42 + (i / 4) * 118, 149, 112)
+			return Rect2(12 + (i % 4) * 155, 38 + (i / 4) * 117, 149, 113)
 	return Rect2(220, 120 + i * 18, 200, 16)
 
 
@@ -382,8 +384,8 @@ func _draw_body() -> void:
 		Game.State.TITLE:
 			if game.menu_screen() == "title":
 				_draw_title()
-			else:
-				draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.96))
+				return
+			UiKit.backdrop(self, Balance.ARENA)   # 0.35: pixel backdrop behind the map / runner select and settings
 			if game.menu_screen() == "character":
 				_draw_character_select()
 				return
@@ -1237,33 +1239,74 @@ func _wrapped(pos: Vector2, s: String, width: float, size: int, col: Color, max_
 
 # ------------------------------------------------------------ title, menus, pause
 func _draw_title() -> void:
-	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.09, 0.07, 0.09, 0.82))
-	# 0.25: Gilded title (jan's pick #16): the Hunter logo stands beside the name instead of behind it,
-	# the name sits on a ribbon, the menu in an ornate frame, all in Jersey 20
-	var tw: float = text_width("CHUD-RUN", 32)
-	if _ornate():
-		Ornate.ribbon(self, Vector2(320, 62), tw + 90.0, 34, ACCENT, 0.9)
-	Art.draw_sprite(self, "hunter", Vector2(320 - tw * 0.5 - 34, 54), false, false, Color.WHITE, 1.7 if Art.hd2.has("hunter") else 2.0)
-	Art.draw_sprite(self, "hunter", Vector2(320 + tw * 0.5 + 34, 54), false, true, Color.WHITE, 1.7 if Art.hd2.has("hunter") else 2.0)
-	Ornate.shadow_text(self, Vector2(320, 72), "CHUD-RUN", 32, Ornate.pal()["title"] if _ornate() else ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	var title_art: Array[String] = ["player", "ballista", "bell", "mortar", "coil", "cds", "prism", "harrier", "mender"]
-	for i in title_art.size():
-		var key: String = title_art[i]
-		Art.draw_sprite(self, key, Vector2(128 + i * 48, 120), false, key in ["harrier", "mender"], Color.WHITE, 1.4 if Art.hd2.has(key) else 2.0)
-	if game.menu_screen() == "title":
-		var n: int = game.menu_items().size()
-		var last: Rect2 = menu_item_rect(n - 1, n)
-		if _ornate():
-			Ornate.frame(self, Rect2(208, 142, 224, last.end.y - 142 + 10), Color(0, 0, 0, 0), 2, anim, [], 0.85)
-	text(self, Vector2(320, 314), "Arrows / mouse / controller to choose, Enter to confirm", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(636, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
+	# 0.35 (jan): pixel-art title. The map stays faintly visible behind a shade + dithered vignette,
+	# the hand-made CHUD-RUN logo (art/ui/<skin>/logo.png) on top, pixel buttons, and the eight runners
+	# idling on either side of the menu.
+	var P: Dictionary = UiKit.pal()
+	draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), P["shade"])
+	UiKit.vignette(self, Balance.ARENA)
+	var bob: float = round(sin(anim * 1.6) * 1.0)
+	UiKit.logo(self, Vector2(320, 12 + bob))
+	# runners: four left of the menu facing in, four right of it
+	var order: Array = Balance.CHARACTER_ORDER
+	for i in order.size():
+		var cd: Dictionary = Balance.character(String(order[i]))
+		var key: String = String(cd.get("sprite", "player"))
+		var left: bool = i < 4
+		var j: int = i % 4
+		var x: float = (58.0 + j * 44.0) if left else (582.0 - j * 44.0)
+		var y: float = 300.0 - (j * 5.0 if left else j * 5.0)
+		draw_set_transform(Vector2(x, y + 1), 0.0, Vector2(1.0, 0.35))
+		draw_circle(Vector2.ZERO, 13.0, Color(0, 0, 0, 0.35))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if Art.hd2.has(key):
+			var df: Array = Art.dir_frame(key, anim * 6.0 + i * 1.7, Vector2(0.5 if left else -0.5, 1.0))
+			Art.draw_at_foot(self, df[0], Vector2(x, y), false, df[1], Color.WHITE, 1.25 * float(cd.get("sprite_scale", 1.0)))
+		else:
+			Art.draw_sprite(self, key, Vector2(x, y - 12), false, not left, Color.WHITE, 1.5)
+	# menu buttons
+	var items: Array[Dictionary] = game.menu_items()
+	for i in items.size():
+		var r: Rect2 = menu_item_rect(i, items.size())
+		var sel: bool = i == game.menu_index
+		var it: Dictionary = items[i]
+		var rr: Rect2 = r
+		if sel:
+			rr.position.y -= 1.0
+			draw_rect(Rect2(r.position + Vector2(2, r.size.y - 1), Vector2(r.size.x - 4, 2)), Color(0, 0, 0, 0.45))
+		UiKit.nine(self, "button_sel" if sel else "button", rr)
+		var col: Color = P["btn_sel"] if sel else P["btn"]
+		if String(it["id"]) == "continue":
+			text(self, Vector2(rr.get_center().x, rr.position.y + 15), String(it["label"]), 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+			text(self, Vector2(rr.get_center().x, rr.position.y + 26), String(it["value"]), 7, P["value"] if sel else Color(P["btn_dim"], 0.9), HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+		else:
+			text(self, Vector2(rr.get_center().x, rr.position.y + 16), String(it["label"]), 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+			if String(it["value"]) != "":
+				text(self, Vector2(rr.get_center().x, rr.end.y + 9), String(it["value"]), 7, P["value"], HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+		if sel:
+			_pixel_arrow(Vector2(rr.position.x - 7, rr.get_center().y), 1, P["accent"])
+			_pixel_arrow(Vector2(rr.end.x + 6, rr.get_center().y), -1, P["accent"])
+	UiKit.hint(self, Vector2(320, 346), ["[Up]", "[Down]", "choose", "  ", "[Enter]", "[A]", "confirm"] as Array[String])
+	text(self, Vector2(634, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, Color(P["dim"], 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## Small pixel arrow (5 px tall) pointing towards dir (+1 right, -1 left), with a 1 px bob.
+func _pixel_arrow(c: Vector2, dir: int, col: Color) -> void:
+	var o: float = round(sin(anim * 6.0) * 1.0) * dir
+	var p: Vector2 = (c + Vector2(o, 0)).round()
+	for k in 4:
+		var h: float = 7.0 - k * 2.0
+		draw_rect(Rect2(p + Vector2(k * dir - (0 if dir > 0 else 0), -h * 0.5).round(), Vector2(1, h)), col)
+	draw_rect(Rect2(p + Vector2(-dir, -4), Vector2(1, 9)), Color(0, 0, 0, 0.5))
 
 
 ## 0.13: character select. 0.32: eight runners in two rows of four compact cards (runner, tower, hearts,
-## speed); the selected runner's kit lines fill the panel below.
+## speed); the selected runner's kit lines fill the panel below. 0.35: pixel-art cards, portraits on a
+## tinted stage, ribbon header, key-cap hints.
 func _draw_character_select() -> void:
-	text(self, Vector2(320, 24), "CHOOSE YOUR RUNNER", 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	text(self, Vector2(320, 37), Balance.map_name() + "  -  each runner pairs with one tower", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var P: Dictionary = UiKit.pal()
+	UiKit.banner(self, Vector2(320, 17), 250, "CHOOSE YOUR RUNNER", 14)
+	text(self, Vector2(320, 40), Balance.map_name() + "  -  each runner pairs with one tower", 7, P["dim"], HORIZONTAL_ALIGNMENT_CENTER)
 	var items: Array[Dictionary] = game.menu_items()
 	for i in items.size():
 		var cid: String = String(items[i]["id"]).trim_prefix("char:")
@@ -1271,70 +1314,92 @@ func _draw_character_select() -> void:
 		var r: Rect2 = menu_item_rect(i, items.size())
 		var sel: bool = i == game.menu_index
 		var col: Color = cd["color"]
-		draw_rect(r, PANEL if not sel else PANEL.lerp(col, 0.14))
-		draw_rect(r, Color(col, 1.0 if sel else 0.45), false, 2.0 if sel else 1.0)
-		var pic: Rect2 = Rect2(r.position + Vector2(4, 4), Vector2(54, r.size.y - 8))
-		draw_rect(pic, Color("5a6a50"))
+		if sel:
+			r.position.y -= 1.0
+			draw_rect(Rect2(r.position + Vector2(3, r.size.y), Vector2(r.size.x - 6, 2)), Color(0, 0, 0, 0.5))
+		UiKit.nine(self, "card_sel" if sel else "card", r)
+		var pic: Rect2 = Rect2(r.position + Vector2(5, 5), Vector2(52, r.size.y - 10))
+		var pt: Texture2D = UiKit.tex("portrait")
+		var inner: Rect2 = pic.grow(-3)
+		if pt != null:
+			draw_texture_rect(pt, inner, false, col.darkened(0.15 if sel else 0.45))
+		UiKit.nine(self, "inset", pic)
 		var key: String = String(cd.get("sprite", "player"))
 		if Art.hd2.has(key):
 			var df: Array = Art.dir_frame(key, anim * 8.0 if sel else 0.0, Vector2(0.4, 1.0))
-			Art.draw_at_foot(self, df[0], pic.position + Vector2(pic.size.x * 0.5, pic.size.y - 5), false, false, Color.WHITE, 1.25)
+			Art.draw_at_foot(self, df[0], Vector2(inner.get_center().x, inner.end.y - 8), false, false, Color.WHITE if sel else Color(0.85, 0.85, 0.9), 1.2)
 		else:
-			Art.draw_sprite(self, key, pic.get_center(), false, false, Color.WHITE, 2.0)
+			Art.draw_sprite(self, key, inner.get_center(), false, false, Color.WHITE, 2.0)
 		var tk: String = String(cd["tower"])
 		var x: float = pic.end.x + 6.0
-		text(self, Vector2(x, r.position.y + 15), String(cd["name"]), 11, col)
-		text(self, Vector2(x, r.position.y + 27), String(cd["role"]), 7, TXT if sel else DIM.lerp(TXT, 0.4), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - x - 4.0)
-		Art.draw_sprite(self, tk, Vector2(x + 7, r.position.y + 40), false, false, Color.WHITE, 0.55)
+		Ornate.shadow_text(self, Vector2(x, r.position.y + 17), String(cd["name"]), 11, col if sel else col.lerp(P["dim"], 0.3))
+		text(self, Vector2(x, r.position.y + 28), String(cd["role"]), 7, P["txt"] if sel else P["dim"], HORIZONTAL_ALIGNMENT_LEFT, r.end.x - x - 6.0)
+		Art.draw_sprite(self, tk, Vector2(x + 6, r.position.y + 40), false, false, Color.WHITE, 0.55)
 		var tname: String = String(Balance.TOWERS[tk].get("card_name", Balance.TOWERS[tk]["name"])) if String(Balance.TOWERS[tk]["name"]).length() > 14 else String(Balance.TOWERS[tk]["name"])
-		text(self, Vector2(x + 16, r.position.y + 43), tname, 7, DIM, HORIZONTAL_ALIGNMENT_LEFT, r.end.x - x - 20.0)
+		text(self, Vector2(x + 15, r.position.y + 43), tname, 7, P["dim"].lerp(P["txt"], 0.3), HORIZONTAL_ALIGNMENT_LEFT, r.end.x - x - 20.0)
 		for h in int(cd["hp"]):
-			Art.draw_sprite(self, "heart", Vector2(x + 3 + h * 8, r.end.y - 10))
+			Art.draw_sprite(self, "heart", Vector2(x + 3 + h * 8, r.end.y - 11))
 	# details of the selected runner
 	var di: int = clampi(game.menu_index, 0, items.size() - 1)
-	var d: Dictionary = Balance.character(String(items[di]["id"]).trim_prefix("char:"))
+	var cid_d: String = String(items[di]["id"]).trim_prefix("char:")
+	var d: Dictionary = Balance.character(cid_d)
 	var dc: Color = d["color"]
-	var pr: Rect2 = Rect2(12, 194, 616, 132)
-	_panel(pr, EDGE, 2)
-	Ornate.shadow_text(self, pr.position + Vector2(10, 15), String(d["name"]).to_upper(), 11, dc)
+	var pr: Rect2 = Rect2(12, 192, 616, 138)
+	UiKit.nine(self, "panel", pr)
+	Ornate.shadow_text(self, pr.position + Vector2(14, 20), String(d["name"]).to_upper(), 13, dc)
 	var dspd: float = float(d["speed_mult"])
 	var dsp: String = "normal speed" if is_equal_approx(dspd, 1.0) else "%+d%% speed" % roundi((dspd - 1.0) * 100.0)
-	text(self, pr.position + Vector2(pr.size.x - 10, 15), "%s  -  pairs with the %s  -  %d hearts, %s" % [d["role"], Balance.TOWERS[String(d["tower"])]["name"], int(d["hp"]), dsp], 8, DIM, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
-	Ornate.divider(self, Vector2(pr.get_center().x, pr.position.y + 21), pr.size.x - 30)
+	text(self, pr.position + Vector2(pr.size.x - 14, 19), "%s  -  pairs with the %s  -  %d hearts, %s" % [d["role"], Balance.TOWERS[String(d["tower"])]["name"], int(d["hp"]), dsp], 8, P["dim"], HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+	_kit_rule(Vector2(pr.position.x + 12, pr.position.y + 26), pr.size.x - 24, dc)
 	var lines: Array = d["lines"]
 	var ncol: int = maxi(1, lines.size())
-	var colw: float = (pr.size.x - 20.0 - 12.0 * (ncol - 1)) / ncol
+	var colw: float = (pr.size.x - 28.0 - 12.0 * (ncol - 1)) / ncol
 	for li in lines.size():
-		var cx: float = pr.position.x + 10.0 + li * (colw + 12.0)
-		var cy: float = pr.position.y + 26.0
+		var cx: float = pr.position.x + 14.0 + li * (colw + 12.0)
+		var cy: float = pr.position.y + 30.0
 		var ls: String = String(lines[li])
 		var cut: int = ls.find(": ")
 		if cut > 0:
 			text(self, Vector2(cx, cy + 8), ls.substr(0, cut), 8, dc)
 			ls = ls.substr(cut + 2)
-		_wrapped_lines(Vector2(cx, cy + 10.0), ls, colw, 7, TXT)
+		_wrapped_lines(Vector2(cx, cy + 10.0), ls, colw, 7, P["txt"])
 	# 0.17: the runner's own augment cards (only drafted with this runner), name + effect
 	var own: Array[String] = []
-	var cid_d: String = String(items[di]["id"]).trim_prefix("char:")
 	for aid: String in Balance.AUGMENTS.keys():
 		if String(Balance.AUGMENTS[aid].get("runner", "")) == cid_d:
 			own.append(aid)
 	if not own.is_empty():
-		Ornate.divider(self, Vector2(pr.get_center().x, pr.position.y + 74), pr.size.x - 30)
-		text(self, Vector2(pr.position.x + 10, pr.position.y + 85), "OWN CARDS  (only drafted with this runner)", 7, Color(dc, 0.8))
-		var cw: float = (pr.size.x - 20.0 - 12.0 * 3.0) / 4.0
+		var hy: float = pr.position.y + 78.0
+		var lab: String = "OWN CARDS  -  only drafted with this runner"
+		var lw: float = text_width(lab, 7) + 12.0
+		_kit_rule(Vector2(pr.position.x + 12, hy + 5), pr.size.x - 24, dc)
+		UiKit.nine(self, "plate", Rect2(pr.position.x + 14, hy, lw, 11))
+		text(self, Vector2(pr.position.x + 20, hy + 8), lab, 7, P["plate_txt"])
+		var cw: float = (pr.size.x - 28.0 - 12.0 * 3.0) / 4.0
 		for ai in mini(own.size(), 4):
 			var ad: Dictionary = Balance.AUGMENTS[own[ai]]
-			var ax: float = pr.position.x + 10.0 + ai * (cw + 12.0)
-			text(self, Vector2(ax, pr.position.y + 96), String(ad["name"]), 8, Balance.RARITIES[String(ad["rarity"])]["color"])
-			_wrapped(Vector2(ax, pr.position.y + 103), String(ad["desc"]), cw, 7, DIM.lerp(TXT, 0.45), 3)
-	text(self, Vector2(320, 340), "Arrows or mouse to choose, Enter or click to start.  Esc: back to the maps", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+			var ax: float = pr.position.x + 14.0 + ai * (cw + 12.0)
+			text(self, Vector2(ax, hy + 21), String(ad["name"]), 8, Balance.RARITIES[String(ad["rarity"])]["color"])
+			_wrapped(Vector2(ax, hy + 31), String(ad["desc"]), cw, 7, P["dim"].lerp(P["txt"], 0.45), 3)
+	UiKit.hint(self, Vector2(320, 346), ["[Arrows]", "choose", "  ", "[Enter]", "[A]", "start the run", "  ", "[Esc]", "[B]", "back to the maps"] as Array[String])
+
+
+## A 1 px divider in the skin's metal with a small gem in the runner / map colour in the middle.
+func _kit_rule(p: Vector2, w: float, col: Color) -> void:
+	var P: Dictionary = UiKit.pal()
+	draw_rect(Rect2(p.round(), Vector2(w, 1)), Color(P["dim"], 0.45))
+	draw_rect(Rect2(p.round() + Vector2(0, 1), Vector2(w, 1)), Color(0, 0, 0, 0.35))
+	var c: Vector2 = (p + Vector2(w * 0.5, 0)).round()
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -3), c + Vector2(3, 0), c + Vector2(0, 3), c + Vector2(-3, 0)]), Color(0, 0, 0, 0.8))
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(2, 0), c + Vector2(0, 2), c + Vector2(-2, 0)]), col)
 
 
 ## 0.32 (jan): map select. A grid of map cards (picture of the floor with its roads, name, difficulty,
 ## best wave reached and which runners have cleared it); the selected map's description sits below.
+## 0.35: pixel-art cards, inset pictures, difficulty gems, ribbon header.
 const TIER_COLORS: Dictionary = {"Beginner": Color("8cf06b"), "Intermediate": Color("ffd24a"), "Advanced": Color("ff9a3c"), "Expert": Color("ff5a5a")}
 var _map_thumbs: Dictionary = {}   # map id -> {tex, lanes, core, arena}
+const THUMB := Vector2(133, 75)
 
 
 func _map_thumb(id: String) -> Dictionary:
@@ -1353,16 +1418,15 @@ func _map_thumb(id: String) -> Dictionary:
 			var img: Image = load("res://art/floors/%s_base.png" % fl) as Image
 			if img != null:
 				var im2: Image = img.duplicate() as Image
-				im2.resize(136, 77, Image.INTERPOLATE_BILINEAR)
+				im2.resize(int(THUMB.x), int(THUMB.y), Image.INTERPOLATE_BILINEAR)
 				out["tex"] = ImageTexture.create_from_image(im2)
 	_map_thumbs[id] = out
 	return out
 
 
 func _draw_map_select() -> void:
-	if _ornate():
-		Ornate.ribbon(self, Vector2(320, 18), 200, 22, ACCENT)
-	Ornate.shadow_text(self, Vector2(320, 24), "CHOOSE A MAP", 16, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)
+	var P: Dictionary = UiKit.pal()
+	UiKit.banner(self, Vector2(320, 17), 210, "CHOOSE A MAP", 14)
 	var items: Array[Dictionary] = game.menu_items()
 	for i in items.size():
 		var id: String = String(items[i]["id"]).trim_prefix("mapsel:")
@@ -1370,52 +1434,57 @@ func _draw_map_select() -> void:
 		var r: Rect2 = menu_item_rect(i, items.size())
 		var sel: bool = i == game.menu_index
 		var tier: String = String(info.get("tier", ""))
-		var tc: Color = TIER_COLORS.get(tier, DIM)
-		draw_rect(r, PANEL if not sel else PANEL.lerp(ACCENT, 0.12))
-		var pic: Rect2 = Rect2(r.position + Vector2(6, 6), Vector2(136, 77))
+		if sel:
+			r.position.y -= 1.0
+			draw_rect(Rect2(r.position + Vector2(3, r.size.y), Vector2(r.size.x - 6, 2)), Color(0, 0, 0, 0.5))
+		UiKit.nine(self, "card_sel" if sel else "card", r)
+		var frame_r: Rect2 = Rect2(r.position + Vector2(5, 5), THUMB + Vector2(6, 6))
+		var pic: Rect2 = Rect2(frame_r.position + Vector2(3, 3), THUMB)
 		var th: Dictionary = _map_thumb(id)
 		if th["tex"] != null:
-			draw_texture_rect(th["tex"], pic, false, Color(1, 1, 1) if sel else Color(0.78, 0.78, 0.8))
+			draw_texture_rect(th["tex"], pic, false, Color(1, 1, 1) if sel else Color(0.7, 0.7, 0.74))
 		else:
 			draw_rect(pic, Color("5a6a50"))
 		var k: Vector2 = pic.size / (th["arena"] as Vector2)
 		for lane: Array in th["lanes"]:
 			var pts: PackedVector2Array = PackedVector2Array()
 			for p: Vector2 in lane:
-				pts.append(pic.position + p.clamp(Vector2.ZERO, th["arena"]) * k)
+				pts.append((pic.position + p.clamp(Vector2.ZERO, th["arena"]) * k).round())
 			if pts.size() >= 2:
 				draw_polyline(pts, Color(1.0, 0.85, 0.55, 0.55 if sel else 0.3), 1.0)
-				draw_circle(pts[0], 2.0, Color("ff5a5a"))
-		draw_circle(pic.position + (th["core"] as Vector2) * k, 2.5, Color("5ad2ff"))
-		draw_rect(pic, Color(0, 0, 0, 0.6), false, 1.0)
-		# difficulty tab on the picture
-		var tw: float = text_width(tier, 7) + 8.0
-		draw_rect(Rect2(pic.end.x - tw, pic.position.y, tw, 10), Color(0, 0, 0, 0.7))
-		text(self, Vector2(pic.end.x - 4, pic.position.y + 8), tier, 7, tc, HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
-		text(self, Vector2(r.position.x + 7, pic.end.y + 12), String(info.get("name", id)), 10, TXT if sel else DIM.lerp(TXT, 0.5))
+				draw_rect(Rect2(pts[0] - Vector2(2, 2), Vector2(4, 4)), Color("ff5a5a"))
+		var cp: Vector2 = (pic.position + (th["core"] as Vector2) * k).round()
+		draw_rect(Rect2(cp - Vector2(2, 3), Vector2(4, 6)), Color("0c0d16"))
+		draw_rect(Rect2(cp - Vector2(1, 2), Vector2(2, 4)), Color("6fe3ff"))
+		UiKit.nine(self, "inset", frame_r)
+		# difficulty gems on a plate in the picture's corner
+		UiKit.nine(self, "plate", Rect2(pic.end.x - 39, pic.position.y + 1, 40, 11))
+		UiKit.tier_gems(self, Vector2(pic.end.x - 36, pic.position.y + 3), tier)
+		var name_y: float = frame_r.end.y + 11.0
+		Ornate.shadow_text(self, Vector2(r.position.x + 8, name_y), String(info.get("name", id)), 10, P["txt"] if sel else P["dim"].lerp(P["txt"], 0.5))
 		var rec: Dictionary = Settings.records.get(id, {})
 		var best: int = int(rec.get("best", 0))
 		var won: Array = rec.get("won", [])
-		text(self, Vector2(r.end.x - 6, pic.end.y + 12), ("best %d" % best) if best > 0 else "new", 7, GOLD if best > 0 else Color(DIM, 0.8), HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+		text(self, Vector2(r.end.x - 8, name_y), ("best %d" % best) if best > 0 else "new", 7, P["value"] if best > 0 else Color(P["dim"], 0.8), HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
 		# one pip per runner: lit in the runner's colour once they cleared Normal here
 		for ci in Balance.CHARACTER_ORDER.size():
 			var cid: String = String(Balance.CHARACTER_ORDER[ci])
 			var cc: Color = Balance.character(cid)["color"]
-			var pc: Vector2 = Vector2(r.position.x + 11 + ci * 9, r.end.y - 6)
-			if won.has(cid):
-				draw_circle(pc, 3.0, cc)
-			else:
-				draw_arc(pc, 2.6, 0.0, TAU, 12, Color(cc, 0.35), 1.0)
-		if sel:
-			draw_rect(r, ACCENT, false, 2.0)
-		else:
-			draw_rect(r, Color(tc, 0.35), false, 1.0)
+			var pc: Vector2 = Vector2(r.position.x + 8 + ci * 8, r.end.y - 12)
+			draw_rect(Rect2(pc, Vector2(5, 5)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(pc + Vector2(1, 1), Vector2(3, 3)), cc if won.has(cid) else Color(cc, 0.22))
 	var di: int = clampi(game.menu_index, 0, items.size() - 1)
 	var dinfo: Dictionary = Balance.map_info(String(items[di]["id"]).trim_prefix("mapsel:"))
-	var pr: Rect2 = Rect2(12, 280, 616, 46)
-	_panel(pr, EDGE, 1)
-	_wrapped_lines(Vector2(pr.position.x + 10, pr.position.y + 4), String(dinfo.get("desc", "")), pr.size.x - 20, 8, TXT)
-	text(self, Vector2(320, 342), "Arrows or mouse to choose, Enter or click for the runner.  Pips: runners who cleared it.  Esc: back", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var dtier: String = String(dinfo.get("tier", ""))
+	var pr: Rect2 = Rect2(12, 274, 616, 58)
+	UiKit.nine(self, "panel", pr)
+	Ornate.shadow_text(self, pr.position + Vector2(14, 19), String(dinfo.get("name", "")).to_upper(), 12, P["head"])
+	var nx: float = pr.position.x + 22.0 + text_width(String(dinfo.get("name", "")).to_upper(), 12)
+	UiKit.tier_gems(self, Vector2(nx, pr.position.y + 11), dtier)
+	text(self, Vector2(nx + 36, pr.position.y + 18), dtier, 8, TIER_COLORS.get(dtier, P["dim"]))
+	text(self, Vector2(pr.end.x - 14, pr.position.y + 18), "runner pips: who has cleared it", 7, P["dim"], HORIZONTAL_ALIGNMENT_RIGHT, -1.0)
+	_wrapped_lines(Vector2(pr.position.x + 14, pr.position.y + 21), String(dinfo.get("desc", "")), pr.size.x - 28, 8, P["txt"])
+	UiKit.hint(self, Vector2(320, 346), ["[Arrows]", "choose", "  ", "[Enter]", "[A]", "pick the runner", "  ", "[Esc]", "[B]", "back"] as Array[String])
 
 
 ## Word-wrapped text; returns the baseline y after the last line.
@@ -1549,6 +1618,8 @@ func _draw_menu() -> void:
 	var scr: String = game.menu_screen()
 	if scr == "":
 		return
+	if scr == "title":
+		return   # 0.35: the title draws its own pixel buttons
 	var items: Array[Dictionary] = game.menu_items()
 	if scr == "settings" and _ornate():
 		Ornate.frame(self, Rect2(148, 66, 344, items.size() * 17 + 14), Color(0, 0, 0, 0), 2, anim, [], 0.85)
