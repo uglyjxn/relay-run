@@ -173,6 +173,9 @@ var stats: Dictionary = {"kills": 0, "specials": 0, "marks_cashed": 0, "ko": 0, 
 var bot_active: bool = false
 var bot_move: Vector2 = Vector2.ZERO
 var bot_dash: bool = false
+var bot_jump: bool = false
+var bot_jump_held: bool = false
+var bot_classic_movement: bool = false
 
 var _cam: Camera2D
 
@@ -239,6 +242,7 @@ func _ready() -> void:
 			ap.set("arg", a)
 			add_child(ap)
 			bot_active = true
+			bot_classic_movement = a.begins_with("--autopilot")
 			if a.begins_with("--test"):
 				forced_augment = ""
 		if a.begins_with("--augment="):
@@ -411,6 +415,20 @@ func wants_dash() -> bool:
 		bot_dash = false
 		return d
 	return state == State.WAVE and Input.is_action_just_pressed("dash")
+
+
+func wants_jump() -> bool:
+	if bot_active:
+		var pressed: bool = bot_jump
+		bot_jump = false
+		return pressed
+	return state == State.WAVE and Input.is_action_just_pressed("jump")
+
+
+func jump_held() -> bool:
+	if bot_active:
+		return bot_jump_held
+	return state == State.WAVE and Input.is_action_pressed("jump")
 
 
 func banner(s: String, dur: float = 2.0) -> void:
@@ -2506,7 +2524,7 @@ func _update_kegs(dt: float) -> void:
 		var k: Dictionary = kegs[i]
 		var kp: Vector2 = k["pos"]
 		k["t"] = float(k["t"]) - dt
-		if player.is_active() and player.position.distance_to(kp) <= float(k["r"]) + player.radius:
+		if player.can_stamp_keg() and player.position.distance_to(kp) <= float(k["r"]) + player.radius:
 			kegs.remove_at(i)
 			stats["kegs_stamped"] = int(stats.get("kegs_stamped", 0)) + 1
 			var kt: Tower = k["tower"]

@@ -1,9 +1,9 @@
-# chud-run (alpha 0.35b)
+# chud-run (alpha 0.35)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
-During a wave the towers attack on their own, and walking **into** a tower's activation zone fires its
+During a wave the towers attack on their own, and entering a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
 
 ![Title screen](docs/screenshots/title.png)
@@ -12,7 +12,6 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 |---|---|
 | ![Red Canyon Oasis at night](docs/screenshots/red-canyon-night.png) | ![Wild Cliffside by day](docs/screenshots/wild-cliffside-day.png) |
 | ![A wave in progress](docs/screenshots/wave-combat.png) | ![Augment draft](docs/screenshots/augment-draft.png) |
-| ![Rook on Frostgate Pass, wave 7](docs/screenshots/frostgate-wave.png) | ![Map select](docs/screenshots/map-select.png) |
 
 ![Runner select](docs/screenshots/runner-select.png)
 
@@ -37,21 +36,12 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
 
-## What's new in 0.33 to 0.35b
+## What's new in 0.35
 
-- **0.35 / 0.35b menus:** the title, map select and runner select are redrawn in pixel art (jan's pick: "Trail sign"):
-  a hand-built CHUD-RUN logo, a painted late-afternoon canyon scene behind the menus (no towers, no core), carved timber
-  panels with iron corners and brass rivets, plank buttons, a ribbon header, framed map pictures with difficulty gems,
-  runner portraits on tinted stages and key-cap hints. The controls screen fits in two columns. The controller D-pad,
-  A and B now work on these three screens too.
-- **0.34 tower augments:** a tower's augment cards only join drafts once you have built that tower this run (your
-  runner's tower counts from the start). 24 new cards for the Prism Relay, Spore Still, Kite Winch and C.D.S.: 189 in all.
-- **0.33b core reflect:** a foe that attacks the core takes the same damage back (one armour-piercing hit every 0.5 s,
-  shown as a "Core" row in the damage breakdown).
-- **0.33 runner looks:** Chuddy, Kestrel, Lamplighter and Warden carry a piece of their tower (bolt beanie, coil pack,
-  bell staff, mortar helm) and all eight runners share one palette.
-
-Full notes: [CHANGELOG.md](CHANGELOG.md).
+The title, map select and runner select are redrawn in pixel art (jan's pick: "Trail sign"): a hand-built
+CHUD-RUN logo, a painted canyon scene with the core on a mesa behind the menus, plank panels, signboard buttons, a ribbon
+header, framed map pictures with difficulty gems, runner portraits on tinted stages and key-cap hints. The controls
+screen now fits in two columns. Full notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## What was new in 0.32
 
@@ -67,10 +57,9 @@ Four new runners for the newer towers (ChatGPT's concepts, finished with jan) an
 
 ## Launch
 
-- **Windows build:** run `builds/windows/chud-run.exe` (up to 0.9 it was `RelayRun.exe`). It is a single file with the game data embedded.
+- **Windows build with bunny hopping:** run `builds/windows/chud-run-bunny-hop.exe`. The game data is embedded in the executable.
   Windows SmartScreen may warn because the exe is unsigned: choose *More info → Run anyway*.
-- **From source:** open this folder in Godot 4.4 or newer (the standard build, not .NET), then press F5. The cloud
-  checks use Godot 4.4.1; jan's PC builds and exports with Godot 4.7.2.
+- **From source:** open this folder in Godot 4.4 or newer (the standard build, not .NET), then press F5.
 - **Re-export:** in Godot use *Project → Export → Windows Desktop*. The preset already writes to
   `builds/windows/chud-run.exe`. You need the matching export templates installed.
 - **Exe icon:** the cute 16 px Hunter (jan's pick from the icon page), in `art/icon/hunter.ico` (16 to 256 px) and
@@ -82,11 +71,16 @@ Four new runners for the newer towers (ChatGPT's concepts, finished with jan) an
 
 Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are fixed.
 
+Tap Jump just before or just after landing to build momentum. Holding Jump gives a smaller boost on
+each landing. Steer in the air or pull back to brake. Tower zones work at any hop height, and Sapper
+kegs need ground contact.
+
 | Keyboard / mouse | Controller | Action |
 | --- | --- | --- |
 | WASD / arrow keys | Left stick / d-pad | Move |
-| Space / Shift | A / right trigger | Dash (short, invulnerable). Lamplighter: plant a lantern. Warden: Shield Bash |
-| Walk into a zone | Walk into a zone | Fire that tower's special (only when it shows READY) |
+| Space | A | Jump. Tap near landing for the largest speed bonus, or hold to auto-hop |
+| Shift | B / X / right trigger | Dash (short, invulnerable). Lamplighter plants a lantern, Bracken tosses a toadstool, and Warden uses Shield Bash |
+| Enter a zone | Enter a zone | Fire that tower's special (only when it shows READY) |
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
 | Build: left-click open ground | | Buy the selected tower type there (the ghost shows if it fits) |
 | Build: F | A | Buy the selected tower type where the runner stands |
@@ -106,7 +100,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Build (Cinder Switchyard): click a signal lever, or stand on it and press Place | Place button on the lever | Send the flagged reserve packet down that road next wave |
 | Wave (Waystone Divide): dash into a waystone | Dash into a waystone | Come out at the other stone (shared 6 s cooldown; leave the stone you arrived at before it can carry you back) |
 | After the map: arrows + Enter, or click a card | D-pad + A | Choose the runner (2 rows of 4; Esc goes back to the maps) |
-| Wave (Bracken): dash key | A | Toadstool Toss instead of a dash (5 s cooldown) |
+| Wave (Bracken): dash key | B / X / right trigger | Toadstool Toss instead of a dash (5 s cooldown) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | Hold Alt | | Show every tower's attack range, in a wave too (0.25) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
@@ -285,7 +279,7 @@ The pause menu lists what each one you own does. Runner damage (cyan numbers) st
 *Settings* (title or pause menu): master volume, music volume, sound-effects volume, fullscreen, screen shake, damage numbers, hit-stop,
 the arrow to the next ready zone (0.25), debug overlay, key rebinding, the Benchmark (0.25: from the title only, under
 *Advanced*) and a reset. They are stored in `user://settings.cfg`
-(on Windows: `%APPDATA%\Godot\app_userdata\Relay Run\`), next to the run save `run_save.json`.
+(on Windows: `%APPDATA%\Godot\app_userdata\chud-run\`), next to the run save `run_save.json`.
 
 ## Sound and music
 
@@ -455,6 +449,7 @@ godot --headless --fixed-fps 60 -- --test=augments34 # 0.34: the 24 Prism / Spor
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
 godot --headless --fixed-fps 60 -- --test=cliff     # 0.27: climb (time, 6 mantle frames), scree slide (time, skid), ledge-dash vault at dash speed, blocked vault ends, sideways, both maps' masks
+godot --headless --fixed-fps 60 -- --test=hop       # hop timing, caps, dash carry, air steering, cliffs, kegs, activation zones, runner views
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
 godot --headless --fixed-fps 60 -- --bench --bench-quit --bench-log   # 0.23: the Benchmark; prints a state line every second
                                                                      #   and a checksum (same build + same flags = same checksum)
@@ -511,14 +506,6 @@ the end screen and checks that the restart is clean.
   atlases in `art/tower_heads/` when they exist, so stale atlases would show the old heads.
 
 ## Known issues / alpha limits
-
-- 0.35 menus were checked with `--test=menus`, `--test=titleshots` and screenshots; the in-game HUD and pause menu are
-  still the older Gilded style. The two looks jan did not pick (gilded, crystal) stay reproducible with
-  `--ui-skin=` / `make_ui.py --all` but do not ship.
-- 0.34: layout F (Ballista + Prism + Spore) with smart-bot seed 1 lost on wave 7 on jan's PC and on wave 14 in the cloud
-  (same seed; layout F seed 2 already lost on wave 7 in 0.29). The new tower cards were checked by `--test=augments34`,
-  not by hand.
-- 0.33b core reflect changes the benchmark checksum on purpose (gameplay change).
 
 - 0.31 Tidemill Floodway and Waystone Divide: each checked with one smart-bot seed (see CHANGELOG). The bots never use
   the waystones.
@@ -578,6 +565,5 @@ the end screen and checks that the restart is clean.
 - 0.19: the windowed screenshot tests (uishots, endlessshots) can be thrown off if another run shares the same
   test project name at the same time; run them alone.
 - `--test=economy` can rarely fail its sell-refund check when the random augment pick changes refunds (test flake, not a game bug).
-- Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb); since 0.33 each version is
-  also installed, tested and exported on jan's PC with Godot 4.7.2. Fullscreen,
+- Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb). Fullscreen,
   controller input, alt-tab pausing and closing the window still need a check on a real Windows PC.

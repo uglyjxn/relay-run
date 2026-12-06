@@ -1665,7 +1665,7 @@ func _draw_menu() -> void:
 	if scr == "controls":
 		if Settings.rebind_note != "":
 			text(self, Vector2(320, 336), Settings.rebind_note, 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		text(self, Vector2(320, 350), "Controller: stick/d-pad move, A dash or place, X/Y upgrade, B sell, LB/RB tower type, Back starts the wave, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(320, 350), "Pad: stick/d-pad move, A jump/place, B/X/RT dash, X/Y upgrade, B sell, LB/RB towers, Back starts, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ------------------------------------------------------------ end screen

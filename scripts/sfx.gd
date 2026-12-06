@@ -1,6 +1,6 @@
 extends Node
 ## Sound bank (autoload "Sfx"). Since alpha 0.8 every effect is an original WAV made by
-## tools/audio/sfx.py (procedurally synthesised, no samples). Variants named <name>_2.wav, <name>_3.wav
+## tools/audio/ (procedurally synthesised, no samples). Variants named <name>_2.wav, <name>_3.wav
 ## are picked at random, and every play gets a small random pitch so repeated sounds never feel stale.
 ## All effects play on the "SFX" bus (see Settings.ensure_buses).
 
@@ -10,7 +10,7 @@ const VOICES := 24
 ## Every sound the game can play. Missing files are skipped silently.
 const NAMES: Array[String] = [
 	"hit", "kill", "elite_kill", "shoot", "pulse", "zap", "lob", "thump", "boom", "slam", "mark_pop", "swoop",
-	"heal", "core_hit", "hurt", "dash", "coin", "pick", "ui_click", "ui_hover", "place", "remove", "sell",
+	"heal", "core_hit", "hurt", "dash", "hop", "hop_land", "coin", "pick", "ui_click", "ui_hover", "place", "remove", "sell",
 	"upgrade", "denied", "ready", "relay", "special_ballista", "special_bell", "special_mortar", "special_coil",
 	"wave_start", "wave_clear", "boss_intro", "boss_roar", "boss_kill", "victory", "defeat",
 	# 0.15 polish

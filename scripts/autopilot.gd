@@ -194,6 +194,7 @@ func _run_async(name: String) -> void:
 		"foes28": await _test_foes28()
 		"bulwark": await _test_bulwark()
 		"cliff": await _test_cliff()
+		"hop": _test_hop()
 		"characters": await _test_characters()
 		"runners32": await _test_runners32()
 		"charshots": await _test_charshots()
@@ -1396,6 +1397,169 @@ func _test_enemies() -> void:
 ## 0.25 Bulwark: the front shield blocks Ballista bolts (not from the side or behind, not when shattered).
 ## 0.27 cliff moves: climb (slower, jump-and-mantle frames), scree slide down (faster, skid), ledge dash vault
 ## (full dash speed, finishes even when the dash runs out on the face), sideways walking unchanged, both maps' masks.
+const HOP_DT: float = 1.0 / 60.0
+const HOP_TEST_START: Vector2 = Vector2(32, 90)
+
+
+func _hop_reset(at: Vector2 = HOP_TEST_START) -> void:
+	var pl: Player = game.player
+	pl.reset_wave()
+	pl.position = at
+	pl.vel = Vector2.RIGHT * pl.move_speed()
+	pl.dash_t = 0.0
+	game.bot_move = Vector2.RIGHT
+	game.bot_jump = false
+	game.bot_jump_held = false
+	game.bot_dash = false
+
+
+func _hop_step() -> void:
+	game.player.update(HOP_DT)
+
+
+func _hop_until_landing(buffer_press: bool = false) -> int:
+	for i in 60:
+		if buffer_press and game.player.air_t <= float(Balance.PLAYER["timing_window"]) * 0.5:
+			game.bot_jump = not game.player.hop_buffered
+		_hop_step()
+		if game.player.landed_this_step:
+			return i + 1
+	return 0
+
+
+func _test_hop() -> void:
+	_empty_wave()
+	var pl: Player = game.player
+	var p: Dictionary = Balance.PLAYER
+	var walk: float = pl.move_speed()
+	var cap: float = walk * float(p["speed_cap"])
+	var soft: float = walk * float(p["soft_cap"])
+	var carry: float = walk * float(p["dash_carry"])
+	var timed: Array[float] = []
+	var automatic: Array[float] = []
+	for is_auto: bool in [false, true]:
+		_hop_reset()
+		var speed_series: Array[float] = automatic if is_auto else timed
+		game.bot_jump = true
+		game.bot_jump_held = is_auto
+		_hop_step()
+		for i in 30:
+			# Reposition between hops to simulate a straight track longer than the arena.
+			pl.position = HOP_TEST_START
+			if _hop_until_landing(not is_auto and i % 2 == 0) == 0:
+				check(false, "Hop %d lands" % (i + 1))
+				return
+			if not pl.airborne():
+				game.bot_jump = true
+				_hop_step()
+			speed_series.append(pl.vel.length())
+	var ordered: bool = timed[0] >= walk
+	for i in range(1, timed.size()):
+		ordered = ordered and timed[i] + 0.001 >= timed[i - 1] and timed[i] <= cap + 0.001
+	check(ordered and timed.back() > soft, "30 timed hops build speed past the soft cap and stay inside the hard cap")
+	check(absf(timed[0] / walk - 1.0 - float(p["hop_bonus"])) < 0.001, "Buffered press gives the full timed bonus below the soft cap")
+	check(automatic[4] < timed[4] and automatic[29] < timed[29], "Held auto-hop trails timed hopping after 5 and 30 hops")
+
+	game.bot_jump_held = false
+	_hop_until_landing()
+	for i in 35:
+		_hop_step()
+	check(is_equal_approx(pl.vel.length(), walk), "Walking bleeds carried speed back to walk speed")
+	pl.vel = Vector2.RIGHT * soft
+	game.bot_jump = true
+	_hop_step()
+	check(pl.airborne() and is_equal_approx(pl.vel.length(), walk), "A late press starts a hop at walk speed")
+	pl.position.x = Balance.ARENA.x - pl.radius - 3.0
+	pl.vel = Vector2.RIGHT * cap
+	pl.hop_chain = 3
+	_hop_step()
+	check(is_equal_approx(pl.vel.length(), walk) and pl.hop_chain == 0, "Arena bump drops carried speed and resets the hop chain")
+
+	_hop_reset()
+	game.bot_jump = true
+	_hop_step()
+	game.bot_dash = true
+	_hop_step()
+	for i in 20:
+		if not pl.is_dashing():
+			break
+		_hop_step()
+	check(pl.airborne() and not pl.is_dashing() and is_equal_approx(pl.vel.length(), carry), "Air dash ends at dash carry")
+	_hop_reset()
+	game.bot_dash = true
+	_hop_step()
+	for i in 20:
+		if not pl.is_dashing():
+			break
+		_hop_step()
+	check(not pl.airborne() and is_equal_approx(pl.vel.length(), carry) and pl.land_t == 0.0, "Ground dash ends at dash carry and opens the landing window")
+	game.bot_jump = true
+	_hop_step()
+	check(pl.airborne() and pl.vel.length() > carry, "A fresh press after a ground dash chains from dash carry")
+	_hop_reset()
+	game.bot_dash = true
+	_hop_step()
+	game.bot_jump = true
+	_hop_step()
+	check(pl.airborne() and not pl.is_dashing() and is_equal_approx(pl.vel.length(), carry), "Jump cancels a ground dash and inherits dash carry")
+	game.bot_move = Vector2.DOWN
+	_hop_until_landing()
+	check(absf(rad_to_deg(pl.vel.angle()) - 90.0) < 5.0 and pl.vel.length() < carry and pl.vel.length() > walk,
+		"Air strafe turns about 90 degrees over one hop and costs speed")
+
+	_hop_reset()
+	var zone_tower: Tower = game._create_tower("ballista", HOP_TEST_START + Vector2(34, 20))
+	var keg: Dictionary = {"pos": HOP_TEST_START + Vector2(16, 0), "t": 5.0, "tower": zone_tower, "r": 3.0}
+	game.kegs.append(keg)
+	game.bot_jump = true
+	var flew_over: bool = false
+	var zone_fired_in_air: bool = false
+	for i in 12:
+		_hop_step()
+		game._update_kegs(HOP_DT)
+		game._update_zones(HOP_DT)
+		if pl.position.distance_to(keg["pos"] as Vector2) <= pl.radius + float(keg["r"]):
+			flew_over = flew_over or (pl.airborne() and game.kegs.has(keg))
+		zone_fired_in_air = zone_fired_in_air or (pl.airborne() and zone_tower.cooldown > 0.0)
+	check(flew_over and game.kegs.has(keg) and pl.position.x > float((keg["pos"] as Vector2).x), "Flying through the keg's footprint leaves it intact")
+	check(zone_fired_in_air, "Crossing a tower zone fires the special while airborne")
+	# Stamp at the exact landing point even when holding Jump relaunches the runner.
+	keg["pos"] = pl.position + pl.vel * (ceilf(pl.air_t / HOP_DT) * HOP_DT)
+	game.bot_jump_held = true
+	_hop_until_landing()
+	game._update_kegs(HOP_DT)
+	check(pl.airborne() and not game.kegs.has(keg), "Ground contact stamps a keg even when auto-hop relaunches immediately")
+
+	_hop_reset()
+	pl.look_ang = PI * 0.5
+	pl.look_sector = 2
+	pl.facing = Vector2.UP
+	pl.vel = Vector2.UP * walk
+	var views: Array[int] = [2]
+	for i in 20:
+		pl._update_look(HOP_DT, p)
+		if views.back() != pl.look_sector:
+			views.append(pl.look_sector)
+	check(views == [2, 1, 0, 7, 6] or views == [2, 3, 4, 5, 6], "South-to-north reversal passes through the intermediate views %s" % str(views))
+
+	game.set_map("switchback")
+	var face: Vector2 = Vector2(200, 125)
+	_hop_reset(face)
+	game.bot_move = Vector2.UP
+	pl.vel = Vector2.UP * walk
+	game.bot_jump = true
+	_hop_step()
+	check(pl.airborne() and not pl.is_dashing() and pl.cliff_move == "vault" and is_equal_approx(pl.position.distance_to(face), walk * HOP_DT),
+		"Northbound hop vaults through a cliff face at its carried speed")
+	_hop_reset(face)
+	game.bot_move = Vector2.DOWN
+	pl.vel = Vector2.DOWN * walk
+	game.bot_jump = true
+	_hop_step()
+	check(pl.airborne() and pl.cliff_move == "slide" and is_equal_approx(pl.position.distance_to(face), walk * HOP_DT * float(Balance.PLAYER["cliff_hop_mult"])),
+		"Downhill hop keeps its velocity and applies the slide multiplier")
+
+
 func _test_cliff() -> void:
 	for k: String in ["player", "kestrel", "lamplighter", "warden"]:
 		check(Art.hd2.has(k + "_cliff") and Art.tex.has(k + "_cliff@11"), "%s has the 12 cliff-move frames" % k)
@@ -2588,7 +2752,7 @@ func _test_menus() -> void:
 	check(has_pad, "Controller button stays bound after rebinding")
 	_select("reset_keys")
 	await _press("ui_accept")
-	check(Settings.key_text("dash") == "Space / Shift", "Keys reset to defaults (%s)" % Settings.key_text("dash"))
+	check(Settings.key_text("dash") == "Shift" and Settings.key_text("jump") == "Space", "Keys reset to Shift for dash and Space for jump")
 	await _press("ui_cancel")
 	await _press("ui_cancel")
 	check(game.menu_screen() == "title", "Back returns to the title")
@@ -3734,10 +3898,13 @@ func _enter_zone(tw: Tower, dashing: bool = false) -> void:
 	p.position = tw.position + Vector2(0, game.zone_radius() + 30.0)
 	p.vel = Vector2.ZERO
 	await _wait(0.1)
-	p.position = tw.position + Vector2(0, 4)
 	if dashing:
+		# Enter through the edge of the zone. Starting inside the solid tower ends the dash on contact.
+		p.position = tw.position + Vector2(0, game.zone_radius() + 1.0)
 		p.dash_t = 0.1
 		p.dash_dir = Vector2.UP
+	else:
+		p.position = tw.position + Vector2(0, 4)
 	await get_tree().process_frame
 	await get_tree().process_frame
 

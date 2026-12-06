@@ -2,15 +2,12 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
-## Controller menu input and repository tidy-up (0.35b, 2026-12-06)
+## Runner movement
 
-- jan's local edit, now in git: on the title, map select and runner select the controller D-pad moves the selection,
-  A picks and B goes back (Godot's `ui_*` actions did not cover the D-pad / face buttons there). Menu clicks use the
-  click event's position, not the current mouse position.
-- PRs 23-26 (0.33, 0.33b, 0.34, 0.35 + 0.35b) merged into `main` in order. README: what's new in 0.33-0.35b, known
-  issues, new screenshots (map select, a Frostgate Pass wave with Rook, a fresh augment draft).
-- Round 2 of the menus ("0.35b": darker late-afternoon scene, no core crystal, carved timber / iron / brass kit from
-  `tools/ui_art/trail2.py`) is described in the 0.35 notes below.
+- Space or controller A jumps. Timed hops build more speed than holding the jump button. Air strafing trades speed for tighter turns, and walking or hitting an obstacle sheds momentum.
+- Shift or controller B, X or right trigger activates each runner's dash or kit action. Dashes retain speed on exit, and a jump can end a ground dash early.
+- Hopping runners still activate tower zones and can vault up cliff faces. Sapper kegs are stamped on ground contact.
+- All eight runners turn through intermediate views, including in their dash. Hops have a short sprite lift, a soft landing and speed afterimages.
 
 ## Pixel-art menus: title, map select, runner select (0.35)
 
