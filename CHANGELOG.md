@@ -34,7 +34,7 @@ bigger than ChatGPT's models so they match the first four runners).
 - **Runner select:** two rows of four compact cards and a detail panel with the kit lines and the runner's own cards.
 - `--test=runners32` (all 12 kit parts, the 16 cards); menus, qol, maps, augments3 and titleshots follow the new flow.
 - Smart bot, layout A seed 1, each runner's tower first in `--kinds`, start card fixed to Lane Watch (`--augment=`):
-  Rook lost on wave 15, Vesper 12, Bracken 10, Latch 9. With a random start card Vesper, Bracken and Latch drew Long
+  Rook lost on wave 10 (15 in a run where Lane Watch came up by chance; wave 9 on jan's PC), Vesper 12, Bracken 10, Latch 9. With a random start card Vesper, Bracken and Latch drew Long
   Echo / Iron Shins and fell on wave 5 (no Bell on the field), so the start card matters more than the runner. The bot
   never uses Toadstool Toss aiming, Repo Run or Laser Jump on purpose; no balance change made.
 
