@@ -14,6 +14,7 @@ import anim
 import cliffmoves as CM
 import models5 as F5
 import models6 as T6
+import models7 as R7
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
@@ -32,7 +33,11 @@ WALKERS = {  # game key: (rig name, model fn, mats, canvas)
     'mite': ('mite', M.mite, M.BROOD_MATS, 40), 'breaker': ('breaker', M.breaker, M.BREAKER_MATS, 200),
     'bulwark': ('bulwark', B4.bulwark_b, B4.BULWARK_B_MATS, 112),   # 0.25, jan's pick B Shell Dome
 }
-RUNNERS = ('player', 'kestrel', 'lamplighter', 'warden')
+RUNNERS = ('player', 'kestrel', 'lamplighter', 'warden', 'vesper', 'bracken', 'rook', 'latch')
+# 0.32 runner workshop (models7): rendered bigger so they match the first four runners' height
+R7_SCALE = {'vesper': 1.12 * 1.2, 'bracken': 1.12 * 1.2, 'rook': 1.12 * 1.2, 'latch': 1.12 * 1.2}
+for _k, (_fn, _mats, _rig) in R7.RUNNERS.items():
+    WALKERS[_k] = (_k, _fn, _mats, 128)
 FLYERS = {'harrier': (A.harrier, A.HARRIER_MATS, 112, 'flap'), 'darter': (M.darter, M.DARTER_MATS, 88, 'flap'),
           'glimmer': (M.glimmer, M.GLIM_MATS, 96, 't')}
 # 0.28 ChatGPT foes (models5): base walk / flap, *_tell = 2 action poses, kilnback_open / tollwing_loaded = alternate loops
@@ -86,6 +91,10 @@ def _cliffpose(rig, fn, fset, i):
     return anim.pose(fn(), rig, p[1], p[2], p[3]) if isinstance(p, tuple) else CM.pose2(fn(), rig, **p)
 
 
+def _freepose(rig, fn, p):
+    return CM.pose2(fn(), rig, **p)
+
+
 def sheet(cells, rows, cols, sym_x=True, pad=1):
     """cells[r][c] = RGBA array (all same canvas). Crop to the union bbox (symmetric about the canvas centre in x
     so a mirrored sprite keeps its feet in place). Returns image, cell w/h, crop offset (x0, y0)."""
@@ -129,7 +138,15 @@ def build(OUT, only=None, workers=4):
                     kw = dict(rig=rig, fn=fn, ph=c / 4.0)
                 else:
                     kw = dict(rig=rig, fn=fn, ph=0.25 + 0.5 * (c - 4), amount=1.5, lean=14.0)
-                jobs.append((key, r, c, (_posed, kw, mats, S, yaw, SC, (0.5, 0.88))))
+                jobs.append((key, r, c, (_posed, kw, mats, S, yaw, SC * R7_SCALE.get(key, 1.0), (0.5, 0.88))))
+    for key, poses in R7.ACTIONS.items():   # 0.32: the two kit-action poses per facing
+        if not want(key + '_action'):
+            continue
+        rig, fn, mats, S = WALKERS[key]
+        plan[key + '_action'] = dict(kind='unit', dirs=list(DIRS), cols=2, frames=2, dash=0, S=S, anchor=(0.5, 0.88))
+        for r, (dn, yaw) in enumerate(DIRS.items()):
+            for c, p in enumerate(poses):
+                jobs.append((key + '_action', r, c, (_freepose, dict(rig=rig, fn=fn, p=p), mats, S, yaw, SC * R7_SCALE[key], (0.5, 0.88))))
     for key in RUNNERS:
         ck = key + '_cliff'
         if not want(ck):
@@ -138,7 +155,7 @@ def build(OUT, only=None, workers=4):
         plan[ck] = dict(kind='frames', cols=len(CLIFF), rows=1, S=CM.S, anchor=(0.5, CM.ANCH), sc=SC, parts=CLIFF_PARTS)
         for c, (fset, i) in enumerate(CLIFF):
             yaw = CM.YAW[CM.FRAMES[fset][0]]
-            jobs.append((ck, 0, c, (_cliffpose, dict(rig=rig, fn=fn, fset=fset, i=i), mats, CM.S, yaw, SC, (0.5, CM.ANCH))))
+            jobs.append((ck, 0, c, (_cliffpose, dict(rig=rig, fn=fn, fset=fset, i=i), mats, CM.S, yaw, SC * R7_SCALE.get(key, 1.0), (0.5, CM.ANCH))))
     for key, (fn, mats, S, par) in FLYERS.items():
         if not want(key):
             continue
