@@ -41,6 +41,8 @@ var slow_t: float = 0.0
 var slow_amt: float = 0.0
 var leak_paid: bool = false
 var reached_core: bool = false     # 0.14 Doomer: paid once per foe
+var core_reflect: float = 0.0      # 0.33b: core damage dealt and not yet reflected
+var core_reflect_t: float = 0.0
 var bump_t: float = 0.0            # 0.14 Gigachad: bulldoze cooldown on this foe
 var mark_t: float = 0.0
 var mark_mult: float = 1.0
@@ -112,6 +114,8 @@ static var _next_uid: int = 1
 func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false, crown_id: String = "") -> void:
 	game = g
 	reached_core = false
+	core_reflect = 0.0
+	core_reflect_t = 0.0
 	leak_paid = false
 	bump_t = 0.0
 	kind = k
@@ -806,9 +810,20 @@ func _attack_core(delta: float) -> void:
 	if not reached_core:
 		reached_core = true
 		game.on_foe_reached_core(self)
-	game.damage_core(base_stat("core_dps") * (1.5 if elite else 1.0) * delta, kind)
+	var hit: float = base_stat("core_dps") * (1.5 if elite else 1.0) * delta
+	game.damage_core(hit, kind)
 	if attack_anim <= 0.0:
 		attack_anim = 0.5
+	# 0.33b (jan): every hit on the core hurts the foe by the same amount, paid out as one
+	# armour-piercing hit per `every` s so the 1-damage floor never applies per frame.
+	var rf: Dictionary = Balance.CORE_REFLECT
+	core_reflect += hit * float(rf.get("mult", 0.0))
+	core_reflect_t += delta
+	if core_reflect_t >= float(rf.get("every", 0.5)) and core_reflect > 0.0:
+		var r: float = core_reflect
+		core_reflect = 0.0
+		core_reflect_t = 0.0
+		game.damage_enemy(self, r, false, position, "core", null, Game.DMG_PIERCE_ARMOR, "core")
 
 
 ## 0.15: hand the last frame this foe showed to Fx, which squashes, tips and fades it.

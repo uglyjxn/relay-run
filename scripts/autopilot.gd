@@ -208,6 +208,7 @@ func _run_async(name: String) -> void:
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
+		"reflect": await _test_reflect()
 		"towercap": await _test_towercap()
 		"performance": _test_performance()
 		"crowns": _test_crowns()
@@ -5767,6 +5768,46 @@ func _test_damage() -> void:
 	var fresh: Game = Game.new()
 	check((fresh.stats.get("damage_by", {}) as Dictionary).is_empty(), "A new run starts with empty damage totals")
 	fresh.free()
+
+
+# ------------------------------------------------------------ 0.33b core reflect (jan)
+## A foe attacking the core takes the same damage back (armour ignored), in the Core row.
+func _test_reflect() -> void:
+	SaveGame.erase()
+	game.gold = 5000
+	game.place_tower("ballista", 2)
+	var tw: Tower = game.tower_at_spot(2)   # only so the wave can start
+	game.player.position = Vector2(60, 60)
+	var dummy: Enemy = _empty_wave()
+	game.towers.erase(tw)
+	tw.queue_free()
+	dummy.position = Vector2(-500, -500)
+	var by: Dictionary = game.stats["core_damage_by_source"]
+	var dmg_by: Dictionary = game.stats["damage_by"]
+	dmg_by.clear()
+	var foes: Array[Enemy] = []
+	for k: String in ["heavy", "grunt"]:
+		var e: Enemy = game._spawn(k, 0, k == "grunt")
+		e.position = Balance.CORE_POS + Vector2(14 if k == "heavy" else -14, 10)
+		e.at_core = true
+		e.max_hp = 5000.0
+		e.hp = 5000.0
+		foes.append(e)
+		by.erase(k)
+	await _wait(3.0)
+	for e: Enemy in foes:
+		var dealt: float = float(by.get(e.kind, 0.0))
+		var lost: float = 5000.0 - e.hp
+		check(dealt > 1.0 and lost > 0.0 and absf(lost - dealt) <= dealt * float(Balance.CORE_REFLECT["every"]) / 3.0 + 0.01,
+			"%s%s hit the core for %.2f and took %.2f back" % ["elite " if e.elite else "", e.kind, dealt, lost])
+	check(float(dmg_by.get("core", 0.0)) > 0.0 and Game.damage_row_name("core") == "Core", "Reflected damage sits in the Core row of the breakdown")
+	# a foe that dies to the reflect is a normal kill
+	var weak: Enemy = game._spawn("grunt", 0)
+	weak.position = Balance.CORE_POS + Vector2(0, 16)
+	weak.at_core = true
+	weak.hp = 0.5
+	await _wait(1.0)
+	check(weak.dead or not weak.visible, "A foe with almost no hp dies to its own core hits")
 
 
 func _hp_left(arr: Array[Enemy]) -> float:

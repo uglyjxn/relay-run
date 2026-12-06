@@ -3665,6 +3665,8 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 			size = 11
 		if source == "player":
 			col = Color("9ff0ff")
+		elif source == "core":
+			col = Color("9fe8ff")   # 0.33b core reflect
 		if armor > 0.0 and raw - dmg >= raw * 0.4:
 			col = Color("8a90a8")   # armour soaked most of it: read as "use bursts here"
 		if Settings.damage_numbers:
@@ -3769,6 +3771,7 @@ static func damage_row_name(row: String) -> String:
 		return String(Balance.AUGMENTS.get(id, {}).get("name", id.capitalize()))
 	match row:
 		"runner": return "Runner"
+		"core": return "Core"
 	return "Other"
 
 
@@ -3786,6 +3789,8 @@ static func damage_row_color(row: String) -> Color:
 		return Balance.RARITIES.get(String(a.get("rarity", "standard")), {}).get("color", Color("c8c8c8"))
 	if row == "runner":
 		return Color("9ff0ff")
+	if row == "core":
+		return Color("9fe8ff")
 	return Color("a8a8a8")
 
 
