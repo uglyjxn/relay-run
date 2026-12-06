@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b63gmschh13tw"
+path="res://.godot/imported/rook_idle_w.png-982c3d9fc3781bc4dc5c0681f70b5f8c.image"
+
+[deps]
+
+source_file="res://art/hd2/rook_idle_w.png"
+dest_files=["res://.godot/imported/rook_idle_w.png-982c3d9fc3781bc4dc5c0681f70b5f8c.image"]
+
+[params]
+

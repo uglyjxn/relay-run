@@ -15,6 +15,7 @@ var route_arrow: bool = true     # 0.25: soft arrow at the runner's feet toward 
 var debug_overlay: bool = false
 var game_speed: int = 1           # 0.7: x1 / x2 is remembered between runs
 var map: String = ""              # last map picked on the title screen ("" = the default map)
+var records: Dictionary = {}      # 0.32 map select: map id -> {"best": furthest wave, "won": [runner ids that cleared it]}
 var character: String = ""        # 0.13: last runner picked on the character select ("" = the default)
 var rebind_note: String = ""      # 0.7: shown on the Controls screen after a key moved between actions
 
@@ -214,6 +215,7 @@ func load_settings() -> void:
 	debug_overlay = bool(cf.get_value("debug", "overlay", debug_overlay))
 	game_speed = clampi(int(cf.get_value("play", "game_speed", game_speed)), 1, 2)
 	map = String(cf.get_value("play", "map", map))
+	records = cf.get_value("play", "records", {}) as Dictionary
 	character = String(cf.get_value("play", "character", character))
 	for a: Dictionary in ACTIONS:
 		var id: String = a["id"]
@@ -249,6 +251,7 @@ func save_settings() -> void:
 	cf.set_value("debug", "overlay", debug_overlay)
 	cf.set_value("play", "game_speed", game_speed)
 	cf.set_value("play", "map", map)
+	cf.set_value("play", "records", records)
 	cf.set_value("play", "character", character)
 	for id: String in bindings.keys():
 		cf.set_value("keys", id, bindings[id])
