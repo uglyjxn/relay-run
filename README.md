@@ -425,6 +425,7 @@ godot --headless --fixed-fps 60 -- --test=ambience  # 0.18: planters paved over,
 godot --fixed-fps 60 -- --test=ambienceshots --shots=DIR  # needs a window: both maps by day and night, zoomed, pigeons scattering
 godot --headless --fixed-fps 60 -- --test=endless   # 0.19: 15 waves, Endless offer, Endless waves past the cap, saves in both modes, old saves, alive cap, defeat
 godot --fixed-fps 60 -- --test=endlessshots --shots=DIR  # needs a window: victory offer, Endless build / wave, Endless defeat screen
+godot --headless --fixed-fps 60 -- --test=reflect   # 0.33b: foes at the core take back the core damage they deal (armour ignored), Core row, kills
 godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (tower special, direct-damage augment, buff augment, DoT, no overkill, save)
 godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
