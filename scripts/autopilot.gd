@@ -465,7 +465,7 @@ func _verify_fresh_run(label: String) -> void:
 	else:
 		check(game.state == Game.State.BUILD, "%s restart -> straight into build phase (title skipped)" % label)
 	check(game.wave_index == 0 and game.towers.is_empty() and game.enemies.is_empty(), "%s restart -> wave 1, no towers, no enemies" % label)
-	check(is_equal_approx(game.core_hp, Balance.CORE_HP) and game.aug.owned.is_empty() and game.gold == int(Balance.econ("start_gold")) and int(game.stats["kills"]) == 0, "%s restart -> core full, upgrades and stats cleared" % label)
+	check(is_equal_approx(game.core_hp, Balance.CORE_HP) and (game.aug.owned.is_empty() or game.aug.owned == [game.forced_augment]) and game.gold == int(Balance.econ("start_gold")) and int(game.stats["kills"]) == 0, "%s restart -> core full, upgrades and stats cleared" % label)
 	stage = ""
 	finish()
 

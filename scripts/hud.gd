@@ -1320,14 +1320,14 @@ func _draw_character_select() -> void:
 		if String(Balance.AUGMENTS[aid].get("runner", "")) == cid_d:
 			own.append(aid)
 	if not own.is_empty():
-		Ornate.divider(self, Vector2(pr.get_center().x, pr.position.y + 80), pr.size.x - 30)
-		text(self, Vector2(pr.position.x + 10, pr.position.y + 91), "OWN CARDS  (only drafted with this runner)", 7, Color(dc, 0.8))
+		Ornate.divider(self, Vector2(pr.get_center().x, pr.position.y + 74), pr.size.x - 30)
+		text(self, Vector2(pr.position.x + 10, pr.position.y + 85), "OWN CARDS  (only drafted with this runner)", 7, Color(dc, 0.8))
 		var cw: float = (pr.size.x - 20.0 - 12.0 * 3.0) / 4.0
 		for ai in mini(own.size(), 4):
 			var ad: Dictionary = Balance.AUGMENTS[own[ai]]
 			var ax: float = pr.position.x + 10.0 + ai * (cw + 12.0)
-			text(self, Vector2(ax, pr.position.y + 103), String(ad["name"]), 8, Balance.RARITIES[String(ad["rarity"])]["color"])
-			_wrapped(Vector2(ax, pr.position.y + 112), String(ad["desc"]), cw, 7, DIM.lerp(TXT, 0.45), 2)
+			text(self, Vector2(ax, pr.position.y + 96), String(ad["name"]), 8, Balance.RARITIES[String(ad["rarity"])]["color"])
+			_wrapped(Vector2(ax, pr.position.y + 103), String(ad["desc"]), cw, 7, DIM.lerp(TXT, 0.45), 3)
 	text(self, Vector2(320, 340), "Arrows or mouse to choose, Enter or click to start.  Esc: back to the maps", 8, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
