@@ -191,6 +191,12 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - `install_game.py` merges: render only the atlases you changed (`build_game.py OUT <keys>`), the rest of
   `hd2_meta.gd` stays.
 
+## Runner looks (0.33, jan 2026-12-06)
+- Every runner carries a visible part of its tower (jan). The first four use `tools/art_b/models8.py` (jan's picks: Chuddy A
+  bolt beanie, Kestrel B coil pack, Lamplighter B bell staff, Warden A mortar helm; page
+  https://claude.ai/artifact/L7Sw6BjUM6WYqgkwrKxS1C). All eight share one palette (`models8.COMMON8` = models7.COMMON + gold
+  trim): one main hue per runner + a tower accent; a new runner needs a hue none of the others uses.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,

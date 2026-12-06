@@ -15,6 +15,7 @@ S = 160                 # canvas; feet at (S/2, S*ANCH)
 ANCH = 0.7
 RUNNERS = {'player': ('chuddy', A.chuddy, A.CHUDDY_MATS), 'kestrel': ('kestrel', M.kestrel, M.KESTREL_MATS),
            'lamplighter': ('lamplighter', M.lamplighter, M.LAMP_MATS), 'warden': ('warden', M.warden, M.WARDEN_MATS)}
+# 0.33: the game strips come from build_game.WALKERS (jan's picked models8 looks); this table only feeds the 0.27 preview page
 # arm that carries something long: raise it less (lamplighter's pole)
 ARM_DAMP = {'lamplighter': {'armL': 0.55}}
 
