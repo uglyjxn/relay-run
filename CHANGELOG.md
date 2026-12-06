@@ -2,6 +2,21 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## The first four runners wear their towers (0.33)
+
+jan asked for the original runners to carry a visible part of their tower and for more uniform colours (pick page
+https://claude.ai/artifact/L7Sw6BjUM6WYqgkwrKxS1C, 3 looks each). Looks only: kits, hearts, speed unchanged.
+Models in `tools/art_b/models8.py` (all 12 looks kept there), `build_game.py` WALKERS use jan's picks.
+
+- **Chuddy** (Ballista) A "Bolt beanie": a bolt rammed through his beanie, quiver of bolts on his back.
+- **Kestrel** (Coil) B "Coil pack": a copper-wound column with the glowing orb on her back.
+- **Lamplighter** (Bell) B "Bell staff": the lantern is now a bronze bell under a little blue roof, glowing inside.
+- **Warden** (Mortar) A "Mortar helm": his helm is a squat mortar barrel with brass bands and a puff of smoke.
+- Shared runner palette (from the 0.32 four): void face, grey-plum trousers and boots, tan gloves, one gold trim,
+  then one main colour per runner + a tower accent. Chuddy crimson, Kestrel copper (was teal: Rook's), Lamplighter
+  bell blue (was purple: Vesper's), Warden iron and slate. Select-card colours in `characters.tres` follow.
+- Walk, dash and cliff strips re-rendered for the four.
+
 ## Four tower runners and a map select (0.32)
 
 ChatGPT's runner workshop (Vesper, Bracken, Rook, Latch), finished with jan: three kit fixes and four rounds of art
