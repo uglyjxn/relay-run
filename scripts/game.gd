@@ -61,6 +61,7 @@ var ghost_pos: Vector2 = Vector2.INF  # where the ghost is now (INF: not out yet
 var last_spawn_t: float = 0.0         # 0.17 Speedrun: wave time of the last spawn
 var _twinning: bool = false
 var seen_augments: Array[String] = []   # 0.17 Fresh cards first: every card shown this run
+var built_kinds: Array[String] = []     # 0.34 tower kinds placed this run: their tower augments join the drafts (saved)
 var layaway_debt: int = 0          # 0.17 Layaway: gold still owed for towers bought on credit
 var coupon_count: int = 0          # 0.17 Coupon: upgrades bought since taking it (every 3rd is free)
 var scrap_discount: bool = false    # Scrapyard: a tower was sold, the next one is cheaper
@@ -737,6 +738,7 @@ func _start_run() -> void:
 	victory_offer = false
 	frozen_id = ""
 	carried_frozen_id = ""
+	built_kinds.clear()
 	endless_wave = {}
 	crown_seed = str(rng.seed)
 	counter_tower = ""
@@ -787,7 +789,7 @@ func _roll_augments(start: bool) -> void:
 		contract_rewards = 0
 	carried_frozen_id = ""
 	# 0.20 Freeze: last draft's frozen card takes the first slot (it may be another rarity)
-	if frozen_id != "" and Balance.AUGMENTS.has(frozen_id) and not aug.has(frozen_id) and kit.allows_augment(frozen_id):
+	if frozen_id != "" and Balance.AUGMENTS.has(frozen_id) and not aug.has(frozen_id) and kit.allows_augment(frozen_id) and augment_unlocked(frozen_id):
 		augment_options.append(frozen_id)
 		carried_frozen_id = frozen_id
 	frozen_id = ""
@@ -841,11 +843,58 @@ func draft_size() -> int:
 	return n + (int(aug.v("bounty_hunter", "extra_choices")) if aug.has("bounty_hunter") else 0)
 
 
+## 0.34 (jan): a tower kind counts as built once one was placed this run (selling it does not undo that).
+## The runner's own tower counts from the start, so the start draft can offer its cards.
+func tower_unlocked(kind: String) -> bool:
+	return built_kinds.has(kind) or (kit != null and String(kit.def.get("tower", "")) == kind)
+
+
+## 0.34 (jan): tower augments only join drafts once their tower was built. `tower` = the card's tower,
+## `needs` = every tower listed must be built (combo cards), `needs_any` = at least one of them.
+func augment_unlocked(id: String) -> bool:
+	var a: Dictionary = Balance.AUGMENTS.get(id, {})
+	var tk: String = String(a.get("tower", ""))
+	if tk != "" and not tower_unlocked(tk):
+		return false
+	for k: Variant in a.get("needs", []):
+		if not tower_unlocked(String(k)):
+			return false
+	var anyk: Array = a.get("needs_any", [])
+	if not anyk.is_empty():
+		var ok: bool = false
+		for k2: Variant in anyk:
+			ok = ok or tower_unlocked(String(k2))
+		if not ok:
+			return false
+	return true
+
+
+## 0.34: remembers a newly built kind and says so when it brings new cards.
+func _note_built(kind: String, announce: bool) -> void:
+	if built_kinds.has(kind):
+		return
+	var was: bool = tower_unlocked(kind)
+	built_kinds.append(kind)
+	if announce and not was and fx != null:
+		var n: int = 0
+		for id: String in Balance.AUGMENTS.keys():
+			if not aug.has(id) and kit.allows_augment(id) and augment_unlocked(id) and _gated_by(id, kind):
+				n += 1
+		if n > 0:
+			var tname: String = String(Balance.TOWERS[kind].get("card_name", Balance.TOWERS[kind]["name"]))
+			fx.text(Balance.CORE_POS + Vector2(0, -52), "%s AUGMENTS UNLOCKED (%d)" % [tname.to_upper(), n], Color("ffd84a"), 8, 1.8)
+
+
+func _gated_by(id: String, kind: String) -> bool:
+	var a: Dictionary = Balance.AUGMENTS[id]
+	return String(a.get("tower", "")) == kind or (a.get("needs", []) as Array).has(kind) or (a.get("needs_any", []) as Array).has(kind)
+
+
 ## Augments of one rarity that could still be offered (not owned, allowed by the kit).
 func _rarity_pool(rarity: String) -> Array[String]:
 	var pool: Array[String] = []
 	for id: String in Balance.AUGMENTS.keys():
-		if aug.has(id) or augment_options.has(id) or not kit.allows_augment(id):
+		if aug.has(id) or augment_options.has(id) or not kit.allows_augment(id) or not augment_unlocked(id):
 			continue
 		if bool(Balance.AUGMENTS[id].get("endless", false)) and not endless:
 			continue   # 0.20: Endless cards only show up once the run goes on into Endless
@@ -1466,6 +1515,7 @@ func _create_tower(kind: String, at: Vector2) -> Tower:
 	t.setup(self, kind, at)
 	world.add_child(t)
 	towers.append(t)
+	_note_built(kind, false)   # 0.34: also covers loaded towers (older saves have no built list)
 	return t
 
 
@@ -1490,6 +1540,7 @@ func place_tower_at(kind: String, p: Vector2) -> bool:
 		gold = 0
 	elif not spend(cost, "card:" + kind):
 		return false
+	_note_built(kind, true)   # 0.34: first one of a kind unlocks its augments
 	var t: Tower = _create_tower(kind, p)
 	t.pop_t = Tower.POP_TIME   # 0.15: the new tower pops in with a sparkle
 	fx.spark(t.position + Vector2(0, -8), t.color().lightened(0.4), 10, 70.0)

@@ -217,6 +217,7 @@ func _run_async(name: String) -> void:
 		"contracts": await _test_contracts()
 		"augments5": await _test_augments5()
 		"drafts": await _test_drafts()
+		"gating": await _test_gating()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -6017,3 +6018,48 @@ func _test_contracts() -> void:
 	check(game.state == Game.State.DRAFT and game.augment_options.size() == 4 and game.counter_tower == "" and game.accepted_contract == "", "Version 3 saves still load with defaults for the new mechanics")
 	Balance.RARITIES = rarities
 	Balance.CONTRACTS["offers"] = offers
+
+
+## 0.34 (jan): tower augments only join drafts once that tower was built this run.
+func _test_gating() -> void:
+	SaveGame.erase()
+	game.set_character("chuddy")
+	game.forced_augment = ""
+	game._start_run()
+	check(game.built_kinds.is_empty(), "A new run has no built towers")
+	check(game.tower_unlocked("ballista") and not game.tower_unlocked("prism"), "Chuddy's own Ballista counts from the start, the Prism does not")
+	check(game.augment_unlocked("hail_of_bolts") and not game.augment_unlocked("hot_lens"), "Ballista cards are open, Prism cards are not")
+	check(not game.augment_unlocked("static_cling") and not game.augment_unlocked("afterglow"), "Combo cards wait for their towers")
+	# many start drafts: never a card for a tower that is not built
+	var bad: Array[String] = []
+	for i in 60:
+		game._roll_augments(i % 2 == 0)
+		for id: String in game.augment_options:
+			var tk: String = String(Balance.AUGMENTS[id].get("tower", ""))
+			if tk != "" and tk != "ballista":
+				bad.append(id)
+	check(bad.is_empty(), "60 drafts before building: no locked tower cards %s" % str(bad))
+	var pool_before: int = game._rarity_pool("rare").size()
+	game.gold = 5000
+	game.state = Game.State.BUILD
+	check(game.place_tower_at("prism", _free_point(Vector2(200, 120), Balance.TOWER_SPACING)), "A Prism Relay is built")
+	check(game.built_kinds.has("prism") and game.augment_unlocked("kaleidoscope"), "Prism cards unlock")
+	check(game._rarity_pool("rare").size() > pool_before, "The rare pool grows (%d -> %d)" % [pool_before, game._rarity_pool("rare").size()])
+	var pr: Tower = game.towers[game.towers.size() - 1]
+	game.sell_tower(pr)
+	check(game.augment_unlocked("kaleidoscope"), "Selling the Prism keeps its cards unlocked")
+	check(game.place_tower_at("coil", _free_point(Vector2(260, 120), Balance.TOWER_SPACING)), "A Coil is built")
+	check(game.augment_unlocked("static_cling") and game.augment_unlocked("afterglow"), "Coil + Chuddy's Ballista open Static Cling; Coil opens Afterglow")
+	SaveGame.write(SaveGame.snapshot(game))
+	game.built_kinds.clear()
+	game.continue_run()
+	check(game.built_kinds.has("prism") and game.built_kinds.has("coil"), "The save keeps the built list, sold kinds included %s" % str(game.built_kinds))
+	# older saves: no list, the towers on the field count
+	var d: Dictionary = SaveGame.snapshot(game)
+	d.erase("built_kinds")
+	SaveGame.write(d)
+	game.continue_run()
+	check(game.built_kinds.has("coil") and not game.built_kinds.has("prism"), "An old save counts the towers on the field %s" % str(game.built_kinds))
+	game.set_character("")
+	game.forced_augment = "-"
+	SaveGame.erase()
