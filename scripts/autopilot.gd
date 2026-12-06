@@ -4176,6 +4176,35 @@ func _test_titleshots() -> void:
 	await _wait(0.6)
 	await _shot("select")
 	check(game.menu_screen() != "", "menus open for the pictures")
+	# 0.35: the pixel-art menu kit (Trail sign) is there and the layouts fit
+	for tn: String in ["logo", "panel", "card", "card_sel", "button", "button_sel", "banner", "inset", "plate", "keycap", "bg_sky", "bg_clouds", "bg_land", "portrait", "vignette"]:
+		check(UiKit.tex(tn) != null, "0.35: menu art art/ui/%s/%s.png loads" % [UiKit.skin, tn])
+	var screen: Rect2 = Rect2(Vector2.ZERO, Balance.ARENA)
+	for scr: String in ["maps", "character"]:
+		game.menu_stack.clear()
+		game.open_menu(scr)
+		var n: int = game.menu_items().size()
+		var bottom: float = 274.0 if scr == "maps" else 192.0   # the details panel starts there
+		for i in n:
+			var r: Rect2 = game.hud.menu_item_rect(i, n)
+			check(screen.encloses(r) and r.end.y <= bottom, "0.35: %s card %d sits on screen above the details panel" % [scr, i])
+			for j in range(i + 1, n):
+				check(not r.intersects(game.hud.menu_item_rect(j, n)), "0.35: %s cards %d and %d do not overlap" % [scr, i, j])
+	game.menu_stack.clear()
+	game.open_menu("title")
+	var nt: int = game.menu_items().size()
+	var logo_bottom: float = 12.0 + UiKit.tex("logo").get_size().y - 14.0
+	for i in nt:
+		var r2: Rect2 = game.hud.menu_item_rect(i, nt)
+		check(r2.position.y >= logo_bottom and r2.end.y < 296.0, "0.35: title button %d sits between the logo and the runners" % i)
+	game.open_menu("settings")
+	await _wait(0.3)
+	await _shot("title_settings")
+	game.open_menu("controls")
+	await _wait(0.3)
+	await _shot("title_controls")
+	game.menu_stack.clear()
+	game.open_menu("title")
 
 
 func _test_charshots() -> void:

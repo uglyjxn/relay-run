@@ -1,4 +1,4 @@
-# chud-run (alpha 0.32)
+# chud-run (alpha 0.35)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -36,7 +36,14 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
 
-## What's new in 0.32
+## What's new in 0.35
+
+The title, map select and runner select are redrawn in pixel art (jan's pick: "Trail sign"): a hand-built
+CHUD-RUN logo, a painted canyon scene with the core on a mesa behind the menus, plank panels, signboard buttons, a ribbon
+header, framed map pictures with difficulty gems, runner portraits on tinted stages and key-cap hints. The controls
+screen now fits in two columns. Full notes: [CHANGELOG.md](CHANGELOG.md).
+
+## What was new in 0.32
 
 Four new runners for the newer towers (ChatGPT's concepts, finished with jan) and a map select. Full notes: [CHANGELOG.md](CHANGELOG.md).
 
@@ -352,6 +359,8 @@ scripts/tower.gd       towers, upgrade tiers, activation zones, cooldown display
 scripts/augments.gd    augments, rarities, synergy sets, runner-movement effects
 scripts/bolt.gd, shell.gd, fx.gd    projectiles (pooled) and effects
 scripts/arena.gd, hud.gd            backdrop, HUD, menus and all screens
+scripts/ui_kit.gd      0.35 pixel-art menu kit (UiKit): 9-slice frames, buttons, ribbon, key caps, logo, the painted menu scene
+art/ui/trail/          0.35 menu art (never hand-edit): made by tools/ui_art/make_ui.py (kit + logo) and make_bg.py (scene)
 scripts/art.gd                      sprite loading
 scripts/sfx.gd         sound bank (autoload Sfx): variants, random pitch, coin pitch chain, button clicks
 scripts/music.gd       music director (autoload Music): day-step loops, boss theme, muffled build phase
@@ -417,7 +426,7 @@ godot --headless --fixed-fps 60 -- --test=switchyard   # 0.30: two roads, levers
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
 godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
-godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title, map select (0.32) and runner select (0.24)
+godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title, map select (0.32), runner select (0.24), title settings / controls; 0.35 menu art loads and fits
 godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
 godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
 godot --headless --fixed-fps 60 -- --test=towers28   # 0.29: Prism Relay charge / Split Lens / Refraction, Spore clouds / Full Bloom / regrow / Rot Bloom, Kite Winch tethers / Reel In / Crash Landing, cap (add --shots=DIR under a window for pictures)
