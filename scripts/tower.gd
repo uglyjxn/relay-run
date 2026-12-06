@@ -40,6 +40,7 @@ var shock_count: int = 0          # Coil Overload counter
 var beam_target: Enemy = null
 var beam2_target: Enemy = null
 var beam_ramp: float = 1.0
+var break_until: float = -1.0   # 0.34 Prism Break: extra beams until this run time
 var beam_vis: float = 0.0          # looks only: how long the beam line still shows
 var beam_uid: int = -1
 var beam2_uid: int = -1

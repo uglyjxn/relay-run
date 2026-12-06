@@ -717,6 +717,16 @@ func _update_swooper(delta: float, speed: float) -> void:
 func _update_hunter(delta: float, speed: float) -> void:
 	var p: Player = game.player
 	var target: Vector2 = p.position if p.is_active() else Balance.CORE_POS
+	# 0.34 Decoy Cage: a spent C.D.S. cage nearby draws the hunter off the runner
+	var decoy: Variant = game.a34.decoy_for(self) if p.is_active() else null
+	if decoy != null:
+		var dv: Vector2 = (decoy as Vector2) - position
+		lunge_state = 0
+		vel = vel.move_toward(dv.normalized() * speed if dv.length() > 4.0 else Vector2.ZERO, 420.0 * delta)
+		position += vel * delta
+		_hunter_push()
+		_chaser_contact(p)
+		return
 	var to: Vector2 = target - position
 	var dist: float = to.length()
 	if not p.is_active() and dist < Balance.CORE_RADIUS + radius + 2.0:
