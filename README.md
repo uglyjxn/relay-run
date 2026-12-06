@@ -10,14 +10,16 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 | | |
 |---|---|
-| ![Old Town Square at night](docs/screenshots/old-town-night.png) | ![Mountain Pass by day](docs/screenshots/mountain-pass-day.png) |
+| ![Red Canyon Oasis at night](docs/screenshots/red-canyon-night.png) | ![Wild Cliffside by day](docs/screenshots/wild-cliffside-day.png) |
 | ![A wave in progress](docs/screenshots/wave-combat.png) | ![Augment draft](docs/screenshots/augment-draft.png) |
 
 ![Runner select](docs/screenshots/runner-select.png)
 
 ## At a glance
 
-- **Two maps:** Alpha Map (Old Town Square, 15 waves, The Breaker on wave 15) and Switchback (Mountain Pass, zigzag lane).
+- **Two maps (0.26):** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
+  a road switching back down three terraces). Each lane follows something in the world: canyon walls, ledges, bridges.
+  Towers cannot stand on water, cliff faces, fields or big props.
   Both shift from day to night as the run goes on. Endless mode opens after a Normal victory.
 - **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
 - **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
@@ -95,7 +97,11 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
   (gap ×0.4). To keep the run winnable foes have 60% of their 0.5 HP, kills pay 40% of the old gold
   (random rounding), and a Darter hits the core for 1 instead of 5. Knobs: `count_mult`, `gap_mult`,
   `hp_scale` in data/waves.tres, `kill_gold_mult`, `pickup_radius`, `coin_life` in data/towers.tres.
-- **Old Town Square, day to night (0.6.1).** The arena is a market square: a red-brick road is the lane,
+- **Maps (0.26).** Red Canyon Oasis: the road is the floor of a canyon cut into red mesas, opening into a palm basin
+  with a spring and the core; towers stand on the canyon floor or on the mesa tops. Wild Cliffside: three green terraces
+  with mossy rock ledges; the road can only go down where a ledge is broken, a stream runs under two wooden bridges,
+  falls over both ledges and ends in a pond by the core. Both are made with the map maker (see below).
+- **Day to night (0.6.1; the Old Town Square floor it was made for was replaced in 0.26).** The arena was a market square: a red-brick road is the lane,
   round stone planters are the build spots. Every 2 waves the square gets darker during the break
   (2 s fade): noon, golden hour, dusk (lamps light up), night, night market (lanterns), deepest night for
   the boss. The road and planters catch the lamplight so they stay readable. Knobs: `floor` and
@@ -255,6 +261,29 @@ All sound and music is original and made procedurally by the scripts in `tools/a
   succession climb in pitch. Every menu button clicks.
 - Mix trims per sound are in `scripts/sfx.gd` (`TRIM`).
 
+## Map maker (0.26)
+
+A dev tool for Claude (and anyone with Python 3 + numpy + Pillow + scipy, and Godot for the lit render). A map is a
+Python spec in `tools/mapmaker/maps/<name>.py`: lane points (corners rounded by `lane_round`), the core, a ground
+material, terrain layers (`rect`, `circle`, `ellipse`, `poly`, `path`, `lane` shapes with a material, border wobble
+and optional height), height levels (ledges, walls, mesas), ramps, placed props and scatter rules.
+
+```
+cd tools/mapmaker
+python3 mapmaker.py build maps/alpha_canyon.py OUT        # floor, normals, cliff shadows, props, build mask, check.png
+python3 mapmaker.py all maps/alpha_canyon.py OUT UNITDIR  # + lit day / night renders (Godot, mapview/) and game layers
+python3 mapmaker.py install OUT/alpha_canyon REPO data/arena.tres canyon   # copy layers, update the arena table
+```
+
+- Height: one level = 24 world units of face. Painted cells are where a surface's top is drawn; a raised area hangs its
+  face below its south edge. Water sits 0.3 levels lower, so its banks show. Faces of water are waterfalls.
+- Materials (tileable, style B) come from `tools/art_b/materials.py`; props from `tools/mapmaker/props_lush.py`
+  (SDF models like the units). Each prop has a no-build radius and optionally a lamp light for the night render.
+- `check.png`: red = no towers, orange = within 22 of the lane centre, blue dots = the 14 suggested spots (bots, old saves).
+- `install` writes lanes, core, build spots, floor, `build_mask`, ambience lamps / props into the table. Balance loads
+  `art/floors/<floor>_build.png` (2 world units per texel) and `Game.placement_block` refuses "not build ground".
+- After installing, run `godot --headless --import`, the `maps`, `placement` and `ambience` suites and the smart bots.
+
 ## Editing balance
 
 Every number lives in the `.tres` tables in `data/`. Open one in the Godot inspector (the `data`
@@ -302,8 +331,9 @@ tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ in
 tools/animate.py       builds the 0.6 animation frames from tools/sprites-0.3-flat/
 scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave clear
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
-art/floors/town2_*, pass_*   0.24 lit floors (Old Town Square, Mountain Pass): day base + additive lamp light
-art/floors/town_*.png  0.6.1 Old Town Square floor (kept, no longer used)
+art/floors/<floor>_*   0.26 floors from the map maker: _base (lit day), _lamps (additive night light), _build (build mask)
+                       canyon = Red Canyon Oasis (Alpha Map), cliff = Wild Cliffside (Switchback)
+tools/mapmaker/        0.26 map maker: map specs, terrain painter, props, Godot lit renderer (see "Map maker" below)
 tools/floors/          make_floor_layers.py redraws art/floors/ (Python + Pillow; the other two are the mockup scripts)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
 ```
@@ -438,9 +468,12 @@ the end screen and checks that the restart is clean.
   bot numbers undersell the tower. The C.D.S. was checked in headless tests and screenshots, not by hand.
 - 0.17: Ghost Runner, Lure and Twin Towers stack with every other special bonus; with Twin Towers a
   pair fires at 70% each, so two of the same tower side by side is now a real build. Balance is untested by hand.
-- Since 0.24 Switchback has the Mountain Pass floor; the 0.18 baked ground stays in the code for maps without art.
+- Since 0.26 both maps come from the map maker (0.24 Old Town Square / Mountain Pass floors were moved out); the 0.18
+  baked ground stays in the code for maps without art.
+- 0.26: cliff faces and hedges hang south of their top edge (3/4 view). The ground you fight on is flat; the runner
+  still walks anywhere, over water and ledges.
 - 0.24: the new sprites are about twice as tall on screen as the 0.9 ones for the small foes (jan approved them at this size
-  on the map previews); hit sizes did not change. Since 0.25 towers cannot stand on the lamp posts drawn into the floors (`ambience.lamp_clear`).
+  on the map previews); hit sizes did not change. Since 0.26 the build mask (`art/floors/<floor>_build.png`) keeps towers off lamp posts, props, water and cliff faces (`ambience.lamp_clear` is 0).
 - 0.24 art was checked in screenshots and headless runs, not by playing on the target PC.
 - 0.18 ground life was checked in headless tests and screenshots. Flying pigeons draw under towers, like the rest of
   the ambience, so a flock that takes off behind a tower disappears behind it for a moment.

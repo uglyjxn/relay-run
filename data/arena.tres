@@ -10,19 +10,19 @@ data = {
 "butterflies": 3,
 "fireflies": 10,
 "flock": 3,
-"lamp_clear": 11.0,
-"lamps": [Vector2(150, 40), Vector2(380, 98), Vector2(580, 250), Vector2(30, 210), Vector2(600, 330), Vector2(220, 330), Vector2(520, 150)],
+"lamp_clear": 0.0,
+"lamps": [Vector2(186, 120), Vector2(186, 250), Vector2(300, 304), Vector2(500, 300), Vector2(430, 220), Vector2(60, 110)],
 "leaf_every": [2.5, 6.0],
 "leaf_max": 6,
 "moths": true,
 "pigeon_return": [8.0, 16.0],
 "pigeons": 6,
-"props": [Vector2(150, 40), Vector2(380, 98), Vector2(580, 250), Vector2(30, 210), Vector2(600, 330), Vector2(220, 330), Vector2(520, 150), Vector2(278, 44), Vector2(542, 44), Vector2(28, 342), Vector2(612, 354), Vector2(300, 40), Vector2(566, 44), Vector2(52, 336)],
+"props": [Vector2(250, 210), Vector2(312, 236), Vector2(256, 246), Vector2(380, 236), Vector2(186, 120), Vector2(186, 250), Vector2(300, 304), Vector2(500, 300), Vector2(430, 220), Vector2(60, 110), Vector2(118.7, 340.3), Vector2(585.4, 201.9), Vector2(246.8, 34.2), Vector2(192.3, 328.3)],
 "scare_dist": 30.0,
 "wind": Vector2(24, 5)
 },
 "arena": Vector2(640, 360),
-"build_spots": [Vector2(180, 230), Vector2(60, 170), Vector2(264, 140), Vector2(376, 232), Vector2(500, 230), Vector2(470, 150), Vector2(180, 150), Vector2(276, 236), Vector2(390, 140), Vector2(60, 250), Vector2(280, 320), Vector2(440, 320), Vector2(190, 70), Vector2(60, 40)],
+"build_spots": [Vector2(408, 224), Vector2(440, 252), Vector2(368, 252), Vector2(92, 116), Vector2(172, 232), Vector2(328, 248), Vector2(112, 152), Vector2(380, 308), Vector2(332, 308), Vector2(284, 308), Vector2(284, 252), Vector2(236, 308), Vector2(168, 192), Vector2(112, 200)],
 "core_hp": 150.0,
 "core_pos": Vector2(320, 188),
 "core_radius": 17.0,
@@ -63,7 +63,7 @@ data = {
 }],
 "waves_per_step": 2
 },
-"floor": "town2",
+"floor": "canyon",
 "flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
 "hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
 "juice": {
@@ -76,7 +76,7 @@ data = {
 "shake_special": 2.5
 },
 "lane_side_dist": 58.0,
-"lanes": [[Vector2(-16, 96), Vector2(120, 96), Vector2(120, 280), Vector2(440, 280), Vector2(440, 188), Vector2(340, 188)]],
+"lanes": [[Vector2(-16, 80), Vector2(106, 80), Vector2(112.6, 80.7), Vector2(119, 82.6), Vector2(124.9, 85.7), Vector2(130, 90), Vector2(134.3, 95.1), Vector2(137.4, 101), Vector2(139.3, 107.4), Vector2(140, 114), Vector2(140, 246), Vector2(140.7, 252.6), Vector2(142.6, 259), Vector2(145.7, 264.9), Vector2(150, 270), Vector2(155.1, 274.3), Vector2(161, 277.4), Vector2(167.4, 279.3), Vector2(174, 280), Vector2(436, 280), Vector2(442.6, 279.3), Vector2(449, 277.4), Vector2(454.9, 274.3), Vector2(460, 270), Vector2(464.3, 264.9), Vector2(467.4, 259), Vector2(469.3, 252.6), Vector2(470, 246), Vector2(470, 222), Vector2(469.3, 215.4), Vector2(467.4, 209), Vector2(464.3, 203.1), Vector2(460, 198), Vector2(454.9, 193.7), Vector2(449, 190.6), Vector2(442.6, 188.7), Vector2(436, 188), Vector2(342, 188)]],
 "lane_names": ["ENTRANCE"],
 "lanes_two_entrances": [[Vector2(-16, 70), Vector2(110, 70), Vector2(110, 284), Vector2(222, 284), Vector2(222, 188), Vector2(300, 188)], [Vector2(656, 300), Vector2(530, 300), Vector2(530, 96), Vector2(418, 96), Vector2(418, 188), Vector2(340, 188)]],
 "near_core_dist": 110.0,
@@ -101,5 +101,6 @@ data = {
 "lane_clear": 22.0,
 "core_clear": 32.0,
 "tower_radius": 10.0,
-"zone_radius": 26.0
+"zone_radius": 26.0,
+"build_mask": true
 }

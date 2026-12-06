@@ -2,6 +2,29 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## New maps with a reason for every lane, and a map maker (0.26)
+
+jan asked for both maps to be reworked so the lanes have an in-world reason for their route, Sea of Stars style,
+plus a map-making tool. Round 1 concepts: https://claude.ai/artifact/RmnZGKYLtTjxP7LGF7qm7v, Alpha round 2:
+https://claude.ai/artifact/PzC3oV6MPEd5F17HNg8XCR. jan's picks: Switchback = Wild Cliffside (lush, wild),
+Alpha Map = Red Canyon Oasis.
+
+- **Red Canyon Oasis (Alpha Map):** the road is the floor of a winding canyon cut into red mesas; it opens into a
+  basin with a spring, palms and the core on a mossy stone. Towers stand on the canyon floor or on the mesa tops,
+  not on the canyon walls or in the spring. Lane 847 (was 832), same shape (in from the west, round, in from the east).
+- **Wild Cliffside (Switchback):** three green terraces with mossy rock ledges. The road can only drop a terrace where a
+  ledge is broken, so it switches back east, west, east. A stream crosses both upper roads under wooden bridges,
+  falls over both ledges and ends in a pond by the core, which stands on a raised mossy stone. Lane 1275 (was 1206).
+- **Build mask:** towers cannot stand on water, cliff faces, fields, flower beds or big props (trees, lamps, rocks):
+  `Game.placement_block` says "not build ground". The runner still walks anywhere. Pigeons only land on open ground.
+- **Map maker** (`tools/mapmaker/`, a dev tool): map specs in Python, tileable style-B terrain materials
+  (`tools/art_b/materials.py`), new props (trees, bushes, ferns, palms, cactus, reeds, lilies, pillars, windmill,
+  fences, bridge rails, garden lamps...), height with cliff faces / waterfalls / ramps, sun shadows, the Godot lit
+  renderer for day and night, the build mask, 14 suggested spots and an `install` step. See README "Map maker".
+- The 0.24 floors (Old Town Square `town2_*`, Mountain Pass `pass_*`) and the 0.6.1 `town_*` floor are no longer used.
+- Tests: `placement` finds its open ground on the map; `ambience` checks the floor, mask, spots and pigeons; `combo`
+  and the Grounded check set their towers directly; `maps` checks the new floor and mask.
+
 ## Review picks: smoother difficulty, Coil rework, Overcharge, Bulwark, clearer HUD (0.25)
 
 jan picked 16 of the 34 suggestions from the 0.24 review (pick page https://claude.ai/artifact/TVViYTQuLwGMn44fojnVQZ).

@@ -365,6 +365,9 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		return "too close to the core"
 	if distance_to_lanes(p) < Balance.LANE_CLEAR:
 		return "on the lane"
+	# 0.26: water, hedges, cliff faces, beds and big props (the map's build mask)
+	if not Balance.build_ground(p):
+		return "not build ground"
 	# 0.25: lamp posts drawn into the floor art are not build ground
 	var lc: float = float(Balance.AMBIENCE.get("lamp_clear", 0.0))
 	for lp: Variant in Balance.AMBIENCE.get("lamps", []):

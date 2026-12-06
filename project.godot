@@ -5,7 +5,7 @@ config_version=5
 
 config/name="chud-run"
 config/description="Top-down tower-defense roguelite alpha."
-config/version="0.25"
+config/version="0.26"
 config/icon="res://art/icon/hunter_256.png"
 config/windows_native_icon="res://art/icon/hunter.ico"
 run/main_scene="res://scenes/Main.tscn"

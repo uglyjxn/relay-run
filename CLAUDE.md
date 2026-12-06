@@ -39,9 +39,17 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Units: 5 facings (s, se, e, ne, n; west mirrored), flyers s/se/n; `Art.dir_frame` picks the view, `Art.draw_at_foot`
   draws by the model origin (feet). Towers: `Art.aim_key` (32 aim steps), `Art.swing_key` (bell), C.D.S. `@frame`.
   Muzzle / pivot points come from the meta, never from pixel guesses. Looks only: keep the benchmark checksum.
-- Floors: jan picked Old Town Square (Alpha) and Mountain Pass (Switchback), calm and lit (jan: maps were "too busy",
-  units must stand out). Keep floors low-contrast and muted; props at the edges. Night light is the additive
+- Floors: since 0.26 Red Canyon Oasis (Alpha) and Wild Cliffside (Switchback) from the map maker; before: Old Town
+  Square and Mountain Pass. jan: maps were "too busy", units must stand out. Keep floors low-contrast and muted. Night light is the additive
   `<floor>_lamps` layer (`day_night.light_add`).
+
+## Maps 0.26 (jan 2026-12-05)
+- Lanes must have an in-world reason for their route (canyon walls, ledges, hedges, water + bridges). jan picked
+  Red Canyon Oasis (Alpha Map) and Wild Cliffside (Switchback, "lush"); he rejected canal, lagoon, hedge-garden themes.
+- Maps are made with the map maker (`tools/mapmaker/`, README "Map maker"): edit the spec in `tools/mapmaker/maps/`,
+  build + render, look at check.png, then `install`. Never hand-edit `art/floors/<floor>_*.png`.
+- The ground you fight on is flat; height (ledges, mesas) only explains the route. Water, cliff faces, fields and big
+  props are not build ground (`<floor>_build.png`); the runner is never blocked (jan). Show jan map concepts first.
 
 ## Maps (0.10, jan 2026-12-01)
 - Displayed title is "chud-run" (folder stays piss1). Title-screen map selector: "Alpha Map" (the 0.9
