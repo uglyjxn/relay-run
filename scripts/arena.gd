@@ -468,6 +468,7 @@ func _draw_lane_and_ground() -> void:
 		for ep: Vector2 in [ta, tb]:
 			draw_circle(ep, pulse, Color(0.54, 0.94, 0.91, fade))
 			draw_circle(ep, 1.0, Color(1, 1, 1, fade))
+	game.a34.draw(self, anim)   # 0.34 Burning Glass lines, Spore Pods, Carriers
 	_draw_cds()
 	_draw_ghost()
 

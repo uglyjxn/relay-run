@@ -48,6 +48,7 @@ static func snapshot(g: Game) -> Dictionary:
 		# 0.17
 		"coupon_count": g.coupon_count,
 		"seen_augments": g.seen_augments.duplicate(),
+		"built_kinds": g.built_kinds.duplicate(),
 		"layaway_debt": g.layaway_debt,
 		"unmoved": unmoved,
 		# 0.19 Endless: older saves have none of these and load as Normal runs
@@ -97,6 +98,9 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.seen_augments.clear()
 	for sid: Variant in d.get("seen_augments", []):
 		g.seen_augments.append(String(sid))
+	g.built_kinds.clear()   # 0.34; towers created below add their kinds too (older saves)
+	for bk: Variant in d.get("built_kinds", []):
+		g.built_kinds.append(String(bk))
 	var unmoved: Array = d.get("unmoved", [])
 	var ti: int = 0
 	g.aug.owned.clear()

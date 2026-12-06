@@ -218,6 +218,8 @@ func _run_async(name: String) -> void:
 		"contracts": await _test_contracts()
 		"augments5": await _test_augments5()
 		"drafts": await _test_drafts()
+		"gating": await _test_gating()
+		"augments34": await _test_augments34()
 		_:
 			_log("unknown test " + name)
 			fails += 1
@@ -4220,7 +4222,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 17 and Balance.SETS.has("greentext"), "17 joke augments in the Greentext set (0.20: + Keg Stand)")
-	check(int(rar["standard"]) == 70 and int(rar["rare"]) == 61 and int(rar["mythic"]) == 34, "Rarities 70 / 61 / 34 (0.28: + 6 for the new towers, 0.32: + 16 runner cards) %s" % str(rar))
+	check(int(rar["standard"]) == 80 and int(rar["rare"]) == 70 and int(rar["mythic"]) == 39, "Rarities 80 / 70 / 39 (0.28: + 6 for the new towers, 0.32: + 16 runner cards, 0.34: + 24 tower cards) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -4671,7 +4673,7 @@ func _test_augments5() -> void:
 	game.forced_augment = "-"
 	game.gold = 20000
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 165, "165 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 189, "189 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
 		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
 	# ---- C.D.S.
@@ -6058,3 +6060,317 @@ func _test_contracts() -> void:
 	check(game.state == Game.State.DRAFT and game.augment_options.size() == 4 and game.counter_tower == "" and game.accepted_contract == "", "Version 3 saves still load with defaults for the new mechanics")
 	Balance.RARITIES = rarities
 	Balance.CONTRACTS["offers"] = offers
+
+
+## 0.34 (jan): tower augments only join drafts once that tower was built this run.
+func _test_gating() -> void:
+	SaveGame.erase()
+	game.set_character("chuddy")
+	game.forced_augment = ""
+	game._start_run()
+	check(game.built_kinds.is_empty(), "A new run has no built towers")
+	check(game.tower_unlocked("ballista") and not game.tower_unlocked("prism"), "Chuddy's own Ballista counts from the start, the Prism does not")
+	check(game.augment_unlocked("hail_of_bolts") and not game.augment_unlocked("hot_lens"), "Ballista cards are open, Prism cards are not")
+	check(not game.augment_unlocked("static_cling") and not game.augment_unlocked("afterglow"), "Combo cards wait for their towers")
+	# many start drafts: never a card for a tower that is not built
+	var bad: Array[String] = []
+	for i in 60:
+		game._roll_augments(i % 2 == 0)
+		for id: String in game.augment_options:
+			var tk: String = String(Balance.AUGMENTS[id].get("tower", ""))
+			if tk != "" and tk != "ballista":
+				bad.append(id)
+	check(bad.is_empty(), "60 drafts before building: no locked tower cards %s" % str(bad))
+	var pool_before: int = game._rarity_pool("rare").size()
+	game.gold = 5000
+	game.state = Game.State.BUILD
+	check(game.place_tower_at("prism", _free_point(Vector2(200, 120), Balance.TOWER_SPACING)), "A Prism Relay is built")
+	check(game.built_kinds.has("prism") and game.augment_unlocked("kaleidoscope"), "Prism cards unlock")
+	check(game._rarity_pool("rare").size() > pool_before, "The rare pool grows (%d -> %d)" % [pool_before, game._rarity_pool("rare").size()])
+	var pr: Tower = game.towers[game.towers.size() - 1]
+	game.sell_tower(pr)
+	check(game.augment_unlocked("kaleidoscope"), "Selling the Prism keeps its cards unlocked")
+	check(game.place_tower_at("coil", _free_point(Vector2(260, 120), Balance.TOWER_SPACING)), "A Coil is built")
+	check(game.augment_unlocked("static_cling") and game.augment_unlocked("afterglow"), "Coil + Chuddy's Ballista open Static Cling; Coil opens Afterglow")
+	SaveGame.write(SaveGame.snapshot(game))
+	game.built_kinds.clear()
+	game.continue_run()
+	check(game.built_kinds.has("prism") and game.built_kinds.has("coil"), "The save keeps the built list, sold kinds included %s" % str(game.built_kinds))
+	# older saves: no list, the towers on the field count
+	var d: Dictionary = SaveGame.snapshot(game)
+	d.erase("built_kinds")
+	SaveGame.write(d)
+	game.continue_run()
+	check(game.built_kinds.has("coil") and not game.built_kinds.has("prism"), "An old save counts the towers on the field %s" % str(game.built_kinds))
+	game.set_character("")
+	game.forced_augment = "-"
+	SaveGame.erase()
+
+
+## 0.34: the 24 cards for Prism Relay, Spore Still, Kite Winch and C.D.S. each do their thing.
+func _a34_reset() -> void:
+	await _clear_foes()
+	for t0: Tower in game.towers.duplicate():
+		game.towers.erase(t0)
+		t0.queue_free()
+	game.traps.clear()
+	game.wires.clear()
+	game.ground.clear()
+	game.a34.reset()
+	game.aug.owned.clear()
+	game.player.position = Vector2(600, 40)
+	await _wait(0.05)
+
+
+func _a34_tower(kind: String, at: Vector2) -> Tower:
+	var t: Tower = game._create_tower(kind, at)
+	t.attack_timer = 999.0
+	return t
+
+
+func _test_augments34() -> void:
+	SaveGame.erase()
+	game.set_character("")
+	game.forced_augment = "-"
+	var n34: int = 0
+	for id: String in Balance.AUGMENTS.keys():
+		if ["prism", "spore", "winch", "cds"].has(String(Balance.AUGMENTS[id].get("tower", ""))):
+			n34 += 1
+	check(Balance.AUGMENTS.size() == 189 and n34 == 36, "189 augments, 36 for the newer towers (%d, %d)" % [Balance.AUGMENTS.size(), n34])
+	game._start_run()
+	game._enter_build("")
+	game.gold = 5000
+	game.place_tower("ballista", 7)
+	_empty_wave()
+	check(game.state == Game.State.WAVE, "A test wave runs")
+	await _a34_reset()
+	# ---------------- Prism Relay
+	var pr: Tower = _a34_tower("prism", Vector2(150, 80))
+	var r0: float = pr.attack_range()
+	game.aug.add("polished_lens")
+	check(is_equal_approx(pr.attack_range(), r0 * 1.2), "Polished Lens: Prism range +20%")
+	game.aug.owned.clear()
+	pr.attack_timer = 0.0
+	var g1: Enemy = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	await _wait(1.0)
+	var plain: float = pr.beam_ramp
+	await _a34_reset()
+	game.aug.add("sun_dial")
+	pr = _a34_tower("prism", Vector2(150, 80))
+	pr.attack_timer = 0.0
+	g1 = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	game.player.position = Vector2(150, 125)
+	await _wait(1.0)
+	check(pr.beam_ramp > plain + 0.4, "Sun Dial: the beam charges faster with you in range (%.2f vs %.2f)" % [pr.beam_ramp, plain])
+	await _a34_reset()
+	game.aug.add("focal_point")
+	pr = _a34_tower("prism", Vector2(150, 80))
+	var pr2: Tower = _a34_tower("prism", Vector2(150, 140))
+	pr.attack_timer = 0.0
+	pr2.attack_timer = 0.0
+	g1 = _frozen_at("grunt", Vector2(190, 110), 1.0e5)
+	await _wait(1.0)
+	check(pr.beam_target == g1 and pr2.beam_target == g1 and pr.beam_ramp > plain + 0.4, "Focal Point: two beams on one foe charge faster (%.2f vs %.2f)" % [pr.beam_ramp, plain])
+	await _a34_reset()
+	game.aug.add("prism_break")
+	pr = _a34_tower("prism", Vector2(150, 80))
+	pr.attack_timer = 0.0
+	g1 = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	var o1: Enemy = _frozen_at("grunt", Vector2(110, 80), 1.0e5)
+	var o2: Enemy = _frozen_at("grunt", Vector2(150, 40), 1.0e5)
+	await _wait(0.4)
+	pr.beam_ramp = game.prism_ramp_max(pr)
+	g1.hp = 1.0
+	await _wait(0.3)
+	check(g1.dead and pr.break_until > game.run_time, "Prism Break: a full-beam kill shatters the beam")
+	await _wait(0.6)
+	check(o1.hp < 1.0e5 and o2.hp < 1.0e5, "... and the extra beams hit two more foes")
+	await _a34_reset()
+	# Relay Chain: a Refraction through a second Prism fires it too
+	var la: Array[Enemy] = []
+	for i in 4:
+		la.append(_frozen_at("grunt", Vector2(260 + i * 25, 200), 1.0e5))
+	var pa: Tower = _a34_tower("prism", Vector2(100, 200))
+	var pb: Tower = _a34_tower("prism", Vector2(200, 200))
+	game._special_prism(pa, 1.0)
+	var once: float = 1.0e5 - la[3].hp
+	await _a34_reset()
+	game.aug.add("relay_chain")
+	la.clear()
+	for i in 4:
+		la.append(_frozen_at("grunt", Vector2(260 + i * 25, 200), 1.0e5))
+	pa = _a34_tower("prism", Vector2(100, 200))
+	pb = _a34_tower("prism", Vector2(200, 200))
+	game._special_prism(pa, 1.0)
+	var twice: float = 1.0e5 - la[3].hp
+	check(once > 0.0 and twice > once * 1.8 and game.a34.prism_chain.is_empty(), "Relay Chain: the second Prism fires again (%.0f -> %.0f)" % [once, twice])
+	await _a34_reset()
+	game.aug.add("burning_glass")
+	pa = _a34_tower("prism", Vector2(100, 200))
+	var bg: Enemy = _frozen_at("grunt", Vector2(200, 200), 1.0e5)
+	game._special_prism(pa, 1.0)
+	check(game.a34.burn_lines.size() == 1, "Burning Glass: Refraction leaves a burning line")
+	await _wait(1.2)
+	check(float((game.stats["damage_by"] as Dictionary).get("aug:burning_glass", 0.0)) > 15.0, "... that burns the foe standing on it (%s, hp %.0f, lines %d)" % [str(game.stats["damage_by"]), bg.hp, game.a34.burn_lines.size()])
+	await _shot("a34_burning_glass")
+	# ---------------- Spore Still
+	await _a34_reset()
+	var sp: Tower = _a34_tower("spore", Vector2(150, 80))
+	var m0: int = game.spore_max(sp)
+	var l0: float = game.spore_life(sp)
+	game.aug.add("overgrowth")
+	check(game.spore_max(sp) == m0 + 1 and is_equal_approx(game.spore_life(sp), l0 * 1.25), "Overgrowth: +1 cloud, clouds last 25% longer")
+	game.aug.owned.clear()
+	game.aug.add("hay_fever")
+	var hf: Enemy = _frozen_at("harrier", Vector2(190, 90), 1.0e5)
+	game._spore_seed(sp, Vector2(190, 90))
+	await _wait(1.2)
+	check(hf.hp < 1.0e5, "Hay Fever: the cloud hurts the flyer above it")
+	await _a34_reset()
+	game.aug.add("chain_bloom")
+	var s1: Tower = _a34_tower("spore", Vector2(150, 80))
+	var s2: Tower = _a34_tower("spore", Vector2(250, 80))
+	game._spore_seed(s1, Vector2(190, 120))
+	game._spore_seed(s2, Vector2(215, 120))
+	var cg: Enemy = _frozen_at("grunt", Vector2(230, 125), 1.0e5)
+	game.trigger_special(s1)
+	check(game.spore_clouds(s2).is_empty() and s2.is_ready() and cg.hp < 1.0e5, "Chain Bloom: the other still's cloud bursts too, its special stays ready")
+	await _a34_reset()
+	game.aug.add("carrier")
+	sp = _a34_tower("spore", Vector2(150, 80))
+	var cr: Enemy = _frozen_at("grunt", Vector2(190, 120), 1.0e5)
+	game._spore_seed(sp, Vector2(190, 120))
+	game.trigger_special(sp)
+	var nb: Enemy = _frozen_at("grunt", Vector2(202, 120), 1.0e5)
+	await _wait(1.2)
+	check(game.a34.carriers.has(cr.uid) and nb.hp < 1.0e5, "Carrier: the survivor carries spores that hurt the foe beside it")
+	await _a34_reset()
+	game.aug.add("spore_pods")
+	sp = _a34_tower("spore", Vector2(150, 80))
+	var pk: Enemy = _frozen_at("grunt", Vector2(190, 120), 50.0)
+	game._spore_seed(sp, Vector2(190, 120))
+	game.damage_enemy(pk, 500.0, false, pk.position, "tower", sp)
+	check(game.a34.pods.size() == 1, "Spore Pods: a foe dying in a cloud drops a pod")
+	sp.cooldown = 10.0
+	game.player.position = Vector2(190, 120)
+	await _wait(0.1)
+	check(game.a34.pods.is_empty() and sp.cooldown < 8.5, "... and running over it cuts the still's cooldown (%.1f)" % sp.cooldown)
+	await _a34_reset()
+	game.aug.add("spore_trail")
+	sp = _a34_tower("spore", Vector2(150, 80))
+	_frozen_at("grunt", Vector2(190, 120), 1.0e5)
+	game._spore_seed(sp, Vector2(190, 120))
+	game.trigger_special(sp)
+	var lane_len: float = game._lane_length(0)
+	for k in 8:
+		game.player.position = Game.lane_point(0, lane_len * 0.3 + k * 32.0)[0]
+		await _wait(0.05)
+	var trail: int = 0
+	for g: Dictionary in game.ground:
+		trail += 1 if bool(g.get("trail", false)) else 0
+	check(trail >= 5 and trail <= 6, "Spore Trail: clouds sprout along the lane you run (%d)" % trail)
+	await _shot("a34_spore_trail")
+	# ---------------- Kite Winch
+	await _a34_reset()
+	var wn: Tower = _a34_tower("winch", Vector2(150, 80))
+	game.aug.add("strong_twine")
+	check(is_equal_approx(game.a34.tether_time(wn), float(wn.def["tether_time"]) + 2.0) and game.a34.tether_mult() > 1.0, "Strong Twine: longer, stronger tethers")
+	game.aug.owned.clear()
+	game.aug.add("cutting_line")
+	var hk: Enemy = _frozen_at("harrier", Vector2(250, 80), 1.0e5)
+	var cut: Enemy = _frozen_at("grunt", Vector2(200, 82), 1.0e5)
+	wn.attack_timer = 0.0
+	await _wait(0.5)
+	check(wn.tethers.has(hk) and cut.hp < 1.0e5, "Cutting Line: the grunt under the tether is cut (%s %.0f %s)" % [str(wn.tethers.has(hk)), cut.hp, str(game.a34.cut_hits)])
+	var cut_hp: float = cut.hp
+	await _wait(0.5)
+	check(cut.hp > cut_hp - 5.0, "... once per line")
+	await _shot("a34_cutting_line")
+	game.aug.add("sky_anchor")
+	wn.cooldown = 0.0
+	game.trigger_special(wn)
+	check(hk.grounded_t > 100.0 and not hk.is_flying(), "Sky Anchor: the reeled flyer stays down")
+	game.aug.add("spool_back")
+	wn.cooldown = 10.0
+	game.damage_enemy(hk, 1.0e6, false, hk.position, "tower", wn)
+	check(hk.dead and wn.cooldown < 8.5, "Spool Back: a tethered kill cuts the Winch cooldown (%.1f)" % wn.cooldown)
+	await _a34_reset()
+	game.aug.add("kite_storm")
+	wn = _a34_tower("winch", Vector2(150, 80))
+	wn.set_level(0, 1)
+	var c1: Tower = _a34_tower("coil", Vector2(150, 160))
+	var t1: Enemy = _frozen_at("harrier", Vector2(200, 80), 1.0e5)
+	var t2: Enemy = _frozen_at("harrier", Vector2(110, 80), 1.0e5)
+	wn.attack_timer = 0.0
+	await _wait(1.6)
+	check(wn.tethers.size() == 2, "Twin Spool holds both flyers")
+	var t2hp: float = t2.hp
+	var dealt: float = game.damage_enemy(t1, 100.0, false, t1.position, "tower", c1)
+	check(dealt > 100.0 * 1.3 and t2.hp < t2hp - 40.0, "Kite in a Storm: the Coil shock hits +40%% and runs down the line (%.0f, %.0f)" % [dealt, t2hp - t2.hp])
+	await _a34_reset()
+	game.aug.add("zip_line")
+	wn = _a34_tower("winch", Vector2(150, 80))
+	var zf: Enemy = _frozen_at("harrier", Vector2(240, 80), 1.0e5)
+	wn.attack_timer = 0.0
+	await _wait(0.3)
+	wn.cooldown = 10.0
+	game.player.position = Vector2(150, 80)
+	game.player.dash_t = 0.2
+	game._on_zone_enter(wn)
+	check(game.player.position.distance_to(zf.position) < 2.0 and zf.hp < 1.0e5 and zf.grounded_t > 0.0, "Zip Line: the dash rides the line to the flyer, hits and grounds it")
+	game.player.dash_t = 0.0
+	# ---------------- C.D.S.
+	await _a34_reset()
+	var cd: Tower = _a34_tower("cds", Vector2(150, 80))
+	var mt: int = game.cds_max_traps(cd)
+	game.aug.add("bulk_order")
+	check(game.cds_max_traps(cd) == mt + 2, "Bulk Order: 2 more traps")
+	game.aug.owned.clear()
+	game.aug.add("hair_trigger")
+	var tp: Vector2 = Vector2(300, 250)
+	game._add_trap(cd, tp, tp, 0.0, -1.0)
+	game.traps[0]["hits"] = 0
+	var ht: Enemy = _frozen_at("grunt", tp + Vector2(10, 0), 1.0e5)
+	game.player.position = tp
+	await _wait(0.1)
+	check(int(game.traps[0]["hits"]) > 0 and ht.hp <= 1.0e5 - float(cd.def["trap_damage"]) * 2.5, "Hair Trigger: re-arming snaps at the foe beside it (%.0f)" % (1.0e5 - ht.hp))
+	await _a34_reset()
+	game.aug.add("decoy_cage")
+	cd = _a34_tower("cds", Vector2(150, 80))
+	game._add_trap(cd, tp, tp, 0.0, -1.0)
+	game.traps[0]["hits"] = 0
+	var hu: Enemy = game._spawn("hunter", 0)
+	hu.position = tp + Vector2(60, 0)
+	game.player.position = Vector2(560, 60)
+	await _wait(1.0)
+	check(hu.position.distance_to(tp) < 20.0, "Decoy Cage: the hunter goes for the spent cage, not you (%.0f px away)" % hu.position.distance_to(tp))
+	game.aug.add("shell_game")
+	game.a34.shell_landed(tp + Vector2(5, 0), 20.0)
+	check(int(game.traps[0]["hits"]) > 0, "Shell Game: a Mortar blast re-arms the spent cage")
+	await _wait(0.6)
+	check(hu.position.distance_to(tp) > 1.0 or hu.dead, "... and a re-armed cage stops being a decoy")
+	await _a34_reset()
+	game.aug.add("trap_line")
+	cd = _a34_tower("cds", Vector2(150, 80))
+	var ld: float = game._lane_length(0) * 0.4
+	for k2 in 2:
+		var lp: Vector2 = Game.lane_point(0, ld + k2 * 50.0)[0]
+		game._add_trap(cd, lp, lp, 0.0, -1.0, 0, ld + k2 * 50.0)
+	game._special_cds(cd, 1.0)
+	var tl: int = 0
+	for w: Dictionary in game.wires:
+		tl += 1 if bool(w.get("trap_line", false)) else 0
+	check(tl == 1, "Trap Line: the Tripwire strings a wire between the two armed traps")
+	await _shot("a34_trap_line")
+	await _a34_reset()
+	game.aug.add("cage_fight")
+	var h1: Enemy = _frozen_at("grunt", Vector2(300, 250), 1.0e5)
+	var h2: Enemy = _frozen_at("grunt", Vector2(325, 250), 1.0e5)
+	h1.hold(3.0)
+	h2.hold(3.0)
+	await _wait(0.05)
+	cd = _a34_tower("cds", Vector2(150, 80))
+	var dh: float = game.damage_enemy(h1, 100.0, false, h1.position, "tower", cd, Game.DMG_PIERCE_ARMOR)
+	check(dh > 190.0, "Cage Fight: two held foes side by side take double (%.0f)" % dh)
+	await _a34_reset()
+	game.set_character("")

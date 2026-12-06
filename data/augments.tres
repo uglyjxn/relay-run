@@ -4,9 +4,223 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "0.32: 165 augments (16 runner-only ones for Vesper, Bracken, Rook and Latch, 4 each). 0.28: 149 augments (6 for the new towers: Hot Lens, Kaleidoscope, Bloom Season, Thick Fog, Long Line, Kite Fight). 0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.34: 189 augments (24 for Prism Relay, Spore Still, Kite Winch and C.D.S.; jan took all of the pick page). 0.32: 165 augments (16 runner-only ones for Vesper, Bracken, Rook and Latch, 4 each). 0.28: 149 augments (6 for the new towers: Hot Lens, Kaleidoscope, Bloom Season, Thick Fog, Long Line, Kite Fight). 0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card). 0.34 (jan): a card with tower only joins drafts once that tower was built this run (the runner's own tower counts from the start); needs = every tower listed must be built too, needs_any = at least one of them."
 data = {
 "augments": {
+"relay_chain": {
+"desc": "A Refraction that passes another Prism Relay fires again from it at the most foes, at full damage (each Prism once per special).",
+"name": "Relay Chain",
+"power": 1.0,
+"rarity": "rare",
+"reach": 12.0,
+"tag": "circuit",
+"tower": "prism"
+},
+"sun_dial": {
+"desc": "While you run inside a Prism Relay's range its beam charges twice as fast and keeps all its charge when it switches target.",
+"name": "Sun Dial",
+"ramp_mult": 2.0,
+"rarity": "standard",
+"tag": "stride",
+"tower": "prism"
+},
+"burning_glass": {
+"desc": "Refraction scorches the ground along its line for 4s: ground foes crossing it burn for 20/s.",
+"dps": 20.0,
+"name": "Burning Glass",
+"rarity": "rare",
+"tag": "bastion",
+"time": 4.0,
+"tower": "prism",
+"width": 8.0
+},
+"focal_point": {
+"desc": "When two Prism Relays beam the same foe, both charge twice as fast and hit it 25% harder.",
+"mult": 1.25,
+"name": "Focal Point",
+"ramp_mult": 2.0,
+"rarity": "rare",
+"tag": "circuit",
+"tower": "prism"
+},
+"polished_lens": {
+"desc": "Prism Relay range +20% and beam damage +15%.",
+"mult": 1.15,
+"name": "Polished Lens",
+"range_mult": 1.2,
+"rarity": "standard",
+"tag": "bastion",
+"tower": "prism"
+},
+"prism_break": {
+"beams": 2,
+"desc": "A foe killed by a fully charged beam shatters it into 3 beams for 3s, all at full charge.",
+"name": "Prism Break",
+"rarity": "mythic",
+"tag": "circuit",
+"time": 3.0,
+"tower": "prism"
+},
+"spore_trail": {
+"count": 6,
+"desc": "For 5s after you fire a Full Bloom, the lane you run along sprouts a small spore cloud every 30px (up to 6, 6s each).",
+"gap": 30.0,
+"lane_reach": 16.0,
+"life": 6.0,
+"name": "Spore Trail",
+"radius_mult": 0.75,
+"rarity": "rare",
+"tag": "stride",
+"time": 5.0,
+"tower": "spore"
+},
+"chain_bloom": {
+"desc": "A Full Bloom burst that touches another Spore Still's cloud bursts it too at 70%. That Still keeps its cooldown.",
+"name": "Chain Bloom",
+"power": 0.7,
+"rarity": "rare",
+"tag": "circuit",
+"tower": "spore"
+},
+"spore_pods": {
+"cut": 2.0,
+"desc": "Foes that die in a cloud drop a pod. Run over a pod: the nearest Spore Still's special recharges 2s.",
+"life": 10.0,
+"name": "Spore Pods",
+"radius": 10.0,
+"rarity": "standard",
+"tag": "salvage",
+"tower": "spore"
+},
+"hay_fever": {
+"desc": "Spore clouds also hurt flyers passing over them, at 50%.",
+"mult": 0.5,
+"name": "Hay Fever",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "spore"
+},
+"overgrowth": {
+"clouds": 1,
+"desc": "Spore clouds last 25% longer and each Spore Still holds 1 more cloud.",
+"life_mult": 1.25,
+"name": "Overgrowth",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "spore"
+},
+"carrier": {
+"desc": "Foes that survive a Full Bloom carry a spore cloud for 4s that hurts the foes walking beside them.",
+"name": "Carrier",
+"radius": 18.0,
+"rarity": "mythic",
+"tag": "bastion",
+"time": 4.0,
+"tower": "spore"
+},
+"cutting_line": {
+"damage": 15.0,
+"desc": "A held tether is a live wire: ground foes that cross the line take 15 damage (once per foe per line).",
+"name": "Cutting Line",
+"rarity": "rare",
+"reach": 5.0,
+"tag": "bastion",
+"tower": "winch"
+},
+"zip_line": {
+"cd": 2.0,
+"damage": 60.0,
+"desc": "Dash into a Kite Winch zone while it holds a tether: you ride the line to that foe, hit it for 60 and ground it.",
+"name": "Zip Line",
+"rarity": "mythic",
+"tag": "stride",
+"tower": "winch"
+},
+"kite_storm": {
+"arc": 0.5,
+"desc": "Coil shocks deal +40% to foes on a Kite Winch tether and run down the line to the Winch's other tethered foes (50%).",
+"mult": 1.4,
+"name": "Kite in a Storm",
+"needs": ["coil"],
+"rarity": "rare",
+"tag": "circuit",
+"tower": "winch"
+},
+"sky_anchor": {
+"desc": "Flyers reeled in by Reel In stay grounded for the rest of the wave.",
+"name": "Sky Anchor",
+"rarity": "mythic",
+"tag": "bastion",
+"time": 9999.0,
+"tower": "winch"
+},
+"spool_back": {
+"cut": 2.0,
+"desc": "A foe that dies on a tether takes 2s off that Kite Winch's special.",
+"name": "Spool Back",
+"rarity": "standard",
+"tag": "circuit",
+"tower": "winch"
+},
+"strong_twine": {
+"desc": "Kite Winch tethers last 2s longer and deal +30% damage.",
+"mult": 1.3,
+"name": "Strong Twine",
+"rarity": "standard",
+"tag": "bastion",
+"time_add": 2.0,
+"tower": "winch"
+},
+"trap_line": {
+"desc": "Tripwire also strings a wire between neighbouring armed traps on the same lane stretch (up to 90px apart).",
+"max_gap": 90.0,
+"name": "Trap Line",
+"rarity": "rare",
+"tag": "bastion",
+"tower": "cds"
+},
+"decoy_cage": {
+"desc": "Hunters go for spent C.D.S. cages near them instead of you, until the cage is re-armed.",
+"name": "Decoy Cage",
+"radius": 110.0,
+"rarity": "standard",
+"tag": "stride",
+"tower": "cds"
+},
+"hair_trigger": {
+"desc": "A trap you re-arm snaps at once: every foe within 20px takes triple trap damage.",
+"mult": 3.0,
+"name": "Hair Trigger",
+"radius": 20.0,
+"rarity": "standard",
+"tag": "stride",
+"tower": "cds"
+},
+"shell_game": {
+"desc": "Mortar shells that land on a spent C.D.S. cage re-arm it.",
+"name": "Shell Game",
+"needs": ["mortar"],
+"rarity": "rare",
+"tag": "bastion",
+"tower": "cds"
+},
+"bulk_order": {
+"desc": "Each C.D.S. keeps 2 more traps on the lane.",
+"name": "Bulk Order",
+"rarity": "standard",
+"tag": "salvage",
+"tower": "cds",
+"traps": 2
+},
+"cage_fight": {
+"desc": "Two held foes within 40px of each other take double damage from every tower while both are held.",
+"mult": 2.0,
+"name": "Cage Fight",
+"radius": 40.0,
+"rarity": "mythic",
+"tag": "circuit",
+"tower": "cds"
+},
 "thick_chalk": {
 "desc": "Your chalk trail lasts 3s longer and is 50% wider, so more bolts cross it.",
 "kit": {"chalk_life": {"add": 3.0}, "chalk_width": {"mult": 1.5}},
@@ -1245,6 +1459,7 @@ data = {
 "tower": "coil"
 },
 "static_cling": {
+"needs": ["ballista"],
 "desc": "Foes shocked by a Coil take +20% from Ballista bolts for 2s.",
 "mult": 1.2,
 "name": "Static Cling",
@@ -1313,6 +1528,7 @@ data = {
 "tag": "salvage"
 },
 "afterglow": {
+"needs_any": ["bell", "coil"],
 "desc": "Glimmers hit by a Bell pulse or a Coil shock stay visible for 3s.",
 "name": "Afterglow",
 "rarity": "standard",
