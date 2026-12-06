@@ -2,6 +2,16 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Controller menu input and repository tidy-up (0.35b, 2026-12-06)
+
+- jan's local edit, now in git: on the title, map select and runner select the controller D-pad moves the selection,
+  A picks and B goes back (Godot's `ui_*` actions did not cover the D-pad / face buttons there). Menu clicks use the
+  click event's position, not the current mouse position.
+- PRs 23-26 (0.33, 0.33b, 0.34, 0.35 + 0.35b) merged into `main` in order. README: what's new in 0.33-0.35b, known
+  issues, new screenshots (map select, a Frostgate Pass wave with Rook, a fresh augment draft).
+- Round 2 of the menus ("0.35b": darker late-afternoon scene, no core crystal, carved timber / iron / brass kit from
+  `tools/ui_art/trail2.py`) is described in the 0.35 notes below.
+
 ## Pixel-art menus: title, map select, runner select (0.35)
 
 jan asked for the start menu, the map select and the runner select to "actually look good", with pixel-art UI elements

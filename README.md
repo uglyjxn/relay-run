@@ -1,4 +1,4 @@
-# chud-run (alpha 0.35)
+# chud-run (alpha 0.35b)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -12,6 +12,7 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 |---|---|
 | ![Red Canyon Oasis at night](docs/screenshots/red-canyon-night.png) | ![Wild Cliffside by day](docs/screenshots/wild-cliffside-day.png) |
 | ![A wave in progress](docs/screenshots/wave-combat.png) | ![Augment draft](docs/screenshots/augment-draft.png) |
+| ![Rook on Frostgate Pass, wave 7](docs/screenshots/frostgate-wave.png) | ![Map select](docs/screenshots/map-select.png) |
 
 ![Runner select](docs/screenshots/runner-select.png)
 
@@ -36,12 +37,21 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
 
-## What's new in 0.35
+## What's new in 0.33 to 0.35b
 
-The title, map select and runner select are redrawn in pixel art (jan's pick: "Trail sign"): a hand-built
-CHUD-RUN logo, a painted canyon scene with the core on a mesa behind the menus, plank panels, signboard buttons, a ribbon
-header, framed map pictures with difficulty gems, runner portraits on tinted stages and key-cap hints. The controls
-screen now fits in two columns. Full notes: [CHANGELOG.md](CHANGELOG.md).
+- **0.35 / 0.35b menus:** the title, map select and runner select are redrawn in pixel art (jan's pick: "Trail sign"):
+  a hand-built CHUD-RUN logo, a painted late-afternoon canyon scene behind the menus (no towers, no core), carved timber
+  panels with iron corners and brass rivets, plank buttons, a ribbon header, framed map pictures with difficulty gems,
+  runner portraits on tinted stages and key-cap hints. The controls screen fits in two columns. The controller D-pad,
+  A and B now work on these three screens too.
+- **0.34 tower augments:** a tower's augment cards only join drafts once you have built that tower this run (your
+  runner's tower counts from the start). 24 new cards for the Prism Relay, Spore Still, Kite Winch and C.D.S.: 189 in all.
+- **0.33b core reflect:** a foe that attacks the core takes the same damage back (one armour-piercing hit every 0.5 s,
+  shown as a "Core" row in the damage breakdown).
+- **0.33 runner looks:** Chuddy, Kestrel, Lamplighter and Warden carry a piece of their tower (bolt beanie, coil pack,
+  bell staff, mortar helm) and all eight runners share one palette.
+
+Full notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## What was new in 0.32
 
@@ -59,7 +69,8 @@ Four new runners for the newer towers (ChatGPT's concepts, finished with jan) an
 
 - **Windows build:** run `builds/windows/chud-run.exe` (up to 0.9 it was `RelayRun.exe`). It is a single file with the game data embedded.
   Windows SmartScreen may warn because the exe is unsigned: choose *More info → Run anyway*.
-- **From source:** open this folder in Godot 4.4 or newer (the standard build, not .NET), then press F5.
+- **From source:** open this folder in Godot 4.4 or newer (the standard build, not .NET), then press F5. The cloud
+  checks use Godot 4.4.1; jan's PC builds and exports with Godot 4.7.2.
 - **Re-export:** in Godot use *Project → Export → Windows Desktop*. The preset already writes to
   `builds/windows/chud-run.exe`. You need the matching export templates installed.
 - **Exe icon:** the cute 16 px Hunter (jan's pick from the icon page), in `art/icon/hunter.ico` (16 to 256 px) and
@@ -501,6 +512,14 @@ the end screen and checks that the restart is clean.
 
 ## Known issues / alpha limits
 
+- 0.35 menus were checked with `--test=menus`, `--test=titleshots` and screenshots; the in-game HUD and pause menu are
+  still the older Gilded style. The two looks jan did not pick (gilded, crystal) stay reproducible with
+  `--ui-skin=` / `make_ui.py --all` but do not ship.
+- 0.34: layout F (Ballista + Prism + Spore) with smart-bot seed 1 lost on wave 7 on jan's PC and on wave 14 in the cloud
+  (same seed; layout F seed 2 already lost on wave 7 in 0.29). The new tower cards were checked by `--test=augments34`,
+  not by hand.
+- 0.33b core reflect changes the benchmark checksum on purpose (gameplay change).
+
 - 0.31 Tidemill Floodway and Waystone Divide: each checked with one smart-bot seed (see CHANGELOG). The bots never use
   the waystones.
 
@@ -559,5 +578,6 @@ the end screen and checks that the restart is clean.
 - 0.19: the windowed screenshot tests (uishots, endlessshots) can be thrown off if another run shares the same
   test project name at the same time; run them alone.
 - `--test=economy` can rarely fail its sell-refund check when the random augment pick changes refunds (test flake, not a game bug).
-- Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb). Fullscreen,
+- Built and tested in the cloud with Godot 4.4.1 (headless checks, screenshots under Xvfb); since 0.33 each version is
+  also installed, tested and exported on jan's PC with Godot 4.7.2. Fullscreen,
   controller input, alt-tab pausing and closing the window still need a check on a real Windows PC.
