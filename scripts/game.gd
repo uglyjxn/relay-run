@@ -2053,36 +2053,41 @@ func _menu_input(event: InputEvent) -> void:
 	var items: Array[Dictionary] = menu_items()
 	if items.is_empty():
 		return
-	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+	var screen: String = menu_screen()
+	var grid: bool = screen == "maps" or screen == "character"
+	var front: bool = grid or screen == "title"
+	var button: int = event.button_index if front and event is InputEventJoypadButton and event.pressed else -1
+	var up: bool = event.is_action_pressed("ui_up") or button == JOY_BUTTON_DPAD_UP
+	var down: bool = event.is_action_pressed("ui_down") or button == JOY_BUTTON_DPAD_DOWN
+	if up or down:
 		confirm_id = ""
-	var grid: bool = menu_screen() == "maps" or menu_screen() == "character"   # 0.32: card grids, 4 per row
-	if event.is_action_pressed("ui_up"):
+	if up:
 		menu_index = posmod(menu_index - (4 if grid else 1), items.size())
 		Sfx.play("ui_hover", 1.0, 0.01)
-	elif event.is_action_pressed("ui_down"):
+	elif down:
 		menu_index = posmod(menu_index + (4 if grid else 1), items.size())
 		Sfx.play("ui_hover", 1.0, 0.01)
-	elif event.is_action_pressed("ui_left"):
+	elif event.is_action_pressed("ui_left") or button == JOY_BUTTON_DPAD_LEFT:
 		menu_activate(String(items[menu_index]["id"]), -1)
-	elif event.is_action_pressed("ui_right"):
+	elif event.is_action_pressed("ui_right") or button == JOY_BUTTON_DPAD_RIGHT:
 		menu_activate(String(items[menu_index]["id"]), 1)
-	elif event.is_action_pressed("ui_accept"):
+	elif event.is_action_pressed("ui_accept") or button == JOY_BUTTON_A:
 		menu_activate(String(items[menu_index]["id"]), 0)
-	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
-		if menu_screen() == "pause":
+	elif button == JOY_BUTTON_B or event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause"):
+		if screen == "pause":
 			close_menu()
-		elif menu_screen() != "title":
+		elif screen != "title":
 			close_menu()
 	elif menu_screen() == "pause" and event.is_action_pressed("restart"):
 		_select_menu_item("restart")
 		menu_activate("restart", 0)
 	if event is InputEventMouseMotion:
-		var mp: Vector2 = hud.get_global_mouse_position()
+		var mp: Vector2 = hud.get_global_transform_with_canvas().affine_inverse() * event.position
 		for i in items.size():
 			if hud.menu_item_rect(i, items.size()).has_point(mp):
 				menu_index = i
 	if event is InputEventMouseButton and event.pressed:
-		var mp2: Vector2 = hud.get_global_mouse_position()
+		var mp2: Vector2 = hud.get_global_transform_with_canvas().affine_inverse() * event.position
 		for i in items.size():
 			if hud.menu_item_rect(i, items.size()).has_point(mp2):
 				menu_index = i
