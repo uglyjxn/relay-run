@@ -2,6 +2,16 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Core hits hurt the attacker (0.33b)
+
+jan: "when an enemy reaches the core, each hit it gets on the core it takes the same dmg".
+- A foe that attacks the core takes back exactly the core damage it deals (shield-absorbed hits count too).
+  It is paid as one armour-piercing hit every 0.5 s (so the 1-damage minimum per hit never inflates it),
+  with a small core-blue damage number. A foe that dies to it is a normal kill (gold, on-kill effects).
+- Numbers in `enemies.tres` -> `core_reflect` (`mult` 1.0, `every` 0.5). Darters still burst once and die.
+- The damage breakdown shows it as its own "Core" row. New check `--test=reflect`.
+- Gameplay change: the benchmark checksum changes on purpose.
+
 ## The first four runners wear their towers (0.33)
 
 jan asked for the original runners to carry a visible part of their tower and for more uniform colours (pick page

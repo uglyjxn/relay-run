@@ -65,6 +65,7 @@ var ENEMIES: Dictionary = {}
 var ELITE: Dictionary = {}
 var CROWNS: Dictionary = {}
 var COUNTER_CROWN: Dictionary = {}
+var CORE_REFLECT: Dictionary = {}   # 0.33b: a foe hitting the core takes that damage back
 var CONTRACTS: Dictionary = {}
 var WAVES: Array = []
 var ENDLESS: Dictionary = {}   # 0.19: the map's Endless settings (its wave table, key "endless")
@@ -101,6 +102,7 @@ func _init() -> void:
 	ELITE = e["elite"]
 	CROWNS = e["crowns"]
 	COUNTER_CROWN = e["counter_crown"]
+	CORE_REFLECT = e.get("core_reflect", {"mult": 0.0, "every": 0.5})
 	CONTRACTS = _table("contracts")
 	var g: Dictionary = _table("augments")
 	AUGMENTS = g["augments"]
