@@ -11,7 +11,7 @@ static var _boxes: Dictionary = {}
 
 ## name -> 9-slice margin (px); the banner only stretches sideways.
 const MARGINS: Dictionary = {
-	"panel": 12, "card": 8, "card_sel": 8, "button": 8, "button_sel": 8, "inset": 4, "plate": 4, "keycap": 4,
+	"panel": 12, "card": 8, "card_sel": 8, "button": 8, "button_sel": 8, "inset": 5, "plate": 4, "keycap": 4,
 }
 
 
@@ -19,9 +19,9 @@ const MARGINS: Dictionary = {
 static func pal() -> Dictionary:
 	match skin:
 		"trail":
-			return {"txt": Color("f4e6cc"), "dim": Color("b89c80"), "head": Color("ffd6a0"), "accent": Color("ff8a3c"),
-				"btn": Color("4a2c1c"), "btn_sel": Color("3a1a0c"), "btn_dim": Color("6b4a32"), "banner": Color("fff4e0"),
-				"value": Color("8a3a1c"), "plate_txt": Color("3a2418"), "shade": Color(0.12, 0.08, 0.05, 0.55)}
+			return {"txt": Color("f0e0c4"), "dim": Color("b0987c"), "head": Color("ffd6a0"), "accent": Color("f08a34"),
+				"btn": Color("d2bc9a"), "btn_sel": Color("fff2d6"), "btn_dim": Color("a89070"), "banner": Color("fff0d8"),
+				"value": Color("ffb766"), "plate_txt": Color("e8d0a0"), "shade": Color(0.07, 0.04, 0.03, 0.6)}
 		"crystal":
 			return {"txt": Color("e4ecff"), "dim": Color("8f9ac0"), "head": Color("b8f0ff"), "accent": Color("6fe3ff"),
 				"btn": Color("aab4d4"), "btn_sel": Color("ffffff"), "btn_dim": Color("8f9ac0"), "banner": Color("e0fbff"),
@@ -154,13 +154,12 @@ static func tier_gems(ci: CanvasItem, p: Vector2, tier: String) -> float:
 
 
 # ------------------------------------------------------------------ 0.35: the painted menu scene
-## Spots in the scene from tools/ui_art/make_bg.py (it prints them): core foot, lamp heads.
+## Spots in the scene from tools/ui_art/make_bg.py (it prints them): lamp heads.
 ## jan: no towers in the background (they did not look good there).
-const BG_CORE := Vector2(486, 186)
 const BG_LAMPS: Array[Vector2] = [Vector2(205, 341), Vector2(231, 309), Vector2(206, 281), Vector2(120, 258), Vector2(232, 245), Vector2(315, 236), Vector2(403, 228), Vector2(434, 222), Vector2(473, 217)]
 
 
-## The menu scene (sky, drifting clouds, valley with the lane, the core on its mesa).
+## The menu scene (sky, drifting clouds, the valley with the lane up to the mesa).
 ## shade > 0 darkens it for the map / runner select so the cards stay readable.
 static func scene(ci: CanvasItem, size: Vector2, t: float, shade: float = 0.0) -> void:
 	var sky: Texture2D = tex("bg_sky")
@@ -177,18 +176,10 @@ static func scene(ci: CanvasItem, size: Vector2, t: float, shade: float = 0.0) -
 	var land: Texture2D = tex("bg_land")
 	if land != null:
 		ci.draw_texture_rect(land, Rect2(Vector2.ZERO, size), false)
-	# the core crystal on its plinth, with a soft pulse of light
-	var pulse: float = 0.5 + 0.5 * sin(t * 2.0)
-	var glow: Color = Color("6fe3ff")
-	for r in [14.0, 9.0, 5.0]:
-		ci.draw_circle(BG_CORE + Vector2(0, -8), r + pulse, Color(glow, (0.10 if not night else 0.16) * (16.0 - r) / 11.0))
-	if Art.tex.has("core"):
-		Art.draw_sprite(ci, "core", BG_CORE + Vector2(0, -8 + round(sin(t * 1.5))), false, false, Color.WHITE, 0.62)
+	# jan: no towers and no core crystal in the menu scene (0.35b), only the land, the lane and the lamps
 	if night:
-		# a thin beam into the sky and glowing lamps
-		ci.draw_rect(Rect2(BG_CORE.x - 1, 0, 2, BG_CORE.y - 14), Color(glow, 0.10 + 0.05 * pulse))
 		for lp: Vector2 in BG_LAMPS:
-			ci.draw_circle(lp, 3.0, Color(glow, 0.18))
+			ci.draw_circle(lp, 3.0, Color(Color("6fe3ff"), 0.18))
 			ci.draw_rect(Rect2(lp, Vector2(1, 1)), Color("e0fbff"))
 	if shade > 0.0:
 		ci.draw_rect(Rect2(Vector2.ZERO, size), Color(pal()["shade"], shade))

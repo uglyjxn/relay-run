@@ -1247,6 +1247,7 @@ func _draw_title() -> void:
 	# idling on either side of the menu.
 	var P: Dictionary = UiKit.pal()
 	UiKit.scene(self, Balance.ARENA, anim)   # jan: an actual custom background, not the dimmed map
+	UiKit.vignette(self, Balance.ARENA)   # 0.35b: darker edges (jan: too bright)
 	var bob: float = round(sin(anim * 1.6) * 1.0)
 	UiKit.logo(self, Vector2(320, 12 + bob))
 	# runners: four left of the menu facing in, four right of it

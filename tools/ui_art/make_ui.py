@@ -13,6 +13,9 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import trail2  # noqa: E402
+
 ALL = "--all" in sys.argv   # also write the two looks jan did not pick (gilded, crystal) for comparison
 sys.argv = [a for a in sys.argv if a != "--all"]
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "art", "ui")
@@ -481,6 +484,8 @@ def vignette(skin):
     thr = BAYER4[yy % 4, xx % 4]
     a = np.where(t > thr, 1.0, 0.0) * np.clip(t * 1.3, 0, 1) * 0.85
     a = np.maximum(a, t * 0.35)
+    if skin == "trail":
+        a = a * 0.7   # 0.35b: also drawn over the title scene, so a softer edge
     img[:, :, :3] = dark[:3]
     img[:, :, 3] = (a * 255).astype(np.uint8)
     return img
@@ -776,15 +781,27 @@ def main():
     tiers = {"Beginner": "8cf06b", "Intermediate": "ffd24a", "Advanced": "ff9a3c", "Expert": "ff5a5a"}
     for skin in (SKINS if ALL else ["trail"]):   # jan picked B Trail sign (2026-12-06)
         save(logo(skin), skin, "logo")
-        save(frame_piece(skin, 48, 12, 3, True), skin, "panel")
-        save(frame_piece(skin, 32, 8, 2, False), skin, "card")
-        save(frame_piece(skin, 32, 8, 2, False, sel=True), skin, "card_sel")
-        save(button_piece(skin, False), skin, "button")
-        save(button_piece(skin, True), skin, "button_sel")
-        save(banner_piece(skin), skin, "banner")
-        save(inset_piece(skin), skin, "inset")
-        save(plate_piece(skin), skin, "plate")
-        save(keycap_piece(skin), skin, "keycap")
+        if skin == "trail":
+            # 0.35b (jan: "too bright, not detailed enough"): darker, richer pieces from trail2.py
+            save(trail2.panel(), skin, "panel")
+            save(trail2.card(), skin, "card")
+            save(trail2.card(sel=True), skin, "card_sel")
+            save(trail2.button(False), skin, "button")
+            save(trail2.button(True), skin, "button_sel")
+            save(trail2.banner(), skin, "banner")
+            save(trail2.inset(), skin, "inset")
+            save(trail2.plate(), skin, "plate")
+            save(trail2.keycap(), skin, "keycap")
+        else:
+            save(frame_piece(skin, 48, 12, 3, True), skin, "panel")
+            save(frame_piece(skin, 32, 8, 2, False), skin, "card")
+            save(frame_piece(skin, 32, 8, 2, False, sel=True), skin, "card_sel")
+            save(button_piece(skin, False), skin, "button")
+            save(button_piece(skin, True), skin, "button_sel")
+            save(banner_piece(skin), skin, "banner")
+            save(inset_piece(skin), skin, "inset")
+            save(plate_piece(skin), skin, "plate")
+            save(keycap_piece(skin), skin, "keycap")
         save(gem_icon(skin, False, "000000"), skin, "pip_off")
         for t, c in tiers.items():
             save(gem_icon(skin, True, c), skin, "pip_" + t.lower())

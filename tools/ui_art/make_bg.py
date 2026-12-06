@@ -1,6 +1,6 @@
 """0.35 (jan: "maybe an actual custom background"): hand-built pixel-art menu scene, 640x360, one palette per look.
 
-A valley at the edge of the red canyon: sky with sun / moon, two ranges of far mountains, a mesa with the core
+A valley at the edge of the red canyon: sky with sun / moon, two ranges of far mountains, a mesa
 crystal on top, the winding lane leading up to it with lamp posts, and a foreground ledge on each side where the
 runners stand on the title. Layers (art/ui/<skin>/):
   bg_sky.png    sky, sun / moon, stars, far ranges (opaque)
@@ -42,13 +42,14 @@ PAL = {
         "glow": "6fe3ff",
     },
     # golden-hour day: blue-teal sky, warm canyon, cream clouds
+    # 0.35b late afternoon (jan: the first one was too bright): deeper sky, warm low sun, darker valley
     "trail": {
-        "sky": ["3a78b8", "5a94c8", "7eb0d4", "a8c8d8", "e8d8b0", "f8d890"],
-        "sun": "fff4d0", "sun_halo": "fbe4a8", "moon": False, "stars": 0.0,
-        "far": "8aa0b8", "mid": "6a7a98", "haze": "c8d0d0",
-        "mesa_top": "e89860", "mesa_lit": "d07048", "mesa_dark": "8a4436", "strata": "b85a40",
-        "ground": "a87048", "ground2": "b88050", "ground3": "946040", "road": "ecd0a0", "road2": "d4b080", "road_edge": "7a4a34",
-        "grass": "8a9a48", "fg": "4a2c20", "fg2": "6a3e2a", "fg_lit": "a87048", "lamp": "fff0c0", "cloud": "fff8ec", "cloud2": "d8dce8",
+        "sky": ["24365e", "304a74", "45608a", "6e7494", "a8806e", "d4935a"],
+        "sun": "ffe2a8", "sun_halo": "eaa870", "moon": False, "stars": 0.0,
+        "far": "5e5a7a", "mid": "443e5c", "haze": "9a7a78",
+        "mesa_top": "c07048", "mesa_lit": "9c5236", "mesa_dark": "5e2e24", "strata": "7e3c2c",
+        "ground": "6a4030", "ground2": "7a4c36", "ground3": "56342a", "road": "b8946a", "road2": "987450", "road_edge": "3e241a",
+        "grass": "5c6a34", "fg": "22140e", "fg2": "362016", "fg_lit": "6a4030", "lamp": "ffd890", "cloud": "f0caa0", "cloud2": "b0868a",
         "glow": "6fe3ff",
     },
     # night: deep blue sky, moon, stars, the core glows cyan
@@ -65,7 +66,6 @@ PAL = {
 
 HORIZON = 196          # far mountains sit on it
 VALLEY_TOP = 214       # valley floor starts
-CORE = (486, 186)      # core crystal on the mesa (foot)
 
 
 def ridge(seed, base, amp, n=640, rough=0.55, octaves=6):
@@ -239,7 +239,7 @@ def land_layer(P):
             if rng.random() < 0.03:
                 c = g3 if rng.random() < 0.5 else lerp(g2, hx(P["grass"]), 0.6)
             px(x, y, c)
-    # mesa with the core: eroded silhouette, two terraces, wavy strata, lit west face, boulders at its foot
+    # mesa: eroded silhouette, two terraces, wavy strata, lit west face, boulders at its foot
     mesa_x0, mesa_x1, mtop, mbase = 396, 590, 184, 236
     rough = ridge(41, 0, 2.0, rough=0.5)
     for x in range(mesa_x0, mesa_x1):
@@ -289,13 +289,6 @@ def land_layer(P):
             for x in range(bx - br - 1, bx + br + 2):
                 if ((x - bx) / (br + 1)) ** 2 + ((y - by) / br) ** 2 <= 1:
                     px(x, y, hx(P["mesa_lit"]) if x < bx else hx(P["mesa_dark"]))
-    # plinth under the core
-    cx, cy = CORE
-    for y in range(cy - 2, cy + 5):
-        for x in range(cx - 10 + (y - cy + 2) // 2 * 0, cx + 11):
-            if abs(x - cx) <= 10 - max(0, cy + 2 - y):
-                c = hx(P["road"]) if y == cy - 2 else (hx(P["road2"]) if x < cx + 4 else hx(P["road_edge"]))
-                px(x, y, c)
     # small buttes on the left horizon
     for (bx0, bx1, bt) in [(30, 92, 200), (98, 128, 206)]:
         for x in range(bx0, bx1):
@@ -446,7 +439,6 @@ def main():
     road = road_path()
     import json
     # paste these into scripts/ui_kit.gd (BG_* constants) when the scene changes
-    print("BG_CORE", list(CORE))
     print("BG_LAMPS", [list(map(int, l)) for l in lamps])
     print("ok")
 

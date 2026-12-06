@@ -211,7 +211,7 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - jan picked look B "Trail sign" (https://claude.ai/artifact/CVX2hBPUijXiXX2pgfaWMW) for the title, map select and runner
   select, and said to take the towers out of the background. Logo, frames, buttons, ribbon, key caps, gems and the painted
   menu scene are pixel art made by `tools/ui_art/make_ui.py` + `make_bg.py` into `art/ui/trail/` (never hand-edit them;
-  1 art px = 1 base px, 9-slices drawn by `scripts/ui_kit.gd`). No towers in the menu scene. The in-game HUD stays Gilded.
+  1 art px = 1 base px, 9-slices drawn by `scripts/ui_kit.gd`). No towers and no core crystal in the menu scene; jan wants it dark and detailed (`trail2.py`). The in-game HUD stays Gilded.
 - Scene spots (core, lamps) are printed by `make_bg.py`; paste them into `UiKit.BG_*` when the scene changes.
 - Check menu changes with `--test=titleshots --shots=DIR` under a display and look at the pictures.
 

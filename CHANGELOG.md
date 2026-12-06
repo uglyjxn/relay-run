@@ -11,12 +11,13 @@ background.
 
 - **Logo:** "CHUD-RUN" is hand-built pixel lettering (8x10-cell glyphs at 4 px, banded orange face, bevel, 4 px depth,
   cream rim, a slant), with speed lines, a dashed chalk trail and dust puffs. It bobs gently on the title.
-- **Background:** a painted pixel scene instead of the dimmed map: golden-hour sky with sun and drifting clouds, two
-  mountain ranges, buttes, a canyon valley with shrubs and cacti, the lane winding up to the core crystal on a mesa
-  (the real core sprite, softly glowing), lamp posts, and a rock ledge on each side where the eight runners idle.
+- **Background:** a painted pixel scene instead of the dimmed map: a dim late-afternoon sky with sun and drifting
+  clouds, two mountain ranges, buttes, a canyon valley with shrubs and cacti, the lane winding up to a mesa, lamp
+  posts, and a rock ledge on each side where the eight runners idle. No towers and no core crystal (jan, round 2).
   The map select, runner select and the title's settings show the same scene, darkened.
-- **UI kit (pixel art, 1 art px = 1 screen px at 640x360):** plank panels and cards with nails, cream signboard
-  buttons (orange when selected), a red ribbon header, sunken picture frames, nameplates, key caps, difficulty gems.
+- **UI kit (pixel art, 1 art px = 1 screen px at 640x360):** round 2 (jan: "too bright, not detailed enough") made it
+  darker and more detailed (`tools/ui_art/trail2.py`): dark boards in carved timber frames with iron corner plates and
+  brass rivets, dark plank buttons with iron end bands (warm lit boards when selected), a stitched red ribbon header, sunken picture frames, nameplates, key caps, difficulty gems.
   All 9-slices (tiled), drawn by `tools/ui_art/make_ui.py` into `art/ui/trail/`; `scripts/ui_kit.gd` (UiKit) draws them.
 - **Title:** each entry is its own button (Continue shows the save under its label), arrow markers on the selected one,
   the runners on the ledges, key-cap hints (Up / Down, Enter / A).
