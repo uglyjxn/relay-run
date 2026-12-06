@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://6ic64d5ujpfw"
+path="res://.godot/imported/rook.png-10da0d124de8fe3158db09705371933a.image"
+
+[deps]
+
+source_file="res://art/hd2/rook.png"
+dest_files=["res://.godot/imported/rook.png-10da0d124de8fe3158db09705371933a.image"]
+
+[params]
+

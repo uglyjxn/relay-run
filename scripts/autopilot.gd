@@ -195,6 +195,7 @@ func _run_async(name: String) -> void:
 		"bulwark": await _test_bulwark()
 		"cliff": await _test_cliff()
 		"characters": await _test_characters()
+		"runners32": await _test_runners32()
 		"charshots": await _test_charshots()
 		"titleshots": await _test_titleshots()
 		"polish": await _test_polish()
@@ -2467,11 +2468,11 @@ func _test_maps() -> void:
 	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Map selector switches to Switchback and remembers it")
 	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "cliff" and game.arena.floor_tex != null and Balance.BUILD_MASK != null, "Switchback has its own lane, floor and build mask (0.26: Wild Cliffside)")
 	check(game.player.position.distance_to(Balance.CORE_POS + Vector2(0, 34)) < 1.0, "The runner moves to the new core")
-	var item: Dictionary = {}
-	for it: Dictionary in game.menu_items_for("title"):
-		if it["id"] == "map":
-			item = it
-	check(String(item.get("value", "")).contains("Switchback"), "Title shows the selected map (%s)" % String(item.get("value", "")))
+	# 0.32: the title has no map item any more; New run opens the map grid on the remembered map
+	game.open_map_select()
+	var item: Dictionary = game.menu_items()[game.menu_index]
+	check(String(item.get("id", "")) == "mapsel:switchback", "The map select opens on the remembered map (%s)" % String(item.get("id", "")))
+	game.close_menu()
 	# flyers follow Switchback's lane too
 	game.gold = 5000
 	game.place_tower("bell", 3)
@@ -2544,7 +2545,7 @@ func _test_menus() -> void:
 	carried["settings"] = saved_settings
 	check(game.state == Game.State.TITLE and game.menu_screen() == "title", "Game opens on the title menu")
 	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
-	check(ids == ["map", "new", "settings", "quit"], "No save: title offers Map, New run, Settings, Quit %s" % str(ids))
+	check(ids == ["new", "settings", "quit"], "No save: title offers New run, Settings, Quit %s" % str(ids))
 	_select("settings")
 	await _press("ui_accept")
 	check(game.menu_screen() == "settings", "Settings opens from the title")
@@ -2590,7 +2591,9 @@ func _test_menus() -> void:
 	check(game.menu_screen() == "title", "Back returns to the title")
 	_select("new")
 	await _press("ui_accept")
-	check(game.menu_screen() == "character", "New run opens the character select")
+	check(game.menu_screen() == "maps", "New run opens the map select")
+	await _press("ui_accept")
+	check(game.menu_screen() == "character", "Enter on a map opens the character select")
 	await _press("ui_accept")
 	check(game.state == Game.State.BUILD and game.menu_stack.is_empty(), "Enter on a runner starts the run")
 	game.place_tower("coil", 2)
@@ -3526,7 +3529,9 @@ func _test_qol() -> void:
 	carried["speed"] = saved_speed
 	_select("new")
 	game.menu_activate("new", 0)
-	check(game.menu_screen() == "character", "No save: New run goes straight to the character select")
+	check(game.menu_screen() == "maps", "No save: New run goes straight to the map select")
+	game.menu_activate("mapsel:" + Balance.MAP_ID, 0)
+	check(game.menu_screen() == "character", "Picking a map opens the character select")
 	game.menu_activate("char:chuddy", 0)
 	check(game.state == Game.State.BUILD, "Picking a runner starts the run")
 	game.gold = 3000
@@ -3743,7 +3748,7 @@ func _clear_field() -> void:
 func _test_characters() -> void:
 	SaveGame.erase()
 	# ---- data and looks
-	check(Balance.CHARACTER_ORDER == ["chuddy", "kestrel", "lamplighter", "warden"], "Four runners in data/characters.tres %s" % str(Balance.CHARACTER_ORDER))
+	check(Balance.CHARACTER_ORDER == ["chuddy", "kestrel", "lamplighter", "warden", "vesper", "bracken", "rook", "latch"], "Eight runners in data/characters.tres %s" % str(Balance.CHARACTER_ORDER))
 	for cid: Variant in Balance.CHARACTER_ORDER:
 		game.set_character(String(cid))
 		var cd: Dictionary = Balance.character(String(cid))
@@ -3921,6 +3926,17 @@ func _test_characters() -> void:
 	game.open_menu("title")
 	_select("new")
 	await _press("ui_accept")
+	var map0: String = Balance.MAP_ID
+	check(game.menu_screen() == "maps" and game.menu_items().size() == Balance.MAPS.size() and game.menu_index == Balance.map_index(map0), "0.32: New run opens the map select on the current map")
+	await _shot("map_select")
+	await _press("ui_down")
+	check(game.menu_index == (Balance.map_index(map0) + 4) % Balance.MAPS.size(), "Down moves one row (4 cards) in the map grid")
+	await _press("ui_up")
+	await _press("ui_accept")
+	check(game.menu_screen() == "character" and Balance.MAP_ID == map0, "Enter on a map opens the runner select")
+	await _press("ui_cancel")
+	check(game.menu_screen() == "maps" and game.menu_index == Balance.map_index(map0), "Esc on the runner select goes back to the maps")
+	await _press("ui_accept")
 	check(game.menu_screen() == "character" and game.menu_index == 0, "New run opens the character select on the last pick")
 	await _shot("character_select")
 	await _press("ui_right")
@@ -3928,6 +3944,218 @@ func _test_characters() -> void:
 	check(game.state != Game.State.TITLE and game.character == "kestrel" and Settings.character == "kestrel" and game.player.max_hp == int(Balance.character("kestrel")["hp"]), "Right + Enter starts the run as Kestrel")
 	Settings.character = ""
 	Settings.save_settings()
+
+
+# ------------------------------------------------------------ 0.32: the four tower runners and their own cards
+func _r32_reset(cid: String, kind: String, at: Vector2) -> Tower:
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+	game.aug.owned.clear()
+	game.traps.clear()
+	game.ground.clear()
+	game.set_character(cid)
+	var t: Tower = game._create_tower(kind, at)
+	_empty_wave()
+	game.player.position = Vector2(600, 40)
+	check(game.state == Game.State.WAVE, "(%s: wave running for the kit checks)" % cid)
+	return t
+
+
+func _lane_foe(dist: float, hp: float = 1.0e5) -> Enemy:
+	var e: Enemy = game._spawn("grunt", 0)
+	e.place_on_lane(0, dist)
+	e.stun_t = 9999.0
+	e.max_hp = hp
+	e.hp = hp
+	return e
+
+
+func _test_runners32() -> void:
+	SaveGame.erase()
+	game.gold = 99999
+	var per: Dictionary = {}
+	for id: String in Balance.AUGMENTS.keys():
+		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
+		if r in ["vesper", "bracken", "rook", "latch"]:
+			per[r] = int(per.get(r, 0)) + 1
+	check(per.size() == 4 and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 own cards for each new runner %s" % str(per))
+	# own cards are only offered to their runner
+	game.set_character("vesper")
+	check(game.kit.allows_augment("mirror_step") and not game.kit.allows_augment("open_house"), "Vesper is offered her cards, not Latch's")
+
+	# ---- Vesper
+	var pr: Tower = await _r32_reset("vesper", "prism", Vector2(150, 80))
+	pr.attack_timer = 999.0
+	var far: Enemy = _frozen_at("grunt", Vector2(420, 80), 1.0e5)
+	game.kit.prism_retarget(pr, Vector2(470, 80))
+	await _wait(0.6)
+	check(far.hp < 1.0e5 and game.kit.afterglow.has(pr), "Afterglow: a dropped beam leaves a burning line (%.0f dmg)" % (1.0e5 - far.hp))
+	await _wait(2.0)
+	check(not game.kit.afterglow.has(pr), "Afterglow fades after 2 s")
+	game.aug.add("slow_burn")
+	check(is_equal_approx(game.kit.n("afterglow_life_s"), 4.0), "Slow Burn: Afterglow lasts 4 s")
+	await _clear_foes()
+	var tgt: Enemy = _frozen_at("grunt", Vector2(200, 80), 1.0e5)
+	var side: Enemy = _frozen_at("grunt", Vector2(175, 95), 1.0e5)
+	pr.beam_target = tgt
+	game.kit.jumped.clear()
+	game.player.dash_charges = 0
+	game.kit._laser_jump(Vector2(175, 60), Vector2(175, 100))
+	check(side.hp < 1.0e5, "Laser Jump: crossing a beam bursts a ring of light (%.0f dmg)" % (1.0e5 - side.hp))
+	check(game.player.dash_charges == 0, "Without Mirror Step the dash stays spent")
+	game.aug.add("mirror_step")
+	game.kit.jumped.clear()
+	game.kit.mirror_cd = 0.0
+	game.kit._laser_jump(Vector2(175, 60), Vector2(175, 100))
+	check(game.player.dash_charges == 1, "Mirror Step: a Laser Jump gives the dash back")
+	game.kit.last_dash = [Vector2(100, 200), Vector2(160, 200), game.run_time]
+	var ls: Array = game.kit.light_show_line(120.0)
+	check(ls.size() == 2 and (ls[1] as Vector2).distance_to(Vector2(220, 200)) < 0.5, "Light Show: Refraction gets a beam along the last dash")
+	game.kit.last_dash = [Vector2(100, 200), Vector2(160, 200), game.run_time - 9.0]
+	check(game.kit.light_show_line(120.0).is_empty(), "Light Show ends 8 s after the dash")
+	game.aug.add("long_exposure")
+	check(not game.kit.light_show_line(120.0).is_empty(), "Long Exposure: Light Show lasts 16 s")
+	pr.attack_timer = 0.0
+	var line_foe: Enemy = _frozen_at("grunt", Vector2(130, 200), 5000.0)
+	game.trigger_special(pr)
+	await _wait(0.1)
+	check(line_foe.hp < 5000.0, "Light Show: the dash beam fires with Refraction and hurts a foe on it")
+
+	# ---- Bracken
+	var lp: Vector2 = Game.lane_point(0, 240.0)[0]
+	var still: Tower = await _r32_reset("bracken", "spore", lp + Vector2(0, 40))
+	check(game.kit.action() == "throw" and game.kit.action_label() == "TOSS", "Bracken: Toadstool Toss replaces the dash")
+	game.player.position = lp + Vector2(0, 30)
+	game.player.facing = Vector2.UP
+	var g0: int = game.ground.size()
+	game.kit.try_toss()
+	check(game.kit.tosses.size() == 3, "The toadstool bounces 3 times")
+	await _wait(1.3)
+	check(game.ground.size() >= g0 + 2, "Each bounce in reach of a Still seeds a cloud (%d new)" % (game.ground.size() - g0))
+	game.kit.try_toss()
+	check(game.kit.tosses.is_empty(), "Toadstool Toss has a cooldown")
+	game.towers.erase(still)
+	still.queue_free()
+	game.ground.clear()
+	game.kit.toss_cd = 0.0
+	var slow_foe: Enemy = _lane_foe(240.0)
+	game.player.position = slow_foe.position + Vector2(0, 30)
+	game.kit.try_toss()
+	await _wait(0.6)
+	check(slow_foe.slow_t > 0.0 and slow_foe.hp >= 1.0e5, "No Still in reach: the bounce slows foes (no damage) (slow %.2f, hp %.0f, towers %d)" % [slow_foe.slow_t, slow_foe.hp, game.towers.size()])
+	game.aug.add("deep_pockets")
+	game.aug.add("springy_cap")
+	check(is_equal_approx(game.player.dash_cooldown(), 3.5 * game.aug.set_value("stride", "dash_cd_mult", 1.0)) and int(game.kit.n("toss_bounces")) == 5, "Deep Pockets 3.5 s, Springy Cap 5 bounces")
+	await _clear_foes()
+	var still2: Tower = game._create_tower("spore", lp + Vector2(0, 40))
+	still2.attack_timer = 999.0
+	game._spore_seed(still2, lp)
+	var dying: Enemy = _frozen_at("grunt", lp, 1.0)
+	var near: Enemy = _frozen_at("grunt", lp + Vector2(12, 0), 1.0e5)
+	game.kit.popcorn(dying)
+	check(game.kit.pops.size() == 1, "Popcorn: a foe dying in a cloud queues a burst")
+	var hp_near: float = near.hp
+	await _wait(0.05)
+	check(near.hp < hp_near, "Popcorn: the burst hurts foes nearby")
+	var pb: Enemy = _lane_foe(260.0)
+	var pg0: float = pb.progress
+	var pushed: Array[int] = []
+	game.kit.backblast([pb], pushed)
+	check(absf(pg0 - pb.progress - 48.0) < 1.0, "Backblast: Full Bloom blows a foe 48 px back up the lane (%.0f)" % (pg0 - pb.progress))
+	game.aug.add("gale_bloom")
+	pb.stun_t = 0.0
+	pg0 = pb.progress
+	pushed.clear()
+	game.kit.backblast([pb], pushed)
+	check(absf(pg0 - pb.progress - 96.0) < 1.0 and pb.stun_t > 0.0, "Gale Bloom: twice as far and a stun")
+
+	# ---- Rook
+	var wn: Tower = await _r32_reset("rook", "winch", Vector2(250, 250))
+	for i in 5:
+		_frozen_at("grunt", Vector2(220 + i * 15, 230), 1.0e5)
+	for i in 6:
+		game._winch_attack(wn)
+	check(wn.tethers.size() == game.winch_max(wn) + 1, "Low Hook: the Winch holds one extra line on a ground foe (%d)" % wn.tethers.size())
+	game.aug.add("two_hooks")
+	for i in 6:
+		game._winch_attack(wn)
+	check(wn.tethers.size() == game.winch_max(wn) + 2, "Two Hooks: two extra lines (%d)" % wn.tethers.size())
+	await _clear_foes()
+	var hop: Enemy = _frozen_at("grunt", Vector2(300, 120), 1.0e5)
+	game.player.position = Vector2(300, 126)
+	game.player.dash_charges = 0
+	game.player.dash_t = 0.1
+	game.player.dash_dir = Vector2.UP
+	game.kit.spring_cd = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(game.player.dash_charges >= 1 and game.kit.spring_cd > 0.0, "Springboard: dashing into a foe gives the dash back")
+	game.aug.add("updraft")
+	check(is_equal_approx(game.kit.n("springboard_cd_s"), 1.8), "Updraft: Springboard every 1.8 s")
+	hop.dead = true
+	var ball: Enemy = _lane_foe(300.0)
+	var pin: Enemy = _lane_foe(250.0)
+	var bp0: float = ball.progress
+	game.kit.bowling_drop(wn, [ball] as Array[Enemy], 1.0)
+	await _wait(0.6)
+	check(ball.progress < bp0 - 20.0, "Bowling Drop: Reel In skids the foe back down the lane (%.0f px)" % (bp0 - ball.progress))
+	check(pin.hp < 1.0e5, "Bowling Drop: the skid knocks down a foe it hits (%.0f dmg)" % (1.0e5 - pin.hp))
+	game.aug.add("steel_line")
+	game.aug.add("heavy_ball")
+	check(is_equal_approx(game.kit.n("collision_damage"), 108.0) and is_equal_approx(game.kit.n("roll_reach_px"), 111.0), "Steel Line x2 damage, Heavy Ball +50% reach")
+
+	# ---- Latch
+	var cds: Tower = await _r32_reset("latch", "cds", Vector2(250, 250))
+	var pk: Enemy = _frozen_at("grunt", Vector2(400, 300), 1.0e5)
+	pk.pickings = 1
+	game.damage_enemy(pk, 10.0, false, pk.position, "tower", cds)
+	var first: float = 1.0e5 - pk.hp
+	game.damage_enemy(pk, 10.0, false, pk.position, "tower", cds)
+	var second: float = 1.0e5 - pk.hp - first
+	check(is_equal_approx(first, second * 2.0), "Easy Pickings: the next tower hit after a cage is doubled (%.0f then %.0f)" % [first, second])
+	game.aug.add("cheap_shot")
+	game.aug.add("open_house")
+	var pk2: Enemy = _frozen_at("grunt", Vector2(420, 300), 1.0e5)
+	pk2.pickings = int(game.kit.n("pickings_hits", 1.0))
+	game.damage_enemy(pk2, 10.0, false, pk2.position, "tower", cds)
+	game.damage_enemy(pk2, 10.0, false, pk2.position, "tower", cds)
+	game.damage_enemy(pk2, 10.0, false, pk2.position, "tower", cds)
+	check(is_equal_approx(1.0e5 - pk2.hp, 70.0), "Cheap Shot x3 and Open House 2 hits (%.0f = 30+30+10)" % (1.0e5 - pk2.hp))
+	var pts: Array = game._lane_points_in_range(cds)
+	check(not pts.is_empty(), "(the C.D.S. reaches the lane)")
+	var c0: Array = pts[0]
+	game._add_trap(cds, c0[0], c0[0], 0.0, -1.0, int(c0[1]), float(c0[2]))
+	var spent: Dictionary = game.traps.back()
+	spent["hits"] = 0
+	spent["fly"] = 0.0
+	var drop_at: Array = pts[pts.size() / 2]
+	game.player.position = c0[0]
+	game.player.dash_t = 0.1
+	game.player.dash_dir = Vector2.RIGHT
+	await get_tree().process_frame
+	check(not game.kit.carry.is_empty() and not game.traps.has(spent), "Repo Run: dashing through a spent cage picks it up")
+	game.player.dash_t = 0.0
+	game.player.position = (drop_at[0] as Vector2) + Vector2(0, 8)
+	await _wait(0.3)
+	check(game.kit.carry.is_empty() and game.traps.has(spent) and int(spent["hits"]) > 0 and (spent["pos"] as Vector2).distance_to(drop_at[0]) < 31.0, "Repo Run: the cage lands re-armed on the lane where you stop")
+	game.traps.clear()
+	game._add_trap(cds, Game.lane_point(0, 100.0)[0], Game.lane_point(0, 100.0)[0], 0.0, -1.0, 0, 100.0)
+	game.traps.back()["fly"] = 0.0
+	var snd: Enemy = _lane_foe(200.0)
+	game.kit.return_to_sender(snd, 7)
+	check(absf(snd.progress - 100.0) < 1.0, "Return to Sender: a snared foe goes back to the last armed cage (%.0f)" % snd.progress)
+	snd.place_on_lane(0, 200.0)
+	game.kit.return_to_sender(snd, 7)
+	check(absf(snd.progress - 200.0) < 1.0, "Return to Sender: once per Tripwire cast")
+	var boss: Enemy = game._spawn("breaker", 0)
+	boss.place_on_lane(0, 200.0)
+	boss.stun_t = 9999.0
+	game.kit.return_to_sender(boss, 8)
+	check(absf(boss.progress - 200.0) < 1.0, "The Breaker is exempt from Return to Sender")
+	await _clear_field()
 
 
 ## Screenshots of each runner mid-wave (needs a window: xvfb-run ... --test=charshots --shots=DIR).
@@ -3938,6 +4166,9 @@ func _test_titleshots() -> void:
 	game.open_menu("title")
 	await _wait(0.3)
 	await _shot("title")
+	game.open_map_select()
+	await _wait(0.4)
+	await _shot("maps")
 	game.open_character_select()
 	await _wait(0.6)
 	await _shot("select")
@@ -3988,7 +4219,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 17 and Balance.SETS.has("greentext"), "17 joke augments in the Greentext set (0.20: + Keg Stand)")
-	check(int(rar["standard"]) == 62 and int(rar["rare"]) == 57 and int(rar["mythic"]) == 30, "Rarities 62 / 57 / 30 (0.28: + 6 for the new towers) %s" % str(rar))
+	check(int(rar["standard"]) == 70 and int(rar["rare"]) == 61 and int(rar["mythic"]) == 34, "Rarities 70 / 61 / 34 (0.28: + 6 for the new towers, 0.32: + 16 runner cards) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -4225,7 +4456,7 @@ func _test_polish() -> void:
 		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
 		if r != "":
 			per[r] = int(per.get(r, 0)) + 1
-	check(per.size() == 4 and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 runner-only augments for each runner %s" % str(per))
+	check(per.size() == Balance.CHARACTER_ORDER.size() and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 runner-only augments for each runner %s" % str(per))
 	for cid: Variant in Balance.CHARACTER_ORDER:
 		game.set_character(String(cid))
 		var ok: bool = true
@@ -4439,7 +4670,7 @@ func _test_augments5() -> void:
 	game.forced_augment = "-"
 	game.gold = 20000
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 149, "149 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 165, "165 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
 		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
 	# ---- C.D.S.

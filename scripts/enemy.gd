@@ -104,6 +104,7 @@ var reserve: bool = false     # 0.30 Cinder Switchyard: part of the signalled re
 var grounded_t: float = 0.0   # 0.28 Kite Winch Reel In: a flyer pulled down (not flying, takes more damage)
 var grounded_mult: float = 1.0
 var tether_by: Tower = null   # 0.28 Kite Winch holding this foe
+var pickings: int = 0    # 0.32 Latch Easy Pickings: caught by a cage, the next tower hit(s) deal double
 
 static var _next_uid: int = 1
 
@@ -192,6 +193,7 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	grounded_t = 0.0
 	grounded_mult = 1.0
 	tether_by = null
+	pickings = 0
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos

@@ -275,7 +275,7 @@ def bracken3():
     return m
 
 
-def rook3(kite=False):
+def rook3(kite=True):
     """striped stockings with pointed toes (she hovers, no boots), a short flight jacket with a fleece collar,
     crossed tether straps and a line spool on the chest. kite=True: the suggestion, a kite on a line above her."""
     m = Model()
@@ -343,7 +343,7 @@ def latch3():
 RUNNERS['vesper'] = (vesper3, VESPER, dict(hip=10.8, legx=2.3, arm_x=4.3, arm_y=(8, 19.2), sh=18.0,
                      keep=('robe', 'cut', 'brim', 'gilt', 'crystal', 'facet', 'ray_r', 'ray_y', 'ray_c'), A=22, B=16, bob=.8))
 RUNNERS['bracken'] = (bracken3, BRACKEN, dict(hip=4.6, legx=3.0, arm_x=4.8, arm_y=(3, 9.5), sh=8.6, keep=('pack', 'trim', 'glass', 'moss'), A=26, B=18, bob=.55))
-RUNNERS['rook'] = (rook3, ROOK, dict(hip=11.2, legx=2.6, arm_x=4.5, arm_y=(8, 19.5), sh=18.4, keep=('brim', 'trim', 'cloth', 'metal', 'pack', 'line'), A=29, B=22, bob=1.05))
+RUNNERS['rook'] = (rook3, ROOK, dict(hip=11.2, legx=2.6, arm_x=4.5, arm_y=(8, 19.5), sh=18.4, keep=('brim', 'trim', 'cloth', 'metal', 'pack', 'line', 'kite', 'kite2', 'stick'), A=29, B=22, bob=1.05))
 RUNNERS['latch'] = (latch3, LATCH, dict(hip=11.0, legx=3.8, arm_x=6.0, arm_y=(8, 19.5), sh=18.4, keep=('trim', 'metal', 'pack', 'lockbody', 'steel'), A=20, B=18, bob=.9))
 for _k, (_fn, _mats, _rig) in RUNNERS.items():
     anim.RIG[_k] = _rig
@@ -372,6 +372,9 @@ def rook_hover(model, phase=0.0, amount=1.0, lean=0.0):
             sg = 1 if x > 0 else -1
             flap = (14.0 if dash else 9.0) * np.sin(ph * (2 if dash else 1) + 1.0)
             anim.move(pr, rot_z(deg(sg * flap)), (sg * 2.7, 17.6, -4.9), (0, 0, 0))
+        if pr.mat in ('kite', 'kite2', 'stick') or (pr.mat == 'line' and pr.kind != 'tor'):
+            sway = (3.0 if dash else 5.0) * np.sin(ph + 2.0)     # the kite sways on its line
+            anim.move(pr, rot_z(deg(sway)) @ rot_x(deg(18.0 if dash else 0.0)), (0, 15.0, 3.0), (0, 0, 0))
     tip = 30.0 if dash else 7.0
     for pr in m.prims:
         anim.move(pr, rot_x(deg(tip)), (0, cfg['hip'], 0), (0, 0, 0))

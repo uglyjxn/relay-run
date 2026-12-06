@@ -1309,6 +1309,7 @@ func _wave_cleared() -> void:
 
 func _end(won: bool) -> void:
 	state = State.VICTORY if won else State.DEFEAT
+	_record_run(won)
 	end_t = 0.0
 	Sfx.play("victory" if won else "defeat")
 	add_shake(6.0)
@@ -1870,6 +1871,35 @@ func open_menu(screen: String) -> void:
 	Sfx.play("pick", 1.6)
 
 
+## 0.32 map select: the furthest wave and the runners that cleared Normal, per map (shown on the map cards).
+func _record_run(won: bool) -> void:
+	if Bench.running or Bench.pending:
+		return
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--autopilot") or a.begins_with("--test"):
+			return
+	var r: Dictionary = (Settings.records.get(Balance.MAP_ID, {}) as Dictionary).duplicate(true)
+	r["best"] = maxi(int(r.get("best", 0)), wave_index + (0 if won else 1))
+	var wl: Array = r.get("won", [])
+	if won and not endless and not wl.has(character):
+		wl.append(character)
+	r["won"] = wl
+	Settings.records[Balance.MAP_ID] = r
+	Settings.save_settings()
+
+
+## 0.32 (jan): New run opens the map select (a grid of map cards), then the character select.
+func open_map_select() -> void:
+	open_menu("maps")
+	menu_index = maxi(0, Balance.map_index(Balance.MAP_ID))
+
+
+func pick_map(id: String) -> void:
+	if id != Balance.MAP_ID:
+		set_map(id)
+	open_character_select()
+
+
 ## 0.13: New run opens the character select; the last pick is pre-selected.
 func open_character_select() -> void:
 	open_menu("character")
@@ -1895,6 +1925,8 @@ func close_menu() -> void:
 		return
 	menu_stack.pop_back()
 	menu_index = 0
+	if menu_screen() == "maps":
+		menu_index = maxi(0, Balance.map_index(Balance.MAP_ID))   # 0.32: back from the runner select
 	if menu_stack.is_empty():
 		paused = false
 		drag_tower = null
@@ -1922,10 +1954,12 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			if not sv.is_empty():
 				var cname: String = String(Balance.character(String(sv.get("character", ""))).get("name", ""))
 				items.append({"id": "continue", "label": "Continue run", "value": "%s%s, %s %d, %d gold" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map()))), "Endless" if bool(sv.get("endless", false)) else "wave", int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))] if not bool(sv.get("victory_offer", false)) else "%s%s, victory: Endless waits" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map())))]})
-			items.append({"id": "map", "label": "Map", "value": "<  %s  >" % Balance.map_name()})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
 			items.append({"id": "settings", "label": "Settings", "value": ""})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
+		"maps":
+			for m: Variant in Balance.MAPS:
+				items.append({"id": "mapsel:" + String((m as Dictionary)["id"]), "label": String((m as Dictionary)["name"]), "value": String((m as Dictionary).get("tier", ""))})
 		"character":
 			for cid: Variant in Balance.CHARACTER_ORDER:
 				var cd: Dictionary = Balance.character(String(cid))
@@ -1967,11 +2001,12 @@ func _menu_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
 		confirm_id = ""
+	var grid: bool = menu_screen() == "maps" or menu_screen() == "character"   # 0.32: card grids, 4 per row
 	if event.is_action_pressed("ui_up"):
-		menu_index = posmod(menu_index - 1, items.size())
+		menu_index = posmod(menu_index - (4 if grid else 1), items.size())
 		Sfx.play("ui_hover", 1.0, 0.01)
 	elif event.is_action_pressed("ui_down"):
-		menu_index = posmod(menu_index + 1, items.size())
+		menu_index = posmod(menu_index + (4 if grid else 1), items.size())
 		Sfx.play("ui_hover", 1.0, 0.01)
 	elif event.is_action_pressed("ui_left"):
 		menu_activate(String(items[menu_index]["id"]), -1)
@@ -2005,6 +2040,14 @@ func _menu_input(event: InputEvent) -> void:
 
 
 func menu_activate(id: String, dir: int) -> void:
+	if id.begins_with("mapsel:"):
+		var items_m: Array[Dictionary] = menu_items()
+		if dir != 0:
+			menu_index = posmod(menu_index + dir, items_m.size())
+			Sfx.play("ui_hover", 1.0, 0.01)
+			return
+		pick_map(id.trim_prefix("mapsel:"))
+		return
 	if id.begins_with("char:"):
 		var items_c: Array[Dictionary] = menu_items()
 		if dir != 0:
@@ -2028,7 +2071,7 @@ func menu_activate(id: String, dir: int) -> void:
 			if dir == 0:
 				if SaveGame.exists() and not _confirmed("new"):
 					return
-				open_character_select()
+				open_map_select()
 		"settings":
 			if dir == 0:
 				open_menu("settings")
@@ -3515,6 +3558,11 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		dmg *= aug_tower_mult(e, tw)
 	if e.grounded_t > 0.0:
 		dmg *= e.grounded_mult   # 0.28 Kite Winch Reel In
+	if e.pickings > 0 and source == "tower" and not (flags & DMG_QUIET):
+		e.pickings -= 1          # 0.32 Latch Easy Pickings: doubled hit(s) after a cage (Open House: 2)
+		var pm: float = kit.n("next_tower_hit_mult", 2.0)
+		dmg *= pm
+		fx.text(e.position + Vector2(0, -20), "x%s" % str(snappedf(pm, 0.1)).trim_suffix(".0"), Color("ffd27a"), 7, 0.5)
 	if source == "tower" and has_upgrade("kite_fight") and e.tether_by != null and is_instance_valid(e.tether_by):
 		dmg *= aug.v("kite_fight", "mult")
 	var armor: float = 0.0 if flags & DMG_PIERCE_ARMOR else e.armor()
@@ -4273,6 +4321,7 @@ func _cds_throw(t: Tower) -> bool:
 		return false
 	var gap: float = float(t.def["trap_gap"])
 	var best: Vector2 = Vector2.INF
+	var best_c: Array = []
 	var bd: float = INF
 	for c: Array in _lane_points_in_range(t):
 		var q: Vector2 = c[0]
@@ -4287,22 +4336,27 @@ func _cds_throw(t: Tower) -> bool:
 		if free:
 			bd = dd
 			best = q
+			best_c = c
 	if best == Vector2.INF:
 		return false
 	if full:
 		traps.erase(oldest)
-	_add_trap(t, t.position + t.muzzle(), best, float(t.def["throw_time"]), -1.0)
+	_add_trap(t, t.position + t.muzzle(), best, float(t.def["throw_time"]), -1.0, int(best_c[1]), float(best_c[2]))
 	Sfx.play("lob", 1.5, 0.1)
 	return true
 
 
-func _add_trap(t: Tower, from: Vector2, to: Vector2, fly: float, life: float) -> void:
+func _add_trap(t: Tower, from: Vector2, to: Vector2, fly: float, life: float, lane: int = -1, dist: float = -1.0) -> void:
 	traps.append({"pos": to, "from": from, "fly": fly, "fly_total": maxf(fly, 0.01), "hits": cds_trap_hits(t),
-		"uids": [], "tower": t, "life": life, "spent_t": 0.0, "pop": 0.0, "boost": 1.0})
+		"uids": [], "tower": t, "life": life, "spent_t": 0.0, "pop": 0.0, "boost": 1.0, "lane": lane, "dist": dist})
 
 
 ## Tripwire: a wire across the lane at the point nearest the tower (Killing Floor: every stretch in range).
+var cds_cast: int = 0    # 0.32: counts Tripwire casts (Latch's Return to Sender moves a foe once per cast)
+
+
 func _special_cds(t: Tower, power: float) -> void:
+	cds_cast += 1
 	var d: Dictionary = t.def
 	var spots: Array = []
 	if t.lvl(0) >= 3:
@@ -4337,7 +4391,7 @@ func _special_cds(t: Tower, power: float) -> void:
 		var q2: Vector2 = sp[0]
 		var dir: Vector2 = _lane_dir(int(sp[1]), float(sp[2]))
 		var n: Vector2 = dir.orthogonal()
-		wires.append({"pos": q2, "a": q2 + n * half, "b": q2 - n * half, "lane": int(sp[1]), "dist": float(sp[2]),
+		wires.append({"cast": cds_cast, "pos": q2, "a": q2 + n * half, "b": q2 - n * half, "lane": int(sp[1]), "dist": float(sp[2]),
 			"t": float(d["wire_time"]), "total": float(d["wire_time"]), "tower": t, "power": power, "uids": [],
 			"drop_t": t.tv(0, 3, "drop_every") if t.lvl(0) >= 3 else 0.0})
 		fx.lightning([t.position + t.muzzle(), q2] as Array[Vector2], t.color().lightened(0.3), 0.2)
@@ -4407,6 +4461,8 @@ func _update_cds(dt: float) -> void:
 				var boost: float = float(tr.get("boost", 1.0))
 				tr["boost"] = 1.0
 				damage_enemy(e, float(tw.def["trap_damage"]) * basic_damage_mult(tw) * boost, false, pos, "tower", tw)
+				if kit.is_char("latch") and not e.dead:
+					e.pickings = int(kit.n("pickings_hits", 1.0))
 				fx.spark(pos, Color("e8e0f0"), 4, 50.0)
 				Sfx.play("hit", 1.3, 0.05)
 				if int(tr["hits"]) <= 0:
@@ -4459,13 +4515,15 @@ func _update_cds(dt: float) -> void:
 			if not e3.dead and not e3.is_boss() and (not e3.elite or tw2.lvl(1) >= 2):
 				e3.hold(float(tw2.def["wire_root"]), _cds_hold_mult(tw2))
 				fx.text(e3.position + Vector2(0, -16), "SNARED", tw2.color().lightened(0.3), 6, 0.6)
+				kit.return_to_sender(e3, int(w.get("cast", 0)))
 		# Killing Floor: each wire drops a short-lived trap every second
 		if tw2.lvl(0) >= 3:
 			w["drop_t"] = float(w["drop_t"]) - dt
 			if float(w["drop_t"]) <= 0.0:
 				w["drop_t"] = tw2.tv(0, 3, "drop_every")
-				var at: Vector2 = Game.lane_point(int(w["lane"]), maxf(8.0, float(w["dist"]) - randf_range(10.0, 40.0)))[0]
-				_add_trap(tw2, w["pos"], at, 0.25, tw2.tv(0, 3, "drop_life"))
+				var ad: float = maxf(8.0, float(w["dist"]) - randf_range(10.0, 40.0))
+				var at: Vector2 = Game.lane_point(int(w["lane"]), ad)[0]
+				_add_trap(tw2, w["pos"], at, 0.25, tw2.tv(0, 3, "drop_life"), int(w["lane"]), ad)
 
 
 # ================================================================ 0.28 towers from the ChatGPT pack (jan)
@@ -4529,6 +4587,8 @@ func _prism_tick(t: Tower, dmg_mult: float) -> bool:
 			t.beam2_target = null
 			t.beam_ramp = 1.0
 			return false
+		if t.beam_target != null and is_instance_valid(t.beam_target):
+			kit.prism_retarget(t, t.beam_target.position)
 		var carry: float = t.tv(0, 1, "beam_carry") if t.lvl(0) >= 1 else float(d["beam_carry"])
 		t.beam_ramp = 1.0 + (t.beam_ramp - 1.0) * carry
 		t.beam_target = nt
@@ -4584,11 +4644,18 @@ func _special_prism(t: Tower, power: float) -> void:
 		for i in n:
 			dirs.append(dir.rotated((i - (n - 1) * 0.5) * step))
 		per = t.tv(1, 3, "fan_mult")
-	var from: Vector2 = t.position + t.muzzle()
+	var from0: Vector2 = t.position + t.muzzle()
 	var width: float = float(d["refract_width"])
 	var hit: Array[Enemy] = []
+	var segs: Array = []
 	for bd: Vector2 in dirs:
-		var to: Vector2 = from + bd * reach
+		segs.append([from0, from0 + bd * reach])
+	var ls: Array = kit.light_show_line(reach)   # 0.32 Vesper Light Show: a second beam along her last dash
+	if not ls.is_empty():
+		segs.append(ls)
+	for sg: Array in segs:
+		var from: Vector2 = sg[0]
+		var to: Vector2 = sg[1]
 		for e: Enemy in enemies:
 			if e.dead or e.is_phased() or hit.has(e):
 				continue
@@ -4603,7 +4670,7 @@ func _special_prism(t: Tower, power: float) -> void:
 			e.mark_mult = maxf(e.mark_mult, aug.v("kaleidoscope", "mark_mult"))
 		damage_enemy(e, float(d["refract_damage"]) * mult * per, true, e.body(), "tower", t, flags)
 		fx.spark(e.body(), Color("ffd4ed"), 5, 60.0)
-	fx.flash(from, 8.0, 0.15, Color("ffd4ed"))
+	fx.flash(from0, 8.0, 0.15, Color("ffd4ed"))
 	Sfx.play("special_coil", 1.35)
 
 
@@ -4710,6 +4777,7 @@ func _spore_touch(e: Enemy, g: Dictionary) -> void:
 func _spore_on_kill(e: Enemy) -> void:
 	if e.is_flying():
 		return
+	kit.popcorn(e)
 	for g: Dictionary in ground:
 		if g["kind"] != "spore" or not is_instance_valid(g["tw"]):
 			continue
@@ -4744,6 +4812,7 @@ func _special_spore(t: Tower, power: float) -> void:
 		mult *= aug.v("bloom_season", "mult")
 	var flags: int = DMG_PIERCE_ARMOR if t.lvl(0) >= 2 else 0
 	var regrow: bool = t.lvl(1) >= 3
+	var pushed: Array[int] = []
 	for c: Dictionary in clouds:
 		var age: float = 1.0 - clampf(float(c["t"]) / maxf(0.01, float(c["life"])), 0.0, 1.0)
 		var dmg: float = float(d["bloom_damage"]) * mult * (1.0 + float(d["bloom_age_mult"]) * age)
@@ -4755,6 +4824,7 @@ func _special_spore(t: Tower, power: float) -> void:
 				targets.append(e)
 		for e2: Enemy in targets:
 			damage_enemy(e2, dmg, true, e2.position, "tower", t, flags)
+		kit.backblast(targets, pushed)   # 0.32 Bracken: survivors are blown back up the lane
 		fx.ring(pos, float(c["r"]) * 0.5, rr, 0.4, t.color(), 2.0)
 		fx.smoke(pos, 8, Color(0.72, 0.83, 0.45, 0.5), rr * 0.5, 18.0, 3.0, 0.8)
 		if regrow:
@@ -4773,7 +4843,39 @@ func winch_max(t: Tower) -> int:
 
 func _winch_attack(t: Tower) -> bool:
 	var r: float = t.attack_range()
-	if t.tethers.size() >= winch_max(t):
+	# 0.32 Rook Low Hook: extra line(s) (1, Two Hooks: 2), always on a ground foe
+	var extra: int = 0
+	if kit.is_char("rook"):
+		var want: int = int(kit.n("low_hook_lines", 1.0))
+		var g: int = 0
+		var hooked: bool = false
+		for te: Enemy in t.tethers:
+			if is_instance_valid(te) and not te.dead and not te.is_flying():
+				g += 1
+		while g < want:
+			var gp: Enemy = null
+			var gd: float = r
+			for ge: Enemy in enemies:
+				if ge.dead or ge.is_phased() or ge.is_flying() or t.tethers.has(ge) or (ge.tether_by != null and is_instance_valid(ge.tether_by) and ge.tether_by != t):
+					continue
+				var dg: float = ge.position.distance_to(t.position)
+				if dg <= gd:
+					gd = dg
+					gp = ge
+			if gp == null:
+				break
+			t.tethers.append(gp)
+			t.tether_left.append(float(t.def["tether_time"]))
+			t.tether_uid.append(gp.uid)
+			gp.tether_by = t
+			t.aim = (gp.position - t.position).normalized()
+			Sfx.play("swoop", 1.5, 0.15)
+			g += 1
+			hooked = true
+		extra = mini(g, want)
+		if hooked:
+			return true   # throwing a line is this attack
+	if t.tethers.size() - extra >= winch_max(t):
 		# full: re-wind the lines it already holds
 		for i in t.tether_left.size():
 			t.tether_left[i] = float(t.def["tether_time"])
@@ -4878,6 +4980,7 @@ func _special_winch(t: Tower, power: float) -> void:
 					near.append(o)
 			for o2: Enemy in near:
 				damage_enemy(o2, t.tv(1, 3, "impact_damage") * power, true, o2.position, "tower", t)
+	kit.bowling_drop(t, targets, power)   # 0.32 Rook: the reeled foes skid back down the lane
 	stats["reeled"] = int(stats.get("reeled", 0)) + grounded
 	add_shake(juice("shake_special") * 0.5)
 	Sfx.play("slam", 1.3)

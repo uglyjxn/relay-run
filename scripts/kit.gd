@@ -5,6 +5,11 @@ extends Node2D
 ##   kestrel     - Static bar, lightning rod for Coil shocks, Arc Dash, Thunder Run
 ##   lamplighter - Lanterns that fire zones when ready, Little Bells, Festival
 ##   warden      - Living Wall (blocks lane foes), Shield Bash spots foes, Siege Order
+##   0.32 runner workshop (ChatGPT concepts, jan's fixes):
+##   vesper  - Afterglow (Prism beams leave a burning line), Laser Jump (dash through a beam), Light Show
+##   bracken - Popcorn (cloud deaths burst), Toadstool Toss (instead of dash), Backblast
+##   rook    - hovers; Low Hook (+1 Winch line on a ground foe), Springboard, Bowling Drop
+##   latch   - Easy Pickings (caged foes take x2 from the next tower hit), Repo Run, Return to Sender
 ## id "" = no kit (the older headless tests run without one).
 
 var game: Game
@@ -38,6 +43,24 @@ var block_t: float = 0.0
 var blocking: int = 0
 var siege_count: int = 0
 var anim: float = 0.0
+# 0.32 Vesper
+var afterglow: Dictionary = {}          # Tower -> {a, b, t, tick}
+var dash_from: Vector2 = Vector2.INF     # where the current dash started
+var last_dash: Array = []                # [from, to, run_time] of the last finished dash
+var jumped: Array[String] = []           # beams already burst during this dash
+var _was_dashing: bool = false
+var _dash_prev: Vector2 = Vector2.ZERO
+# 0.32 Bracken
+var toss_cd: float = 0.0
+var tosses: Array[Dictionary] = []       # {from, to, t, total, tw, slow} mushrooms in the air
+var pops: Array[Dictionary] = []         # Popcorn bursts waiting for the next frame {pos, cloud}
+# 0.32 Rook
+var spring_cd: float = 0.0
+var mirror_cd: float = 0.0     # Vesper Mirror Step (augment) cooldown
+var skids: Array[Dictionary] = []        # {e, left, tw, hit, dir}
+# 0.32 Latch
+var carry: Dictionary = {}               # a spent cage carried by Repo Run
+var sent: Dictionary = {}                # enemy uid -> Tripwire cast that already sent it back
 
 
 func setup(g: Game, char_id: String) -> void:
@@ -87,6 +110,19 @@ func reset_wave() -> void:
 	bash_hits.clear()
 	block_t = 0.0
 	blocking = 0
+	afterglow.clear()
+	dash_from = Vector2.INF
+	last_dash.clear()
+	jumped.clear()
+	_was_dashing = false
+	toss_cd = 0.0
+	tosses.clear()
+	pops.clear()
+	spring_cd = 0.0
+	mirror_cd = 0.0
+	skids.clear()
+	carry.clear()
+	sent.clear()
 	queue_redraw()
 
 
@@ -151,6 +187,14 @@ func update(dt: float) -> void:
 			_update_lanterns(dt)
 		"warden":
 			_update_warden(dt)
+		"vesper":
+			_update_vesper(dt)
+		"bracken":
+			_update_bracken(dt)
+		"rook":
+			_update_rook(dt)
+		"latch":
+			_update_latch(dt)
 	queue_redraw()
 
 
@@ -534,11 +578,363 @@ func spotted() -> Array[Enemy]:
 	return out
 
 
+# ================================================================ 0.32 Vesper: Afterglow, Laser Jump, Light Show
+func _update_vesper(dt: float) -> void:
+	var p: Player = game.player
+	mirror_cd = maxf(0.0, mirror_cd - dt)
+	var dashing: bool = p.is_dashing()
+	if dashing and not _was_dashing:
+		dash_from = p.position
+		jumped.clear()
+		_dash_prev = p.position
+	if dashing:
+		_laser_jump(_dash_prev, p.position)
+		_dash_prev = p.position
+	elif _was_dashing and dash_from != Vector2.INF:
+		if dash_from.distance_to(p.position) > 8.0:
+			last_dash = [dash_from, p.position, game.run_time]
+		dash_from = Vector2.INF
+	_was_dashing = dashing
+	# Afterglow: the abandoned beam burns for a while
+	for tw: Variant in afterglow.keys():
+		var g: Dictionary = afterglow[tw]
+		g["t"] = float(g["t"]) - dt
+		if float(g["t"]) <= 0.0 or not is_instance_valid(tw):
+			afterglow.erase(tw)
+			continue
+		g["tick"] = float(g["tick"]) - dt
+		if float(g["tick"]) > 0.0:
+			continue
+		g["tick"] = n("afterglow_tick")
+		var t: Tower = tw
+		var a: Vector2 = g["a"]
+		var b: Vector2 = g["b"]
+		var dmg: float = float(t.def["damage"]) * n("afterglow_tick_power") * game.basic_damage_mult(t)
+		for e: Enemy in game.collision_candidates(a, b, 6.0, 1.0):
+			if e.dead or e.is_phased():
+				continue
+			if Geometry2D.get_closest_point_to_segment(e.position, a, b).distance_to(e.position) <= 4.0 + e.radius:
+				game.damage_enemy(e, dmg, false, e.position, "tower", t, Game.DMG_QUIET)
+
+
+## Prism switched targets: the old beam leaves a burning line (one per Prism, the newest).
+func prism_retarget(t: Tower, old_pos: Vector2) -> void:
+	if id != "vesper" or game.state != Game.State.WAVE:
+		return
+	afterglow[t] = {"a": t.position + t.muzzle(), "b": old_pos, "t": n("afterglow_life_s"), "tick": 0.0}
+
+
+func _laser_jump(a: Vector2, b: Vector2) -> void:
+	if a.distance_to(b) < 0.01:
+		return
+	for t: Tower in game.towers:
+		if t.kind != "prism" or t.flooded:
+			continue
+		var from: Vector2 = t.position + t.muzzle()
+		var k: int = 0
+		for tg: Variant in [t.beam_target, t.beam2_target]:
+			k += 1
+			if tg == null or not is_instance_valid(tg) or (tg as Enemy).dead:
+				continue
+			var key: String = "%d:%d" % [t.get_instance_id(), k]
+			if jumped.has(key):
+				continue
+			var x: Variant = Geometry2D.segment_intersects_segment(a, b, from, (tg as Enemy).position)
+			if x == null:
+				continue
+			jumped.append(key)
+			var at: Vector2 = x
+			var r: float = n("jump_ring_radius_px")
+			var dmg: float = float(t.def["damage"]) * n("jump_ring_base_tick_mult") * game.basic_damage_mult(t)
+			for e: Enemy in game.enemies:
+				if not e.dead and not e.is_phased() and e.position.distance_to(at) <= r + e.radius:
+					game.damage_enemy(e, dmg, false, e.position, "tower", t)
+			game.fx.ring(at, 3.0, r, 0.35, Color("ffd4ed"), 2.0)
+			game.fx.flash(at, 10.0, 0.12, Color("fff2dc"))
+			game.fx.text(at + Vector2(0, -12), "LASER JUMP", Color("e3b8ff"), 7, 0.7)
+			Sfx.play("zap", 1.2, 0.05)
+			if n("laser_jump_refund") > 0.0 and mirror_cd <= 0.0:
+				# Mirror Step (augment): a Laser Jump gives the dash back
+				mirror_cd = n("laser_refund_cd_s", 2.0)
+				game.player.dash_charges = mini(game.player.dash_charges + 1, game.player.max_dash_charges())
+
+
+## Light Show: Refraction also fires along Vesper's last dash (from where it started, its direction).
+func light_show_line(reach: float) -> Array:
+	if id != "vesper" or last_dash.is_empty() or game.run_time - float(last_dash[2]) > n("light_show_window"):
+		return []
+	var a: Vector2 = last_dash[0]
+	var dir: Vector2 = ((last_dash[1] as Vector2) - a).normalized()
+	return [a, a + dir * reach]
+
+
+# ================================================================ 0.32 Bracken: Popcorn, Toadstool Toss, Backblast
+func toss_charge() -> float:
+	return 1.0 - toss_cd / maxf(0.01, game.player.dash_cooldown())
+
+
+func try_toss() -> void:
+	var p: Player = game.player
+	if not p.is_active():
+		return
+	if toss_cd > 0.0:
+		Sfx.play("denied", 1.2, 0.1)
+		return
+	var aim: Vector2 = p.position + p.facing.normalized() * n("toss_aim_px")
+	# the nearest lane point to where he aims; the bounces then run up that lane toward the entrance
+	var best: Array = []
+	var bd: float = INF
+	for li in Balance.LANES.size():
+		var d: float = 0.0
+		var total: float = game._lane_length(li)
+		while d < total:
+			var q: Vector2 = Game.lane_point(li, d)[0]
+			var dd: float = q.distance_to(aim)
+			if dd < bd:
+				bd = dd
+				best = [li, d]
+			d += 6.0
+	if best.is_empty():
+		return
+	toss_cd = p.dash_cooldown()
+	var li2: int = int(best[0])
+	var start: float = float(best[1])
+	var from: Vector2 = p.position + Vector2(0, -6)
+	for i in int(n("toss_bounces")):
+		var dist: float = maxf(0.0, start - i * n("toss_spacing_px"))
+		var at: Vector2 = Game.lane_point(li2, dist)[0]
+		var tw: Tower = _still_for(at)
+		var fly: float = 0.3 + 0.22 * i
+		tosses.append({"from": from, "to": at, "t": fly, "total": fly, "tw": tw})
+		from = at
+	Sfx.play("lob", 1.3, 0.1)
+
+
+## The nearest Spore Still that can reach a point owns the toss cloud there (null: no Still covers it).
+func _still_for(at: Vector2) -> Tower:
+	var best: Tower = null
+	var bd: float = INF
+	for t: Tower in game.towers:
+		if t.kind != "spore" or t.flooded:
+			continue
+		var d: float = t.position.distance_to(at)
+		if d <= t.attack_range() and d < bd:
+			bd = d
+			best = t
+	return best
+
+
+func _update_bracken(dt: float) -> void:
+	toss_cd = maxf(0.0, toss_cd - dt)
+	for i in range(tosses.size() - 1, -1, -1):
+		var ts: Dictionary = tosses[i]
+		ts["t"] = float(ts["t"]) - dt
+		if float(ts["t"]) > 0.0:
+			continue
+		tosses.remove_at(i)
+		var at: Vector2 = ts["to"]
+		var tw: Tower = ts["tw"] if is_instance_valid(ts["tw"]) else null
+		game.fx.dust_ring(at, 8.0, 6)
+		if tw != null:
+			game._spore_seed(tw, at)
+		else:
+			# no Still in reach (jan's fix): the bounce slows foes instead, no damage
+			var r: float = n("toss_slow_radius")
+			for e: Enemy in game.enemies:
+				if not e.dead and not e.is_flying() and e.position.distance_to(at) <= r + e.radius:
+					e.slow_amt = maxf(e.slow_amt, n("toss_slow"))
+					e.slow_t = maxf(e.slow_t, n("toss_slow_time"))
+			game.fx.ring(at, 3.0, r, 0.3, Color(0.72, 0.83, 0.45, 0.8), 1.5)
+		Sfx.play("hit", 0.8, 0.05)
+	# Popcorn bursts queued by deaths last frame (a capped number per frame)
+	var done: int = 0
+	while not pops.is_empty() and done < int(n("pop_per_frame")):
+		var pp: Dictionary = pops.pop_front()
+		done += 1
+		var pos: Vector2 = pp["pos"]
+		var c: Dictionary = pp["cloud"]
+		var tw2: Tower = c["tw"] if is_instance_valid(c["tw"]) else null
+		var dmg: float = float(c["v"]) * n("pop_cloud_dps_mult")
+		var r2: float = n("pop_radius_px")
+		for e2: Enemy in game.enemies:
+			if not e2.dead and not e2.is_phased() and not e2.is_flying() and e2.position.distance_to(pos) <= r2 + e2.radius:
+				game.damage_enemy(e2, dmg, false, e2.position, "tower", tw2, 0, String(c.get("credit", "")))
+		game.fx.ring(pos, 2.0, r2, 0.25, Color(0.85, 0.9, 0.5, 0.9), 2.0)
+		game.fx.smoke(pos, 4, Color(0.72, 0.83, 0.45, 0.5), 6.0, 14.0, 2.0, 0.5)
+
+
+## Popcorn: a ground foe that dies in a cloud bursts (strongest overlapping cloud; bursts can chain).
+func popcorn(e: Enemy) -> void:
+	if id != "bracken":
+		return
+	var best: Dictionary = {}
+	for g: Dictionary in game.ground:
+		if g["kind"] != "spore":
+			continue
+		if e.position.distance_to(g["pos"]) <= float(g["r"]) + e.radius and (best.is_empty() or float(g["v"]) > float(best["v"])):
+			best = g
+	if not best.is_empty():
+		pops.append({"pos": e.position, "cloud": best})
+
+
+## Backblast: Full Bloom blows the surviving ground foes back up their lane (the Breaker half as far).
+func backblast(targets: Array[Enemy], pushed: Array[int]) -> void:
+	if id != "bracken":
+		return
+	for e: Enemy in targets:
+		if e.dead or e.is_flying() or not e.on_lane() or pushed.has(e.uid):
+			continue
+		pushed.append(e.uid)
+		e.pull_back(n("bloom_knockback_px") * (0.5 if e.is_boss() else 1.0))
+		if n("bloom_stun_s") > 0.0 and not e.is_boss():
+			e.stun(n("bloom_stun_s"))   # Gale Bloom (augment)
+		game.fx.dust(e.position, 3, 4.0)
+
+
+# ================================================================ 0.32 Rook: hover, Springboard, Bowling Drop
+func _update_rook(dt: float) -> void:
+	spring_cd = maxf(0.0, spring_cd - dt)
+	var p: Player = game.player
+	# Springboard: dash into a foe, bounce over it and get the dash back (shared cooldown)
+	if p.is_dashing() and spring_cd <= 0.0:
+		for e: Enemy in game.enemies:
+			if e.dead or e.is_phased() or e.is_flying():
+				continue
+			if e.position.distance_to(p.position) <= p.radius + e.radius + 2.0:
+				spring_cd = n("springboard_cd_s")
+				p.dash_t += n("springboard_travel_px") / maxf(1.0, p.dash_speed())
+				p.dash_charges = mini(p.dash_charges + 1, p.max_dash_charges())
+				game.fx.dust_ring(e.position, 8.0, 6)
+				game.fx.text(p.position + Vector2(0, -18), "SPRINGBOARD", Color("7fd0c8"), 7, 0.7)
+				Sfx.play("dash", 1.3, 0.05)
+				break
+	# Bowling Drop skids
+	var speed: float = n("roll_speed")
+	for i in range(skids.size() - 1, -1, -1):
+		var sk: Dictionary = skids[i]
+		var e2: Enemy = sk["e"]
+		if not is_instance_valid(e2) or e2.dead or float(sk["left"]) <= 0.0:
+			skids.remove_at(i)
+			continue
+		var step: float = minf(float(sk["left"]), speed * dt)
+		sk["left"] = float(sk["left"]) - step
+		if e2.on_lane():
+			e2.pull_back(step)
+		else:
+			e2.position += (sk["dir"] as Vector2) * step
+		if randf() < 0.5:
+			game.fx.dust(e2.position + Vector2(0, 3), 1, 2.0)
+		var hit: Array = sk["hit"]
+		var tw: Tower = sk["tw"] if is_instance_valid(sk["tw"]) else null
+		for o: Enemy in game.enemies:
+			if o == e2 or o.dead or o.is_phased() or o.is_flying() or hit.has(o.uid):
+				continue
+			if o.position.distance_to(e2.position) <= o.radius + e2.radius + 2.0:
+				hit.append(o.uid)
+				o.stun(n("roll_stun_s"))
+				game.damage_enemy(o, n("collision_damage") * float(sk["power"]), false, o.position, "tower", tw)
+				game.fx.text(o.position + Vector2(0, -16), "STRIKE", Color("7fd0c8"), 6, 0.5)
+
+
+## Low Hook is in Game._winch_attack. Bowling Drop: Reel In skids its targets back down the lane.
+func bowling_drop(t: Tower, targets: Array[Enemy], power: float) -> void:
+	if id != "rook":
+		return
+	for e: Enemy in targets:
+		if e.dead or e.is_boss():
+			continue
+		var dir: Vector2 = (e.position - Balance.CORE_POS).normalized()
+		skids.append({"e": e, "left": n("roll_reach_px"), "tw": t, "hit": [e.uid], "dir": dir, "power": power})
+	if not targets.is_empty():
+		game.fx.text(t.position + Vector2(0, -34), "BOWLING DROP", Color("7fd0c8"), 8, 1.0)
+
+
+# ================================================================ 0.32 Latch: Easy Pickings, Repo Run, Return to Sender
+func _update_latch(_dt: float) -> void:
+	var p: Player = game.player
+	if p.is_dashing() and carry.is_empty():
+		for tr: Dictionary in game.traps:
+			if int(tr["hits"]) > 0 or float(tr["fly"]) > 0.0 or float(tr["life"]) >= 0.0:
+				continue
+			var tw: Tower = tr["tower"]
+			if not is_instance_valid(tw):
+				continue
+			if (tr["pos"] as Vector2).distance_to(p.position) <= float(tw.def["trap_radius"]) + p.radius + 3.0:
+				carry = tr
+				game.traps.erase(tr)
+				game.fx.text(p.position + Vector2(0, -18), "REPO RUN", Color("ffd27a"), 7, 0.7)
+				Sfx.play("ready", 1.4, 0.05)
+				break
+	elif not p.is_dashing() and not carry.is_empty():
+		_drop_cage()
+
+
+func _drop_cage() -> void:
+	var tr: Dictionary = carry
+	carry = {}
+	var tw: Tower = tr["tower"]
+	if not is_instance_valid(tw) or not game.towers.has(tw):
+		return
+	var p: Player = game.player
+	var gap: float = float(tw.def["trap_gap"])
+	var best: Array = []
+	var bd: float = n("pickup_snap_px")
+	for c: Array in game._lane_points_in_range(tw):
+		var q: Vector2 = c[0]
+		var dd: float = q.distance_to(p.position)
+		if dd > bd:
+			continue
+		var free: bool = true
+		for o: Dictionary in game.traps:
+			if int(o["hits"]) > 0 and (o["pos"] as Vector2).distance_to(q) < gap:
+				free = false
+				break
+		if free:
+			bd = dd
+			best = c
+	tr["hits"] = game.cds_trap_hits(tw)
+	(tr["uids"] as Array).clear()
+	tr["pop"] = 0.25
+	if not best.is_empty():
+		tr["from"] = p.position + Vector2(0, -8)
+		tr["pos"] = best[0]
+		tr["lane"] = int(best[1])
+		tr["dist"] = float(best[2])
+		tr["fly"] = 0.15
+		tr["fly_total"] = 0.15
+	game.traps.append(tr)
+	game.fx.ring(tr["pos"], 2.0, 14.0, 0.25, tw.color().lightened(0.3), 1.5)
+	game.fx.text((tr["pos"] as Vector2) + Vector2(0, -10), "RE-ARMED", tw.color().lightened(0.3), 6, 0.6)
+
+
+## Return to Sender: a foe caught by a Tripwire goes back to the last armed cage it passed (same lane, in reach).
+func return_to_sender(e: Enemy, cast: int) -> void:
+	if id != "latch" or e.dead or e.is_boss() or not e.on_lane() or int(sent.get(e.uid, -1)) == cast:
+		return
+	var best: Dictionary = {}
+	for tr: Dictionary in game.traps:
+		if int(tr["hits"]) <= 0 or float(tr["fly"]) > 0.0 or int(tr.get("lane", -1)) != e.lane:
+			continue
+		var d: float = float(tr.get("dist", -1.0))
+		if d < 0.0 or d >= e.progress or e.progress - d > n("return_reach_px"):
+			continue
+		if best.is_empty() or d > float(best["dist"]):
+			best = tr
+	if best.is_empty():
+		return
+	sent[e.uid] = cast
+	var from: Vector2 = e.position
+	e.pull_back(e.progress - float(best["dist"]))
+	game.fx.beam(from, e.position, Color("ffd27a"), 1.5, 0.3)
+	game.fx.text(e.position + Vector2(0, -16), "RETURN TO SENDER", Color("ffd27a"), 6, 0.8)
+
+
 # ================================================================ HUD
 func action_label() -> String:
 	match action():
 		"lantern": return "LAMP %d/%d" % [lanterns.size(), int(n("lantern_max"))]
 		"bash": return "BASH"
+		"throw": return "TOSS"
 	return "DASH"
 
 
@@ -556,6 +952,14 @@ func chips() -> Array:
 			out.append(["Festival %d/%d" % [lantern_shots, int(n("festival_every"))], Color("f4c840")])
 		"warden":
 			out.append(["Siege %d/%d" % [siege_count, int(n("siege_every"))], Color("a8c8f0")])
+		"vesper":
+			if not last_dash.is_empty() and game.run_time - float(last_dash[2]) <= n("light_show_window"):
+				out.append(["Light Show %.0fs" % ceilf(n("light_show_window") - (game.run_time - float(last_dash[2]))), Color("e3b8ff")])
+		"rook":
+			out.append(["Springboard" if spring_cd <= 0.0 else "Springboard %.0fs" % ceilf(spring_cd), Color("7fd0c8") if spring_cd <= 0.0 else Color("8aa8a4")])
+		"latch":
+			if not carry.is_empty():
+				out.append(["Carrying a cage", Color("ffd27a")])
 	return out
 
 
@@ -618,6 +1022,31 @@ func _draw_body() -> void:
 				draw_rect(Rect2(lp + Vector2(-2, -10), Vector2(4, 2)), Color("6a5a48"))
 				if in_zone:
 					draw_arc(lp + Vector2(0, -4), 8.0, 0.0, TAU, 12, Color(1, 1, 1, 0.5 * flick), 1.0)
+		"vesper":
+			for tw: Variant in afterglow.keys():
+				var g: Dictionary = afterglow[tw]
+				var al: float = clampf(float(g["t"]) / maxf(0.01, n("afterglow_life_s")), 0.0, 1.0)
+				draw_line(g["a"], g["b"], Color(1.0, 0.55, 0.85, 0.35 * al), 4.0)
+				draw_line(g["a"], g["b"], Color(1.0, 0.9, 0.95, 0.7 * al), 1.5)
+			if not last_dash.is_empty() and game.run_time - float(last_dash[2]) <= n("light_show_window"):
+				var da: Vector2 = last_dash[0]
+				var db: Vector2 = last_dash[1]
+				for di in 6:
+					var f0: float = float(di) / 6.0
+					draw_line(da.lerp(db, f0), da.lerp(db, f0 + 0.08), Color(0.89, 0.72, 1.0, 0.35), 1.0)
+		"bracken":
+			for ts: Dictionary in tosses:
+				var k: float = 1.0 - float(ts["t"]) / maxf(0.01, float(ts["total"]))
+				var at: Vector2 = (ts["from"] as Vector2).lerp(ts["to"], k) + Vector2(0, -sin(k * PI) * 14.0)
+				draw_circle(at + Vector2(0, 2), 3.0, Color("e4d2ae"))
+				draw_circle(at, 4.0, Color("c97a5e"))
+				draw_circle(at + Vector2(-1, -1), 1.0, Color("f0d0b0"))
+		"latch":
+			if not carry.is_empty():
+				var cp: Vector2 = game.player.position + Vector2(0, -28)
+				draw_rect(Rect2(cp + Vector2(-4, -4), Vector2(8, 8)), Color("ffd27a"), false, 1.0)
+				for bx in 3:
+					draw_line(cp + Vector2(-2 + bx * 2, -4), cp + Vector2(-2 + bx * 2, 4), Color("e8e0f0"), 1.0)
 		"warden":
 			for e: Enemy in game.enemies:
 				if e.dead or e.spot_t <= 0.0:

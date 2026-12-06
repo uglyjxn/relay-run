@@ -2,6 +2,42 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Four tower runners and a map select (0.32)
+
+ChatGPT's runner workshop (Vesper, Bracken, Rook, Latch), finished with jan: three kit fixes and four rounds of art
+(preview page https://claude.ai/artifact/HPvmrmkD7Zb6AHdVfANRBx). Art in `tools/art_b/models7.py` (rendered 1.2x
+bigger than ChatGPT's models so they match the first four runners).
+
+- **Vesper** (Prism Relay, 4 hearts, +5% speed; prism hood, robe with a gold hem, crystal shoes).
+  Afterglow: a Prism beam that switches targets leaves a burning line for 2 s. Laser Jump (dash): dashing through a
+  Prism beam bursts a ring of light where you cross it. Light Show (jan's fix, was a 360 sweep round the tower): every
+  Refraction also fires a second beam along your last dash for 8 s.
+- **Bracken** (Spore Still, 5 hearts; half the height of the others, mossy belly, glowing pouches). Popcorn: ground foes
+  that die in a spore cloud burst and hurt foes nearby (bursts chain, capped per frame). Toadstool Toss replaces the
+  dash: a mushroom bounces 3 times up the lane, a Spore Still cloud on each bounce; with no Still in reach it slows
+  foes instead (jan's fix). Backblast: Full Bloom blows the survivors back up the lane (the Breaker half as far).
+- **Rook** (Kite Winch, 4 hearts, +12% speed): hovers low while moving (the lift is drawn in code, so take-off and
+  landing are smooth), lands when idle, leans into a hover dash; flies a kite on a line. Low Hook (jan's fix): every
+  Winch holds one extra line, always on a ground foe. Springboard (dash): dash into a foe to bounce over it and get
+  your dash back (every 3 s). Bowling Drop: Reel In skids its targets back down the lane, knocking down foes they hit.
+- **Latch** (C.D.S., 6 hearts; padlock head, iron boots). Easy Pickings: a foe caught by a cage takes double damage
+  from the next tower hit. Repo Run (dash): dash through a spent cage to carry it; it lands re-armed on the lane where
+  you stop. Return to Sender: Tripwire sends snared foes back to the last armed cage they passed (once per cast, not
+  the Breaker).
+- **16 own cards** (4 per new runner, 165 augments): Long Exposure, Wide Aperture, Slow Burn, Mirror Step; Deep
+  Pockets, Springy Cap, Puffball, Gale Bloom; Updraft, Heavy Ball, Steel Line, Two Hooks; Sticky Fingers, Long Leash,
+  Cheap Shot, Open House. New kit numbers: `laser_jump_refund`, `bloom_stun_s`, `low_hook_lines`, `pickings_hits`.
+- **Map select** (jan: "like bloons td6", our own look): *New run* opens a 4x2 grid of map cards (floor picture with
+  roads, entrances and core; difficulty tier from `data/maps.tres` `tier`; best wave reached; a pip per runner who
+  cleared Normal there, kept in `settings.cfg` `[play] records`), the selected map's description below. Enter goes on
+  to the runner select; Esc there goes back to the maps. The title lost its map row and map preview.
+- **Runner select:** two rows of four compact cards and a detail panel with the kit lines and the runner's own cards.
+- `--test=runners32` (all 12 kit parts, the 16 cards); menus, qol, maps, augments3 and titleshots follow the new flow.
+- Smart bot, layout A seed 1, each runner's tower first in `--kinds`, start card fixed to Lane Watch (`--augment=`):
+  Rook lost on wave 15, Vesper 12, Bracken 10, Latch 9. With a random start card Vesper, Bracken and Latch drew Long
+  Echo / Iron Shins and fell on wave 5 (no Bell on the field), so the start card matters more than the runner. The bot
+  never uses Toadstool Toss aiming, Repo Run or Laser Jump on purpose; no balance change made.
+
 ## ChatGPT's twist maps: Tidemill Floodway and Waystone Divide (0.31)
 
 Batch 3 of the ChatGPT pack, maps 2 and 3 (jan's go). Built from ChatGPT's specs with our map maker
