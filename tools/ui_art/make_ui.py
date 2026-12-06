@@ -1,7 +1,7 @@
 """0.35 (jan): pixel-art UI kit + hand-made pixel title logo for the menus (title, map select, runner select).
 
 Every piece is drawn pixel by pixel here (1 art px = 1 base px of the 640x360 game screen) and written to
-art/ui/<skin>/. Three looks for jan to pick from:
+art/ui/<skin>/. Three looks were drawn for jan's pick; he chose "trail" (2026-12-06), the only one written by default (--all writes all):
   gilded  - dark plum wood, bevelled gold trim, teal gems (grown out of the 0.14 Gilded UI)
   trail   - warm planks, nails, cream signboard plates, an orange runner's logo with speed lines
   crystal - night slate blocks, silver trim, glowing core-cyan runes and a crystal in the logo
@@ -13,6 +13,8 @@ import sys
 import numpy as np
 from PIL import Image
 
+ALL = "--all" in sys.argv   # also write the two looks jan did not pick (gilded, crystal) for comparison
+sys.argv = [a for a in sys.argv if a != "--all"]
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "art", "ui")
 
 
@@ -772,7 +774,7 @@ def spark(img, x, y):
 # ------------------------------------------------------------------ main
 def main():
     tiers = {"Beginner": "8cf06b", "Intermediate": "ffd24a", "Advanced": "ff9a3c", "Expert": "ff5a5a"}
-    for skin in SKINS:
+    for skin in (SKINS if ALL else ["trail"]):   # jan picked B Trail sign (2026-12-06)
         save(logo(skin), skin, "logo")
         save(frame_piece(skin, 48, 12, 3, True), skin, "panel")
         save(frame_piece(skin, 32, 8, 2, False), skin, "card")

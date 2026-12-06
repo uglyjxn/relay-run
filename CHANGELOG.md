@@ -2,6 +2,34 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Pixel-art menus: title, map select, runner select (0.35)
+
+jan asked for the start menu, the map select and the runner select to "actually look good", with pixel-art UI elements
+and a pixel-art title instead of a font. Three looks were shown on a pick page
+(https://claude.ai/artifact/CVX2hBPUijXiXX2pgfaWMW); jan picked **B "Trail sign"** and had the towers taken out of the
+background.
+
+- **Logo:** "CHUD-RUN" is hand-built pixel lettering (8x10-cell glyphs at 4 px, banded orange face, bevel, 4 px depth,
+  cream rim, a slant), with speed lines, a dashed chalk trail and dust puffs. It bobs gently on the title.
+- **Background:** a painted pixel scene instead of the dimmed map: golden-hour sky with sun and drifting clouds, two
+  mountain ranges, buttes, a canyon valley with shrubs and cacti, the lane winding up to the core crystal on a mesa
+  (the real core sprite, softly glowing), lamp posts, and a rock ledge on each side where the eight runners idle.
+  The map select, runner select and the title's settings show the same scene, darkened.
+- **UI kit (pixel art, 1 art px = 1 screen px at 640x360):** plank panels and cards with nails, cream signboard
+  buttons (orange when selected), a red ribbon header, sunken picture frames, nameplates, key caps, difficulty gems.
+  All 9-slices (tiled), drawn by `tools/ui_art/make_ui.py` into `art/ui/trail/`; `scripts/ui_kit.gd` (UiKit) draws them.
+- **Title:** each entry is its own button (Continue shows the save under its label), arrow markers on the selected one,
+  the runners on the ledges, key-cap hints (Up / Down, Enter / A).
+- **Map select:** framed map pictures, difficulty as 1-4 gems on a plate, best wave, one square per runner who cleared
+  the map, a details panel with the map's name, gems and tier.
+- **Runner select:** portraits on a small stage tinted in the runner's colour, the selected card lifts, kit and own
+  cards in the plank panel, key-cap hints.
+- **Controls screen:** two columns (the single list ran off the bottom of the screen, hiding *Reset keys* and *Back*).
+- Navigation is unchanged (4 cards per row, same keys and controller buttons). `--test=titleshots` now also checks the
+  art loads and the cards / buttons fit, and takes pictures of the title's settings and controls.
+- The in-game HUD and pause menu stay Gilded. `--ui-skin=` and `make_ui.py --all` keep the two looks jan did not pick
+  (gilded, crystal) reproducible for comparison; only `trail` ships.
+
 ## Tower-gated drafts and 24 new tower augments (0.34)
 
 jan asked that tower augments only show up for towers you have built, and for more augments for the newer towers

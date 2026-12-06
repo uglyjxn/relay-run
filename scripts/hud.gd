@@ -349,7 +349,9 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 		"settings":
 			return Rect2(160, 74 + i * 17, 320, 15)
 		"controls":
-			return Rect2(110, 48 + i * 14.0, 420, 13)
+			# 0.35: two columns (the single list ran off the bottom of the screen: Reset keys / Back were hidden)
+			var half: int = (n + 1) / 2
+			return Rect2(40 + (i / half) * 284, 50 + (i % half) * 15.0, 276, 14)
 		"character":
 			# 0.32: eight runners, two rows of four compact cards (the detail panel sits below)
 			return Rect2(12 + (i % 4) * 155, 46 + (i / 4) * 72, 149, 68)
@@ -1621,7 +1623,14 @@ func _draw_menu() -> void:
 	if scr == "title":
 		return   # 0.35: the title draws its own pixel buttons
 	var items: Array[Dictionary] = game.menu_items()
-	if scr == "settings" and _ornate():
+	if scr == "settings" and game.state == Game.State.TITLE:
+		# 0.35: from the title, settings sit on the Trail-sign panel under the ribbon like the other menus
+		UiKit.nine(self, "panel", Rect2(144, 64, 352, items.size() * 17 + 18))
+		UiKit.banner(self, Vector2(320, 50), 170, "SETTINGS", 14)
+	elif scr == "controls" and game.state == Game.State.TITLE:
+		UiKit.nine(self, "panel", Rect2(28, 26, 584, ((items.size() + 1) / 2) * 15.0 + 34))
+		text(self, Vector2(320, 40), "CONTROLS  -  Enter: rebind (then press a key, Esc cancels).  Controller buttons are fixed.", 8, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	elif scr == "settings" and _ornate():
 		Ornate.frame(self, Rect2(148, 66, 344, items.size() * 17 + 14), Color(0, 0, 0, 0), 2, anim, [], 0.85)
 		Ornate.ribbon(self, Vector2(320, 52), 160, 22, ACCENT)
 		Ornate.shadow_text(self, Vector2(320, 58), "SETTINGS", 16, Ornate.pal()["title"], HORIZONTAL_ALIGNMENT_CENTER)

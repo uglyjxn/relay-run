@@ -190,7 +190,7 @@ Persistent rules for anyone (human or Claude) working in this folder.
   front; Shatter Pulse, stuns, nets and the Harpoon get through. Keep that narrow so it counters the Ballista only.
 - HUD: bottom bar = tower icon + cooldown pie, ready first; the route arrow to the nearest READY zone is a
   setting (on by default); hold Alt for ranges; a wave progress bar with crown marks sits under the top bar.
-- The title screen is Gilded now (jan's pick #16): Jersey 20, ribbon, Hunter logos beside the name; Benchmark
+- 0.25: the title screen was Gilded (jan's pick #16); since 0.35 it is the pixel-art Trail-sign menu. Benchmark
   lives in Settings (title only).
 - `install_game.py` merges: render only the atlases you changed (`build_game.py OUT <keys>`), the rest of
   `hd2_meta.gd` stays.
@@ -206,6 +206,14 @@ Persistent rules for anyone (human or Claude) working in this folder.
   saved, never re-locked by selling); the runner's own tower counts from the start. Combo cards use `needs` (all) /
   `needs_any`. A new tower card must have `tower`; a card naming a second tower needs `needs`.
 - 0.34 tower cards (jan took all 24 of https://claude.ai/artifact/9dXpRVYPdmgxVNLGqNFazt) live in `scripts/aug34.gd`.
+
+## Pixel-art menus (0.35, jan 2026-12-06)
+- jan picked look B "Trail sign" (https://claude.ai/artifact/CVX2hBPUijXiXX2pgfaWMW) for the title, map select and runner
+  select, and said to take the towers out of the background. Logo, frames, buttons, ribbon, key caps, gems and the painted
+  menu scene are pixel art made by `tools/ui_art/make_ui.py` + `make_bg.py` into `art/ui/trail/` (never hand-edit them;
+  1 art px = 1 base px, 9-slices drawn by `scripts/ui_kit.gd`). No towers in the menu scene. The in-game HUD stays Gilded.
+- Scene spots (core, lamps) are printed by `make_bg.py`; paste them into `UiKit.BG_*` when the scene changes.
+- Check menu changes with `--test=titleshots --shots=DIR` under a display and look at the pictures.
 
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
@@ -244,8 +252,8 @@ Persistent rules for anyone (human or Claude) working in this folder.
 
 ## UI rules (0.7)
 - 0.14: the in-game UI is "Gilded" ornate (jan's pick): `scripts/ornate.gd` draws frames, bars, ribbons,
-  gems and buttons; draft card frames show rarity (bronze / silver / gold). The title screen is not
-  restyled yet: ask jan before changing it. UI font: Jersey 20 (jan picked it over Pixelify Sans, 0.14);
+  gems and buttons; draft card frames show rarity (bronze / silver / gold). The title / map / runner
+  screens use the 0.35 pixel-art menu kit instead (see above). UI font: Jersey 20 (jan picked it over Pixelify Sans, 0.14);
   jan had the joke augments' ">greentext" card flavour lines removed, so keep cards to name + effect.
 - HUD bars must never cover build spots: the build bar starts at `Hud.BUILD_BAR_Y` (336) and the
   bottom planters sit at y 320. Check a new spot or bar height against the `--test=qol` check.

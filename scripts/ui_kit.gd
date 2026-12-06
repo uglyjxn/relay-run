@@ -5,7 +5,7 @@ extends RefCounted
 ## drawn pixel by pixel by tools/ui_art/make_ui.py (never hand-edit them). 1 art px = 1 base px.
 ## Frames are 9-slices (StyleBoxTexture, tiled edges and centre), so they stretch to any rect.
 
-static var skin: String = "gilded"
+static var skin: String = "trail"   # jan picked look B "Trail sign" (2026-12-06)
 static var _tex: Dictionary = {}
 static var _boxes: Dictionary = {}
 
@@ -154,14 +154,13 @@ static func tier_gems(ci: CanvasItem, p: Vector2, tier: String) -> float:
 
 
 # ------------------------------------------------------------------ 0.35: the painted menu scene
-## Spots in the scene from tools/ui_art/make_bg.py (it prints them): core foot, lamp heads, towers beside the lane.
+## Spots in the scene from tools/ui_art/make_bg.py (it prints them): core foot, lamp heads.
+## jan: no towers in the background (they did not look good there).
 const BG_CORE := Vector2(486, 186)
 const BG_LAMPS: Array[Vector2] = [Vector2(205, 341), Vector2(231, 309), Vector2(206, 281), Vector2(120, 258), Vector2(232, 245), Vector2(315, 236), Vector2(403, 228), Vector2(434, 222), Vector2(473, 217)]
-const BG_TOWERS: Array[Vector3] = [Vector3(260, 309, 0.78), Vector3(124, 264, 0.62), Vector3(302, 247, 0.56), Vector3(380, 236, 0.52), Vector3(455, 228, 0.5)]
-const BG_TOWER_KEYS: Array[String] = ["ballista", "bell", "coil", "mortar", "prism"]
 
 
-## The menu scene (sky, drifting clouds, valley with the lane, the core on its mesa, towers along the lane).
+## The menu scene (sky, drifting clouds, valley with the lane, the core on its mesa).
 ## shade > 0 darkens it for the map / runner select so the cards stay readable.
 static func scene(ci: CanvasItem, size: Vector2, t: float, shade: float = 0.0) -> void:
 	var sky: Texture2D = tex("bg_sky")
@@ -178,17 +177,6 @@ static func scene(ci: CanvasItem, size: Vector2, t: float, shade: float = 0.0) -
 	var land: Texture2D = tex("bg_land")
 	if land != null:
 		ci.draw_texture_rect(land, Rect2(Vector2.ZERO, size), false)
-	# towers beside the lane (far ones a little hazy)
-	for i in BG_TOWERS.size():
-		var s: Vector3 = BG_TOWERS[i]
-		var key: String = BG_TOWER_KEYS[i % BG_TOWER_KEYS.size()]
-		if Art.tex.has(key):
-			var hz: float = clampf((300.0 - s.y) / 90.0, 0.0, 1.0)
-			var mod: Color = Color(1, 1, 1).lerp(Color(0.55, 0.6, 0.85) if night else Color(0.95, 0.8, 0.75), hz * 0.45)
-			if night:
-				mod = mod.darkened(0.35)
-			var h: float = Art.tex[key].get_size().y * float(Art.tex_scale.get(key, 1.0)) * s.z
-			Art.draw_sprite(ci, key, Vector2(s.x, s.y - h * 0.42), false, s.x > 320.0, mod, s.z)
 	# the core crystal on its plinth, with a soft pulse of light
 	var pulse: float = 0.5 + 0.5 * sin(t * 2.0)
 	var glow: Color = Color("6fe3ff")

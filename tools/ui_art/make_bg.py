@@ -6,7 +6,7 @@ runners stand on the title. Layers (art/ui/<skin>/):
   bg_sky.png    sky, sun / moon, stars, far ranges (opaque)
   bg_clouds.png a tileable strip of clouds (scrolled slowly in game)
   bg_land.png   mesa, valley, lane, lamps, foreground ledges (transparent above the land)
-Towers and runners are drawn in game from the real sprites. Run: python3 tools/ui_art/make_bg.py [OUT]
+The core and the runners are drawn in game from the real sprites (jan: no towers in the background). Run: python3 tools/ui_art/make_bg.py [OUT]
 """
 import os
 import sys
@@ -14,6 +14,8 @@ import math
 import numpy as np
 from PIL import Image
 
+ALL = "--all" in sys.argv   # also write the two looks jan did not pick (gilded, crystal) for comparison
+sys.argv = [a for a in sys.argv if a != "--all"]
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "art", "ui")
 W, H = 640, 360
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
@@ -425,6 +427,8 @@ def land_layer(P):
 
 def main():
     for skin, P in PAL.items():
+        if not ALL and skin != "trail":
+            continue
         d = os.path.join(OUT, skin)
         os.makedirs(d, exist_ok=True)
         sky = sky_layer(P)
@@ -438,18 +442,12 @@ def main():
         comp.alpha_composite(cl, (0, 60))
         comp.alpha_composite(Image.fromarray(land, "RGBA"))
         comp.save(os.path.join("/tmp", "bgprev_%s.png" % skin))
-    # spots for the game: lamp heads (night glow) and tower spots beside the lane (x, y, scale)
+    # spots for the game: lamp heads (night glow)
     road = road_path()
-    towers = []
-    for i, side in [(70, 1), (128, -1), (176, 1), (222, -1), (262, 1)]:
-        x, y, hw = road[i]
-        k = 0.45 + 0.5 * np.clip((y - VALLEY_TOP) / (H - VALLEY_TOP), 0, 1)
-        towers.append([round(x + side * (hw + 12 * k)), round(y), round(float(k), 2)])
     import json
     # paste these into scripts/ui_kit.gd (BG_* constants) when the scene changes
     print("BG_CORE", list(CORE))
     print("BG_LAMPS", [list(map(int, l)) for l in lamps])
-    print("BG_TOWERS", towers)
     print("ok")
 
 
