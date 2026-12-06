@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_xaf5e")
-notes = "0.19 (jan): 15 Normal waves, harder and steadier than 0.17 (no wave-4 cliff), then Endless. count_mult/gap_mult (3, 0.4) scale every group that is not elite, a boss or marked exact. t = start time (s), lane 0 = the lane, 2 = sent twice half a gap apart, gap = seconds between spawns, elite = crowned version, exact = count and gap as written. threat = the warning shown in the wave preview. endless = how Endless (after the Normal victory) builds its waves: hp_mult starts at hp_base and grows by hp_growth per wave, counts by count_growth (up to count_cap), gaps shrink by gap_shrink (down to gap_min); elite_base + 1 per elite_every waves crowned foes (elite_max), crown waves every crown_every add crown_extra; boss_theme every boss_every waves; past spawn_budget foes get tougher instead of more; at max_alive the rest of the wave waits. themes rotate in a shuffled order."
+notes = "0.28: Kilnback, Standardbearer, Threadkeeper and Tollwing join from wave 4 as exact groups. 0.19 (jan): 15 Normal waves, harder and steadier than 0.17 (no wave-4 cliff), then Endless. count_mult/gap_mult (3, 0.4) scale every group that is not elite, a boss or marked exact. t = start time (s), lane 0 = the lane, 2 = sent twice half a gap apart, gap = seconds between spawns, elite = crowned version, exact = count and gap as written. threat = the warning shown in the wave preview. endless = how Endless (after the Normal victory) builds its waves: hp_mult starts at hp_base and grows by hp_growth per wave, counts by count_growth (up to count_cap), gaps shrink by gap_shrink (down to gap_min); elite_base + 1 per elite_every waves crowned foes (elite_max), crown waves every crown_every add crown_extra; boss_theme every boss_every waves; past spawn_budget foes get tougher instead of more; at max_alive the rest of the wave waits. themes rotate in a shuffled order."
 data = {
 "count_mult": 3,
 "gap_mult": 0.4,
@@ -124,7 +124,7 @@ data = {
 }, {
 "name": "Iron Footsteps",
 "hp_mult": 1.5,
-"threat": "Armoured Heavies with Menders behind them. Kill the healers, burst the armour with specials.",
+"threat": "Armoured Heavies with Menders behind them. Kill the healers, burst the armour with specials. Threadkeepers string triplines off the road: go round them or dash through.",
 "groups": [{
 "count": 4,
 "gap": 2,
@@ -183,11 +183,18 @@ data = {
 "lane": 0,
 "t": 38,
 "type": "grunt"
+}, {
+"count": 2,
+"gap": 7,
+"lane": 0,
+"t": 11,
+"type": "threadkeeper",
+"exact": true
 }]
 }, {
 "name": "Bat Hours",
 "hp_mult": 1.75,
-"threat": "Flyers. Harriers dive at you, Darters at the core. The Mortar cannot hit them without Airburst.",
+"threat": "Flyers. Harriers dive at you, Darters at the core. The Mortar cannot hit them without Airburst. A Kilnback: at half health its shell cracks and it sprints. Save a special.",
 "groups": [{
 "count": 5,
 "gap": 1.2,
@@ -242,6 +249,13 @@ data = {
 "lane": 2,
 "t": 40,
 "type": "grunt"
+}, {
+"count": 1,
+"gap": 4,
+"lane": 0,
+"t": 24,
+"type": "kilnback",
+"exact": true
 }]
 }, {
 "name": "Crowned",
@@ -319,7 +333,7 @@ data = {
 }, {
 "name": "Long Shadows",
 "hp_mult": 2.35,
-"threat": "Sappers plant kegs beside your towers. Stamp them out before they blow: a tight loop has to leave its route. New: Bulwarks. Their shield stops Ballista bolts from the front: hit them from the side, or with shells and shocks.",
+"threat": "Sappers plant kegs beside your towers. Stamp them out before they blow: a tight loop has to leave its route. New: Bulwarks. Their shield stops Ballista bolts from the front: hit them from the side, or with shells and shocks. Tollwings steal loose gold: pick it up first or shoot them down.",
 "groups": [{
 "count": 2,
 "gap": 5,
@@ -406,11 +420,18 @@ data = {
 "t": 18,
 "type": "bulwark",
 "exact": true
+}, {
+"count": 2,
+"gap": 8,
+"lane": 0,
+"t": 21,
+"type": "tollwing",
+"exact": true
 }]
 }, {
 "name": "Black Feathers",
 "hp_mult": 2.75,
-"threat": "Glimmers fade out unless you are near them. Go out along the lane so your towers can hit them.",
+"threat": "Glimmers fade out unless you are near them. Go out along the lane so your towers can hit them. Standardbearers rally the foes ahead: stun or hold them while the flag goes up.",
 "groups": [{
 "count": 8,
 "gap": 0.6,
@@ -491,6 +512,13 @@ data = {
 "t": 44,
 "type": "glimmer",
 "elite": true
+}, {
+"count": 2,
+"gap": 10,
+"lane": 0,
+"t": 9,
+"type": "standardbearer",
+"exact": true
 }]
 }, {
 "name": "Tithe of Iron",
@@ -668,6 +696,27 @@ data = {
 "lane": 0,
 "t": 38,
 "type": "harrier"
+}, {
+"count": 2,
+"gap": 6,
+"lane": 0,
+"t": 19,
+"type": "kilnback",
+"exact": true
+}, {
+"count": 2,
+"gap": 8,
+"lane": 0,
+"t": 8,
+"type": "threadkeeper",
+"exact": true
+}, {
+"count": 1,
+"gap": 4,
+"lane": 0,
+"t": 23,
+"type": "standardbearer",
+"exact": true
 }]
 }, {
 "name": "Brood Tide",
@@ -870,6 +919,20 @@ data = {
 "t": 20,
 "type": "bulwark",
 "exact": true
+}, {
+"count": 3,
+"gap": 5,
+"lane": 0,
+"t": 17,
+"type": "tollwing",
+"exact": true
+}, {
+"count": 2,
+"gap": 7,
+"lane": 0,
+"t": 29,
+"type": "kilnback",
+"exact": true
 }]
 }, {
 "name": "Crown Procession",
@@ -970,7 +1033,7 @@ data = {
 "t": 18,
 "type": "bulwark",
 "exact": true
-},  {
+}, {
 "count": 1,
 "gap": 4,
 "lane": 0,
@@ -1088,6 +1151,27 @@ data = {
 "lane": 0,
 "t": 14,
 "type": "bulwark",
+"exact": true
+}, {
+"count": 2,
+"gap": 8,
+"lane": 0,
+"t": 10,
+"type": "standardbearer",
+"exact": true
+}, {
+"count": 3,
+"gap": 6,
+"lane": 0,
+"t": 17,
+"type": "kilnback",
+"exact": true
+}, {
+"count": 2,
+"gap": 9,
+"lane": 0,
+"t": 3,
+"type": "threadkeeper",
 "exact": true
 }]
 }, {

@@ -60,6 +60,38 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Frames: `<runner>_cliff` strips from `tools/art_b/cliffmoves.py` via `build_game.py` (arms spread sideways in poses,
   or the big hats hide them). A new runner needs its strip. A vault must never keep a blocked dash alive (`--test=cliff`).
 
+## ChatGPT content (0.28, jan 2026-12-05)
+- jan had ChatGPT make foes, towers and maps with our tools and said to add all of it in batches (check page
+  https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq). Batch 1 (0.28): Kilnback, Standardbearer, Threadkeeper, Tollwing
+  (`tools/art_b/models5.py`, rendered ~25% bigger than ChatGPT's concepts) and the maps Slate Quarry, Frostgate Pass,
+  Ashen Cloister. Batch 2 (0.29): the towers Prism Relay (`prism`), Spore Still (`spore`), Kite Winch (`winch`),
+  art `tools/art_b/models6.py` (4 action frames per look, `Tower.frame_key28`). Next: the twist maps.
+- Kite Winch Reel In grounds flyers (`Enemy.grounded_t`: `is_flying()` is false, extra damage); anything that checks
+  "is this a flyer" must use `is_flying()`, not `def["flying"]`, so grounded foes count as ground foes.
+- The build bar has 8 cards (keys 1-8); a 9th tower needs a new bar layout.
+- Twist maps (0.30+): Cinder Switchyard (`cinder`): two lanes, `switchyard` in its arena table, `Game.set_signal` swaps
+  the floor (`cinder_n` / `cinder_s`, both from the map maker) and sends `reserve` wave groups down the signalled road
+  (lever locked during a wave, saved). South reserve stopped before the core = bonus gold.
+- Tidemill Floodway (`tide`, 0.31): `floodway` in its arena table; one shelf is always flooded (floor `tide_w` / `tide_e`,
+  build masks of both ORed so the dry shelf is build ground), the gates swap at `swap_at` of every wave with a warning.
+  A flooded tower (`Tower.flooded`) neither attacks nor fires its special; nothing is built on the flooded shelf.
+- Waystone Divide (`waystone`, 0.31): two lanes from opposite sides (0 WEST, 1 EAST), `waystones` in its arena table.
+  During a wave a dash into a stone moves the runner to the other (`Game._update_waystones`, right after the runner's
+  move, so no zone on the skipped route fires); shared cooldown, the arrival stone is blocked until the runner leaves
+  it. Trails drawn point to point must skip long gaps (Chuddy's chalk skips segments over 20 px).
+- Foe alternate states draw from their own atlases via `Enemy.look()`; numbers in enemies.tres. Threadkeeper lines
+  only ever slow the runner (never block, never touch towers or foes).
+- Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
+
+## Tower runners and map select (0.32, jan 2026-12-06)
+- Runners 5-8 (ChatGPT concepts, finished with jan): Vesper (Prism), Bracken (Spore Still, action "throw" = Toadstool
+  Toss instead of a dash), Rook (Kite Winch, hovers: `hover_height` lift drawn in `Player._draw_body`, `rook_idle`
+  atlas when landed), Latch (C.D.S.). Art: `tools/art_b/models7.py` (x1.2 scale). Kit fixes jan approved: Light Show =
+  2nd Refraction beam along the last dash (never a sweep round the tower), Low Hook = extra Winch line on a ground foe,
+  toss without a Still slows. The Breaker is exempt from Return to Sender and Bowling Drop, half Backblast.
+- New Run flow: title -> map select (`maps` screen, 4 per row, `tier` in maps.tres, records in Settings.records) ->
+  runner select (2 rows of 4). A 9th map or runner needs a new grid layout in `Hud.menu_item_rect`.
+
 ## Maps (0.10, jan 2026-12-01)
 - Displayed title is "chud-run" (folder stays piss1). Title-screen map selector: "Alpha Map" (the 0.9
   map) and "Switchback" (plain ground, no background yet, zigzag lane, one entrance, early-round-style

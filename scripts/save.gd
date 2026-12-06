@@ -53,6 +53,8 @@ static func snapshot(g: Game) -> Dictionary:
 		# 0.19 Endless: older saves have none of these and load as Normal runs
 		"endless": g.endless,
 		"endless_seed": g.endless_seed,
+		"signal_lane": g.signal_lane,   # 0.30 Cinder Switchyard
+		"flood_side": g.flood_side,     # 0.30 Tidemill Floodway
 		"crown_seed": g.crown_seed,
 		"counter_tower": g.counter_tower,
 		"accepted_contract": g.accepted_contract,
@@ -79,6 +81,8 @@ static func apply(g: Game, d: Dictionary) -> void:
 	g.layaway_debt = int(d.get("layaway_debt", 0))
 	g.endless = bool(d.get("endless", false))
 	g.endless_seed = int(d.get("endless_seed", 0))
+	g.set_signal(int(d.get("signal_lane", 0)), true)
+	g.set_flood(int(d.get("flood_side", 0)), true)
 	g.crown_seed = String(d.get("crown_seed", str(g.endless_seed)))
 	g.counter_tower = String(d.get("counter_tower", ""))
 	g.accepted_contract = String(d.get("accepted_contract", ""))

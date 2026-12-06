@@ -42,6 +42,9 @@ var TOWER_RADIUS: float = 10.0
 var PLAYER: Dictionary = {}
 var JUICE: Dictionary = {}
 var AMBIENCE: Dictionary = {}       # 0.18 ground life (pigeons, leaves, bugs) and plain-ground details, see arena.tres
+var WAYSTONES: Dictionary = {}     # 0.31 Waystone Divide: the linked pair of runner warp stones (arena table)
+var FLOODWAY: Dictionary = {}      # 0.30 Tidemill Floodway: shelves, floors per flooded side, swap timing (arena table)
+var SWITCHYARD: Dictionary = {}    # 0.30 Cinder Switchyard: signal levers, floors per signal, reserve bonus (arena table)
 var FLOOR: String = ""            # "town" = Old Town Square art in art/floors/, "" = plain tiles
 var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena.tres
 ## 0.26: where towers may stand, painted by the map maker (art/floors/<floor>_build.png, 2 world units per
@@ -172,6 +175,9 @@ func select_map(id: String) -> void:
 	PLAYER = a["player"]
 	JUICE = a["juice"]
 	FLOOR = String(a.get("floor", ""))
+	SWITCHYARD = a.get("switchyard", {})
+	FLOODWAY = a.get("floodway", {})
+	WAYSTONES = a.get("waystones", {})
 	DAY_NIGHT = a.get("day_night", {})
 	AMBIENCE = a.get("ambience", {})
 	BUILD_MASK = null

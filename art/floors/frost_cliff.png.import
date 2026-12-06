@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://b43jxsp2dekjp"
+path="res://.godot/imported/frost_cliff.png-a27fc167ba89da5f77cb7a1c2730bfe3.image"
+
+[deps]
+
+source_file="res://art/floors/frost_cliff.png"
+dest_files=["res://.godot/imported/frost_cliff.png-a27fc167ba89da5f77cb7a1c2730bfe3.image"]
+
+[params]
+

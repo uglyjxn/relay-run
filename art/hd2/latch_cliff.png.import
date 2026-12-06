@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://0ycndk50wvyq"
+path="res://.godot/imported/latch_cliff.png-a4cf415d08c3a7c9f88f80a3cb0b98c6.image"
+
+[deps]
+
+source_file="res://art/hd2/latch_cliff.png"
+dest_files=["res://.godot/imported/latch_cliff.png-a4cf415d08c3a7c9f88f80a3cb0b98c6.image"]
+
+[params]
+

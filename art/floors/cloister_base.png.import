@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://blawd0v32em1"
+path="res://.godot/imported/cloister_base.png-0bea58316f8f1d9e523e589c4a66e1db.image"
+
+[deps]
+
+source_file="res://art/floors/cloister_base.png"
+dest_files=["res://.godot/imported/cloister_base.png-0bea58316f8f1d9e523e589c4a66e1db.image"]
+
+[params]
+

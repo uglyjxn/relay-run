@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://2h2ooga18a1a"
+path="res://.godot/imported/quarry_build.png-975c23a11545df8a89a1f285f26f0b0c.image"
+
+[deps]
+
+source_file="res://art/floors/quarry_build.png"
+dest_files=["res://.godot/imported/quarry_build.png-975c23a11545df8a89a1f285f26f0b0c.image"]
+
+[params]
+

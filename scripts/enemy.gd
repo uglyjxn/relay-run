@@ -14,6 +14,12 @@ extends Node2D
 ##             (Game.plant_keg), then returns to the lane. The runner stamps the keg out by walking over it.
 ##   phaser  - Glimmer: flies the lane and fades out (cannot be hit) for a moment every few seconds,
 ##             unless the runner is close to it
+## 0.28 (jan's go on the ChatGPT concepts):
+##   lane    - Kilnback: at shell_at of its hp the shell cracks (short pause), then it runs open: no armour, fast
+##           - Standardbearer: raises its flag (windup) and hastens up to rally_max foes ahead on its lane;
+##             a stun or a hold during the windup cancels the rally
+##           - Threadkeeper: stops now and then to string a tripline off the road (Game.triplines)
+##   toll    - Tollwing: flies the lane and grabs dropped gold; drops it again when it dies
 ## Enemies are pooled: setup() must reset every field.
 
 var game: Game
@@ -83,6 +89,22 @@ var snared: Array = []        # 0.17 C.D.S.: traps / wires that already hit this
 var trap_t: float = 0.0       # 0.20 Cage Fee: just hit by a trap or wire
 var static_t: float = 0.0     # 0.20 Static Cling: shocked by a Coil
 var glow_t: float = 0.0       # 0.20 Afterglow: a Glimmer kept visible
+var shell_state: int = 0      # 0.28 Kilnback: 0 shelled, 1 cracking, 2 open
+var shell_t: float = 0.0
+var rally_cd: float = 0.0     # 0.28 Standardbearer: time to the next rally
+var rally_wind: float = 0.0   # > 0 while the flag goes up
+var haste_t: float = 0.0      # 0.28 rallied by a Standardbearer
+var haste_mult: float = 1.0
+var next_line: float = 0.0    # 0.28 Threadkeeper: lane distance of the next tripline
+var line_wind: float = 0.0    # > 0 while it spins a line
+var line_side: float = 1.0
+var carried: int = 0          # 0.28 Tollwing: stolen gold
+var spore_cd: float = 0.0     # 0.28 Spore Still cloud tick
+var reserve: bool = false     # 0.30 Cinder Switchyard: part of the signalled reserve packet
+var grounded_t: float = 0.0   # 0.28 Kite Winch Reel In: a flyer pulled down (not flying, takes more damage)
+var grounded_mult: float = 1.0
+var tether_by: Tower = null   # 0.28 Kite Winch holding this foe
+var pickings: int = 0    # 0.32 Latch Easy Pickings: caught by a cage, the next tower hit(s) deal double
 
 static var _next_uid: int = 1
 
@@ -156,6 +178,22 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	trap_t = 0.0
 	static_t = 0.0
 	glow_t = 0.0
+	shell_state = 0
+	shell_t = 0.0
+	rally_cd = float(def.get("rally_cd", 0.0)) * 0.5
+	rally_wind = 0.0
+	haste_t = 0.0
+	haste_mult = 1.0
+	next_line = float(def.get("line_first", 0.0))
+	line_wind = 0.0
+	line_side = 1.0 if (uid % 2) == 0 else -1.0
+	carried = 0
+	spore_cd = 0.0
+	reserve = false
+	grounded_t = 0.0
+	grounded_mult = 1.0
+	tether_by = null
+	pickings = 0
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
@@ -190,7 +228,7 @@ func is_chaser() -> bool:
 
 
 func is_flying() -> bool:
-	return bool(def.get("flying", false))
+	return bool(def.get("flying", false)) and grounded_t <= 0.0
 
 
 ## 0.16: the middle of the sprite (where bolts, lightning and tower heads aim).
@@ -229,10 +267,42 @@ func is_marked() -> bool:
 	return mark_t > 0.0
 
 
+## 0.28 Kilnback: the open state replaces its base numbers (before elites, crowns and modifiers).
+func base_stat(key: String) -> float:
+	if shell_state == 2 and def.has("open_" + key):
+		return float(def["open_" + key])
+	return float(def[key])
+
+
+## 0.28: the atlas this foe draws from (Kilnback cracking / open, Standardbearer and Threadkeeper casting,
+## a loaded Tollwing).
+func look() -> String:
+	match kind:
+		"kilnback":
+			return "kilnback_tell" if shell_state == 1 else ("kilnback_open" if shell_state == 2 else kind)
+		"standardbearer":
+			return "standardbearer_tell" if rally_wind > 0.0 else kind
+		"threadkeeper":
+			return "threadkeeper_tell" if line_wind > 0.0 else kind
+		"tollwing":
+			return "tollwing_loaded" if carried > 0 else kind
+	return kind
+
+
+## 0.28 Kilnback: called by Game.damage_enemy after a hit that it survives.
+func check_shell() -> void:
+	if shell_state != 0 or dead or not def.has("shell_at") or hp > max_hp * float(def["shell_at"]):
+		return
+	shell_state = 1
+	shell_t = float(def["break_time"])
+	vel = Vector2.ZERO
+	game.on_shell_break(self)
+
+
 func armor() -> float:
 	if armor_break_t > 0.0:
 		return 0.0
-	return float(def["armor"]) + (float(Balance.ELITE["armor_add"]) if elite else 0.0) + float(crown.get("armor_add", 0.0))
+	return base_stat("armor") + (float(Balance.ELITE["armor_add"]) if elite else 0.0) + float(crown.get("armor_add", 0.0))
 
 
 func stun(t: float) -> void:
@@ -280,6 +350,9 @@ func update(delta: float) -> void:
 	trap_t = maxf(0.0, trap_t - delta)
 	static_t = maxf(0.0, static_t - delta)
 	glow_t = maxf(0.0, glow_t - delta)
+	haste_t = maxf(0.0, haste_t - delta)
+	spore_cd = maxf(0.0, spore_cd - delta)
+	grounded_t = maxf(0.0, grounded_t - delta)
 	_update_dots(delta)
 	if dead:
 		return
@@ -287,6 +360,9 @@ func update(delta: float) -> void:
 		slow_t -= delta
 	else:
 		slow_amt = 0.0
+	if (held_t > 0.0 or stun_t > 0.0) and rally_wind > 0.0:
+		rally_wind = 0.0   # 0.28: a hold or stun breaks the rally; the cooldown is spent
+		game.fx.text(position + Vector2(0, -20), "RALLY BROKEN", Color("9ff0ff"), 7, 0.9)
 	if held_t > 0.0:
 		held_t -= delta   # 0.17 C.D.S. nets and wires hold any foe, the boss included
 		vel = Vector2.ZERO
@@ -298,7 +374,13 @@ func update(delta: float) -> void:
 		lunge_state = 0
 		queue_redraw()
 		return
-	var speed: float = float(def["speed"]) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * crown_speed * game.contract_speed * game.foe_speed_mult(self)
+	if shell_state == 1:
+		shell_t -= delta   # 0.28 Kilnback: the shell cracks off
+		if shell_t <= 0.0:
+			shell_state = 2
+		queue_redraw()
+		return
+	var speed: float = base_stat("speed") * (haste_mult if haste_t > 0.0 else 1.0) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * crown_speed * game.contract_speed * game.foe_speed_mult(self)
 	if lure_state != 0:
 		_update_lure(delta, speed)
 		queue_redraw()
@@ -310,7 +392,14 @@ func update(delta: float) -> void:
 		"boss": _update_boss(delta, speed)
 		"sapper": _update_sapper(delta, speed)
 		"phaser": _update_phaser(delta, speed)
+		"toll": _update_toll(delta, speed)
 		_:
+			if kind == "standardbearer" and _update_rally(delta):
+				queue_redraw()
+				return
+			if kind == "threadkeeper" and _update_spin(delta):
+				queue_redraw()
+				return
 			_update_lane(delta, speed)
 			if kind == "mender":
 				heal_t -= delta
@@ -364,6 +453,8 @@ func _advance(step: float, speed: float) -> void:
 			step = 0.0
 	if path_i >= path.size():
 		at_core = true
+		if reserve:
+			game.reserve_leaked = true
 		if role != "diver":
 			game.charge_leak(self)
 
@@ -479,6 +570,58 @@ func _move_to(to: Vector2, spd: float, delta: float) -> bool:
 	vel = d / l * spd
 	position += vel * delta
 	return false
+
+
+## 0.28 Standardbearer: true while the flag goes up (it stands still).
+func _update_rally(delta: float) -> bool:
+	if rally_wind > 0.0:
+		rally_wind -= delta
+		vel = Vector2.ZERO
+		if rally_wind <= 0.0:
+			game.rally(self)
+		return true
+	rally_cd -= delta
+	if rally_cd <= 0.0 and not at_core and lure_state == 0 and game.rally_targets(self).size() > 0:
+		rally_cd = float(def["rally_cd"])
+		rally_wind = float(def["rally_windup"])
+		vel = Vector2.ZERO
+		return true
+	return false
+
+
+## 0.28 Threadkeeper: true while it spins a tripline (it stands still).
+func _update_spin(delta: float) -> bool:
+	if line_wind > 0.0:
+		line_wind -= delta
+		vel = Vector2.ZERO
+		if line_wind <= 0.0:
+			game.add_tripline(self, line_side)
+			line_side = -line_side
+		return true
+	if not at_core and progress >= next_line:
+		next_line = progress + float(def["line_gap"])
+		if game.tripline_spot(self, line_side).size() > 0 and game.triplines_of(self) < int(def["line_max"]):
+			line_wind = float(def["line_windup"])
+			vel = Vector2.ZERO
+			return true
+	return false
+
+
+## 0.28 Tollwing: flies the lane picking up dropped coins; at the core the loot is gone.
+func _update_toll(delta: float, speed: float) -> void:
+	if at_core:
+		if carried > 0:
+			game.toll_escape(self)
+		_attack_core(delta)
+		return
+	_fly_lane(delta, speed)
+	if carried < int(def["carry_cap"]):
+		var got: int = game.coins.grab(position, float(def["grab_radius"]), int(def["carry_cap"]) - carried)
+		if got > 0:
+			carried += got
+			attack_anim = 0.3
+			game.fx.text(position + Vector2(0, -18), "+%dg" % got, Color("ffb050"), 7, 0.6)
+			Sfx.play("coin", 0.7, 0.05)
 
 
 func _update_phaser(delta: float, speed: float) -> void:
@@ -653,7 +796,7 @@ func _attack_core(delta: float) -> void:
 	if not reached_core:
 		reached_core = true
 		game.on_foe_reached_core(self)
-	game.damage_core(float(def["core_dps"]) * (1.5 if elite else 1.0) * delta, kind)
+	game.damage_core(base_stat("core_dps") * (1.5 if elite else 1.0) * delta, kind)
 	if attack_anim <= 0.0:
 		attack_anim = 0.5
 
@@ -662,11 +805,12 @@ func _attack_core(delta: float) -> void:
 func leave_corpse(fx: Fx) -> void:
 	var fly: bool = is_flying()
 	var fps: float = 12.0 if fly else 8.0
-	var key: String = Art.frame(kind, anim * fps)
+	var lk: String = look()
+	var key: String = Art.frame(lk, anim * fps)
 	var h: float = Art.height(key) * scale_k
 	var lift: float = (7.0 + sin(anim * 5.0) * 1.5) if fly else 0.0
-	if Art.hd2.has(kind):
-		var df: Array = Art.dir_frame(kind, anim * fps, vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position))
+	if Art.hd2.has(lk):
+		var df: Array = Art.dir_frame(lk, anim * fps, vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position))
 		# the corpse is drawn centred on its feet minus half its height: line the cell's foot up with ours
 		var fk: String = df[0]
 		var fh: float = Art.height(fk) * scale_k
@@ -722,15 +866,18 @@ func _draw_body() -> void:
 		off += (Balance.CORE_POS - position).normalized() * 2.0
 	# 0.6: real frame cycles replace the old 1 px bob (walk ~8 fps, wings ~12 fps)
 	var bob: float = 0.0
-	var fps: float = 12.0 if fly else 8.0 * clampf(vel.length() / maxf(1.0, float(def["speed"])), 0.5, 1.5)
-	var fkey: String = Art.frame(kind, anim * fps)
+	var fps: float = 12.0 if fly else 8.0 * clampf(vel.length() / maxf(1.0, base_stat("speed")), 0.5, 1.5)
+	var lk: String = look()
+	if lk != kind and (shell_state == 1 or rally_wind > 0.0 or line_wind > 0.0):
+		fps = 3.0   # 0.28: the two cast poses
+	var fkey: String = Art.frame(lk, anim * fps)
 	# 0.24 style-B art: a view per facing (s / se / e / ne / n, west mirrored), drawn by the feet
-	var hd: bool = Art.hd2.has(kind)
+	var hd: bool = Art.hd2.has(lk)
 	var hd_flip: bool = false
 	var feet: Vector2 = Vector2(0, r * 0.6)
 	if hd:
 		var face: Vector2 = vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position)
-		var df: Array = Art.dir_frame(kind, anim * fps, face)
+		var df: Array = Art.dir_frame(lk, anim * fps, face)
 		fkey = df[0]
 		hd_flip = df[1]
 		if fly:
@@ -738,7 +885,7 @@ func _draw_body() -> void:
 	var mod: Color = Color.WHITE
 	if slow_amt > 0.0:
 		mod = Color(0.75, 0.85, 1.25)
-	if armor_break_t > 0.0 and armor() <= 0.0 and float(def["armor"]) > 0.0:
+	if armor_break_t > 0.0 and armor() <= 0.0 and base_stat("armor") > 0.0:
 		mod = Color(1.25, 0.9, 0.8)
 	if stun_t > 0.0:
 		mod = Color(1.3, 1.3, 0.6)
@@ -778,6 +925,12 @@ func _draw_body() -> void:
 		Art.draw_at_foot(self, fkey, off + Vector2(0, lift) + feet, flashing, hd_flip, mod, scale_k)
 	else:
 		Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
+	if reserve:
+		# 0.30 Cinder Switchyard: the reserve packet carries a small orange pennant
+		var py: float = -h * 0.5 - 6.0 - lift + bob * 2.0 - (7.0 if elite else 0.0)
+		var px: float = spread.x + 4.0
+		draw_line(Vector2(px, py + 6.0), Vector2(px, py - 2.0), Color("3a2a20"), 1.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(px, py - 2.0), Vector2(px + 5.0, py), Vector2(px, py + 2.0)]), Color("ffad67"))
 	if elite:
 		# crown pip
 		var crown_color: Color = Color(String(crown.get("color", "ffd84a")))
@@ -801,6 +954,28 @@ func _draw_body() -> void:
 			draw_rect(Rect2(nc + Vector2(sx * nr - 1.0, nr * 0.6), Vector2(2, 2)), Color(0.35, 0.3, 0.3))
 		if held_mult > 1.0:
 			draw_arc(nc, nr + 2.0, 0.0, TAU, 20, Color(0.89, 0.79, 0.54, 0.5 + 0.3 * sin(anim * 8.0)), 1.0)
+	if haste_t > 0.0:
+		# 0.28 rallied: little gold chevrons trail behind it
+		var back: Vector2 = -vel.normalized() if vel.length_squared() > 1.0 else Vector2.LEFT
+		for i3 in 2:
+			var cp: Vector2 = back * (r + 2.0 + i3 * 4.0 + fmod(anim * 12.0, 4.0)) + Vector2(0, -3)
+			var sd: Vector2 = back.orthogonal() * 2.5
+			draw_polyline(PackedVector2Array([cp + sd - back * 2.0, cp, cp - sd - back * 2.0]), Color("ffd070", 0.85), 1.0)
+	if rally_wind > 0.0:
+		var rr: float = float(def["rally_range"]) * (1.0 - rally_wind / maxf(0.01, float(def["rally_windup"])))
+		draw_arc(Vector2(0, -3), maxf(4.0, rr), 0.0, TAU, 28, Color("ffd070", 0.8), 1.0)
+		Hud.text(self, Vector2(0, -h * 0.5 - 8), "!", 12, Color("ffd070"), HORIZONTAL_ALIGNMENT_CENTER)
+	if line_wind > 0.0:
+		var spot: Array = game.tripline_spot(self, line_side)
+		if spot.size() == 2:
+			var k2: float = 1.0 - line_wind / maxf(0.01, float(def["line_windup"]))
+			var a2: Vector2 = (spot[0] as Vector2) - position
+			var b2: Vector2 = (spot[1] as Vector2) - position
+			draw_line(a2, a2.lerp(b2, k2), Color("bff6f0", 0.6), 1.0)
+			for ep: Vector2 in [a2, b2]:
+				draw_circle(ep, 2.0, Color("8af0e8", 0.9))
+	if carried > 0:
+		Hud.text(self, Vector2(0, -h * 0.5 - 8 - lift), "%d" % carried, 9, Color("ffd84a"), HORIZONTAL_ALIGNMENT_CENTER)
 	if kind == "mender" and heal_t < 0.4:
 		draw_arc(Vector2(0, -3), r + 3.0 + (0.4 - heal_t) * 10.0, 0.0, TAU, 16, Color(0.55, 0.95, 0.45, heal_t * 2.0), 1.0)
 	if stun_t > 0.0:

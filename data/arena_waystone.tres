@@ -1,0 +1,111 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_nokjj"]
+
+[resource]
+script = ExtResource("1_nokjj")
+notes = "0.31 Waystone Divide (ChatGPT twist map, jan's go): two lanes from opposite sides (0 = WEST, 1 = EAST) that meet at the core; waystones = the linked pair of runner warp stones (points, radius = trigger radius, cooldown = shared seconds after a warp, warp_time = the blink). A warp fires no zones on the way. 0.28 Slate Quarry (ChatGPT map concept, jan's go): copied from the Alpha table, lanes / core / floor / props written by the map maker. 0.24 (style-B art): floor = the lit floor (art/floors/<floor>_base = day, <floor>_lamps = night light added on top, scaled by lamps and by how dark the tint is; day_night.light_add = true, night_luma = luma of the darkest tint). ambience (0.18, looks only) = ground life: pigeons in flocks that scatter when the runner or a foe is within scare_dist and come back after pigeon_return seconds, a leaf blown in every leaf_every seconds (at most leaf_max, pushed by wind), butterflies by day, fireflies at night, moths round the lamp posts (lamps = their positions in the floor art), props = lamps, barrels, stalls and puddles in the floor art where pigeons do not land. floor = which floor art to draw (town = Old Town Square). day_night = the floor darkens every waves_per_step waves: tint multiplies the floor, lamps/lanterns fade in their light layers (0..1), fade_time = seconds of the cross-fade in the break. Arena geometry, the core, the runner and build spots (0.16: build_spots are no longer shown, towers stand anywhere valid; the list is kept as suggested positions for the autopilot and old saves). Free placement: tower_spacing = least distance between tower centres (a little under zone_radius), lane_clear = least distance from a lane centre line, core_clear = from the core. lanes = the lanes in use (alpha 0.4: one entrance). lanes_two_entrances = the 0.3 two-lane layout, kept for later levels; its build spots were those of 0.3."
+data = {
+"ambience": {
+"butterflies": 3,
+"fireflies": 10,
+"flock": 3,
+"lamp_clear": 0.0,
+"lamps": [Vector2(202, 213), Vector2(285, 266), Vector2(422, 123), Vector2(486, 187)],
+"leaf_every": [2.5, 6.0],
+"leaf_max": 6,
+"moths": true,
+"pigeon_return": [8.0, 16.0],
+"pigeons": 6,
+"props": [Vector2(79, 148), Vector2(107, 144), Vector2(537, 195), Vector2(564, 189), Vector2(202, 213), Vector2(285, 266), Vector2(422, 123), Vector2(486, 187), Vector2(266, 177), Vector2(382, 203), Vector2(327, 75), Vector2(61, 245), Vector2(118, 280), Vector2(586, 75), Vector2(185, 149), Vector2(462, 253), Vector2(596, 153), Vector2(241, 105)],
+"scare_dist": 30.0,
+"wind": Vector2(24, 5)
+},
+"arena": Vector2(640, 360),
+"build_spots": [Vector2(304, 142), Vector2(332, 232), Vector2(364, 160), Vector2(272, 204), Vector2(300, 256), Vector2(368, 202), Vector2(328, 108), Vector2(232, 216), Vector2(400, 140), Vector2(260, 268), Vector2(368, 88), Vector2(268, 160), Vector2(440, 140), Vector2(188, 196)],
+"core_hp": 150.0,
+"core_pos": Vector2(321, 187),
+"core_radius": 17.0,
+"day_night": {
+"fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.34,
+"steps": [{
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Noon",
+"tint": Color(1, 1, 1, 1)
+}, {
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Golden hour",
+"tint": Color(1, 0.84, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Dusk",
+"tint": Color(0.67, 0.59, 0.77, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Night",
+"tint": Color(0.43, 0.455, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Night market",
+"tint": Color(0.41, 0.43, 0.64, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Deepest night",
+"tint": Color(0.31, 0.32, 0.52, 1)
+}],
+"waves_per_step": 2
+},
+"floor": "waystone",
+"flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
+"hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-16, 93), Vector2(83.7, 93), Vector2(89.8, 93.8), Vector2(95.5, 96), Vector2(132.8, 115.9), Vector2(138.3, 119.9), Vector2(142.4, 125.1), Vector2(145.1, 131.3), Vector2(146, 138), Vector2(146, 190.9), Vector2(146.8, 197.3), Vector2(149.2, 203.2), Vector2(153.1, 208.3), Vector2(158.1, 212.3), Vector2(212.2, 245), Vector2(218.8, 247.8), Vector2(225.9, 248.6), Vector2(232.9, 247.4), Vector2(290.2, 228.6), Vector2(297.2, 224.9), Vector2(302.8, 219.3), Vector2(313, 205)], [Vector2(656, 267), Vector2(569, 267), Vector2(561.4, 265.8), Vector2(554.5, 262.3), Vector2(515.5, 234.5), Vector2(509.9, 228.9), Vector2(506.2, 221.9), Vector2(505, 214.1), Vector2(505, 156.9), Vector2(504.1, 150.3), Vector2(501.5, 144.1), Vector2(497.3, 138.9), Vector2(491.9, 134.9), Vector2(432.5, 102.7), Vector2(425.5, 100.2), Vector2(418.2, 99.8), Vector2(411, 101.5), Vector2(356.2, 124.2), Vector2(350.7, 127.3), Vector2(346.2, 131.7), Vector2(342.9, 137.1), Vector2(327, 173)]],
+"lane_names": ["WEST", "EAST"],
+"lanes_two_entrances": [],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"accel": 1500.0,
+"cliff_climb_mult": 0.625,
+"cliff_hop_mult": 1.25,
+"cliff_skid_time": 0.09,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 32.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0,
+"build_mask": true,
+"cliff_mask": true,
+"waystones": {"points": [Vector2(96, 156), Vector2(552, 202)], "radius": 16.0, "cooldown": 6.0, "warp_time": 0.18, "names": ["WEST STONE", "EAST STONE"]}
+}

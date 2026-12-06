@@ -1,4 +1,4 @@
-# chud-run (alpha 0.25)
+# chud-run (alpha 0.32)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -17,36 +17,36 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 
 ## At a glance
 
-- **Two maps (0.26):** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
-  a road switching back down three terraces). Each lane follows something in the world: canyon walls, ledges, bridges.
+- **Eight maps:** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
+  a road switching back down three terraces) since 0.26; since 0.28 Slate Quarry, Frostgate Pass and Ashen Cloister
+  (ChatGPT map concepts, built with the map maker); since 0.30 Cinder Switchyard, two roads that merge before the core,
+  where a signal lever set between waves decides which road the flagged reserve packet takes; since 0.31 Tidemill Floodway (one causeway between two low shelves that take turns flooding: towers on the flooded shelf stop) and Waystone Divide (two roads from opposite sides; dash into a waystone to come out at the other). Each lane follows something in the world: canyon walls, ledges, walls.
   Towers cannot stand on water, cliff faces, fields or big props.
 - **Cliff moves (0.27):** walk up a ledge and the runner jumps and mantles over it (slower than walking), walk off one and
   they scree-slide down it (faster), dash into one and they vault it at full dash speed, as smooth as dashing on flat ground.
   Both shift from day to night as the run goes on. Endless mode opens after a Normal victory.
-- **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
-- **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
+- **Eight runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar);
+  since 0.32 Vesper (Prism Relay), Bracken (Spore Still), Rook (Kite Winch) and Latch (C.D.S.).
+- **Map select (0.32):** *New run* opens a grid of map cards (picture, difficulty, best wave, which runners cleared it), then the runner select.
+- **Eight towers** (Ballista, Bell, Mortar, Coil, C.D.S.; Prism Relay, Spore Still and Kite Winch since 0.29), each with two upgrade paths of three tiers and its own look per path,
   at most five of each type on the field.
-- **Eleven foe types** (the Bulwark since 0.25) plus crowned elites, a boss, and optional contracts from wave 6.
-- **143 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
+- **Fifteen foe types** (the Bulwark since 0.25; Kilnback, Standardbearer, Threadkeeper and Tollwing since 0.28) plus crowned elites, a boss, and optional contracts from wave 6.
+- **165 augments** in drafts of three, with rerolls, a frozen card and six synergy sets.
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
 
-## What's new in 0.25
+## What's new in 0.32
 
-jan picked 16 suggestions from the 0.24 review. Full notes: [CHANGELOG.md](CHANGELOG.md).
+Four new runners for the newer towers (ChatGPT's concepts, finished with jan) and a map select. Full notes: [CHANGELOG.md](CHANGELOG.md).
 
-- **Smoother Normal:** the 0.24 Harder Normal rules come in step by step (crowns from wave 9, shorter gaps from 11,
-  counter-crown from 12) instead of all on wave 9; waves 4-8 are a bit harder; late waves have less HP per foe and more
-  foes, so they end sooner.
-- **Coil rework** (range 140, harder shocks, Fork hits 2 more foes), **Ballista** a notch weaker, **Sanctuary** heals 2.
-- **Overcharge:** a finished tower can keep taking gold: +10% damage, speed and special power per level.
-- **Bulwark:** a new lane foe behind a shell shield that stops Ballista bolts from the front.
-- **HUD:** tower icons with cooldown pies in the bottom bar (ready first), an arrow to the nearest ready zone, a wave
-  progress bar, filling zone pies, Alt for ranges, clearer crowds and crowns, a Gilded title screen.
-- **Smart bot** and `tools/bot_report.py` for balance runs.
+- **Vesper** (Prism Relay): Afterglow, Laser Jump, Light Show. **Bracken** (Spore Still): Popcorn, Toadstool Toss
+  (replaces the dash), Backblast. **Rook** (Kite Winch, hovers): Low Hook, Springboard, Bowling Drop.
+  **Latch** (C.D.S.): Easy Pickings, Repo Run, Return to Sender. Each has 4 own augment cards (165 in all).
+- **Map select:** *New run* opens a grid of map cards with a picture, a difficulty tier, your best wave and a pip for
+  each runner who cleared the map; then the runner select, now two rows of four with a detail panel.
 
-0.24 (painted art, lit maps, Harder Normal) and older notes: [CHANGELOG.md](CHANGELOG.md).
+0.25 to 0.31 notes: [CHANGELOG.md](CHANGELOG.md).
 
 ## Launch
 
@@ -72,7 +72,7 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
 | Build: left-click open ground | | Buy the selected tower type there (the ghost shows if it fits) |
 | Build: F | A | Buy the selected tower type where the runner stands |
-| Build: 1–5, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
+| Build: 1–8, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
 | Build: Q / E or click the card | X / Y | Buy the next tier of upgrade path 1 / 2. On a finished tower the maxed path's card buys Overcharge (0.25) |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
@@ -84,8 +84,11 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Augment pick: R, or click the Reroll button under a card | Y | Reroll the highlighted card (2 rerolls per newly rolled card) |
 | Augment pick: F, or click the Freeze button under a card | X | Freeze the highlighted card: it comes back in the next draft with 0 rerolls (press again to unfreeze) |
 | G, or click the ▶▶ button top-right | Right stick click | Game speed x1 / x2 (during build and waves) |
-| Title: Map row + left / right, or click | D-pad left / right | Choose the map (Alpha Map, Switchback) |
-| New run: left / right + Enter, or click a card | D-pad + A | Choose the runner (Chuddy, Kestrel, Lamplighter, Warden) |
+| New run: arrows + Enter, or click a map card | D-pad + A | Choose the map (0.32: a grid of 8 cards; Esc goes back) |
+| Build (Cinder Switchyard): click a signal lever, or stand on it and press Place | Place button on the lever | Send the flagged reserve packet down that road next wave |
+| Wave (Waystone Divide): dash into a waystone | Dash into a waystone | Come out at the other stone (shared 6 s cooldown; leave the stone you arrived at before it can carry you back) |
+| After the map: arrows + Enter, or click a card | D-pad + A | Choose the runner (2 rows of 4; Esc goes back to the maps) |
+| Wave (Bracken): dash key | A | Toadstool Toss instead of a dash (5 s cooldown) |
 | Esc / P | Start | Pause menu (resume, settings, restart, save and quit, quit), also during an augment draft. *Restart run* and *New run* (over a saved run) need a second press |
 | Hold Alt | | Show every tower's attack range, in a wave too (0.25) |
 | F3 | | Debug overlay: DPS per tower, runner DPS, pool counters |
@@ -146,6 +149,10 @@ Keyboard keys can be rebound in *Settings → Controls*. Controller buttons are 
 | Sapper | Plants a powder keg beside a tower; after 5 s it jams the tower. Walk over the keg to stamp it out (0.12) |
 | Glimmer | Flyer that fades out (cannot be hit) 1.5 s of every 4 s, unless the runner is within 60 px (0.12) |
 | Bulwark | Lane foe behind a round shell shield (0.25, jan's pick "Shell Dome"). Ballista bolts that hit the shield from the front deal 15%; from the side or behind, and every other attack, hit normally. Shatter Pulse, stuns, nets and the Harpoon get past the shield. From wave 7 on both maps |
+| Kilnback | Armoured bruiser (0.28). At half health its shell cracks: a short stop, then it sprints with no armour. Save a special for the sprint |
+| Standardbearer | Raises its flag (0.75 s, "!") and speeds up the next 3 foes ahead on its lane for 3 s. A stun or a C.D.S. hold during the flag raise breaks the rally (0.28) |
+| Threadkeeper | Stops now and then to string a tripline off the road (two bright end pips). Walking across it slows you for 1.4 s; go round it or dash through to cut it. Lines vanish with their owner (0.28) |
+| Tollwing | Flyer that grabs loose gold coins on its lane (count shown over it). Shot down, it drops the loot plus its bounty; at the core the loot is gone (0.28) |
 | The Breaker | Wave 15 boss (see above) |
 
 Flyers: the Mortar cannot hit them until it has **Airburst**. The other towers can.
@@ -162,6 +169,9 @@ Each tower has two paths of three tiers. One path can go to tier 3 while the oth
 | Mortar (120) | Shells on ground groups / Lane Bombardment: 3 near-instant shells on the biggest groups | **Barrage**: Cluster Shells (3 bomblets), Firebed (burning ground), Carpet Bombing (special walks 8 shells up the busiest lane) | **Flak**: Airburst (hits flyers), Concussion (stun + knock back), Skyfall (special ×2 vs elites and boss, craters slow) |
 | C.D.S. (95, 0.17) | Throws cage traps onto the lane (3 hits; run over a spent one to re-arm it) / Tripwire: a wire across the lane, 60 + root 2 s | **Barbs**: Serrated Spikes (5 hits, bleed), Minefield (last hit explodes, 6 traps), Killing Floor (wires on every lane stretch in range drop traps) | **Nets**: Skyhook Nets (traps hold flyers), Snag Line (wires hold elites, held foes take +50%), Gallows Net (special nets the biggest foe, boss too, x2 damage) |
 | Coil (110) | Shocks the nearest foe (range 140) / chain lightning that starts at you | **Arc**: Fork (shock jumps to 2 more foes), Overload (every 3rd shock chains 4), Storm Cloak (special wraps you in static for 4 s) | **Capacitor**: Conductor (chain starts farther, +2 jumps), Ground Rod (special makes every tower fire at once), Relay Coil (any other special also fires a ready Coil) |
+| Prism Relay (115, 0.29) | A beam on the foe furthest along, 4 per 0.25 s, charging +0.25x per tick up to x3 while it stays on one foe, a new target keeps 35% of the charge (hits flyers) / Refraction: a 230 px piercing beam down the busiest line, 85 to each foe | **Focus**: Steady Lens (a new target keeps 80% of the charge, base 35%), Burning Focus (charges to x4, ignores armour at full charge), Solar Lance (Refraction up to x2 with the charge, ignores armour) | **Split Lens**: Split Lens (second beam at 50%), Twin Prism (second beam 100%, range +15%), Rainbow Fan (Refraction fans 5 beams at 75%) |
+| Spore Still (105, 0.29) | Seeds a spore cloud under ground foes (14/s, 6 s, up to 4; spreads to foes not yet in a cloud) / Full Bloom: every cloud bursts for 80, older clouds up to x2 | **Corrosion**: Acid Spores (clouds strip armour), Caustic Bloom (+50%, ignores armour), Rot Bloom (clouds x2; kills in a cloud seed a new one) | **Mycelium**: Deep Roots (+3 s, 5 clouds), Spreading Mats (35% wider, slow 20%, 6 clouds), Fruiting Body (clouds grow back after the bloom) |
+| Kite Winch (100, 0.29) | Tethers the nearest flyer (a ground foe if none) for 2.5 s: slow 45% (ground 25%), 10/s / Reel In: tethered flyers are pulled down for 3 s (not flyers then, so the Mortar and spore clouds reach them) and take +40% damage | **Twin Spool**: Twin Spool (2 tethers), Steel Line (slow 60%, x3 tether damage), Storm Reel (Reel In pulls down every flyer in range, stun 1.5 s) | **Ground Crew**: Stake Down (6 s down), Pile On (+80% while down), Crash Landing (120 around each reeled-in foe) |
 
 Alpha 0.4 tower tuning: basic damage +30% (Ballista 15.6, Coil 14.3, Mortar 20.8; Bell slows last 30% longer),
 special cooldowns doubled (Ballista 18 s, Bell 20 s, Coil 16 s, Mortar 24 s) and special effects doubled
@@ -232,6 +242,15 @@ Lamplighter: Spare Wick (Standard, 4 lanterns), Long Wick (Standard, lantern rad
 (Rare, Festival every 3rd lantern shot), Beacon (Mythic, a tower with a lantern in its zone recharges 25% faster).
 Warden: Iron Rim (Standard, bash every 1.8s), Shove Off (Standard, knockback +60%, stun +0.3s), Field Glasses
 (Rare, the bash spots every foe within 60 px), Siege Master (Mythic, Siege Order every 2nd Mortar special).
+New in 0.32 (runner-only):
+Vesper: Long Exposure (Standard, Light Show 16s), Wide Aperture (Standard, Laser Jump ring +50% wider, +30%),
+Slow Burn (Rare, Afterglow 4s and +50%), Mirror Step (Mythic, a Laser Jump gives the dash back, every 2s).
+Bracken: Deep Pockets (Standard, toss every 3.5s), Springy Cap (Standard, 5 bounces), Puffball (Rare, Popcorn
++50% wider and harder), Gale Bloom (Mythic, Backblast twice as far plus a 0.6s stun).
+Rook: Updraft (Standard, Springboard every 1.8s), Heavy Ball (Standard, skids +50% further, +0.5s knockdown),
+Steel Line (Rare, skids hit twice as hard), Two Hooks (Mythic, Low Hook holds 2 extra lines).
+Latch: Sticky Fingers (Standard, Repo Run grabs from 50% further), Long Leash (Standard, Return to Sender reaches
+50% further), Cheap Shot (Rare, Easy Pickings x3), Open House (Mythic, Easy Pickings lasts 2 tower hits).
 For everyone: Rest Stop (Standard, Stride), Loose Change (Standard, Salvage), Hard Hat (Standard, Bastion),
 Encore (Rare, Circuit), Last Stand (Rare, Bastion), All In (Mythic, Wager: towers +40%, but 1 reroll per draft
 in total). Runner augments change kit numbers through a `kit` entry in `data/augments.tres` (add / mult / set).
@@ -296,13 +315,22 @@ dictionary) or in a text editor:
 
 - `maps.tres`: the maps on the title's map selector (name, description, arena table, wave table)
 - `arena_switchback.tres`, `waves_switchback.tres`: the Switchback map (same keys as below)
+- `arena_quarry.tres` / `arena_frost.tres` / `arena_cloister.tres` and their `waves_*.tres`: the 0.28 maps (Slate Quarry
+  and Frostgate Pass use the Alpha waves, Ashen Cloister the Switchback waves; hp scaled for the lane length)
+- `arena_cinder.tres` / `waves_cinder.tres` (0.30 Cinder Switchyard): two lanes (0 NORTH, 1 SOUTH) and `switchyard`
+  (lever positions and radius, label offsets, floor per signal `cinder_n` / `cinder_s`, reserve bonus = bonus_base +
+  bonus_per_wave x wave index). In the waves, `reserve: true` groups take the signalled road; other groups keep `lane`.
+- `arena_tide.tres` / `waves_tide.tres` (0.31 Tidemill Floodway): `floodway` (the two shelf polygons, floor per flooded
+  side `tide_w` / `tide_e`, swap_at = share of the wave when the gates swap, warn_time = seconds of warning).
+- `arena_waystone.tres` / `waves_waystone.tres` (0.31 Waystone Divide): two lanes (0 WEST, 1 EAST) and `waystones`
+  (points, trigger radius, shared cooldown, warp_time = the blink).
 - `arena.tres`: floor art and the day-to-night steps, core HP, lanes (plus the stored two-entrance layout), build spots, spawn points, the runner, hit-stop and shake amounts
 - `towers.tres`: tower stats, costs, both upgrade paths with every tier, the gold economy
 - `enemies.tres`: enemy stats, elite multipliers, crown types, counter-crown and the boss
 - `contracts.tres`: contract offers, reinforcement groups, reward and unlock wave
 - `waves.tres`: the 15 wave scripts (time, type, lane, count, gap, elite, exact, hp_mult, threat) and the `endless` settings
 - `augments.tres`: every augment, rarity weights, synergy sets, choices and rerolls per card
-- `characters.tres`: the four runners (hearts, speed, action, kit numbers, card text, augments left out)
+- `characters.tres`: the eight runners (hearts, speed, action, kit numbers, card text, augments left out)
 
 Game logic reads them through `scripts/balance.gd` and holds no balance numbers.
 
@@ -338,7 +366,7 @@ scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave cl
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
 art/floors/<floor>_*   0.26 floors from the map maker: _base (lit day), _lamps (additive night light), _build (build mask),
                        _cliff (0.27 climb map for the runner's cliff moves)
-                       canyon = Red Canyon Oasis (Alpha Map), cliff = Wild Cliffside (Switchback)
+                       canyon = Red Canyon Oasis (Alpha Map), cliff = Wild Cliffside (Switchback), quarry / frost / cloister = the 0.28 maps
 tools/mapmaker/        0.26 map maker: map specs, terrain painter, props, Godot lit renderer (see "Map maker" below)
 tools/floors/          make_floor_layers.py redraws art/floors/ (Python + Pillow; the other two are the mockup scripts)
 scripts/autopilot.gd   headless tests and the playtest bot (left out of the export)
@@ -376,15 +404,21 @@ godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planter
                                                      #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
 godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
+godot --headless --fixed-fps 60 -- --test=foes28     # 0.28: Kilnback shell / sprint, Standardbearer rally + break, Threadkeeper lines (trip, dash cut, owner dies), Tollwing loot
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
-godot --headless --fixed-fps 60 -- --test=characters # 0.13: four runners, every kit part, save keeps the runner, select screen
+godot --headless --fixed-fps 60 -- --test=characters # 0.13: eight runners (0.32), every kit part of the first four, save keeps the runner, select screen
+godot --headless --fixed-fps 60 -- --test=runners32  # 0.32: Vesper, Bracken, Rook, Latch: all 12 kit parts and their 16 own cards
 godot --headless --fixed-fps 60 -- --test=polish     # 0.15: 22 new augments, runner-only drafts, new sounds, merged numbers, corpses, coins to purse, warnings
+godot --headless --fixed-fps 60 -- --test=floodway     # 0.31: shelves flood / drain mid-wave, flooded towers stop, no building there, save
+godot --headless --fixed-fps 60 -- --test=waystone     # 0.31: two lanes, dash warp between the stones, cooldown, arrival stone blocked, no zones on the way
+godot --headless --fixed-fps 60 -- --test=switchyard   # 0.30: two roads, levers, floor swap, reserve packet on the signalled road, bonus, leak, save
 godot --headless --fixed-fps 60 -- --test=maps       # map list, both maps' geometry, selector, flyers on Switchback's lane, save/continue keep the map
 godot --headless --fixed-fps 60 -- --test=placement  # 0.16: free placement rules, refusals, near core / lane side, move + swap, runner build, saves
 godot --headless --fixed-fps 60 -- --test=motion     # 0.16: every look splits and turns, heads track, recoil, swing, blasts; no firing delay
-godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title and runner select (0.24)
+godot --fixed-fps 60 -- --test=titleshots --shots=DIR   # needs a window: title, map select (0.32) and runner select (0.24)
 godot --fixed-fps 60 -- --test=motionshots --shots=DIR  # needs a window: pictures of all 12 tower looks turning, firing, recharging
 godot --headless --fixed-fps 60 -- --test=augments4  # 0.17: 18 new augments, no caps, reworks, fresh cards first, save keeps their state
+godot --headless --fixed-fps 60 -- --test=towers28   # 0.29: Prism Relay charge / Split Lens / Refraction, Spore clouds / Full Bloom / regrow / Rot Bloom, Kite Winch tethers / Reel In / Crash Landing, cap (add --shots=DIR under a window for pictures)
 godot --headless --fixed-fps 60 -- --test=cds        # 0.17: C.D.S. traps, re-arm, max traps, flyers, Tripwire, all 6 tiers, dispense frames
 godot --fixed-fps 60 -- --test=cdsshots --shots=DIR  # needs a window: placement markers, C.D.S. panel, traps / wires in a wave
 godot --headless --fixed-fps 60 -- --test=ambience  # 0.18: planters paved over, pigeons scatter / land / freeze on pause, leaves, day and night bugs, Switchback ground
@@ -404,6 +438,7 @@ godot --headless --fixed-fps 60 -- --autopilot=B --seed=1   # full run with the 
 godot --headless --fixed-fps 60 -- --autopilot=C --seed=1 --map=switchback   # bot on Switchback, towers round the core
 godot --headless --fixed-fps 60 -- --autopilot=D --seed=1 --map=switchback   # bot on Switchback, towers along the zigzag
 godot --headless --fixed-fps 60 -- --autopilot=E --seed=1   # 0.17: Lane Split with a C.D.S. instead of the Bell
+godot --headless --fixed-fps 60 -- --autopilot=F --seed=1 --smart --kinds=ballista,prism,spore,winch,mortar   # 0.29: the new towers (--kinds = what the smart bot buys)
 ```
 
 Tests and bots always start on the Alpha Map unless you add `--map=<id>` (ids in data/maps.tres).
@@ -451,6 +486,18 @@ the end screen and checks that the restart is clean.
   atlases in `art/tower_heads/` when they exist, so stale atlases would show the old heads.
 
 ## Known issues / alpha limits
+
+- 0.31 Tidemill Floodway and Waystone Divide: each checked with one smart-bot seed (see CHANGELOG). The bots never use
+  the waystones.
+
+- 0.30 Cinder Switchyard: checked with one smart-bot seed after the spot fix (no core damage until the Breaker on
+  wave 15), so it may be on the easy side; the bot never changes the lever on its own (`--signal=` sets it).
+  Controller: stand on the lever and press Place.
+
+- 0.29: the new towers are checked by `--test=towers28` and the smart bot (layout F, Ballista + Prism + Spore, buying
+  Kite Winches too): seeds 1-4 lost on waves 14, 7, 13, 10 (Alpha A seed 2 for comparison: wave 10). Seed 2 loses
+  on wave 7 with only 4 towers. The bot rates towers by damage, so it under-buys the Kite Winch (support: tethers,
+  Reel In) and never times Reel In for flyers. Not yet played by hand.
 
 - A 0.23 save already on wave 10 or later starts tracking the previous wave damage leader after its first clear in 0.24. A rewarded rarity can fall back if it runs out of eligible cards.
 

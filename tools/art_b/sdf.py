@@ -75,6 +75,34 @@ class Prim:
             h, r, rr = self.p['h'], self.p['r'], self.p.get('rr', 0.0)
             d = np.stack([np.linalg.norm(q[..., [0, 2]], axis=-1) - r + rr, np.abs(q[..., 1]) - h + rr], -1)
             return np.minimum(d.max(-1), 0) + np.linalg.norm(np.maximum(d, 0), axis=-1) - rr
+        if k == 'tri':  # 0.32: isosceles triangular prism, apex up at local y=+h/2, half width w, depth d (z), round rr
+            w, h, dz, rr = self.p['w'], self.p['h'], self.p['d'], self.p.get('rr', 0.0)
+            px = np.abs(q[..., 0]); py = h / 2 - q[..., 1]          # py: down from the apex
+            qx, qy = w, h
+            t = np.clip((px * qx + py * qy) / (qx * qx + qy * qy), 0, 1)
+            ax, ay = px - qx * t, py - qy * t
+            u = np.clip(px / qx, 0, 1)
+            bx, by = px - qx * u, py - qy
+            da = np.minimum(ax * ax + ay * ay, bx * bx + by * by)
+            sgn = np.maximum(px * qy - py * qx, py - qy)              # >0 outside, <0 inside
+            d2 = np.sqrt(da) * np.sign(np.where(sgn == 0, 1e-9, sgn))
+            wz = np.abs(q[..., 2]) - dz
+            return np.minimum(np.maximum(d2, wz), 0) + np.sqrt(np.maximum(d2, 0) ** 2 + np.maximum(wz, 0) ** 2) - rr
+        if k == 'pyr':  # 0.32: square pyramid, base centred at local origin, base half width w, height h (iq's sdPyramid)
+            w, h = self.p['w'], self.p['h']
+            sc = 2.0 * w
+            x = np.abs(q[..., 0]) / sc; y = q[..., 1] / sc; z = np.abs(q[..., 2]) / sc
+            hh = h / sc; m2 = hh * hh + 0.25
+            sw = z > x
+            x, z = np.where(sw, z, x), np.where(sw, x, z)
+            x = x - 0.5; z = z - 0.5
+            qx = z; qy = hh * y - 0.5 * x; qz = hh * x + 0.5 * y
+            s_ = np.maximum(-qx, 0.0)
+            t = np.clip((qy - 0.5 * z) / (m2 + 0.25), 0.0, 1.0)
+            a = m2 * (qx + s_) ** 2 + qy * qy
+            b = m2 * (qx + 0.5 * t) ** 2 + (qy - m2 * t) ** 2
+            d2 = np.where(np.minimum(qy, -qx * m2 - qy * 0.5) > 0.0, 0.0, np.minimum(a, b))
+            return np.sqrt((d2 + qz * qz) / m2) * np.sign(np.maximum(qz, -y)) * sc - self.p.get('rr', 0.0)
         raise ValueError(k)
 
 

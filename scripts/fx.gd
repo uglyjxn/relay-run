@@ -13,6 +13,7 @@ var puffs: Array[Dictionary] = []     # 0.15: dust from feet, dashes and special
 var flashes: Array[Dictionary] = []   # 0.16: muzzle flashes and blast cores (filled, fading discs)
 var waves: Array[Dictionary] = []     # 0.16: sound-wave arcs off a ringing Bell
 var decals: Array[Dictionary] = []    # 0.16: scorch marks and stuck bolts, drawn under the actors
+var beams: Array[Dictionary] = []     # 0.28: straight light beams (Prism Relay Refraction)
 var _floor: Node2D = null
 ## 0.15: screen band (y from, y to) that floating text must avoid while a banner is up. ZERO = none.
 var band: Vector2 = Vector2.ZERO
@@ -141,6 +142,11 @@ func _jag(d: Dictionary) -> void:
 	d["forks"] = forks
 
 
+## 0.28: a straight beam from a to b that fades out (glow, colour core, white centre).
+func beam(a: Vector2, b: Vector2, col: Color, width: float = 3.0, dur: float = 0.3) -> void:
+	beams.append({"a": a, "b": b, "col": col, "w": width, "t": 0.0, "dur": dur})
+
+
 func flash(pos: Vector2, r: float, dur: float, col: Color) -> void:
 	flashes.append({"pos": pos, "r": r, "t": 0.0, "dur": dur, "col": col})
 
@@ -185,7 +191,7 @@ func stuck_bolt(pos: Vector2, ang: float, dur: float) -> void:
 
 func update(delta: float, defer_ambient: bool = false) -> void:
 	_ambient_time += delta
-	for arr: Array[Dictionary] in [rings, texts, bolts, flashes, waves, decals]:
+	for arr: Array[Dictionary] in [rings, texts, bolts, flashes, waves, decals, beams]:
 		for i in range(arr.size() - 1, -1, -1):
 			var d: Dictionary = arr[i]
 			d["t"] = float(d["t"]) + delta
@@ -244,6 +250,7 @@ func clear() -> void:
 	flashes.clear()
 	waves.clear()
 	decals.clear()
+	beams.clear()
 
 
 ## Text with a 1 px dark outline so it reads on the light stone floor and at night alike.
@@ -292,6 +299,13 @@ func _draw_body() -> void:
 				var wr: float = 8.0 + k * 16.0 + i * 5.0
 				var a0: float = PI - 0.6 if side < 0.0 else -0.6
 				draw_arc(d["pos"], wr, a0, a0 + 1.2, 8, Color(c, 0.8 * (1.0 - k)), 1.2)
+	for d: Dictionary in beams:
+		var kb: float = float(d["t"]) / float(d["dur"])
+		var cb: Color = d["col"]
+		var wb: float = float(d["w"]) * (1.0 - kb * 0.6)
+		draw_line(d["a"], d["b"], Color(cb, 0.25 * (1.0 - kb)), wb * 2.6)
+		draw_line(d["a"], d["b"], Color(cb, 0.9 * (1.0 - kb)), wb)
+		draw_line(d["a"], d["b"], Color(1, 1, 1, 1.0 - kb), maxf(0.8, wb * 0.35))
 	for d: Dictionary in sparks:
 		var k: float = float(d["t"]) / float(d["dur"])
 		var c: Color = d["col"]

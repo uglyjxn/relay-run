@@ -2,6 +2,135 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Four tower runners and a map select (0.32)
+
+ChatGPT's runner workshop (Vesper, Bracken, Rook, Latch), finished with jan: three kit fixes and four rounds of art
+(preview page https://claude.ai/artifact/HPvmrmkD7Zb6AHdVfANRBx). Art in `tools/art_b/models7.py` (rendered 1.2x
+bigger than ChatGPT's models so they match the first four runners).
+
+- **Vesper** (Prism Relay, 4 hearts, +5% speed; prism hood, robe with a gold hem, crystal shoes).
+  Afterglow: a Prism beam that switches targets leaves a burning line for 2 s. Laser Jump (dash): dashing through a
+  Prism beam bursts a ring of light where you cross it. Light Show (jan's fix, was a 360 sweep round the tower): every
+  Refraction also fires a second beam along your last dash for 8 s.
+- **Bracken** (Spore Still, 5 hearts; half the height of the others, mossy belly, glowing pouches). Popcorn: ground foes
+  that die in a spore cloud burst and hurt foes nearby (bursts chain, capped per frame). Toadstool Toss replaces the
+  dash: a mushroom bounces 3 times up the lane, a Spore Still cloud on each bounce; with no Still in reach it slows
+  foes instead (jan's fix). Backblast: Full Bloom blows the survivors back up the lane (the Breaker half as far).
+- **Rook** (Kite Winch, 4 hearts, +12% speed): hovers low while moving (the lift is drawn in code, so take-off and
+  landing are smooth), lands when idle, leans into a hover dash; flies a kite on a line. Low Hook (jan's fix): every
+  Winch holds one extra line, always on a ground foe. Springboard (dash): dash into a foe to bounce over it and get
+  your dash back (every 3 s). Bowling Drop: Reel In skids its targets back down the lane, knocking down foes they hit.
+- **Latch** (C.D.S., 6 hearts; padlock head, iron boots). Easy Pickings: a foe caught by a cage takes double damage
+  from the next tower hit. Repo Run (dash): dash through a spent cage to carry it; it lands re-armed on the lane where
+  you stop. Return to Sender: Tripwire sends snared foes back to the last armed cage they passed (once per cast, not
+  the Breaker).
+- **16 own cards** (4 per new runner, 165 augments): Long Exposure, Wide Aperture, Slow Burn, Mirror Step; Deep
+  Pockets, Springy Cap, Puffball, Gale Bloom; Updraft, Heavy Ball, Steel Line, Two Hooks; Sticky Fingers, Long Leash,
+  Cheap Shot, Open House. New kit numbers: `laser_jump_refund`, `bloom_stun_s`, `low_hook_lines`, `pickings_hits`.
+- **Map select** (jan: "like bloons td6", our own look): *New run* opens a 4x2 grid of map cards (floor picture with
+  roads, entrances and core; difficulty tier from `data/maps.tres` `tier`; best wave reached; a pip per runner who
+  cleared Normal there, kept in `settings.cfg` `[play] records`), the selected map's description below. Enter goes on
+  to the runner select; Esc there goes back to the maps. The title lost its map row and map preview.
+- **Runner select:** two rows of four compact cards and a detail panel with the kit lines and the runner's own cards.
+- `--test=runners32` (all 12 kit parts, the 16 cards); menus, qol, maps, augments3 and titleshots follow the new flow.
+- Smart bot, layout A seed 1, each runner's tower first in `--kinds`, start card fixed to Lane Watch (`--augment=`):
+  Rook lost on wave 10 (15 in a run where Lane Watch came up by chance; wave 9 on jan's PC), Vesper 12, Bracken 10, Latch 9. With a random start card Vesper, Bracken and Latch drew Long
+  Echo / Iron Shins and fell on wave 5 (no Bell on the field), so the start card matters more than the runner. The bot
+  never uses Toadstool Toss aiming, Repo Run or Laser Jump on purpose; no balance change made.
+
+## ChatGPT's twist maps: Tidemill Floodway and Waystone Divide (0.31)
+
+Batch 3 of the ChatGPT pack, maps 2 and 3 (jan's go). Built from ChatGPT's specs with our map maker
+(`tools/mapmaker/maps/tidemill_floodway*.py`, `waystone_divide.py`).
+
+- **Tidemill Floodway** (`tide`): one raised causeway between two low shelves. One shelf is always flooded
+  (floors `tide_w` / `tide_e`, saturation lowered to 0.6 to keep the water muted; lane end moved to reach the core).
+  Halfway through every wave (`floodway.swap_at`) the gates swap, with a 6 s warning: the shelf about to flood
+  pulses, a banner names it. Towers on the flooded shelf stop (no attacks, no special, blue tint and FLOODED);
+  nothing can be built there. The flooded side is saved. Waves: the Alpha waves at hp x0.95, wave 15 x0.85 more.
+- **Waystone Divide** (`waystone`): two roads of 438 px from opposite sides (0 WEST, 1 EAST) that meet at the core.
+  During a wave, dash into a waystone to come out at the other: shared 6 s cooldown (a filling ring), the arrival
+  stone stays dim until the runner leaves it, and no zone on the skipped route fires. Towers cannot stand on a
+  stone. Waves: the Alpha waves, groups WEST / EAST in turns of 12 s on waves 1-7 (staggered), side by side from
+  wave 8 (overlapping); hp x0.85, x0.70 from wave 8, wave 15 x0.85 more.
+- Cinder Switchyard: wave 15 (the Breaker) hp x0.85 after the PC bot lost there.
+- `--test=floodway`, `--test=waystone`; `--test=maps` takes both.
+- Smart bot A seed 1, Tidemill: -12 (a KO) and -13 core on waves 1-14, lost to the Breaker and heavies on wave 15 (then eased).
+- Smart bot A seed 1, Waystone (the bot never warps): first try at hp x0.78 lost 115 core on wave 10 (a cliff), so
+  waves 8-15 went to x0.70; the re-run took no damage on waves 1-10, -8 / -86 / -45 on waves 11-13 (heavies) and fell on wave 15.
+  jan's PC bot then lost 137 core on wave 12 (heavies), so waves 10-15 send heavies down one road at a time with one
+  crowned heavy fewer, and wave 13 is x0.8: the re-run lost -11 / -14 / 0 / -31 / -29 core on waves 10-14 and fell on wave 15.
+
+## ChatGPT's twist map: Cinder Switchyard (0.30)
+
+Batch 3 of the ChatGPT pack, first map (jan's go). Built from ChatGPT's spec with our map maker
+(`tools/mapmaker/maps/cinder_switchyard*.py`, both variants rendered: floors `cinder_n` and `cinder_s`).
+
+- Two roads, NORTH (808 px) and SOUTH (590 px), merge before the core (`arena_cinder.tres`, `lane_names`).
+- Signal lever: between waves, click a lever (or stand on it and press Place) to choose the road for the flagged
+  reserve packet (`reserve: true` groups in `waves_cinder.tres`, one per wave from wave 2). The floor art swaps
+  to show the signalled road (cobbles), the active lever pulses, reserve foes carry an orange pennant. The lever
+  is locked during a wave and kept in the save. Towers cannot cover a lever.
+- Reserve sent south and stopped before any of it reaches the core: +25 gold +5 per wave at the clear.
+- Waves: the Alpha waves (with the 0.28 foes), groups alternating between the roads, hp x0.8 and x0.72 from wave 8.
+  Build spots (for the bots) sorted from the merge point outwards.
+- `--test=switchyard` (21 checks), `--test=maps` takes two-lane maps; bot flag `--signal=north|south`.
+- Smart bot A seed 1 (signal south): no core damage on waves 1-14, lost to the Breaker on wave 15. Earlier runs with
+  the first spot order lost on waves 9-11 (the bot's towers stood far from the roads).
+
+## ChatGPT's towers: Prism Relay, Spore Still, Kite Winch (0.29)
+
+Batch 2 of the ChatGPT pack (jan's go, check page https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq). ChatGPT's
+`tower_models.py` came with 4 action frames and no upgrade looks; `tools/art_b/models6.py` keeps its models and adds
+the path looks (stage 1 and 2 of both paths), rendered by `build_game.py` as `frames` atlases (`<look>@0-3`).
+
+- **Prism Relay** (`prism`, 115): a beam on the foe furthest along that ticks 4 times a second and charges while it
+  stays on one foe (x1 to x3); it hits flyers. Special Refraction: a piercing beam (230 px) down the busiest line.
+  Paths Focus (Steady Lens / Burning Focus / Solar Lance) and Split Lens (Split Lens / Twin Prism / Rainbow Fan).
+- **Spore Still** (`spore`, 105): seeds clouds under ground foes (up to 4, prefers foes not yet in a cloud) that hurt
+  ground foes 14/s. Special Full Bloom: every cloud bursts, older clouds hit harder. Paths Corrosion (Acid Spores /
+  Caustic Bloom / Rot Bloom) and Mycelium (Deep Roots / Spreading Mats / Fruiting Body).
+- **Kite Winch** (`winch`, 100): tethers the nearest flyer (a ground foe if none) and slows it. Special Reel In:
+  tethered flyers are pulled down (`Enemy.grounded_t`: not a flyer for 3 s, so the Mortar and spore clouds reach
+  it) and take +40% damage. This answers our flag that Reel In only helped the Mortar. Paths Twin Spool (Twin Spool /
+  Steel Line / Storm Reel) and Ground Crew (Stake Down / Pile On / Crash Landing).
+- 6 augments (149 in all): Hot Lens, Kaleidoscope, Bloom Season, Thick Fog, Long Line, Kite Fight.
+- Build bar: 8 cards (66 px, price on the second line, the short text moved to the tooltip with the controls);
+  keys 1-8. The damage breakdown names them Prism Relays / Spore Stills / Kite Winches (`row_name`).
+- `fx.beam` (straight fading beams), spore clouds drawn by the arena, tethers and the Prism beam drawn by the tower.
+- Tests: `--test=towers28` (49 checks, `--shots=DIR` for pictures). Smart bot: `--autopilot=F` (Core Ring with
+  Ballista, Prism, Spore) and `--kinds=` (what the smart bot buys). All headless suites pass.
+- Bot tuning: Prism 4 per tick (was 3), a new target keeps 35% of the charge; spore clouds 14/s, bloom 80;
+  tether 10/s. Layout F seeds 1-4: lost on waves 14, 7, 13, 10 (Alpha A seed 2: wave 10). Seed 2 dies on wave 7 with
+  4 towers; the smart bot rates towers by damage and under-buys the Kite Winch.
+
+## ChatGPT's foes and maps: Kilnback, Standardbearer, Threadkeeper, Tollwing, three new maps (0.28)
+
+jan had ChatGPT use the project's own tools (tools/art_b SDF models, tools/mapmaker specs) to make foes, towers and
+maps, and gave the go to add all of it in three batches (check page: https://claude.ai/artifact/G8hA148mquA7ktzGFJVjqq).
+This is batch 1: the four foes and the three plain maps. Re-rendering ChatGPT's sources with our tools gave
+pixel-identical sprites and build masks.
+
+- **Foes** (`tools/art_b/models5.py`, ChatGPT's models, rendered about 25% bigger and a little brighter so they read
+  next to Grunt and Heavy; `kilnback_open`, `tollwing_loaded` and `*_tell` cast atlases picked by `Enemy.look()`):
+  - Kilnback: armour 5, slow. At half hp the shell cracks (0.45 s stop), then it runs open at 50 px/s with no armour.
+    A killing blow skips the crack.
+  - Standardbearer: raises its flag (0.75 s, a growing gold ring) and hastens up to 3 foes ahead on its lane (x1.28 for
+    3 s, no stacking, not itself). A stun or hold during the raise breaks it and spends the 6 s cooldown.
+  - Threadkeeper: every 125 px of lane it stops (0.7 s) and strings a 38 px tripline off the road, sides alternating,
+    at most 2 alive, 4 s each (`Game.triplines`). Walking across one slows the runner by 30% for 1.4 s; a dash cuts it.
+    Lines go when their owner dies or the wave ends. Fits the core idea: it bends the route you run.
+  - Tollwing: flyer on the lane that grabs loose coins within 24 px (up to 10 gold, the count shows over it). Shot
+    down it drops the loot on top of its bounty; at the core the loot is gone (`stats.gold_stolen`).
+  - In the waves of every map from wave 4 (exact groups, threat lines on the first meeting).
+- **Maps** (`tools/mapmaker/maps/slate_quarry.py`, `frostgate_pass.py`, `ashen_cloister.py`; floors `quarry`, `frost`,
+  `cloister`): Slate Quarry (rim road down a ramp into a pit, lane 1,128, Alpha waves x1.05), Frostgate Pass (snowy
+  pass, lane 751, Alpha waves x0.88; the snow is the new muted `drift` material instead of near-white snow), Ashen
+  Cloister (ruined walls, lane 998, Switchback waves x0.80, lane end moved to 336 so it meets the core).
+- Tests: `--test=foes28` (30 checks). Every headless suite passes.
+- Smart bots (chuddy, seed 1-2): Slate Quarry A win; Frostgate A seed 1 lost on wave 15, seed 2 won; Ashen Cloister
+  A lost on wave 13 (after hp x0.80; losses on 12-13), C lost on wave 15. Switchback C seed 1 (same waves) won.
+
 ## Cliff moves: mantle up, scree slide down, ledge-dash vault (0.27)
 
 jan picked three cliff moves (climb, hop down, ledge dash; not vine spots, high-ground bonus or runner flavour) and

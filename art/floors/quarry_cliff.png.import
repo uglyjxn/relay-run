@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bsga3cv4hvr74"
+path="res://.godot/imported/quarry_cliff.png-f375ed36d2993c64f53b8cd1e6aeef70.image"
+
+[deps]
+
+source_file="res://art/floors/quarry_cliff.png"
+dest_files=["res://.godot/imported/quarry_cliff.png-f375ed36d2993c64f53b8cd1e6aeef70.image"]
+
+[params]
+

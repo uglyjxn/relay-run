@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dlqmsanmu8pcl"
+path="res://.godot/imported/waystone_build.png-4e511dce808e09659fb72bf4210f9d50.image"
+
+[deps]
+
+source_file="res://art/floors/waystone_build.png"
+dest_files=["res://.godot/imported/waystone_build.png-4e511dce808e09659fb72bf4210f9d50.image"]
+
+[params]
+

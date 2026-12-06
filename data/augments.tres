@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_eq05b")
-notes = "0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
+notes = "0.32: 165 augments (16 runner-only ones for Vesper, Bracken, Rook and Latch, 4 each). 0.28: 149 augments (6 for the new towers: Hot Lens, Kaleidoscope, Bloom Season, Thick Fog, Long Line, Kite Fight). 0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card)."
 data = {
 "augments": {
 "thick_chalk": {
@@ -106,6 +106,134 @@ data = {
 "rate": 1.25,
 "runner": "lamplighter",
 "tag": "circuit"
+},
+"long_exposure": {
+"desc": "Light Show lasts 16s after your dash (was 8s).",
+"kit": {"light_show_window": {"set": 16.0}},
+"name": "Long Exposure",
+"rarity": "standard",
+"runner": "vesper",
+"tag": "stride"
+},
+"wide_aperture": {
+"desc": "Laser Jump rings are 50% wider and hit 30% harder.",
+"kit": {"jump_ring_radius_px": {"mult": 1.5}, "jump_ring_base_tick_mult": {"mult": 1.3}},
+"name": "Wide Aperture",
+"rarity": "standard",
+"runner": "vesper",
+"tag": "circuit"
+},
+"slow_burn": {
+"desc": "Afterglow lines last 4s (was 2s) and burn 50% harder.",
+"kit": {"afterglow_life_s": {"set": 4.0}, "afterglow_tick_power": {"mult": 1.5}},
+"name": "Slow Burn",
+"rarity": "rare",
+"runner": "vesper",
+"tag": "bastion"
+},
+"mirror_step": {
+"desc": "A Laser Jump gives your dash back (every 2s).",
+"kit": {"laser_jump_refund": {"set": 1.0}},
+"name": "Mirror Step",
+"rarity": "mythic",
+"runner": "vesper",
+"tag": "stride"
+},
+"deep_pockets": {
+"desc": "Toadstool Toss recharges in 3.5s (was 5s).",
+"kit": {"toss_cd": {"set": 3.5}},
+"name": "Deep Pockets",
+"rarity": "standard",
+"runner": "bracken",
+"tag": "stride"
+},
+"springy_cap": {
+"desc": "The toadstool bounces 5 times (was 3).",
+"kit": {"toss_bounces": {"set": 5.0}},
+"name": "Springy Cap",
+"rarity": "standard",
+"runner": "bracken",
+"tag": "circuit"
+},
+"puffball": {
+"desc": "Popcorn bursts are 50% wider and hit 50% harder.",
+"kit": {"pop_radius_px": {"mult": 1.5}, "pop_cloud_dps_mult": {"mult": 1.5}},
+"name": "Puffball",
+"rarity": "rare",
+"runner": "bracken",
+"tag": "bastion"
+},
+"gale_bloom": {
+"desc": "Backblast blows foes twice as far and stuns them 0.6s (the Breaker is not stunned).",
+"kit": {"bloom_knockback_px": {"mult": 2.0}, "bloom_stun_s": {"set": 0.6}},
+"name": "Gale Bloom",
+"rarity": "mythic",
+"runner": "bracken",
+"tag": "bastion"
+},
+"updraft": {
+"desc": "Springboard works every 1.8s (was 3s).",
+"kit": {"springboard_cd_s": {"set": 1.8}},
+"name": "Updraft",
+"rarity": "standard",
+"runner": "rook",
+"tag": "stride"
+},
+"heavy_ball": {
+"desc": "Bowling Drop skids 50% further and knocks foes down 0.5s longer.",
+"kit": {"roll_reach_px": {"mult": 1.5}, "roll_stun_s": {"add": 0.5}},
+"name": "Heavy Ball",
+"rarity": "standard",
+"runner": "rook",
+"tag": "bastion"
+},
+"steel_line": {
+"desc": "Bowling Drop skids hit twice as hard.",
+"kit": {"collision_damage": {"mult": 2.0}},
+"name": "Steel Line",
+"rarity": "rare",
+"runner": "rook",
+"tag": "circuit"
+},
+"two_hooks": {
+"desc": "Low Hook holds 2 extra lines on ground foes (was 1).",
+"kit": {"low_hook_lines": {"set": 2.0}},
+"name": "Two Hooks",
+"rarity": "mythic",
+"runner": "rook",
+"tag": "circuit"
+},
+"sticky_fingers": {
+"desc": "Repo Run grabs spent cages from 50% further away.",
+"kit": {"pickup_snap_px": {"mult": 1.5}},
+"name": "Sticky Fingers",
+"rarity": "standard",
+"runner": "latch",
+"tag": "salvage"
+},
+"long_leash": {
+"desc": "Return to Sender reaches back 50% further to find a cage.",
+"kit": {"return_reach_px": {"mult": 1.5}},
+"name": "Long Leash",
+"rarity": "standard",
+"runner": "latch",
+"tag": "bastion"
+},
+"cheap_shot": {
+"desc": "Easy Pickings triples the next tower hit (was double).",
+"kit": {"next_tower_hit_mult": {"set": 3.0}},
+"name": "Cheap Shot",
+"rarity": "rare",
+"runner": "latch",
+"tag": "circuit"
+},
+"open_house": {
+"desc": "Easy Pickings lasts for the next 2 tower hits (was 1).",
+"kit": {"pickings_hits": {"set": 2.0}},
+"name": "Open House",
+"rarity": "mythic",
+"runner": "latch",
+"tag": "salvage"
 },
 "iron_rim": {
 "desc": "Shield Bash recharges in 1.8s (was 2.5s).",
@@ -946,6 +1074,55 @@ data = {
 "rarity": "standard",
 "tag": "bastion",
 "tower": "mortar"
+},
+"hot_lens": {
+"desc": "Prism Relay beams charge 50% faster.",
+"name": "Hot Lens",
+"ramp_mult": 1.5,
+"rarity": "standard",
+"tag": "circuit",
+"tower": "prism"
+},
+"kaleidoscope": {
+"desc": "Refraction marks every foe it hits: their next special hit deals x1.6.",
+"mark_mult": 1.6,
+"mark_time": 4.0,
+"name": "Kaleidoscope",
+"rarity": "rare",
+"tag": "circuit",
+"tower": "prism"
+},
+"bloom_season": {
+"desc": "Full Bloom deals +40% damage.",
+"mult": 1.4,
+"name": "Bloom Season",
+"rarity": "standard",
+"tag": "bastion",
+"tower": "spore"
+},
+"thick_fog": {
+"desc": "Spore clouds also slow foes 25%.",
+"name": "Thick Fog",
+"rarity": "rare",
+"slow": 0.25,
+"tag": "bastion",
+"tower": "spore"
+},
+"long_line": {
+"desc": "Kite Winch range +30%.",
+"name": "Long Line",
+"range_mult": 1.3,
+"rarity": "standard",
+"tag": "bastion",
+"tower": "winch"
+},
+"kite_fight": {
+"desc": "Foes on a Kite Winch tether take +25% damage from every tower.",
+"mult": 1.25,
+"name": "Kite Fight",
+"rarity": "rare",
+"tag": "bastion",
+"tower": "winch"
 },
 "copper_coil": {
 "desc": "Coil range +25%.",

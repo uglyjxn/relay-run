@@ -32,6 +32,8 @@ var async_started: bool = false
 var reloading: bool = false
 var endless_target: int = 0   # 0.19 --endless=N: after the Normal victory play N Endless waves
 var spend_all: bool = false   # 0.19 --spend: once the plan is done keep buying upgrades and towers
+var smart_kinds: Array[String] = ["ballista", "mortar", "coil", "bell"]   # 0.28 --kinds=a,b,c: what the smart bot buys
+var bot_signal: int = -1   # 0.30 --signal=north|south (Cinder Switchyard)
 var smart: bool = false   # 0.25 --smart: spend all gold every build phase like a player (no fixed plan after the start layout)
 
 const LAYOUTS := {
@@ -44,6 +46,8 @@ const LAYOUTS := {
 	"D": [["ballista", 0], ["mortar", 9], ["bell", 6]],
 	# 0.17: Lane Split with the C.D.S. in the Bell's place (Alpha Map)
 	"E": [["ballista", 0], ["mortar", 4], ["cds", 6]],
+	# 0.28: Core Ring with the new towers (Prism Relay, Spore Still; the smart bot adds Kite Winches)
+	"F": [["ballista", 2], ["prism", 3], ["spore", 7]],
 }
 ## Purchases between waves, in order: ["buy", kind, spot] or ["up", tower index, path].
 ## The bot saves up for the next entry instead of skipping it.
@@ -97,10 +101,16 @@ func _ready() -> void:
 			spend_all = true
 		if a == "--smart":
 			smart = true
+		if a.begins_with("--signal="):
+			bot_signal = 1 if a.split("=")[1] == "south" else 0
+		if a.begins_with("--kinds="):
+			smart_kinds.clear()
+			for k: String in a.split("=")[1].split(","):
+				smart_kinds.append(k)
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
-		plan = PLANS[param]
-		var p: Array = PREFS[{"C": "A", "D": "B", "E": "B"}.get(param, param)]
+		plan = PLANS.get(param, PLANS["A"])
+		var p: Array = PREFS[{"C": "A", "D": "B", "E": "B", "F": "A"}.get(param, param)]
 		for s: String in p:
 			prefs.append(s)
 	print("[autopilot] mode=%s param=%s stage=%s" % [mode, param, stage])
@@ -181,14 +191,20 @@ func _run_async(name: String) -> void:
 
 		"audio": await _test_audio()
 		"newfoes": await _test_new_foes()
+		"foes28": await _test_foes28()
 		"bulwark": await _test_bulwark()
 		"cliff": await _test_cliff()
 		"characters": await _test_characters()
+		"runners32": await _test_runners32()
 		"charshots": await _test_charshots()
 		"titleshots": await _test_titleshots()
 		"polish": await _test_polish()
 		"augments4": await _test_augments4()
 		"cds": await _test_cds()
+		"towers28": await _test_towers28()
+		"switchyard": await _test_switchyard()
+		"floodway": await _test_floodway()
+		"waystone": await _test_waystone()
 		"cdsshots": await _test_cdsshots()
 		"endless", "endlessshots": await _test_endless()
 		"damage": await _test_damage()
@@ -449,7 +465,7 @@ func _verify_fresh_run(label: String) -> void:
 	else:
 		check(game.state == Game.State.BUILD, "%s restart -> straight into build phase (title skipped)" % label)
 	check(game.wave_index == 0 and game.towers.is_empty() and game.enemies.is_empty(), "%s restart -> wave 1, no towers, no enemies" % label)
-	check(is_equal_approx(game.core_hp, Balance.CORE_HP) and game.aug.owned.is_empty() and game.gold == int(Balance.econ("start_gold")) and int(game.stats["kills"]) == 0, "%s restart -> core full, upgrades and stats cleared" % label)
+	check(is_equal_approx(game.core_hp, Balance.CORE_HP) and (game.aug.owned.is_empty() or game.aug.owned == [game.forced_augment]) and game.gold == int(Balance.econ("start_gold")) and int(game.stats["kills"]) == 0, "%s restart -> core full, upgrades and stats cleared" % label)
 	stage = ""
 	finish()
 
@@ -643,7 +659,7 @@ func _spend_smart() -> void:
 			for tw: Tower in game.towers:
 				counts[tw.kind] = int(counts.get(tw.kind, 0)) + 1
 			var kind: String = ""
-			for k: String in ["ballista", "mortar", "coil", "bell"]:
+			for k: String in smart_kinds:
 				if game.kind_full(k):
 					continue
 				if kind == "" or int(counts.get(k, 0)) < int(counts.get(kind, 0)):
@@ -677,6 +693,8 @@ func _spend_smart() -> void:
 
 ## Spend gold following the layout's plan, in order, saving up when short.
 func _shop() -> void:
+	if bot_signal >= 0 and game.is_switchyard():
+		game.set_signal(bot_signal, true)   # 0.30 --signal=north|south: the bot's switchyard lever
 	if smart:
 		_spend_smart()
 		return
@@ -1558,6 +1576,492 @@ func _test_bulwark() -> void:
 	finish()
 
 
+## 0.31 Waystone Divide (ChatGPT twist map): dash into a stone to come out at the other.
+func _test_waystone() -> void:
+	if Balance.MAP_ID != "waystone":
+		Balance.select_map("waystone")
+		game.core_hp = Balance.CORE_HP
+		game.arena.load_floor()
+	check(Balance.MAP_ID == "waystone" and game.is_waystone(), "Running on Waystone Divide")
+	check(Balance.LANES.size() == 2, "Two lanes (%d)" % Balance.LANES.size())
+	for li in Balance.LANES.size():
+		var pts: Array = Balance.LANES[li]
+		check((pts.back() as Vector2).distance_to(Balance.CORE_POS) < 30.0, "Lane %s ends at the core" % Game.lane_name(li))
+	check(Game.lane_name(0) == "WEST" and Game.lane_name(1) == "EAST", "Lanes are WEST and EAST")
+	var s0: Vector2 = game.waystone(0)
+	var s1: Vector2 = game.waystone(1)
+	check(game.placement_block(s0) != "" and game.placement_block(s1 + Vector2(10, 0)) != "", "No towers on the waystones")
+	game.gold = 4000
+	var mid: Vector2 = Vector2(268, 160)
+	check(Geometry2D.get_closest_point_to_segment(mid, s0, s1).distance_to(mid) < game.zone_radius(), "Test tower stands on the straight line between the stones")
+	check(game.place_tower_at("ballista", mid), "A Ballista goes between the stones (%s)" % game.placement_block(mid))
+	var tw: Tower = game.towers[0]
+	# between waves the stones do nothing
+	game.player.position = s0
+	game.player.dash_t = 0.1
+	await _wait(0.05)
+	check(game.player.position.distance_to(s1) > 100.0, "No warp between waves")
+	game.start_wave()
+	check(game.warp_cd == 0.0 and game.warp_block == -1, "A wave starts with the stones ready")
+	tw.cooldown = 0.0
+	var sp0: int = int(game.stats["specials"])
+	var w0: int = game.warp_count
+	game.player.position = s0 + Vector2(4, 0)
+	game.player.dash_t = 0.12
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) <= game.waystone_radius(), "A dash into the west stone comes out at the east stone")
+	check(game.warp_count == w0 + 1 and game.warp_block == 1 and game.warp_cd > 5.0, "Shared cooldown starts, the arrival stone is blocked")
+	game._update_zones(0.0)
+	check(int(game.stats["specials"]) == sp0 and tw.is_ready(), "The warp fires no zone on the skipped route")
+	if shot_dir != "":
+		await _shot("ws_warp")
+	game.player.dash_t = 0.12
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) <= game.waystone_radius(), "No warp straight back (cooldown + arrival stone)")
+	game.warp_cd = 0.0
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) <= game.waystone_radius() and game.warp_block == 1, "The arrival stone stays blocked until the runner leaves it")
+	game.player.dash_t = 0.0
+	game.player.position = s1 + Vector2(0, 40)
+	game._update_waystones(0.0)
+	check(game.warp_block == -1, "Leaving the stone unblocks it")
+	game.player.position = s1
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) < 1.0, "Walking onto a stone does not warp")
+	game.warp_cd = 3.0
+	game.player.dash_t = 0.12
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s1) < 1.0, "No warp while the shared cooldown runs")
+	game.warp_cd = 0.0
+	game._update_waystones(0.0)
+	check(game.player.position.distance_to(s0) <= game.waystone_radius(), "Re-entered with a dash: back to the west stone")
+	game.player.dash_t = 0.0
+	if shot_dir != "":
+		game.player.position = s0 + Vector2(30, 10)
+		game.warp_cd = 2.5
+		await _wait(0.2)
+		await _shot("ws_cooldown")
+	finish()
+
+## 0.30 Tidemill Floodway (ChatGPT twist map).
+func _test_floodway() -> void:
+	if Balance.MAP_ID != "tide":
+		Balance.select_map("tide")
+		game.core_hp = Balance.CORE_HP
+		game.set_flood(0, true)
+		game.arena.load_floor()
+	check(Balance.MAP_ID == "tide" and game.is_floodway(), "Running on Tidemill Floodway")
+	check(game.flood_side == 0 and Balance.FLOOR == "tide_w", "A run starts with the west shelf flooded (floor %s)" % Balance.FLOOR)
+	var west: PackedVector2Array = game.flood_shelf(0)
+	var east: PackedVector2Array = game.flood_shelf(1)
+	var wp: Vector2 = Vector2(110, 175)
+	var ep: Vector2 = Vector2(400, 228)
+	check(Geometry2D.is_point_in_polygon(wp, west) and Geometry2D.is_point_in_polygon(ep, east), "Test points sit on the shelves")
+	check(game.placement_block(wp) == "flooded shelf", "Nothing can be built on the flooded shelf")
+	check(game.placement_block(ep) == "", "The dry shelf is build ground (%s)" % game.placement_block(ep))
+	game.gold = 4000
+	check(game.place_tower_at("ballista", ep), "A Ballista goes on the dry east shelf")
+	var tw: Tower = game.towers[0]
+	check(not tw.flooded, "It is dry")
+	var snap0: Dictionary = SaveGame.snapshot(game)
+	game.start_wave()
+	check(game.flood_swap_t > 0.0, "The wave has a gate swap at %.0f s" % game.flood_swap_t)
+	var foe: Enemy = _frozen_at("grunt", ep + Vector2(40, 0), 1.0e5)
+	game.wave_time = game.flood_swap_t - float(Balance.FLOODWAY["warn_time"]) + 0.1
+	await _wait(0.1)
+	check(game.flood_warned and game.flood_side == 0, "The swap is warned before it happens")
+	if shot_dir != "":
+		await _wait(0.2)
+		await _shot("fw_warned")
+	game.wave_time = game.flood_swap_t + 0.01
+	await _wait(0.1)
+	check(game.flood_side == 1 and Balance.FLOOR == "tide_e" and tw.flooded, "The gates swap mid-wave: east floods, the tower is under water")
+	if shot_dir != "":
+		await _wait(0.3)
+		await _shot("fw_flooded")
+	var hp0: float = foe.hp
+	tw.attack_timer = 0.0
+	await _wait(1.5)
+	check(is_equal_approx(foe.hp, hp0), "A flooded tower does not attack")
+	tw.cooldown = 0.0
+	var sp0: int = int(game.stats["specials"])
+	game._on_zone_enter(tw)
+	check(int(game.stats["specials"]) == sp0, "A flooded tower has no special")
+	check(game.placement_block(wp) == "", "The drained west shelf is build ground again")
+	game.set_flood(0)
+	check(not tw.flooded, "It works again when its shelf drains")
+	await _wait(1.5)
+	check(foe.hp < hp0, "...and attacks again")
+	check(int(snap0.get("flood_side", -1)) == 0, "The save keeps the flooded side")
+	game.flood_side = 1
+	SaveGame.apply(game, snap0)
+	check(game.flood_side == 0 and Balance.FLOOR == "tide_w", "Loading restores it and its floor")
+	foe.dead = true
+	finish()
+
+
+## 0.30 Cinder Switchyard (ChatGPT twist map): run with --map=cinder.
+func _test_switchyard() -> void:
+	if Balance.MAP_ID != "cinder":
+		Balance.select_map("cinder")   # not saved in Settings, so other runs keep their map
+		game.core_hp = Balance.CORE_HP
+		game.set_signal(0, true)
+		game.arena.load_floor()
+	check(Balance.MAP_ID == "cinder" and game.is_switchyard(), "Running on Cinder Switchyard")
+	check(Balance.LANES.size() == 2 and Game.lane_name(0) == "NORTH" and Game.lane_name(1) == "SOUTH", "Two roads, NORTH and SOUTH")
+	var ln: Array[float] = []
+	for lane: Array in Balance.LANES:
+		var tot: float = 0.0
+		for i in lane.size() - 1:
+			tot += (lane[i] as Vector2).distance_to(lane[i + 1])
+		ln.append(tot)
+	check(ln[0] > ln[1] + 100.0, "North is the longer road (%.0f vs %.0f)" % [ln[0], ln[1]])
+	check(game.signal_lane == 0 and Balance.FLOOR == "cinder_n", "A new run starts with the reserve signalled north (floor %s)" % Balance.FLOOR)
+	var levers: Array = Balance.SWITCHYARD["levers"]
+	check(game.placement_block(levers[0]) == "signal lever" and game.placement_block(levers[1] + Vector2(10, 4)) == "signal lever", "Towers cannot cover the levers")
+	check(game.lever_at(levers[1] + Vector2(4, 3)) == 1 and game.lever_at(Vector2(30, 30)) == -1, "Clicks find the lever")
+	game.set_signal(1)
+	check(game.signal_lane == 1 and Balance.FLOOR == "cinder_s" and game.arena.floor_tex != null, "Setting the south lever switches the signal and the floor art")
+	if shot_dir != "":
+		await _wait(0.3)
+		await _shot("sy_build_south")
+	var snap: Dictionary = SaveGame.snapshot(game)
+	check(int(snap.get("signal_lane", -1)) == 1, "The save keeps the signal")
+	game.set_signal(0)
+	SaveGame.apply(game, snap)
+	check(game.signal_lane == 1 and Balance.FLOOR == "cinder_s", "Loading the save restores the signal and its floor")
+	# a wave with a reserve packet: it takes the signalled road, the rest keep theirs
+	game.gold = 3000
+	game.place_tower("ballista", 0)
+	game.wave_index = 1
+	var n_res: int = 0
+	var lanes_used: Dictionary = {}
+	for g: Dictionary in game.wave_groups():
+		if bool(g.get("reserve", false)):
+			n_res += 1
+	check(n_res >= 1, "Wave 2 has a reserve group (%d)" % n_res)
+	game.start_wave()
+	var res_ok: bool = true
+	for e: Dictionary in game.spawn_queue:
+		lanes_used[int(e["lane"])] = true
+		if bool(e.get("reserve", false)) and int(e["lane"]) != 1:
+			res_ok = false
+	check(res_ok and game.reserve_total > 0, "All %d reserve foes take the south road" % game.reserve_total)
+	check(lanes_used.has(0) and lanes_used.has(1), "Other groups walk both roads")
+	game.set_signal(0)
+	check(game.signal_lane == 1, "The lever is locked during a wave")
+	var flagged: int = 0
+	for _i in 60:
+		await _wait(0.5)
+		for e2: Enemy in game.enemies:
+			flagged += 1 if e2.reserve and e2.lane == 1 else 0
+		if flagged > 0:
+			break
+	check(flagged > 0, "Reserve foes spawn on the south road with the reserve flag")
+	if shot_dir != "":
+		await _wait(3.0)
+		await _shot("sy_wave")
+	# the bonus: south signal, nothing got through
+	game.reserve_leaked = false
+	var b: int = game._reserve_bonus()
+	check(b == game.reserve_bonus_value() and b > 0, "South reserve stopped: +%d gold" % b)
+	game.reserve_leaked = true
+	check(game._reserve_bonus() == 0, "No bonus if a reserve foe reached the core")
+	game.reserve_leaked = false
+	game.signal_lane = 0
+	check(game._reserve_bonus() == 0, "No bonus for the long north road")
+	game.signal_lane = 1
+	# a reserve foe at the core marks the leak
+	var rf: Enemy = game._spawn("grunt", 1)
+	rf.reserve = true
+	rf.place_on_lane(1, ln[1] - 4.0)
+	await _wait(0.5)
+	check(game.reserve_leaked, "A reserve foe reaching the core counts as a leak")
+	finish()
+
+
+## 0.28 towers: Prism Relay, Spore Still, Kite Winch (from the ChatGPT pack, jan's go).
+func _clear_foes() -> void:
+	for e: Enemy in game.enemies:
+		if e.max_hp < 1.0e6:
+			e.dead = true
+	await _wait(0.1)
+
+
+func _row(k: String) -> float:
+	return float((game.stats.get("damage_by", {}) as Dictionary).get("tower:" + k, 0.0))
+
+
+func _test_towers28() -> void:
+	check(Balance.TOWER_ORDER.size() == 8 and Balance.TOWER_ORDER.slice(5) == ["prism", "spore", "winch"], "Prism Relay, Spore Still and Kite Winch are towers 6-8 %s" % str(Balance.TOWER_ORDER))
+	for k: String in ["prism", "spore", "winch"]:
+		for look: String in [k, k + "_0_1", k + "_0_2", k + "_1_1", k + "_1_2"]:
+			check(Art.hd2.has(look) and Art.tex.has(look + "@0") and Art.tex.has(look + "@3"), "%s has its 4 action frames" % look)
+		check(game.hud.build_card_rect(Balance.TOWER_ORDER.find(k)).end.x < 550.0, "The %s build card fits in the bar" % k)
+		check(Balance.tier(k, 0, 3).has("desc") and Balance.tier(k, 1, 3).has("desc"), "%s has two upgrade paths of 3 tiers" % k)
+	game.gold = 5000
+	check(game.place_tower("prism", 7), "A Prism Relay can be bought")
+	_empty_wave()
+	for t0: Tower in game.towers.duplicate():
+		game.towers.erase(t0)
+		t0.queue_free()
+	game.player.position = Vector2(600, 40)
+	# ---- Prism Relay: the beam charges on one foe
+	var pr: Tower = game._create_tower("prism", Vector2(150, 80))
+	var g1: Enemy = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	await _wait(0.6)
+	check(pr.beam_target == g1, "The beam locks on a foe in range")
+	var hp0: float = g1.hp
+	await _wait(0.5)
+	var early: float = hp0 - g1.hp
+	await _wait(2.0)
+	hp0 = g1.hp
+	await _wait(0.5)
+	var late: float = hp0 - g1.hp
+	check(late > early * 2.0, "The beam charges: %.0f per 0.5s early, %.0f after 3s" % [early, late])
+	check(is_equal_approx(pr.beam_ramp, game.prism_ramp_max(pr)), "Charge caps at x%.0f" % game.prism_ramp_max(pr))
+	await _shot("t28_prism_beam")
+	var gfly: Enemy = _frozen_at("harrier", Vector2(150, 120), 1.0e5)
+	g1.dead = true
+	await _wait(0.6)
+	check(pr.beam_target == gfly and gfly.hp < 1.0e5, "The beam hits flyers too")
+	check(pr.beam_ramp < 2.0, "A new target starts the charge again (%.2f)" % pr.beam_ramp)
+	await _clear_foes()
+	# Split Lens: a second beam
+	pr.set_level(1, 1)
+	var a1: Enemy = _frozen_at("grunt", Vector2(190, 80), 1.0e5)
+	var a2: Enemy = _frozen_at("grunt", Vector2(110, 80), 1.0e5)
+	await _wait(0.8)
+	check(a1.hp < 1.0e5 and a2.hp < 1.0e5, "Split Lens: two foes take beam damage")
+	await _clear_foes()
+	# Refraction pierces a line of foes
+	var line: Array[Enemy] = []
+	for i in 5:
+		line.append(_frozen_at("grunt", Vector2(180 + i * 30, 80), 5000.0))
+	pr.attack_timer = 999.0
+	game.trigger_special(pr)
+	var n_hit: int = 0
+	for e: Enemy in line:
+		n_hit += 1 if e.hp < 5000.0 else 0
+	check(n_hit == 5, "Refraction pierces the whole line (%d of 5)" % n_hit)
+	if shot_dir != "":
+		await _wait(0.05)
+	await _shot("t28_refraction")
+	check(_row("prism") > 0.0, "Prism damage is credited to its row")
+	await _clear_foes()
+	game.towers.erase(pr)
+	pr.queue_free()
+	# ---- Spore Still: clouds under ground foes, not flyers
+	var sp: Tower = game._create_tower("spore", Vector2(150, 80))
+	var s1: Enemy = _frozen_at("grunt", Vector2(190, 90), 1.0e5)
+	var sf: Enemy = _frozen_at("harrier", Vector2(190, 90), 1.0e5)
+	await _wait(2.0)
+	check(game.spore_clouds(sp).size() >= 1, "Spore Still seeds a cloud on a ground foe")
+	check(s1.hp < 1.0e5 and is_equal_approx(sf.hp, 1.0e5), "The cloud hurts the ground foe, not the flyer above it")
+	var more: Array[Enemy] = []
+	for q: Vector2 in [Vector2(120, 130), Vector2(200, 40), Vector2(100, 50), Vector2(150, 150), Vector2(230, 110)]:
+		more.append(_frozen_at("grunt", q, 1.0e5))
+	await _wait(9.0)
+	await _shot("t28_spore_clouds")
+	check(game.spore_clouds(sp).size() <= int(Balance.TOWERS["spore"]["max_clouds"]), "At most %d clouds (%d)" % [int(Balance.TOWERS["spore"]["max_clouds"]), game.spore_clouds(sp).size()])
+	hp0 = s1.hp
+	var n_before: int = game.spore_clouds(sp).size()
+	var by_s1: bool = false
+	for c: Dictionary in game.spore_clouds(sp):
+		by_s1 = by_s1 or (c["pos"] as Vector2).distance_to(s1.position) < 30.0
+	sp.attack_timer = 999.0
+	game.trigger_special(sp)
+	if shot_dir != "":
+		await _wait(0.05)
+	await _shot("t28_full_bloom")
+	check(n_before > 0 and game.spore_clouds(sp).is_empty(), "Full Bloom bursts all %d clouds" % n_before)
+	check(not by_s1 or s1.hp < hp0 - 40.0, "The burst hurts the foe in the cloud (%.0f)" % (hp0 - s1.hp))
+	sp.set_level(1, 3)
+	sp.attack_timer = 0.0
+	await _wait(0.2)
+	game.trigger_special(sp)
+	check(not game.spore_clouds(sp).is_empty(), "Fruiting Body: the clouds grow back after the bloom")
+	# Rot Bloom: a foe dying in a cloud seeds another
+	sp.set_level(0, 3)
+	var c0: Dictionary = game.spore_clouds(sp)[0]
+	var rot: Enemy = _frozen_at("grunt", c0["pos"], 10.0)
+	game.damage_enemy(rot, 100.0, false, rot.position, "tower", sp)
+	check(not game._spore_pending.is_empty(), "Rot Bloom: a kill in a cloud seeds a new one")
+	check(_row("spore") > 0.0, "Spore damage is credited to its row")
+	await _clear_foes()
+	game.towers.erase(sp)
+	sp.queue_free()
+	game.ground.clear()
+	# ---- Kite Winch: tether the flyer, Reel In grounds it
+	var wn: Tower = game._create_tower("winch", Vector2(150, 80))
+	var wg: Enemy = _frozen_at("grunt", Vector2(170, 80), 1.0e5)
+	var wf: Enemy = _frozen_at("harrier", Vector2(220, 80), 1.0e5)
+	await _wait(0.6)
+	check(wn.tethers.size() == 1 and wn.tethers[0] == wf and wf.tether_by == wn, "The Winch tethers the flyer first, though the grunt is nearer")
+	check(wf.slow_amt >= float(Balance.TOWERS["winch"]["slow"]) - 0.01, "A tethered flyer is slowed")
+	check(wf.is_flying(), "Before Reel In the flyer flies")
+	await _shot("t28_winch_tether")
+	wn.attack_timer = 999.0
+	game.trigger_special(wn)
+	check(not wf.is_flying() and wf.grounded_t > 0.0, "Reel In pulls the flyer down")
+	if shot_dir != "":
+		await _wait(0.05)
+	await _shot("t28_reel_in")
+	hp0 = wf.hp
+	game.damage_enemy(wf, 100.0, false, wf.position, "other", null, Game.DMG_PIERCE_ARMOR | Game.DMG_QUIET)
+	check(absf((hp0 - wf.hp) - 100.0 * float(Balance.TOWERS["winch"]["ground_mult"])) < 1.0, "Grounded foes take +40%% damage (%.0f)" % (hp0 - wf.hp))
+	await _wait(float(Balance.TOWERS["winch"]["ground_time"]) * 1.25 + 0.3)
+	check(wf.is_flying(), "After a few seconds it flies again")
+	wn.set_level(0, 1)
+	wn.attack_timer = 0.0
+	await _wait(1.6)
+	check(wn.tethers.size() == 2, "Twin Spool holds 2 tethers (%d)" % wn.tethers.size())
+	wn.set_level(1, 3)
+	var near: Enemy = _frozen_at("grunt", wf.position + Vector2(8, 0), 1.0e5)
+	game.trigger_special(wn)
+	check(near.hp < 1.0e5, "Crash Landing hurts foes next to the reeled-in flyer")
+	check(_row("winch") > 0.0, "Winch damage is credited to its row")
+	# a new wave drops every line
+	game._reset_towers28()
+	check(wn.tethers.is_empty() and wn.beam_target == null, "Lines and beams reset between waves")
+	wg.dead = true
+	# the cap still holds for the new types
+	for i in 5:
+		game._create_tower("spore", Vector2(60 + i * 30, 330))
+	check(game.kind_full("spore"), "Five Spore Stills fill the type (cap %d)" % game.kind_cap("spore"))
+	finish()
+
+
+## 0.28: Kilnback, Standardbearer, Threadkeeper, Tollwing (jan's go on the ChatGPT concepts).
+func _test_foes28() -> void:
+	game.place_tower("ballista", 7)
+	_empty_wave()
+	game.towers[0].attack_timer = 9999.0
+	game.player.position = Vector2(600, 40)
+	var D: Dictionary = Balance.ENEMIES
+	for k: String in ["kilnback", "standardbearer", "threadkeeper", "tollwing"]:
+		check(Art.hd2.has(k) and Art.hd2.has(k + "_tell"), "%s has its atlas and cast poses" % k)
+	check(Art.hd2.has("kilnback_open") and Art.hd2.has("tollwing_loaded"), "Kilnback open and Tollwing loaded atlases load")
+	# Kilnback: the shell cracks at half hp, pauses, then runs open (no armour, faster)
+	var kb: Enemy = game._spawn("kilnback", 0)
+	kb.place_on_lane(0, 120.0)
+	check(is_equal_approx(kb.armor(), float(D["kilnback"]["armor"])), "Kilnback starts armoured (%.0f)" % kb.armor())
+	game.damage_enemy(kb, kb.max_hp * 0.3, false, kb.position, "tower", null, Game.DMG_PIERCE_ARMOR)
+	check(kb.shell_state == 0, "Above half hp the shell holds")
+	game.damage_enemy(kb, kb.max_hp * 0.25, false, kb.position, "tower", null, Game.DMG_PIERCE_ARMOR)
+	check(kb.shell_state == 1 and kb.look() == "kilnback_tell", "At half hp the shell cracks (tell pose)")
+	var p0: float = kb.progress
+	await _wait(float(D["kilnback"]["break_time"]) * 0.6)
+	check(is_equal_approx(kb.progress, p0), "It stops while the shell breaks")
+	await _wait(float(D["kilnback"]["break_time"]) * 0.6)
+	check(kb.shell_state == 2 and kb.look() == "kilnback_open" and kb.armor() == 0.0, "Then it runs open, without armour")
+	p0 = kb.progress
+	await _wait(1.0)
+	var spd: float = kb.progress - p0
+	check(spd > float(D["kilnback"]["speed"]) * 1.8, "Open Kilnback runs fast (%.0f px/s)" % spd)
+	kb.dead = true
+	var kb2: Enemy = game._spawn("kilnback", 0)
+	kb2.place_on_lane(0, 120.0)
+	game.damage_enemy(kb2, 1.0e6, false, kb2.position)
+	check(kb2.dead and kb2.shell_state == 0, "A killing blow skips the crack")
+	await _wait(0.1)
+	# Standardbearer: rallies up to rally_max foes ahead; a stun during the windup breaks it
+	var sb: Enemy = game._spawn("standardbearer", 0)
+	sb.place_on_lane(0, 100.0)
+	var ahead: Array[Enemy] = []
+	for i in 4:
+		var g: Enemy = game._spawn("grunt", 0)
+		g.place_on_lane(0, 110.0 + i * 10.0)
+		g.stun_t = 999.0
+		ahead.append(g)
+	var behind: Enemy = game._spawn("grunt", 0)
+	behind.place_on_lane(0, 60.0)
+	behind.stun_t = 999.0
+	sb.rally_cd = 0.0
+	await _wait(0.05)
+	check(sb.rally_wind > 0.0 and sb.look() == "standardbearer_tell", "Standardbearer raises its flag when foes are ahead")
+	await _wait(float(D["standardbearer"]["rally_windup"]) + 0.1)
+	var n: int = 0
+	for g: Enemy in ahead:
+		if g.haste_t > 0.0:
+			n += 1
+	check(n == int(D["standardbearer"]["rally_max"]) and behind.haste_t == 0.0 and sb.haste_t == 0.0, "Rally hastens %d foes ahead, not itself or foes behind" % n)
+	for g: Enemy in ahead:
+		g.stun_t = 0.0
+		g.haste_t = 0.0
+	sb.rally_cd = 0.0
+	sb.place_on_lane(0, ahead[0].progress - 20.0)
+	for g: Enemy in ahead:
+		g.stun_t = 999.0
+	await _wait(0.1)
+	sb.stun(0.3)
+	await _wait(float(D["standardbearer"]["rally_windup"]) + 0.4)
+	var any: bool = false
+	for g: Enemy in ahead:
+		any = any or g.haste_t > 0.0
+	check(not any and sb.rally_cd > 0.0, "A stun during the flag raise breaks the rally and spends the cooldown")
+	for g: Enemy in ahead + [behind, sb]:
+		g.dead = true
+	await _wait(0.1)
+	# Threadkeeper: strings a line off the road; walking across it slows the runner, a dash cuts it
+	var tk: Enemy = game._spawn("threadkeeper", 0)
+	var placed: bool = false
+	for d in range(60, 600, 20):
+		tk.place_on_lane(0, float(d))
+		if game.tripline_spot(tk, 1.0).size() == 2 and game.tripline_spot(tk, -1.0).size() == 2:
+			placed = true
+			break
+	check(placed, "Found room for a tripline on this map")
+	tk.next_line = tk.progress
+	await _wait(0.05)
+	check(tk.line_wind > 0.0, "Threadkeeper stops to spin a line")
+	await _wait(float(D["threadkeeper"]["line_windup"]) + 0.1)
+	check(game.triplines.size() == 1, "The tripline is strung")
+	var tl: Dictionary = game.triplines[0]
+	var mid: Vector2 = ((tl["a"] as Vector2) + (tl["b"] as Vector2)) * 0.5
+	check(Game.distance_to_lanes(tl["a"]) >= Balance.LANE_CLEAR * 0.5 - 1.0, "It starts at the road's edge, off the lane")
+	var across: Vector2 = ((tl["b"] as Vector2) - (tl["a"] as Vector2)).normalized().orthogonal()
+	tk.stun_t = 999.0
+	var pl: Player = game.player
+	pl.position = mid - across * 6.0
+	await _wait(0.05)
+	pl.position = mid + across * 6.0
+	await _wait(0.05)
+	check(game.triplines.is_empty() and pl.trip_t > 0.0, "Walking across the line trips the runner")
+	var slow_speed: float = pl.move_speed()
+	pl.trip_t = 0.0
+	check(slow_speed < pl.move_speed() * 0.8, "Tripped runner is slowed (%.0f vs %.0f)" % [slow_speed, pl.move_speed()])
+	pl.position = mid - across * 6.0
+	await _wait(0.05)
+	game.add_tripline(tk, 1.0)
+	pl.dash_t = 0.2
+	pl.position = mid + across * 6.0
+	await _wait(0.03)
+	check(game.triplines.is_empty() and pl.trip_t == 0.0, "A dash cuts the line without the slow")
+	game.add_tripline(tk, -1.0)
+	tk.dead = true
+	await _wait(0.05)
+	check(game.triplines.is_empty(), "Lines vanish when their owner dies")
+	pl.position = Vector2(600, 40)
+	# Tollwing: grabs dropped coins on its lane, drops them back on death, keeps them at the core
+	var tw2: Enemy = game._spawn("tollwing", 0)
+	tw2.place_on_lane(0, 150.0)
+	game.coins.drop(tw2.position + Vector2(6, 0), 3)
+	game.coins.drop(tw2.position + Vector2(-6, 2), 2)
+	await _wait(0.2)
+	check(tw2.carried == 5 and tw2.look() == "tollwing_loaded", "Tollwing grabs the loose gold (%d)" % tw2.carried)
+	var before: int = game.coins.value_on_field()
+	game.damage_enemy(tw2, 1.0e6, false, tw2.position)
+	check(tw2.dead and game.coins.value_on_field() >= before + 5, "Shot down, it drops the loot plus its bounty")
+	game.coins.clear()
+	var tw3: Enemy = game._spawn("tollwing", 0)
+	tw3.place_on_lane(0, Game.lane_length(0) - 5.0)
+	tw3.carried = 4
+	await _wait(0.5)
+	check(tw3.at_core and tw3.carried == 0 and int(game.stats.get("gold_stolen", 0)) == 4, "At the core the stolen gold is gone")
+	tw3.dead = true
+
+
 func _test_new_foes() -> void:
 	game.place_tower("ballista", 7)
 	_empty_wave()
@@ -1943,9 +2447,10 @@ func _test_maps() -> void:
 	var alpha_lanes: Array = Balance.LANES.duplicate(true)
 	for id: String in ids:
 		Balance.select_map(id)
-		check(Balance.LANES.size() == 1 and Balance.WAVES.size() == 15 and Balance.BUILD_SPOTS.size() == 14, "%s: one entrance, 15 waves, 14 build spots" % id)
-		var lane: Array = Balance.LANES[0]
-		check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)
+		var n_lanes: int = 2 if not (Balance.SWITCHYARD.is_empty() and Balance.WAYSTONES.is_empty()) else 1   # 0.30 Cinder Switchyard, 0.31 Waystone Divide: two roads
+		check(Balance.LANES.size() == n_lanes and Balance.WAVES.size() == 15 and Balance.BUILD_SPOTS.size() == 14, "%s: %d entrance(s), 15 waves, 14 build spots" % [id, n_lanes])
+		for lane: Array in Balance.LANES:
+			check((lane[lane.size() - 1] as Vector2).distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 8.0, "%s: the lane ends at the core" % id)
 		var spots_ok: bool = true
 		for i in Balance.BUILD_SPOTS.size():
 			var sp: Vector2 = Balance.BUILD_SPOTS[i]
@@ -1963,11 +2468,11 @@ func _test_maps() -> void:
 	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Map selector switches to Switchback and remembers it")
 	check(Balance.LANES != alpha_lanes and Balance.FLOOR == "cliff" and game.arena.floor_tex != null and Balance.BUILD_MASK != null, "Switchback has its own lane, floor and build mask (0.26: Wild Cliffside)")
 	check(game.player.position.distance_to(Balance.CORE_POS + Vector2(0, 34)) < 1.0, "The runner moves to the new core")
-	var item: Dictionary = {}
-	for it: Dictionary in game.menu_items_for("title"):
-		if it["id"] == "map":
-			item = it
-	check(String(item.get("value", "")).contains("Switchback"), "Title shows the selected map (%s)" % String(item.get("value", "")))
+	# 0.32: the title has no map item any more; New run opens the map grid on the remembered map
+	game.open_map_select()
+	var item: Dictionary = game.menu_items()[game.menu_index]
+	check(String(item.get("id", "")) == "mapsel:switchback", "The map select opens on the remembered map (%s)" % String(item.get("id", "")))
+	game.close_menu()
 	# flyers follow Switchback's lane too
 	game.gold = 5000
 	game.place_tower("bell", 3)
@@ -2040,7 +2545,7 @@ func _test_menus() -> void:
 	carried["settings"] = saved_settings
 	check(game.state == Game.State.TITLE and game.menu_screen() == "title", "Game opens on the title menu")
 	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
-	check(ids == ["map", "new", "settings", "quit"], "No save: title offers Map, New run, Settings, Quit %s" % str(ids))
+	check(ids == ["new", "settings", "quit"], "No save: title offers New run, Settings, Quit %s" % str(ids))
 	_select("settings")
 	await _press("ui_accept")
 	check(game.menu_screen() == "settings", "Settings opens from the title")
@@ -2086,7 +2591,9 @@ func _test_menus() -> void:
 	check(game.menu_screen() == "title", "Back returns to the title")
 	_select("new")
 	await _press("ui_accept")
-	check(game.menu_screen() == "character", "New run opens the character select")
+	check(game.menu_screen() == "maps", "New run opens the map select")
+	await _press("ui_accept")
+	check(game.menu_screen() == "character", "Enter on a map opens the character select")
 	await _press("ui_accept")
 	check(game.state == Game.State.BUILD and game.menu_stack.is_empty(), "Enter on a runner starts the run")
 	game.place_tower("coil", 2)
@@ -3022,7 +3529,9 @@ func _test_qol() -> void:
 	carried["speed"] = saved_speed
 	_select("new")
 	game.menu_activate("new", 0)
-	check(game.menu_screen() == "character", "No save: New run goes straight to the character select")
+	check(game.menu_screen() == "maps", "No save: New run goes straight to the map select")
+	game.menu_activate("mapsel:" + Balance.MAP_ID, 0)
+	check(game.menu_screen() == "character", "Picking a map opens the character select")
 	game.menu_activate("char:chuddy", 0)
 	check(game.state == Game.State.BUILD, "Picking a runner starts the run")
 	game.gold = 3000
@@ -3031,7 +3540,7 @@ func _test_qol() -> void:
 		var sp: Vector2 = Balance.BUILD_SPOTS[i]
 		check(sp.y + 14.0 <= Hud.BUILD_BAR_Y, "Bottom planter %d (y %d) is above the build bar (y %d)" % [i, int(sp.y), int(Hud.BUILD_BAR_Y)])
 	var r0: Rect2 = game.hud.upgrade_rect(1)
-	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(Balance.TOWER_ORDER.size() - 1).end.x < 458.0, "Build bar cards fit inside the 24 px bar")
+	check(r0.end.y <= 360.0 and r0.position.y >= Hud.BUILD_BAR_Y and game.hud.build_card_rect(Balance.TOWER_ORDER.size() - 1).end.x < 550.0, "Build bar cards fit inside the 24 px bar")
 	# sell confirmation
 	game.place_tower("ballista", 2)
 	var t: Tower = game.tower_at_spot(2)
@@ -3239,7 +3748,7 @@ func _clear_field() -> void:
 func _test_characters() -> void:
 	SaveGame.erase()
 	# ---- data and looks
-	check(Balance.CHARACTER_ORDER == ["chuddy", "kestrel", "lamplighter", "warden"], "Four runners in data/characters.tres %s" % str(Balance.CHARACTER_ORDER))
+	check(Balance.CHARACTER_ORDER == ["chuddy", "kestrel", "lamplighter", "warden", "vesper", "bracken", "rook", "latch"], "Eight runners in data/characters.tres %s" % str(Balance.CHARACTER_ORDER))
 	for cid: Variant in Balance.CHARACTER_ORDER:
 		game.set_character(String(cid))
 		var cd: Dictionary = Balance.character(String(cid))
@@ -3417,6 +3926,17 @@ func _test_characters() -> void:
 	game.open_menu("title")
 	_select("new")
 	await _press("ui_accept")
+	var map0: String = Balance.MAP_ID
+	check(game.menu_screen() == "maps" and game.menu_items().size() == Balance.MAPS.size() and game.menu_index == Balance.map_index(map0), "0.32: New run opens the map select on the current map")
+	await _shot("map_select")
+	await _press("ui_down")
+	check(game.menu_index == (Balance.map_index(map0) + 4) % Balance.MAPS.size(), "Down moves one row (4 cards) in the map grid")
+	await _press("ui_up")
+	await _press("ui_accept")
+	check(game.menu_screen() == "character" and Balance.MAP_ID == map0, "Enter on a map opens the runner select")
+	await _press("ui_cancel")
+	check(game.menu_screen() == "maps" and game.menu_index == Balance.map_index(map0), "Esc on the runner select goes back to the maps")
+	await _press("ui_accept")
 	check(game.menu_screen() == "character" and game.menu_index == 0, "New run opens the character select on the last pick")
 	await _shot("character_select")
 	await _press("ui_right")
@@ -3424,6 +3944,218 @@ func _test_characters() -> void:
 	check(game.state != Game.State.TITLE and game.character == "kestrel" and Settings.character == "kestrel" and game.player.max_hp == int(Balance.character("kestrel")["hp"]), "Right + Enter starts the run as Kestrel")
 	Settings.character = ""
 	Settings.save_settings()
+
+
+# ------------------------------------------------------------ 0.32: the four tower runners and their own cards
+func _r32_reset(cid: String, kind: String, at: Vector2) -> Tower:
+	await _clear_field()
+	game._wave_cleared()
+	game.state = Game.State.BUILD
+	for tw: Tower in game.towers.duplicate():
+		game.remove_tower(tw)
+	game.aug.owned.clear()
+	game.traps.clear()
+	game.ground.clear()
+	game.set_character(cid)
+	var t: Tower = game._create_tower(kind, at)
+	_empty_wave()
+	game.player.position = Vector2(600, 40)
+	check(game.state == Game.State.WAVE, "(%s: wave running for the kit checks)" % cid)
+	return t
+
+
+func _lane_foe(dist: float, hp: float = 1.0e5) -> Enemy:
+	var e: Enemy = game._spawn("grunt", 0)
+	e.place_on_lane(0, dist)
+	e.stun_t = 9999.0
+	e.max_hp = hp
+	e.hp = hp
+	return e
+
+
+func _test_runners32() -> void:
+	SaveGame.erase()
+	game.gold = 99999
+	var per: Dictionary = {}
+	for id: String in Balance.AUGMENTS.keys():
+		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
+		if r in ["vesper", "bracken", "rook", "latch"]:
+			per[r] = int(per.get(r, 0)) + 1
+	check(per.size() == 4 and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 own cards for each new runner %s" % str(per))
+	# own cards are only offered to their runner
+	game.set_character("vesper")
+	check(game.kit.allows_augment("mirror_step") and not game.kit.allows_augment("open_house"), "Vesper is offered her cards, not Latch's")
+
+	# ---- Vesper
+	var pr: Tower = await _r32_reset("vesper", "prism", Vector2(150, 80))
+	pr.attack_timer = 999.0
+	var far: Enemy = _frozen_at("grunt", Vector2(420, 80), 1.0e5)
+	game.kit.prism_retarget(pr, Vector2(470, 80))
+	await _wait(0.6)
+	check(far.hp < 1.0e5 and game.kit.afterglow.has(pr), "Afterglow: a dropped beam leaves a burning line (%.0f dmg)" % (1.0e5 - far.hp))
+	await _wait(2.0)
+	check(not game.kit.afterglow.has(pr), "Afterglow fades after 2 s")
+	game.aug.add("slow_burn")
+	check(is_equal_approx(game.kit.n("afterglow_life_s"), 4.0), "Slow Burn: Afterglow lasts 4 s")
+	await _clear_foes()
+	var tgt: Enemy = _frozen_at("grunt", Vector2(200, 80), 1.0e5)
+	var side: Enemy = _frozen_at("grunt", Vector2(175, 95), 1.0e5)
+	pr.beam_target = tgt
+	game.kit.jumped.clear()
+	game.player.dash_charges = 0
+	game.kit._laser_jump(Vector2(175, 60), Vector2(175, 100))
+	check(side.hp < 1.0e5, "Laser Jump: crossing a beam bursts a ring of light (%.0f dmg)" % (1.0e5 - side.hp))
+	check(game.player.dash_charges == 0, "Without Mirror Step the dash stays spent")
+	game.aug.add("mirror_step")
+	game.kit.jumped.clear()
+	game.kit.mirror_cd = 0.0
+	game.kit._laser_jump(Vector2(175, 60), Vector2(175, 100))
+	check(game.player.dash_charges == 1, "Mirror Step: a Laser Jump gives the dash back")
+	game.kit.last_dash = [Vector2(100, 200), Vector2(160, 200), game.run_time]
+	var ls: Array = game.kit.light_show_line(120.0)
+	check(ls.size() == 2 and (ls[1] as Vector2).distance_to(Vector2(220, 200)) < 0.5, "Light Show: Refraction gets a beam along the last dash")
+	game.kit.last_dash = [Vector2(100, 200), Vector2(160, 200), game.run_time - 9.0]
+	check(game.kit.light_show_line(120.0).is_empty(), "Light Show ends 8 s after the dash")
+	game.aug.add("long_exposure")
+	check(not game.kit.light_show_line(120.0).is_empty(), "Long Exposure: Light Show lasts 16 s")
+	pr.attack_timer = 0.0
+	var line_foe: Enemy = _frozen_at("grunt", Vector2(130, 200), 5000.0)
+	game.trigger_special(pr)
+	await _wait(0.1)
+	check(line_foe.hp < 5000.0, "Light Show: the dash beam fires with Refraction and hurts a foe on it")
+
+	# ---- Bracken
+	var lp: Vector2 = Game.lane_point(0, 240.0)[0]
+	var still: Tower = await _r32_reset("bracken", "spore", lp + Vector2(0, 40))
+	check(game.kit.action() == "throw" and game.kit.action_label() == "TOSS", "Bracken: Toadstool Toss replaces the dash")
+	game.player.position = lp + Vector2(0, 30)
+	game.player.facing = Vector2.UP
+	var g0: int = game.ground.size()
+	game.kit.try_toss()
+	check(game.kit.tosses.size() == 3, "The toadstool bounces 3 times")
+	await _wait(1.3)
+	check(game.ground.size() >= g0 + 2, "Each bounce in reach of a Still seeds a cloud (%d new)" % (game.ground.size() - g0))
+	game.kit.try_toss()
+	check(game.kit.tosses.is_empty(), "Toadstool Toss has a cooldown")
+	game.towers.erase(still)
+	still.queue_free()
+	game.ground.clear()
+	game.kit.toss_cd = 0.0
+	var slow_foe: Enemy = _lane_foe(240.0)
+	game.player.position = slow_foe.position + Vector2(0, 30)
+	game.kit.try_toss()
+	await _wait(0.6)
+	check(slow_foe.slow_t > 0.0 and slow_foe.hp >= 1.0e5, "No Still in reach: the bounce slows foes (no damage) (slow %.2f, hp %.0f, towers %d)" % [slow_foe.slow_t, slow_foe.hp, game.towers.size()])
+	game.aug.add("deep_pockets")
+	game.aug.add("springy_cap")
+	check(is_equal_approx(game.player.dash_cooldown(), 3.5 * game.aug.set_value("stride", "dash_cd_mult", 1.0)) and int(game.kit.n("toss_bounces")) == 5, "Deep Pockets 3.5 s, Springy Cap 5 bounces")
+	await _clear_foes()
+	var still2: Tower = game._create_tower("spore", lp + Vector2(0, 40))
+	still2.attack_timer = 999.0
+	game._spore_seed(still2, lp)
+	var dying: Enemy = _frozen_at("grunt", lp, 1.0)
+	var near: Enemy = _frozen_at("grunt", lp + Vector2(12, 0), 1.0e5)
+	game.kit.popcorn(dying)
+	check(game.kit.pops.size() == 1, "Popcorn: a foe dying in a cloud queues a burst")
+	var hp_near: float = near.hp
+	await _wait(0.05)
+	check(near.hp < hp_near, "Popcorn: the burst hurts foes nearby")
+	var pb: Enemy = _lane_foe(260.0)
+	var pg0: float = pb.progress
+	var pushed: Array[int] = []
+	game.kit.backblast([pb], pushed)
+	check(absf(pg0 - pb.progress - 48.0) < 1.0, "Backblast: Full Bloom blows a foe 48 px back up the lane (%.0f)" % (pg0 - pb.progress))
+	game.aug.add("gale_bloom")
+	pb.stun_t = 0.0
+	pg0 = pb.progress
+	pushed.clear()
+	game.kit.backblast([pb], pushed)
+	check(absf(pg0 - pb.progress - 96.0) < 1.0 and pb.stun_t > 0.0, "Gale Bloom: twice as far and a stun")
+
+	# ---- Rook
+	var wn: Tower = await _r32_reset("rook", "winch", Vector2(250, 250))
+	for i in 5:
+		_frozen_at("grunt", Vector2(220 + i * 15, 230), 1.0e5)
+	for i in 6:
+		game._winch_attack(wn)
+	check(wn.tethers.size() == game.winch_max(wn) + 1, "Low Hook: the Winch holds one extra line on a ground foe (%d)" % wn.tethers.size())
+	game.aug.add("two_hooks")
+	for i in 6:
+		game._winch_attack(wn)
+	check(wn.tethers.size() == game.winch_max(wn) + 2, "Two Hooks: two extra lines (%d)" % wn.tethers.size())
+	await _clear_foes()
+	var hop: Enemy = _frozen_at("grunt", Vector2(300, 120), 1.0e5)
+	game.player.position = Vector2(300, 126)
+	game.player.dash_charges = 0
+	game.player.dash_t = 0.1
+	game.player.dash_dir = Vector2.UP
+	game.kit.spring_cd = 0.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(game.player.dash_charges >= 1 and game.kit.spring_cd > 0.0, "Springboard: dashing into a foe gives the dash back")
+	game.aug.add("updraft")
+	check(is_equal_approx(game.kit.n("springboard_cd_s"), 1.8), "Updraft: Springboard every 1.8 s")
+	hop.dead = true
+	var ball: Enemy = _lane_foe(300.0)
+	var pin: Enemy = _lane_foe(250.0)
+	var bp0: float = ball.progress
+	game.kit.bowling_drop(wn, [ball] as Array[Enemy], 1.0)
+	await _wait(0.6)
+	check(ball.progress < bp0 - 20.0, "Bowling Drop: Reel In skids the foe back down the lane (%.0f px)" % (bp0 - ball.progress))
+	check(pin.hp < 1.0e5, "Bowling Drop: the skid knocks down a foe it hits (%.0f dmg)" % (1.0e5 - pin.hp))
+	game.aug.add("steel_line")
+	game.aug.add("heavy_ball")
+	check(is_equal_approx(game.kit.n("collision_damage"), 108.0) and is_equal_approx(game.kit.n("roll_reach_px"), 111.0), "Steel Line x2 damage, Heavy Ball +50% reach")
+
+	# ---- Latch
+	var cds: Tower = await _r32_reset("latch", "cds", Vector2(250, 250))
+	var pk: Enemy = _frozen_at("grunt", Vector2(400, 300), 1.0e5)
+	pk.pickings = 1
+	game.damage_enemy(pk, 10.0, false, pk.position, "tower", cds)
+	var first: float = 1.0e5 - pk.hp
+	game.damage_enemy(pk, 10.0, false, pk.position, "tower", cds)
+	var second: float = 1.0e5 - pk.hp - first
+	check(is_equal_approx(first, second * 2.0), "Easy Pickings: the next tower hit after a cage is doubled (%.0f then %.0f)" % [first, second])
+	game.aug.add("cheap_shot")
+	game.aug.add("open_house")
+	var pk2: Enemy = _frozen_at("grunt", Vector2(420, 300), 1.0e5)
+	pk2.pickings = int(game.kit.n("pickings_hits", 1.0))
+	game.damage_enemy(pk2, 10.0, false, pk2.position, "tower", cds)
+	game.damage_enemy(pk2, 10.0, false, pk2.position, "tower", cds)
+	game.damage_enemy(pk2, 10.0, false, pk2.position, "tower", cds)
+	check(is_equal_approx(1.0e5 - pk2.hp, 70.0), "Cheap Shot x3 and Open House 2 hits (%.0f = 30+30+10)" % (1.0e5 - pk2.hp))
+	var pts: Array = game._lane_points_in_range(cds)
+	check(not pts.is_empty(), "(the C.D.S. reaches the lane)")
+	var c0: Array = pts[0]
+	game._add_trap(cds, c0[0], c0[0], 0.0, -1.0, int(c0[1]), float(c0[2]))
+	var spent: Dictionary = game.traps.back()
+	spent["hits"] = 0
+	spent["fly"] = 0.0
+	var drop_at: Array = pts[pts.size() / 2]
+	game.player.position = c0[0]
+	game.player.dash_t = 0.1
+	game.player.dash_dir = Vector2.RIGHT
+	await get_tree().process_frame
+	check(not game.kit.carry.is_empty() and not game.traps.has(spent), "Repo Run: dashing through a spent cage picks it up")
+	game.player.dash_t = 0.0
+	game.player.position = (drop_at[0] as Vector2) + Vector2(0, 8)
+	await _wait(0.3)
+	check(game.kit.carry.is_empty() and game.traps.has(spent) and int(spent["hits"]) > 0 and (spent["pos"] as Vector2).distance_to(drop_at[0]) < 31.0, "Repo Run: the cage lands re-armed on the lane where you stop")
+	game.traps.clear()
+	game._add_trap(cds, Game.lane_point(0, 100.0)[0], Game.lane_point(0, 100.0)[0], 0.0, -1.0, 0, 100.0)
+	game.traps.back()["fly"] = 0.0
+	var snd: Enemy = _lane_foe(200.0)
+	game.kit.return_to_sender(snd, 7)
+	check(absf(snd.progress - 100.0) < 1.0, "Return to Sender: a snared foe goes back to the last armed cage (%.0f)" % snd.progress)
+	snd.place_on_lane(0, 200.0)
+	game.kit.return_to_sender(snd, 7)
+	check(absf(snd.progress - 200.0) < 1.0, "Return to Sender: once per Tripwire cast")
+	var boss: Enemy = game._spawn("breaker", 0)
+	boss.place_on_lane(0, 200.0)
+	boss.stun_t = 9999.0
+	game.kit.return_to_sender(boss, 8)
+	check(absf(boss.progress - 200.0) < 1.0, "The Breaker is exempt from Return to Sender")
+	await _clear_field()
 
 
 ## Screenshots of each runner mid-wave (needs a window: xvfb-run ... --test=charshots --shots=DIR).
@@ -3434,6 +4166,9 @@ func _test_titleshots() -> void:
 	game.open_menu("title")
 	await _wait(0.3)
 	await _shot("title")
+	game.open_map_select()
+	await _wait(0.4)
+	await _shot("maps")
 	game.open_character_select()
 	await _wait(0.6)
 	await _shot("select")
@@ -3484,7 +4219,7 @@ func _test_augments3() -> void:
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
 	check(jokes == 17 and Balance.SETS.has("greentext"), "17 joke augments in the Greentext set (0.20: + Keg Stand)")
-	check(int(rar["standard"]) == 59 and int(rar["rare"]) == 54 and int(rar["mythic"]) == 30, "Rarities 59 / 54 / 30 (0.20: incl. 16 runner-only) %s" % str(rar))
+	check(int(rar["standard"]) == 70 and int(rar["rare"]) == 61 and int(rar["mythic"]) == 34, "Rarities 70 / 61 / 34 (0.28: + 6 for the new towers, 0.32: + 16 runner cards) %s" % str(rar))
 	game.gold = 9000
 	for i in 4:
 		game.place_tower(Balance.TOWER_ORDER[i], [2, 3, 6, 7][i])
@@ -3721,7 +4456,7 @@ func _test_polish() -> void:
 		var r: String = String(Balance.AUGMENTS[id].get("runner", ""))
 		if r != "":
 			per[r] = int(per.get(r, 0)) + 1
-	check(per.size() == 4 and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 runner-only augments for each runner %s" % str(per))
+	check(per.size() == Balance.CHARACTER_ORDER.size() and per.values().all(func(v: Variant) -> bool: return int(v) == 4), "4 runner-only augments for each runner %s" % str(per))
 	for cid: Variant in Balance.CHARACTER_ORDER:
 		game.set_character(String(cid))
 		var ok: bool = true
@@ -3935,7 +4670,7 @@ func _test_augments5() -> void:
 	game.forced_augment = "-"
 	game.gold = 20000
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 143, "143 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(Balance.AUGMENTS.size() == 165, "165 augments in the pool (%d)" % Balance.AUGMENTS.size())
 	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
 		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
 	# ---- C.D.S.
@@ -4549,7 +5284,7 @@ func _test_cds() -> void:
 	SaveGame.erase()
 	game.instant_coins = true
 	var p: Player = game.player
-	check(Balance.TOWER_ORDER.size() == 5 and Balance.TOWER_ORDER[4] == "cds", "The C.D.S. is the 5th tower %s" % str(Balance.TOWER_ORDER))
+	check(Balance.TOWER_ORDER.size() >= 5 and Balance.TOWER_ORDER[4] == "cds", "The C.D.S. is the 5th tower %s" % str(Balance.TOWER_ORDER))
 	check(game.hud.build_card_rect(4).end.x < 458.0, "Five build cards fit left of the info panel")
 	for k: String in ["cds", "cds@0", "cds@3", "cds_0_1@2", "cds_0_2", "cds_1_1@1", "cds_1_2@3"]:
 		check(Art.tex.has(k), "Sprite %s loads" % k)

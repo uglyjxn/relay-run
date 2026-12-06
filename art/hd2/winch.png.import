@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://ppsx2enuyxfo"
+path="res://.godot/imported/winch.png-3f0546595b8ddee28c5483798e13c21c.image"
+
+[deps]
+
+source_file="res://art/hd2/winch.png"
+dest_files=["res://.godot/imported/winch.png-3f0546595b8ddee28c5483798e13c21c.image"]
+
+[params]
+

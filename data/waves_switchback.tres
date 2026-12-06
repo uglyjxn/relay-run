@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_swbw1")
-notes = "Switchback waves (0.19, jan: harder): long streams, 15 Normal waves, no boss, crowns from wave 6, then Endless. Counts and gaps are used as written (count_mult/gap_mult 1). t = start time (s), lane 0 = the only lane, gap = seconds between spawns, elite = crowned version, threat = the warning shown in the wave preview. endless: see the notes in waves.tres (no boss waves here; crown waves every crown_every)."
+notes = "0.28: Kilnback, Standardbearer, Threadkeeper and Tollwing join from wave 4 as exact groups. Switchback waves (0.19, jan: harder): long streams, 15 Normal waves, no boss, crowns from wave 6, then Endless. Counts and gaps are used as written (count_mult/gap_mult 1). t = start time (s), lane 0 = the only lane, gap = seconds between spawns, elite = crowned version, threat = the warning shown in the wave preview. endless: see the notes in waves.tres (no boss waves here; crown waves every crown_every)."
 data = {
 "count_mult": 1,
 "gap_mult": 1,
@@ -51,7 +51,7 @@ data = {
 }, {
 "name": "Two Paces",
 "hp_mult": 1.5,
-"threat": "Broodsacks in the stream burst into Mites, and one Heavy brings armour.",
+"threat": "Broodsacks in the stream burst into Mites, and one Heavy brings armour. Threadkeepers string triplines off the road: go round them or dash through.",
 "groups": [{
 "count": 30,
 "gap": 0.7,
@@ -76,11 +76,18 @@ data = {
 "lane": 0,
 "t": 26,
 "type": "heavy"
+}, {
+"count": 2,
+"gap": 7,
+"lane": 0,
+"t": 8,
+"type": "threadkeeper",
+"exact": true
 }]
 }, {
 "name": "First Hunt",
 "hp_mult": 1.85,
-"threat": "Hunters leave the lane to chase you. Keep moving between zones.",
+"threat": "Hunters leave the lane to chase you. Keep moving between zones. A Kilnback: at half health its shell cracks and it sprints. Save a special.",
 "groups": [{
 "count": 39,
 "gap": 0.53,
@@ -105,6 +112,13 @@ data = {
 "lane": 0,
 "t": 24,
 "type": "heavy"
+}, {
+"count": 1,
+"gap": 4,
+"lane": 0,
+"t": 14,
+"type": "kilnback",
+"exact": true
 }]
 }, {
 "name": "Iron Step",
@@ -151,7 +165,7 @@ data = {
 }, {
 "name": "Wingbeat",
 "hp_mult": 2.8,
-"threat": "Harriers hunt you while Sappers keg the towers by the lane. New: Bulwarks. Their shield stops Ballista bolts from the front: hit them from the side, or with shells and shocks.",
+"threat": "Harriers hunt you while Sappers keg the towers by the lane. New: Bulwarks. Their shield stops Ballista bolts from the front: hit them from the side, or with shells and shocks. Tollwings steal loose gold: pick it up first or shoot them down.",
 "groups": [{
 "count": 30,
 "gap": 0.41,
@@ -202,11 +216,18 @@ data = {
 "t": 12,
 "type": "bulwark",
 "exact": true
+}, {
+"count": 2,
+"gap": 8,
+"lane": 0,
+"t": 14,
+"type": "tollwing",
+"exact": true
 }]
 }, {
 "name": "Field Medics",
 "hp_mult": 3.3,
-"threat": "Menders keep the Heavies alive. A crowned Heavy leads them.",
+"threat": "Menders keep the Heavies alive. A crowned Heavy leads them. Standardbearers rally the foes ahead: stun or hold them while the flag goes up.",
 "groups": [{
 "count": 64,
 "gap": 0.4,
@@ -244,6 +265,13 @@ data = {
 "lane": 0,
 "t": 28,
 "type": "hunter"
+}, {
+"count": 2,
+"gap": 10,
+"lane": 0,
+"t": 6,
+"type": "standardbearer",
+"exact": true
 }]
 }, {
 "name": "Long March",
@@ -361,6 +389,27 @@ data = {
 "lane": 0,
 "t": 10,
 "type": "bulwark",
+"exact": true
+}, {
+"count": 2,
+"gap": 6,
+"lane": 0,
+"t": 18,
+"type": "kilnback",
+"exact": true
+}, {
+"count": 2,
+"gap": 8,
+"lane": 0,
+"t": 7,
+"type": "threadkeeper",
+"exact": true
+}, {
+"count": 1,
+"gap": 4,
+"lane": 0,
+"t": 22,
+"type": "standardbearer",
 "exact": true
 }]
 }, {
@@ -497,6 +546,20 @@ data = {
 "t": 10,
 "type": "bulwark",
 "exact": true
+}, {
+"count": 3,
+"gap": 5,
+"lane": 0,
+"t": 14,
+"type": "tollwing",
+"exact": true
+}, {
+"count": 2,
+"gap": 7,
+"lane": 0,
+"t": 25,
+"type": "kilnback",
+"exact": true
 }]
 }, {
 "name": "Powder Season",
@@ -565,7 +628,7 @@ data = {
 "t": 12,
 "type": "bulwark",
 "exact": true
-},  {
+}, {
 "count": 1,
 "gap": 4,
 "lane": 0,
@@ -655,6 +718,27 @@ data = {
 "lane": 0,
 "t": 10,
 "type": "bulwark",
+"exact": true
+}, {
+"count": 2,
+"gap": 8,
+"lane": 0,
+"t": 9,
+"type": "standardbearer",
+"exact": true
+}, {
+"count": 3,
+"gap": 6,
+"lane": 0,
+"t": 15,
+"type": "kilnback",
+"exact": true
+}, {
+"count": 2,
+"gap": 9,
+"lane": 0,
+"t": 3,
+"type": "threadkeeper",
 "exact": true
 }]
 }, {

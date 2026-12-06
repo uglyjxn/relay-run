@@ -297,6 +297,86 @@ static func _blob(img: Image, c: Vector2, r: float, col: Color) -> void:
 				_px(img, Vector2(x, y), col)
 
 
+## 0.30 Tidemill Floodway: between waves each shelf says what it will do; once the swap is warned, the shelf
+## about to flood pulses.
+func _draw_floodway() -> void:
+	if not game.is_floodway():
+		return
+	var build: bool = game.state == Game.State.BUILD
+	var warned: bool = game.state == Game.State.WAVE and game.flood_warned and game.flood_swap_t >= 0.0
+	for i in 2:
+		var poly: PackedVector2Array = game.flood_shelf(i)
+		var c: Vector2 = Vector2.ZERO
+		for q: Vector2 in poly:
+			c += q
+		c /= float(poly.size())
+		var wet: bool = i == game.flood_side
+		if warned and not wet:
+			var pulse: float = 0.5 + 0.5 * sin(anim * 8.0)
+			var closed: PackedVector2Array = poly.duplicate()
+			closed.append(poly[0])
+			draw_polyline(closed, Color(0.56, 0.76, 0.84, 0.4 + 0.5 * pulse), 2.0)
+			Fx.outlined(self, c, "FLOODING!", 8, Color("8fc3d6"), 0.6 + 0.4 * pulse)
+		elif build:
+			Fx.outlined(self, c, "FLOODED: drains mid-wave" if wet else "floods mid-wave", 7, Color("8fc3d6") if wet else Color("f4e0c0"), 0.85)
+
+
+## 0.31 Waystone Divide: a flat ring round each stone. Ready = pulsing turquoise, cooling = a filling arc,
+## the stone the runner just arrived at stays dim until the runner leaves it. Between waves a hint says how it works.
+func _draw_waystones() -> void:
+	if not game.is_waystone():
+		return
+	var col: Color = Color("80e1d7")
+	var r: float = game.waystone_radius()
+	var cd: float = float(Balance.WAYSTONES.get("cooldown", 6.0))
+	var wave: bool = game.state == Game.State.WAVE
+	for i in 2:
+		var p: Vector2 = game.waystone(i)
+		draw_set_transform(p + Vector2(0, 4), 0.0, Vector2(1.0, 0.5))
+		if wave and game.warp_cd > 0.0:
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(col, 0.18), 1.5)
+			var k: float = 1.0 - game.warp_cd / maxf(cd, 0.01)
+			draw_arc(Vector2.ZERO, r, -PI / 2.0, -PI / 2.0 + TAU * k, 32, Color(col, 0.7), 2.0)
+		elif wave and i == game.warp_block:
+			draw_arc(Vector2.ZERO, r, 0.0, TAU, 32, Color(col, 0.25), 1.5)
+		else:
+			var pulse: float = 0.5 + 0.5 * sin(anim * 4.0 + float(i) * 1.7)
+			draw_arc(Vector2.ZERO, r + pulse * 2.0, 0.0, TAU, 32, Color(col, 0.45 + 0.35 * pulse), 2.0 if wave else 1.5)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if not wave:
+			var other: String = String((Balance.WAYSTONES.get("names", ["WEST STONE", "EAST STONE"]) as Array)[1 - i])
+			Fx.outlined(self, p + Vector2(0, -r - 16.0), "dash in: warp to %s" % other, 7, col, 0.85)
+		if game.warp_flash > 0.0:
+			var a: float = game.warp_flash / maxf(float(Balance.WAYSTONES.get("warp_time", 0.18)), 0.01)
+			draw_circle(p, r * 0.8, Color(col, 0.35 * a))
+
+
+## 0.30 Cinder Switchyard: the signal levers. Between waves the active one pulses and both say what a click does.
+func _draw_switchyard() -> void:
+	if not game.is_switchyard():
+		return
+	var levers: Array = Balance.SWITCHYARD.get("levers", [])
+	var build: bool = game.state == Game.State.BUILD
+	for i in levers.size():
+		var lv: Vector2 = levers[i]
+		var on: bool = i == game.signal_lane
+		var c: Color = Color("ffad67")
+		if on:
+			var pulse: float = 0.5 + 0.5 * sin(anim * 3.0)
+			draw_set_transform(lv + Vector2(0, 3), 0.0, Vector2(1.0, 0.5))
+			draw_arc(Vector2.ZERO, 12.0 + pulse * 2.0, 0.0, TAU, 24, Color(c, 0.55 + 0.3 * pulse), 1.5)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		elif build:
+			draw_set_transform(lv + Vector2(0, 3), 0.0, Vector2(1.0, 0.5))
+			draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 24, Color(1, 1, 1, 0.35), 1.0)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if build:
+			var label: String = ("RESERVE: %s" % Game.lane_name(i)) if on else ("click: send reserve %s" % Game.lane_name(i).to_lower())
+			var offs: Array = Balance.SWITCHYARD.get("label_offsets", [])
+			var lo: Vector2 = offs[i] if i < offs.size() else Vector2(0, -20)
+			Fx.outlined(self, lv + lo, label, 7, c if on else Color("f4e0c0"), 0.95 if on else 0.7)
+
+
 func _draw_lane_and_ground() -> void:
 	var art: bool = floor_tex != null
 	var chev: Color = Color("f4e0c0").lerp(Color("ffe8b0"), lamps) if art else Color("8a6c50")
@@ -329,6 +409,9 @@ func _draw_lane_and_ground() -> void:
 		var in_dir: Vector2 = (pts[1] - pts[0]).normalized()
 		var start: Vector2 = pts[0].clamp(Vector2.ZERO, Balance.ARENA) + in_dir * 26.0
 		Hud.text(self, start + Vector2(0, -14), Game.lane_name(li), 7, Color("f4e0c0") if art else Color("b8987a"), HORIZONTAL_ALIGNMENT_CENTER)
+	_draw_switchyard()
+	_draw_floodway()
+	_draw_waystones()
 	# burning ground (Firebed) and craters (Skyfall)
 	for g: Dictionary in game.ground:
 		var k: float = clampf(float(g["t"]) / float(g["life"]), 0.0, 1.0)
@@ -339,6 +422,19 @@ func _draw_lane_and_ground() -> void:
 			for j in 5:
 				var fp: Vector2 = gp + Vector2.from_angle(j * 1.3 + anim * 2.0) * gr * 0.6 * fmod(anim * 0.7 + j * 0.37, 1.0)
 				draw_rect(Rect2(fp, Vector2(2, 2)), Color(1.0, 0.75, 0.3, k))
+		elif g["kind"] == "spore":
+			# 0.28 Spore Still: a soft cloud with drifting motes; acid clouds (Corrosion) read yellower
+			var age: float = float(g["life"]) - float(g["t"])
+			var a: float = clampf(age / 0.35, 0.0, 1.0) * clampf(float(g["t"]) / 0.8, 0.0, 1.0)
+			var sc: Color = Color("b7d474") if not bool(g.get("acid", false)) else Color("d8e84a")
+			draw_circle(gp, gr, Color(sc, 0.2 * a))
+			draw_arc(gp, gr, 0.0, TAU, 24, Color(sc, 0.35 * a), 1.0)
+			draw_circle(gp + Vector2(-gr * 0.3, -gr * 0.15), gr * 0.62, Color(sc, 0.12 * a))
+			draw_circle(gp + Vector2(gr * 0.32, gr * 0.1), gr * 0.55, Color(sc, 0.12 * a))
+			for j in 6:
+				var ph: float = fmod(anim * 0.45 + j * 0.173, 1.0)
+				var mp: Vector2 = gp + Vector2.from_angle(j * 1.05 + anim * 0.6) * gr * 0.75 * (0.3 + 0.7 * fmod(j * 0.61, 1.0)) + Vector2(0, -ph * 6.0)
+				draw_rect(Rect2(mp, Vector2(1.5, 1.5)), Color(Color("faf3af"), a * (1.0 - ph)))
 		else:
 			draw_circle(gp, gr, Color(0.25, 0.2, 0.2, 0.35 * k))
 			draw_arc(gp, gr, 0.0, TAU, 24, Color(0.75, 0.75, 1.0, 0.4 * k), 1.0)
@@ -361,6 +457,17 @@ func _draw_lane_and_ground() -> void:
 		Art.draw_sprite(self, "keg", kp)
 		if fmod(anim * 12.0, 2.0) > 1.0:
 			draw_rect(Rect2(kp + Vector2(1, -10), Vector2(2, 2)), Color("fff0a0"))
+	# 0.28 Threadkeeper triplines: a pale thread with two bright end pips (go round them or dash through)
+	for tl: Dictionary in game.triplines:
+		var ta: Vector2 = tl["a"]
+		var tb: Vector2 = tl["b"]
+		var fade: float = clampf(float(tl["t"]) / 0.6, 0.0, 1.0)
+		draw_line(ta + Vector2(0, 1), tb + Vector2(0, 1), Color(0, 0, 0, 0.35 * fade), 1.0)
+		draw_line(ta, tb, Color(0.75, 0.97, 0.94, 0.9 * fade), 1.0)
+		var pulse: float = 2.0 + sin(anim * 8.0) * 0.6
+		for ep: Vector2 in [ta, tb]:
+			draw_circle(ep, pulse, Color(0.54, 0.94, 0.91, fade))
+			draw_circle(ep, 1.0, Color(1, 1, 1, fade))
 	_draw_cds()
 	_draw_ghost()
 

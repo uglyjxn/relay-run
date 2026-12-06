@@ -12,6 +12,9 @@ import models as A, models2 as M, models3 as T, models4 as B4
 from models2 import glow
 import anim
 import cliffmoves as CM
+import models5 as F5
+import models6 as T6
+import models7 as R7
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
@@ -30,9 +33,19 @@ WALKERS = {  # game key: (rig name, model fn, mats, canvas)
     'mite': ('mite', M.mite, M.BROOD_MATS, 40), 'breaker': ('breaker', M.breaker, M.BREAKER_MATS, 200),
     'bulwark': ('bulwark', B4.bulwark_b, B4.BULWARK_B_MATS, 112),   # 0.25, jan's pick B Shell Dome
 }
-RUNNERS = ('player', 'kestrel', 'lamplighter', 'warden')
+RUNNERS = ('player', 'kestrel', 'lamplighter', 'warden', 'vesper', 'bracken', 'rook', 'latch')
+# 0.32 runner workshop (models7): rendered bigger so they match the first four runners' height
+R7_SCALE = {'vesper': 1.12 * 1.2, 'bracken': 1.12 * 1.2, 'rook': 1.12 * 1.2, 'latch': 1.12 * 1.2}
+for _k, (_fn, _mats, _rig) in R7.RUNNERS.items():
+    WALKERS[_k] = (_k, _fn, _mats, 128)
 FLYERS = {'harrier': (A.harrier, A.HARRIER_MATS, 112, 'flap'), 'darter': (M.darter, M.DARTER_MATS, 88, 'flap'),
           'glimmer': (M.glimmer, M.GLIM_MATS, 96, 't')}
+# 0.28 ChatGPT foes (models5): base walk / flap, *_tell = 2 action poses, kilnback_open / tollwing_loaded = alternate loops
+# 0.28 towers from the ChatGPT concepts (models6): 4 activation frames per look (0 idle, 1 wind-up, 2 fire, 3 recover)
+T6_TOWERS = {'prism': (T6.prism_relay, T6.PRISM_MATS, -12, 6.4 + 1.2 + 23.7),
+             'spore': (T6.spore_still, T6.STILL_MATS, 17, 5.6 + 1.2 + 12.0),
+             'winch': (T6.kite_winch, T6.WINCH_MATS, -14, 5.8 + 1.2 + 24.0)}
+F5_SCALE = {'kilnback': 1.15 * 1.2, 'standardbearer': 1.2, 'threadkeeper': 1.3, 'tollwing': 1.3}
 LOOKS = {'': None, '_0_1': (0, 1), '_0_2': (0, 2), '_1_1': (1, 1), '_1_2': (1, 2)}
 
 KEG_MATS = {'keg': dict(base='#9a6a3e'), 'hoop': dict(base='#4a4f62', spec=True), 'fuse': dict(base='#d8c49a'),
@@ -64,6 +77,8 @@ def _job(args):
 
 
 def _posed(rig, fn, ph, amount=1.0, lean=0.0):
+    if rig in R7.POSES:
+        return R7.POSES[rig](fn(), ph, amount, lean)
     return anim.pose(fn(), rig, ph, amount, lean)
 
 
@@ -76,6 +91,10 @@ CLIFF_PARTS = {'mantle': [0, 6], 'slide': [6, 3], 'vault': [9, 3]}
 def _cliffpose(rig, fn, fset, i):
     p = CM.FRAMES[fset][1][i]
     return anim.pose(fn(), rig, p[1], p[2], p[3]) if isinstance(p, tuple) else CM.pose2(fn(), rig, **p)
+
+
+def _freepose(rig, fn, p):
+    return CM.pose2(fn(), rig, **p)
 
 
 def sheet(cells, rows, cols, sym_x=True, pad=1):
@@ -121,7 +140,14 @@ def build(OUT, only=None, workers=4):
                     kw = dict(rig=rig, fn=fn, ph=c / 4.0)
                 else:
                     kw = dict(rig=rig, fn=fn, ph=0.25 + 0.5 * (c - 4), amount=1.5, lean=14.0)
-                jobs.append((key, r, c, (_posed, kw, mats, S, yaw, SC, (0.5, 0.88))))
+                jobs.append((key, r, c, (_posed, kw, mats, S, yaw, SC * R7_SCALE.get(key, 1.0), (0.5, 0.88))))
+    for key in R7.IDLE:   # 0.32: standing-still view (Rook lands)
+        if not want(key + '_idle'):
+            continue
+        rig, fn, mats, S = WALKERS[key]
+        plan[key + '_idle'] = dict(kind='unit', dirs=list(DIRS), cols=1, frames=1, dash=0, S=S, anchor=(0.5, 0.88))
+        for r, (dn, yaw) in enumerate(DIRS.items()):
+            jobs.append((key + '_idle', r, 0, (anim.pose, dict(model=fn(), name=rig, phase=0.0, amount=0.0), mats, S, yaw, SC * R7_SCALE[key], (0.5, 0.88))))
     for key in RUNNERS:
         ck = key + '_cliff'
         if not want(ck):
@@ -130,7 +156,7 @@ def build(OUT, only=None, workers=4):
         plan[ck] = dict(kind='frames', cols=len(CLIFF), rows=1, S=CM.S, anchor=(0.5, CM.ANCH), sc=SC, parts=CLIFF_PARTS)
         for c, (fset, i) in enumerate(CLIFF):
             yaw = CM.YAW[CM.FRAMES[fset][0]]
-            jobs.append((ck, 0, c, (_cliffpose, dict(rig=rig, fn=fn, fset=fset, i=i), mats, CM.S, yaw, SC, (0.5, CM.ANCH))))
+            jobs.append((ck, 0, c, (_cliffpose, dict(rig=rig, fn=fn, fset=fset, i=i), mats, CM.S, yaw, SC * R7_SCALE.get(key, 1.0), (0.5, CM.ANCH))))
     for key, (fn, mats, S, par) in FLYERS.items():
         if not want(key):
             continue
@@ -139,6 +165,25 @@ def build(OUT, only=None, workers=4):
         for r, (dn, yaw) in enumerate(FDIRS.items()):
             for c, v in enumerate(vals):
                 jobs.append((key, r, c, (fn, {par: v}, mats, S, yaw, SC, (0.5, 0.88))))
+    for key, (fn, mats, air) in F5.ENEMIES.items():
+        dirs = FDIRS if air else DIRS
+        sets = [(key, [(c / 4, 0) for c in range(4)]), (key + '_tell', [(0.0, 1), (0.25, 2)])]
+        if key in ('kilnback', 'tollwing'):
+            sets.append((key + ('_open' if key == 'kilnback' else '_loaded'), [(c / 4, 2) for c in range(4)]))
+        for ak, states in sets:
+            if not want(ak):
+                continue
+            plan[ak] = dict(kind='unit', dirs=list(dirs), cols=len(states), frames=len(states), dash=0, S=136, anchor=(0.5, 0.82))
+            for r, (dn, yaw) in enumerate(dirs.items()):
+                for c, (ph, st) in enumerate(states):
+                    jobs.append((ak, r, c, (fn, dict(phase=ph, state=st), mats, 136, yaw, SC * F5_SCALE[key], (0.5, 0.82))))
+    for tk, (fn, mats, yaw, _top) in T6_TOWERS.items():
+        for suf, lk in LOOKS.items():
+            if not want(tk + suf):
+                continue
+            plan[tk + suf] = dict(kind='frames', cols=4, rows=1, S=128, anchor=(0.5, 0.88), sc=TSC, yaw=yaw)
+            for c in range(4):
+                jobs.append((tk + suf, 0, c, (fn, dict(phase=c, look=lk), mats, 128, yaw, TSC, (0.5, 0.88))))
     if want('keg'):
         plan['keg'] = dict(kind='still', cols=1, S=40, anchor=(0.5, 0.88))
         jobs.append(('keg', 0, 0, (keg, {}, KEG_MATS, 40, 20, SC, (0.5, 0.88))))
@@ -230,6 +275,12 @@ def build(OUT, only=None, workers=4):
             m['muzzle'] = [pr((3.0, top + 5.0, 7.0))]; m['pivot'] = pr((0, top + 12.0, 0))
         if tw == 'core':
             m['pivot'] = pr((0, top + 16.0, 0))
+        if tw in T6_TOWERS:   # 0.28: where beams / spores / tethers leave the tower
+            yy = T6_TOWERS[tw][3]
+            pt = {'prism': (0, yy, 0.65), 'spore': (0, yy, 0), 'winch': (3.2, yy, -2.0)}[tw]
+            x, y = project(pt, S, S, P['anchor'], sc, deg(T6_TOWERS[tw][2]))
+            m['muzzle'] = [[round(x - x0, 2), round(y - y0, 2)]]
+            m['pivot'] = m['muzzle'][0]
         meta[key] = m
         print(key, im.size, flush=True)
     json.dump(meta, open(meta_path, 'w'), indent=0, sort_keys=True, default=lambda o: o.item())

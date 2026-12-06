@@ -1,0 +1,111 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_nokjj"]
+
+[resource]
+script = ExtResource("1_nokjj")
+notes = "0.30 Cinder Switchyard (ChatGPT twist map, jan's go): two lanes (0 = NORTH, longer; 1 = SOUTH) that merge before the core; floor cinder_n / cinder_s = the art for the reserve signal set north / south (switchyard). 0.28 Slate Quarry (ChatGPT map concept, jan's go): copied from the Alpha table, lanes / core / floor / props written by the map maker. 0.24 (style-B art): floor = the lit floor (art/floors/<floor>_base = day, <floor>_lamps = night light added on top, scaled by lamps and by how dark the tint is; day_night.light_add = true, night_luma = luma of the darkest tint). ambience (0.18, looks only) = ground life: pigeons in flocks that scatter when the runner or a foe is within scare_dist and come back after pigeon_return seconds, a leaf blown in every leaf_every seconds (at most leaf_max, pushed by wind), butterflies by day, fireflies at night, moths round the lamp posts (lamps = their positions in the floor art), props = lamps, barrels, stalls and puddles in the floor art where pigeons do not land. floor = which floor art to draw (town = Old Town Square). day_night = the floor darkens every waves_per_step waves: tint multiplies the floor, lamps/lanterns fade in their light layers (0..1), fade_time = seconds of the cross-fade in the break. Arena geometry, the core, the runner and build spots (0.16: build_spots are no longer shown, towers stand anywhere valid; the list is kept as suggested positions for the autopilot and old saves). Free placement: tower_spacing = least distance between tower centres (a little under zone_radius), lane_clear = least distance from a lane centre line, core_clear = from the core. lanes = the lanes in use (alpha 0.4: one entrance). lanes_two_entrances = the 0.3 two-lane layout, kept for later levels; its build spots were those of 0.3."
+data = {
+"ambience": {
+"butterflies": 3,
+"fireflies": 10,
+"flock": 3,
+"lamp_clear": 0.0,
+"lamps": [Vector2(505, 224), Vector2(64, 47), Vector2(97, 288), Vector2(211, 146), Vector2(256, 190), Vector2(537, 161), Vector2(371, 127)],
+"leaf_every": [2.5, 6.0],
+"leaf_max": 6,
+"moths": true,
+"pigeon_return": [8.0, 16.0],
+"pigeons": 6,
+"props": [Vector2(52, 134), Vector2(77, 141), Vector2(48, 151), Vector2(62, 185), Vector2(177, 42), Vector2(301, 45), Vector2(445, 240), Vector2(469, 237), Vector2(505, 224), Vector2(64, 47), Vector2(97, 288), Vector2(211, 146), Vector2(256, 190), Vector2(537, 161), Vector2(371, 127), Vector2(370, 222)],
+"scare_dist": 30.0,
+"wind": Vector2(24, 5)
+},
+"arena": Vector2(640, 360),
+"build_spots": [Vector2(318, 128), Vector2(276, 140), Vector2(398, 144), Vector2(428, 220), Vector2(310, 80), Vector2(446, 144), Vector2(270, 56), Vector2(476, 220), Vector2(184, 248), Vector2(136, 128), Vector2(108, 236), Vector2(100, 104), Vector2(72, 292), Vector2(30, 104)],
+"core_hp": 150.0,
+"core_pos": Vector2(573, 191),
+"core_radius": 17.0,
+"day_night": {
+"fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.34,
+"steps": [{
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Noon",
+"tint": Color(1, 1, 1, 1)
+}, {
+"lamps": 0.0,
+"lanterns": 0.0,
+"name": "Golden hour",
+"tint": Color(1, 0.84, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Dusk",
+"tint": Color(0.67, 0.59, 0.77, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Night",
+"tint": Color(0.43, 0.455, 0.66, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Night market",
+"tint": Color(0.41, 0.43, 0.64, 1)
+}, {
+"lamps": 1.0,
+"lanterns": 1.0,
+"name": "Deepest night",
+"tint": Color(0.31, 0.32, 0.52, 1)
+}],
+"waves_per_step": 2
+},
+"floor": "cinder_n",
+"flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
+"hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-16, 76), Vector2(241, 76), Vector2(247.8, 77.1), Vector2(253.9, 80.2), Vector2(258.8, 85.1), Vector2(261.9, 91.2), Vector2(263, 98), Vector2(263, 103), Vector2(261.9, 109.8), Vector2(258.8, 115.9), Vector2(253.9, 120.8), Vector2(247.8, 123.9), Vector2(241, 125), Vector2(191.8, 125), Vector2(185.7, 126), Vector2(180.2, 128.8), Vector2(175.8, 133.2), Vector2(173, 138.7), Vector2(172, 144.8), Vector2(172, 149.2), Vector2(173, 155.3), Vector2(175.8, 160.8), Vector2(180.2, 165.2), Vector2(185.7, 168), Vector2(191.8, 169), Vector2(293.7, 169), Vector2(297.9, 169.4), Vector2(302, 170.6), Vector2(348, 189.4), Vector2(352.1, 190.6), Vector2(356.3, 191), Vector2(549, 191)], [Vector2(-16, 264), Vector2(111.6, 264), Vector2(118, 263.1), Vector2(123.8, 260.3), Vector2(128.6, 256), Vector2(152.4, 227), Vector2(157.2, 222.7), Vector2(163, 219.9), Vector2(169.4, 219), Vector2(292.6, 219), Vector2(297.8, 218.4), Vector2(302.8, 216.5), Vector2(347.2, 193.5), Vector2(352.2, 191.6), Vector2(357.4, 191), Vector2(549, 191)]],
+"lane_names": ["NORTH", "SOUTH"],
+"lanes_two_entrances": [],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"accel": 1500.0,
+"cliff_climb_mult": 0.625,
+"cliff_hop_mult": 1.25,
+"cliff_skid_time": 0.09,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 32.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0,
+"build_mask": true,
+"cliff_mask": true,
+"switchyard": {"bonus_base": 25, "bonus_per_wave": 5, "floors": ["cinder_n", "cinder_s"], "label_offsets": [Vector2(0, -20), Vector2(0, 20)], "levers": [Vector2(371, 127), Vector2(370, 222)], "lever_radius": 16.0}
+}

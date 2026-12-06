@@ -4,20 +4,64 @@
 
 [resource]
 script = ExtResource("1_maps1")
-notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector."
+notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go)."
 data = {
 "default": "alpha",
 "maps": [{
 "arena": "res://data/arena.tres",
 "desc": "Red Canyon Oasis. Fifteen waves. Elites from wave 6. Something big on wave 15. Then Endless.",
 "id": "alpha",
+"tier": "Beginner",
 "name": "Alpha Map",
 "waves": "res://data/waves.tres"
 }, {
 "arena": "res://data/arena_switchback.tres",
 "desc": "Wild Cliffside, a road switching back down three terraces. Fifteen waves of streams that keep getting heavier. No boss. Then Endless.",
 "id": "switchback",
+"tier": "Beginner",
 "name": "Switchback",
 "waves": "res://data/waves_switchback.tres"
+}, {
+"arena": "res://data/arena_quarry.tres",
+"desc": "Slate Quarry, a rim road that ramps down into the pit. Fifteen waves. Something big on wave 15. Then Endless.",
+"id": "quarry",
+"tier": "Intermediate",
+"name": "Slate Quarry",
+"waves": "res://data/waves_quarry.tres"
+}, {
+"arena": "res://data/arena_frost.tres",
+"desc": "Frostgate Pass, a short road down a snowy pass with a tight bend at the core. Fifteen waves. Something big on wave 15. Then Endless.",
+"id": "frost",
+"tier": "Intermediate",
+"name": "Frostgate Pass",
+"waves": "res://data/waves_frost.tres"
+}, {
+"arena": "res://data/arena_cloister.tres",
+"desc": "Ashen Cloister, ruined walls that steer the road round two courts. Fifteen waves of streams. No boss. Then Endless.",
+"id": "cloister",
+"tier": "Intermediate",
+"name": "Ashen Cloister",
+"waves": "res://data/waves_cloister.tres"
+}, {
+"arena": "res://data/arena_cinder.tres",
+"desc": "Cinder Switchyard, two roads that merge before the core. Between waves, set the signal lever: the flagged reserve packet takes that road. Fifteen waves. Then Endless.",
+"id": "cinder",
+"tier": "Advanced",
+"name": "Cinder Switchyard",
+"waves": "res://data/waves_cinder.tres"
+}, {
+"arena": "res://data/arena_tide.tres",
+"desc": "Tidemill Floodway, a raised causeway between two low shelves. One shelf is always flooded, and halfway through every wave the gates swap: towers on the flooding shelf stop until it drains. Fifteen waves. Then Endless.",
+"id": "tide",
+"tier": "Advanced",
+"name": "Tidemill Floodway",
+"waves": "res://data/waves_tide.tres"
+}, {
+"arena": "res://data/arena_waystone.tres",
+"desc": "Waystone Divide, two roads from opposite sides that meet at the core. During a wave, dash into a waystone to come out at the other one. The stones share a cooldown. Fifteen waves. Then Endless.",
+"id": "waystone",
+"tier": "Expert",
+"name": "Waystone Divide",
+"waves": "res://data/waves_waystone.tres"
 }]
 }

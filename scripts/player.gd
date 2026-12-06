@@ -25,9 +25,12 @@ var tailwind_stacks: int = 0
 var wind_t: float = 0.0           # 0.17 Second Wind: speed boost after getting back up
 var blink_ready: bool = false     # Blink Relay: the next dash goes further
 var _was_dashing: bool = false
+var trip_t: float = 0.0       # 0.28 tripped by a Threadkeeper line
+var trip_slow: float = 0.0
 var ko_pos: Vector2 = Vector2.ZERO   # 0.15: where the runner went down
 var dust_t: float = 0.0               # 0.15: footstep dust timer
 const RESPAWN_OFFSET := Vector2(0, 34)
+var hover_h: float = 0.0       # 0.32 Rook: how high she floats (world px), eased up and down
 var sprite_key: String = "player"   # 0.13: the picked runner's sprite (kestrel, lamplighter, warden)
 # 0.27 cliff moves (jan's picks): walking north up a cliff face = "climb" (jump and mantle, slower), south = "slide"
 # (scree slide, faster), dashing north into it = "vault" (full dash speed, the dash lasts until the top).
@@ -82,8 +85,14 @@ func refresh_stats() -> void:
 		max_hp = want
 
 
+## 0.28 Threadkeeper tripline: slowed on foot for a moment.
+func trip(slow: float, time: float) -> void:
+	trip_slow = slow
+	trip_t = maxf(trip_t, time)
+
+
 func move_speed() -> float:
-	var s: float = float(Balance.PLAYER["speed"]) * game.kit.n("speed_mult", 1.0) * game.aug.set_value("stride", "speed_mult", 1.0)
+	var s: float = float(Balance.PLAYER["speed"]) * (1.0 - trip_slow if trip_t > 0.0 else 1.0) * game.kit.n("speed_mult", 1.0) * game.aug.set_value("stride", "speed_mult", 1.0)
 	if slingshot_t > 0.0 and game.aug.has("slingshot"):
 		s *= game.aug.v("slingshot", "speed_mult")
 	if tailwind_t > 0.0 and tailwind_stacks > 0 and game.aug.has("tailwind"):
@@ -110,6 +119,7 @@ func dash_cooldown() -> float:
 	match game.kit.action():
 		"bash": base = game.kit.n("bash_cooldown")
 		"lantern": return game.kit.n("lantern_cd") * game.aug.set_value("stride", "dash_cd_mult", 1.0)
+		"throw": return game.kit.n("toss_cd") * game.aug.set_value("stride", "dash_cd_mult", 1.0)
 	return base * game.aug.set_value("stride", "dash_cd_mult", 1.0)
 
 
@@ -133,6 +143,7 @@ func on_special() -> void:
 
 func reset_wave() -> void:
 	slingshot_t = 0.0
+	trip_t = 0.0
 	tailwind_t = 0.0
 	tailwind_stacks = 0
 	wind_t = 0.0
@@ -162,6 +173,7 @@ func update(delta: float) -> void:
 		if dash_charges < max_dash_charges():
 			dash_cd = dash_cooldown()
 	slingshot_t = maxf(0.0, slingshot_t - delta)
+	trip_t = maxf(0.0, trip_t - delta)
 	tailwind_t = maxf(0.0, tailwind_t - delta)
 	wind_t = maxf(0.0, wind_t - delta)
 	if tailwind_t <= 0.0:
@@ -194,6 +206,9 @@ func update(delta: float) -> void:
 	if act == "lantern":
 		if game.wants_dash():
 			game.kit.try_plant()   # 0.13 Lamplighter: the dash button plants a lantern
+	elif act == "throw":
+		if game.wants_dash():
+			game.kit.try_toss()    # 0.32 Bracken: the dash button lobs a bouncing toadstool
 	elif game.wants_dash() and dash_charges > 0 and dash_t <= 0.0:
 		dash_dir = facing if input.length() < 0.1 else input.normalized()
 		dash_t = dash_time()
@@ -251,6 +266,10 @@ func update(delta: float) -> void:
 		slingshot_t = game.aug.v("slingshot", "time")
 	_was_dashing = dash_t > 0.0
 	moving = vel.length() > 10.0
+	var hv: float = float(game.kit.def.get("hover_height", 0.0))
+	if hv > 0.0:
+		var want: float = hv if (moving or dash_t > 0.0) and cliff_move == "" else 0.0
+		hover_h = move_toward(hover_h, want, float(game.kit.def.get("hover_rate", 20.0)) * delta)
 	if moving:
 		step_anim += delta * 12.0
 		# 0.15: footstep puffs, a little more often while dashing
@@ -420,6 +439,8 @@ func _draw_body() -> void:
 		return
 	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
 	var cf: Array = _cliff_frame()
+	# 0.32 Rook hovers while she moves or dashes and lands when she stands still
+	var lift: float = hover_h + (sin(step_anim * 0.9) * float(game.kit.def.get("hover_bob", 0.0)) if hover_h > 0.5 else 0.0)
 	if String(cf[0]) != "":
 		Art.draw_at_foot(self, String(cf[0]), Vector2(0, 4) + (cf[1] as Vector2), hurt_flash > 0.15, false, Color.WHITE, chad)
 		return
@@ -430,9 +451,11 @@ func _draw_body() -> void:
 			df = Art.dir_frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0, facing)
 		elif moving:
 			df = Art.dir_frame(sprite_key, step_anim * 0.85, facing)
+		elif hover_h < 0.6 and Art.hd2.has(sprite_key + "_idle"):
+			df = Art.dir_frame(sprite_key + "_idle", 0.0, facing)
 		else:
 			df = Art.dir_frame(sprite_key, 0.0, facing)
-		Art.draw_at_foot(self, df[0], Vector2(0, 4), hurt_flash > 0.15, df[1], Color.WHITE, chad)
+		Art.draw_at_foot(self, df[0], Vector2(0, 4 - lift), hurt_flash > 0.15, df[1], Color.WHITE, chad)
 		return
 	Art.draw_sprite(self, pkey, Vector2(0, (bob * 2.0 - 6.0) * chad), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD * chad)
 
