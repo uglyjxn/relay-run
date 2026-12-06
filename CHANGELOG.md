@@ -28,7 +28,7 @@ jan asked that tower augments only show up for towers you have built, and for mo
   spent cages near them), Hair Trigger (re-arming snaps for x3 trap damage within 20 px), Shell Game (Mortar blasts
   re-arm spent cages), Bulk Order (+2 traps), Cage Fight (mythic: two held foes within 40 px take x2).
 - Logic in `scripts/aug34.gd` (`Game.a34`), numbers in augments.tres. Full Bloom is split into `_spore_burst` (same
-  order of hits). Benchmark checksum unchanged (1113549139). `--test=augments34` checks every card.
+  order of hits). Benchmark checksum unchanged against 0.33 (1113549139). `--test=augments34` checks every card.
 
 ## Core hits hurt the attacker (0.33b)
 
