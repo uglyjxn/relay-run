@@ -5129,11 +5129,14 @@ func _test_crowns() -> void:
 
 
 func _test_countercrown() -> void:
-	game.wave_index = 7
+	# 0.25 moved the start from wave 10 to 12: read it from the table instead of hard-coding it.
+	var from_wave: int = int(Balance.COUNTER_CROWN["from_wave"])
+	var mult: float = float(Balance.COUNTER_CROWN["damage_mult"])
+	game.wave_index = from_wave - 3   # clearing it leads into wave from_wave - 1: no counter yet
 	game.state = Game.State.WAVE
 	game.credit_damage("tower:mortar", 10000.0)
 	game._wave_cleared()
-	check(game.counter_tower == "", "Counter-crown starts on wave 10")
+	check(game.counter_tower == "", "Counter-crown starts on wave %d" % from_wave)
 	game.state = Game.State.WAVE
 	game.wave_tower_damage.clear()
 	game.credit_damage("tower:ballista", 100.0)
@@ -5151,7 +5154,7 @@ func _test_countercrown() -> void:
 	var hit: float = game.damage_enemy(crowned, 50.0, false, crowned.position, "tower", null, pierce, "tower:ballista")
 	var other: float = game.damage_enemy(crowned, 50.0, false, crowned.position, "tower", null, pierce, "tower:coil")
 	var unresisted: float = game.damage_enemy(plain, 50.0, false, plain.position, "tower", null, pierce, "tower:ballista")
-	check(is_equal_approx(hit, 30.0) and is_equal_approx(other, 50.0) and is_equal_approx(unresisted, 50.0), "Only crowned foes take 40% less from the countered damage credit")
+	check(is_equal_approx(hit, 50.0 * mult) and is_equal_approx(other, 50.0) and is_equal_approx(unresisted, 50.0), "Only crowned foes take %d%% less from the countered damage credit" % roundi((1.0 - mult) * 100.0))
 
 
 func _test_tower_tax() -> void:
