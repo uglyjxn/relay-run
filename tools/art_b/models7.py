@@ -212,6 +212,142 @@ for _k, (_fn, _mats, _rig) in RUNNERS.items():
     anim.RIG.setdefault(_k, _rig)
 
 
+
+# ---------------------------------------------------------------- 0.32 round 3 (jan 2026-12-06)
+# own legs and torsos per runner (they all shared body() before); Latch keeps his torso under the padlock head.
+VESPER.update(tights=dict(base='#3b3352'), robe=dict(base='#6d5ea0'), cut=dict(base='#000000'))
+BRACKEN.update(stem=dict(base='#E4D2AE'), moss=dict(base='#7d9a52'))
+ROOK.update(sock=dict(base='#E3D6BA'), stripe=dict(base='#C87962'), kite=dict(base='#E8B26A'), kite2=dict(base='#C8604E'),
+            stick=dict(base='#6E5440'), line=dict(base='#EDE3CF'))
+LATCH.update(pants=dict(base='#4d3f52'), lockbody=dict(base='#c9a24a', spec=True), steel=dict(base='#5a5f6e', spec=True), shin=dict(base='#7a7f8c', spec=True))
+
+
+def arms(m, x, top_y, low, mat='coat', ra=1.82, rb=1.38, glove_r=1.6):
+    for s in (-1, 1):
+        m.add('cap', mat, a=(s*x, top_y, 0), b=(s*(x+.9), low, 2.5), ra=ra, rb=rb)
+        m.add('sph', 'glove', c=(s*(x+.95), low-.65, 2.7), r=glove_r)
+
+
+def vesper3():
+    """robe that flares like a prism over thin dark legs with crystal-tipped shoes, wide sleeves, gilt seam, short capelet"""
+    m = Model()
+    m.add('cap', 'robe', a=(0, 15.5, -.3), b=(0, 10.6, -.3), ra=3.6, rb=5.4)
+    m.add('box', 'cut', c=(0, 0, 0), b=(12, 6.4, 12), sub=True)            # flat hem
+    m.add('tor', 'gilt', c=(0, 6.75, -.3), r=.42).p['R'] = 4.75
+    for s in (-1, 1):
+        m.add('cap', 'tights', a=(s*2.2, 2.0, 0), b=(s*2.4, 10.5, 0), ra=1.1, rb=1.4)
+        m.add('cap', 'crystal', a=(s*2.2, 1.05, -.8), b=(s*2.3, .9, 3.6), ra=1.25, rb=.3)
+    m.add('ell', 'coat', c=(0, 15.6, -.4), r=(4.3, 4.0, 3.5), k=.6)
+    m.add('cap', 'gilt', a=(0, 17.3, 3.25), b=(0, 5.2, 5.75), ra=.42)
+    m.add('pyr', 'facet', c=(0, 15.4, 3.4), R=rot_x(deg(90)), w=1.15, h=1.6)
+    for s in (-1, 1):
+        m.add('cap', 'robe', a=(s*4.4, 18.0, 0), b=(s*5.5, 12.0, 2.0), ra=1.4, rb=1.95)
+        m.add('sph', 'glove', c=(s*5.75, 10.4, 2.4), r=1.35)
+    m.add('ell', 'brim', c=(0, 18.6, -.2), r=(6.2, 2.1, 4.9))
+    m2 = vesper_prism()
+    keep = [pr for pr in m2.prims if pr.mat in ('crystal', 'gilt', 'void', 'eye', 'ray_r', 'ray_y', 'ray_c') and pr.c[1] > 18.0 or pr.sub]
+    m.prims += keep
+    return m
+
+
+def bracken3():
+    """mushroom-stalk legs (no boots), a round mossy belly with a moss scarf and glowing spore pouches"""
+    m = Model()
+    for s in (-1, 1):
+        m.add('ell', 'stem', c=(s*3.1, .75, .8), r=(2.25, .9, 2.55))
+        m.add('cyl', 'stem', c=(s*2.9, 2.6, 0), h=2.0, r=1.75, rr=.6)
+    m.add('ell', 'coat', c=(0, 6.9, -.3), r=(5.6, 3.7, 4.9), k=.6)
+    m.add('tor', 'trim', c=(0, 5.3, -.3), r=.55).p['R'] = 5.05
+    for x in (-2.6, 0.4, 3.1):
+        m.add('sph', 'glass', c=(x, 4.7, 5.0 - abs(x) * .4), r=1.15)
+    m.add('tor', 'moss', c=(0, 8.9, 0), r=1.15).p['R'] = 4.4
+    for a in (-30, 20, 75, 140, 200):
+        d = np.array((cos(deg(a)), 0, sin(deg(a))))
+        m.add('cap', 'moss', a=tuple(np.array((0, 8.9, 0)) + d * 4.6), b=tuple(np.array((0, 8.0, 0)) + d * 6.6), ra=.9, rb=.3)
+    arms(m, 5.0, 8.6, 5.3, ra=1.6, rb=1.25, glove_r=1.4)
+    for pr in bracken_short().prims:
+        if pr.c[1] > 9.0 or pr.mat in ('pack', 'glass') or (pr.mat == 'trim' and pr.kind == 'cyl'):
+            if pr.kind == 'cap' and pr.mat == 'trim':
+                continue
+            if pr.mat == 'hood' and pr.c[1] < 9.0:
+                continue
+            m.prims.append(pr)
+    return m
+
+
+def rook3(kite=False):
+    """striped stockings with pointed toes (she hovers, no boots), a short flight jacket with a fleece collar,
+    crossed tether straps and a line spool on the chest. kite=True: the suggestion, a kite on a line above her."""
+    m = Model()
+    for s in (-1, 1):
+        m.add('cap', 'sock', a=(s*2.4, 1.4, 0), b=(s*2.7, 11.2, 0), ra=1.05, rb=1.45)
+        for y in (3.4, 5.9, 8.4):
+            m.add('tor', 'stripe', c=(s*(2.4 + .03 * y), y, 0), r=.45).p['R'] = 1.0 + .045 * y
+        m.add('cap', 'stripe', a=(s*2.4, 1.1, -.2), b=(s*2.35, .55, 2.5), ra=1.0, rb=.3)
+    m.add('ell', 'coat', c=(0, 15.0, -.5), r=(5.0, 4.4, 4.1), k=.6)
+    m.add('tor', 'trim', c=(0, 11.4, -.4), r=.55).p['R'] = 4.6
+    for s in (-1, 1):
+        m.add('cap', 'pack', a=(s*3.4, 18.4, 3.0), b=(-s*3.2, 11.8, 3.9), ra=.5)
+    m.add('cyl', 'metal', c=(0, 15.0, 4.3), R=rot_x(deg(90)), h=.75, r=1.9, rr=.3)
+    m.add('tor', 'line', c=(0, 15.0, 4.35), R=rot_x(deg(90)), r=.55).p['R'] = 1.15
+    arms(m, 4.6, 18.4, 11.0, ra=1.65, rb=1.3, glove_r=1.45)
+    m.add('tor', 'brim', c=(0, 19.1, -.3), r=1.35).p['R'] = 4.4
+    for pr in rook().prims:
+        if pr.c[1] > 19.5 or pr.mat == 'cloth' or (pr.mat == 'metal' and pr.kind == 'cap'):
+            m.prims.append(pr)
+    if kite:
+        k = np.array((-11.0, 39.0, -10.0)); R = rot_y(deg(35)) @ rot_x(deg(-20))
+        m.add('box', 'kite', c=tuple(k), R=R @ rot_z(deg(45)), b=(5.2, 5.2, .35), r=.25)
+        m.add('box', 'kite2', c=tuple(k + R @ np.array((-1.9, 1.9, .3))), R=R @ rot_z(deg(45)), b=(2.5, 2.5, .3), r=.2)
+        m.add('cap', 'stick', a=tuple(k + R @ np.array((0, -7.3, .45))), b=tuple(k + R @ np.array((0, 7.3, .45))), ra=.3)
+        m.add('cap', 'stick', a=tuple(k + R @ np.array((-7.3, 0, .45))), b=tuple(k + R @ np.array((7.3, 0, .45))), ra=.3)
+        prev = k + R @ np.array((0, -7.3, 0))
+        for i in range(3):
+            nxt = prev + np.array((1.2, -2.6, .6))
+            m.add('cap', 'line', a=tuple(prev), b=tuple(nxt), ra=.18)
+            m.add('sph', 'kite2', c=tuple(nxt), r=.6)
+            prev = nxt
+        m.add('cap', 'line', a=(0.0, 15.0, 3.0), b=tuple(k + R @ np.array((0, -1.0, 0))), ra=.14)
+    return m
+
+
+def latch3():
+    """padlock head (jan's pick B) on Latch's own torso; heavy iron-shod legs: thick trousers, steel shin plates, square boots"""
+    m = Model()
+    for s in (-1, 1):
+        m.add('box', 'boot', c=(s*3.9, 1.55, .9), b=(2.45, 1.55, 3.35), r=.75)
+        m.add('box', 'shin', c=(s*3.9, 1.9, 3.75), b=(2.2, 1.2, .75), r=.5)
+        m.add('cap', 'pants', a=(s*3.9, 3.6, 0), b=(s*3.5, 11.0, 0), ra=2.55, rb=3.05, k=1.0)
+        m.add('box', 'shin', c=(s*3.95, 6.0, 2.4), b=(1.7, 2.2, .55), r=.45)
+    m.add('ell', 'coat', c=(0, 14.4, -.8), r=(5.65*1.16, 5.9, 4.35), k=.75)
+    m.add('box', 'trim', c=(0, 11.4, 2.95), b=(4.5*1.16, .68, 1.18), r=.35)
+    arms(m, 5.15*1.16, 18.4, 11.4, ra=1.82*1.16, rb=1.38)
+    m.add('box', 'lockbody', c=(0, 23.4, 0), b=(6.4, 5.0, 5.0), r=1.6)
+    shk = m.add('tor', 'steel', c=(0, 28.6, 0), R=rot_x(deg(90)), r=1.25); shk.p['R'] = 4.3
+    m.add('box', 'lockbody', c=(0, 27.2, 0), b=(6.0, 1.4, 4.6), r=.6)
+    m.add('box', 'trim', c=(0, 18.9, 0), b=(6.6, .7, 5.2), r=.35)
+    m.add('ell', 'void', c=(0, 24.4, 4.7), r=(3.0, 2.3, 1.0))
+    m.add('box', 'void', c=(0, 21.3, 4.7), b=(1.1, 1.9, .7), r=.4)
+    eyes(m, 24.5, 5.6, 1.35, .6)
+    for s in (-1, 1):
+        m.add('sph', 'trim', c=(s*4.9, 26.2, 4.6), r=.55)
+        m.add('sph', 'trim', c=(s*4.9, 20.4, 4.6), r=.55)
+    m.add('box', 'pack', c=(0, 15.42, -4.9), b=(4.55, 4.0, 2.35), r=.83)
+    m.add('cap', 'trim', a=(-5.0, 14.35, -5.4), b=(6.3, 19.86, -6.1), ra=.78, rb=.74)
+    ring = m.add('tor', 'trim', c=(6.9, 21.0, -6.1), R=rot_x(deg(86)), r=.64); ring.p['R'] = 1.85
+    m.add('box', 'metal', c=(6.3, 12.67, 1.1), b=(1.3, 2.1, 2.21), r=.48)
+    knob = m.add('tor', 'trim', c=(6.8, 12.2, 3.02), R=rot_x(deg(90)), r=.66); knob.p['R'] = 2.05
+    return m
+
+
+RUNNERS['vesper'] = (vesper3, VESPER, dict(hip=10.8, legx=2.3, arm_x=4.3, arm_y=(8, 19.2), sh=18.0,
+                     keep=('robe', 'cut', 'brim', 'gilt', 'crystal', 'facet', 'ray_r', 'ray_y', 'ray_c'), A=22, B=16, bob=.8))
+RUNNERS['bracken'] = (bracken3, BRACKEN, dict(hip=4.6, legx=3.0, arm_x=4.8, arm_y=(3, 9.5), sh=8.6, keep=('pack', 'trim', 'glass', 'moss'), A=26, B=18, bob=.55))
+RUNNERS['rook'] = (rook3, ROOK, dict(hip=11.2, legx=2.6, arm_x=4.5, arm_y=(8, 19.5), sh=18.4, keep=('brim', 'trim', 'cloth', 'metal', 'pack', 'line'), A=29, B=22, bob=1.05))
+RUNNERS['latch'] = (latch3, LATCH, dict(hip=11.0, legx=3.8, arm_x=6.0, arm_y=(8, 19.5), sh=18.4, keep=('trim', 'metal', 'pack', 'lockbody', 'steel'), A=20, B=18, bob=.9))
+for _k, (_fn, _mats, _rig) in RUNNERS.items():
+    anim.RIG[_k] = _rig
+
 def rook_hover(model, phase=0.0, amount=1.0, lean=0.0):
     """0.32 (jan): Rook hovers low instead of walking (the game lifts the sprite, `hover` in characters.tres) and
     lands when she stands still (rook_idle). Legs hang and paddle a little, the cloth tails flutter; the dash
