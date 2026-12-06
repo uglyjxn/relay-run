@@ -47,6 +47,9 @@ var DAY_NIGHT: Dictionary = {}     # day-to-night steps for the floor, see arena
 ## 0.26: where towers may stand, painted by the map maker (art/floors/<floor>_build.png, 2 world units per
 ## texel, white = build ground). null = everywhere (the game still checks the lane, core, edges and spacing).
 var BUILD_MASK: Image = null
+## 0.27 cliff moves: where the runner climbs / hops (art/floors/<floor>_cliff.png from the map maker, 2 world units
+## per texel): r = on a cliff face, g = height above the foot of the face (0..1), b = face height in world units / 64.
+var CLIFF_MASK: Image = null
 
 # ---------------------------------------------------------------- towers (data/towers.tres)
 var TOWER_ORDER: Array = []
@@ -174,6 +177,9 @@ func select_map(id: String) -> void:
 	BUILD_MASK = null
 	if bool(a.get("build_mask", false)) and FLOOR != "":
 		BUILD_MASK = load("res://art/floors/%s_build.png" % FLOOR) as Image
+	CLIFF_MASK = null
+	if bool(a.get("cliff_mask", false)) and FLOOR != "":
+		CLIFF_MASK = load("res://art/floors/%s_cliff.png" % FLOOR) as Image
 	var wv: Dictionary = _load(String(info.get("waves", TABLES["waves"])))
 	WAVES = wv["waves"]
 	ENDLESS = wv.get("endless", {})
@@ -190,6 +196,24 @@ func build_ground(p: Vector2) -> bool:
 	var x: int = clampi(int(p.x * k.x), 0, BUILD_MASK.get_width() - 1)
 	var y: int = clampi(int(p.y * k.y), 0, BUILD_MASK.get_height() - 1)
 	return BUILD_MASK.get_pixel(x, y).r > 0.5
+
+
+## 0.27: the cliff face under `p`: Vector2(height above its foot 0..1, face height in world units), or
+## Vector2(-1, 0) off the faces (and on maps without a cliff mask).
+func cliff_at(p: Vector2) -> Vector2:
+	if CLIFF_MASK == null:
+		return Vector2(-1.0, 0.0)
+	var k: Vector2 = Vector2(CLIFF_MASK.get_width(), CLIFF_MASK.get_height()) / ARENA
+	var x: int = int(floor(p.x * k.x))
+	var y: int = int(floor(p.y * k.y))
+	if x < 0 or y < 0 or x >= CLIFF_MASK.get_width() or y >= CLIFF_MASK.get_height():
+		return Vector2(-1.0, 0.0)
+	var c: Color = CLIFF_MASK.get_pixel(x, y)
+	if c.r < 0.5:
+		return Vector2(-1.0, 0.0)
+	var fall: float = maxf(1.0, c.b * 255.0 / 4.0)
+	# the mask stores the height at the cell centre: add the rest inside the cell so it changes smoothly
+	return Vector2(clampf(c.g + ((float(y) + 0.5) / k.y - p.y) / fall, 0.0, 1.0), fall)
 
 
 func _table(id: String) -> Dictionary:

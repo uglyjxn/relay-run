@@ -20,6 +20,8 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - **Two maps (0.26):** Alpha Map (Red Canyon Oasis, 15 waves, The Breaker on wave 15) and Switchback (Wild Cliffside,
   a road switching back down three terraces). Each lane follows something in the world: canyon walls, ledges, bridges.
   Towers cannot stand on water, cliff faces, fields or big props.
+- **Cliff moves (0.27):** walk up a ledge and the runner jumps and mantles over it (slower than walking), walk off one and
+  they scree-slide down it (faster), dash into one and they vault it at full dash speed, as smooth as dashing on flat ground.
   Both shift from day to night as the run goes on. Endless mode opens after a Normal victory.
 - **Four runners**, each paired with a tower: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden (Mortar).
 - **Five towers** (Ballista, Bell, Mortar, Coil, C.D.S.), each with two upgrade paths of three tiers and its own look per path,
@@ -282,7 +284,10 @@ python3 mapmaker.py install OUT/alpha_canyon REPO data/arena.tres canyon   # cop
 - `check.png`: red = no towers, orange = within 22 of the lane centre, blue dots = the 14 suggested spots (bots, old saves).
 - `install` writes lanes, core, build spots, floor, `build_mask`, ambience lamps / props into the table. Balance loads
   `art/floors/<floor>_build.png` (2 world units per texel) and `Game.placement_block` refuses "not build ground".
-- After installing, run `godot --headless --import`, the `maps`, `placement` and `ambience` suites and the smart bots.
+- 0.27: `build` also writes `cliff.png`, the runner's climb map (2 world units per texel: r = on a face of at least 12
+  world units, g = height above its foot, b = face height x 4); `install` copies it to `art/floors/<floor>_cliff.png` and
+  sets `cliff_mask`. `python3 mapmaker.py cliff <spec> OUT.png` writes only that map (no render).
+- After installing, run `godot --headless --import`, the `maps`, `placement`, `ambience` and `cliff` suites and the smart bots.
 
 ## Editing balance
 
@@ -331,7 +336,8 @@ tools/shade.py, tools/make_depth_sprites.sh   relight tools/sprites-0.3-flat/ in
 tools/animate.py       builds the 0.6 animation frames from tools/sprites-0.3-flat/
 scripts/coins.gd       dropped gold: pickup radius, fade-out, collect on wave clear
 tools/tower_stages.py  draws the 16 tower upgrade-stage looks (<tower>_<path>_<stage>.png, 28 px; 0.5)
-art/floors/<floor>_*   0.26 floors from the map maker: _base (lit day), _lamps (additive night light), _build (build mask)
+art/floors/<floor>_*   0.26 floors from the map maker: _base (lit day), _lamps (additive night light), _build (build mask),
+                       _cliff (0.27 climb map for the runner's cliff moves)
                        canyon = Red Canyon Oasis (Alpha Map), cliff = Wild Cliffside (Switchback)
 tools/mapmaker/        0.26 map maker: map specs, terrain painter, props, Godot lit renderer (see "Map maker" below)
 tools/floors/          make_floor_layers.py redraws art/floors/ (Python + Pillow; the other two are the mockup scripts)
@@ -389,6 +395,7 @@ godot --headless --fixed-fps 60 -- --test=damage    # 0.19: damage breakdown (to
 godot --headless --fixed-fps 60 -- --test=augments5 # 0.20: the 23 Workshop 2 augments each do what the card says
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
+godot --headless --fixed-fps 60 -- --test=cliff     # 0.27: climb (time, 6 mantle frames), scree slide (time, skid), ledge-dash vault at dash speed, blocked vault ends, sideways, both maps' masks
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
 godot --headless --fixed-fps 60 -- --bench --bench-quit --bench-log   # 0.23: the Benchmark; prints a state line every second
                                                                      #   and a checksum (same build + same flags = same checksum)
@@ -472,6 +479,10 @@ the end screen and checks that the restart is clean.
   baked ground stays in the code for maps without art.
 - 0.26: cliff faces and hedges hang south of their top edge (3/4 view). The ground you fight on is flat; the runner
   still walks anywhere, over water and ledges.
+- 0.27 cliff moves: climbing takes 0.30 s for a 24-unit ledge (walking it took 0.19 s), sliding down 0.15 s; numbers in
+  the arena tables under `player` (`cliff_climb_mult`, `cliff_hop_mult`, `cliff_skid_time`). Walking along a face (sideways)
+  is not changed and shows the walk cycle. Water falls taller than 12 units count as faces. Checked with headless tests,
+  screenshots and the smart bots, not by hand on the target PC. `--test=countercrown` already failed 3 checks on 0.26.
 - 0.24: the new sprites are about twice as tall on screen as the 0.9 ones for the small foes (jan approved them at this size
   on the map previews); hit sizes did not change. Since 0.26 the build mask (`art/floors/<floor>_build.png`) keeps towers off lamp posts, props, water and cliff faces (`ambience.lamp_clear` is 0).
 - 0.24 art was checked in screenshots and headless runs, not by playing on the target PC.

@@ -98,6 +98,9 @@ data = {
 "play_top": 24.0,
 "player": {
 "accel": 1500.0,
+"cliff_climb_mult": 0.625,
+"cliff_hop_mult": 1.25,
+"cliff_skid_time": 0.09,
 "dash_cooldown": 0.8,
 "dash_speed": 410.0,
 "dash_time": 0.14,
@@ -116,5 +119,6 @@ data = {
 "core_clear": 32.0,
 "tower_radius": 10.0,
 "zone_radius": 26.0,
-"build_mask": true
+"build_mask": true,
+"cliff_mask": true
 }

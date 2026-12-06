@@ -11,6 +11,7 @@ from shade import shade
 import models as A, models2 as M, models3 as T, models4 as B4
 from models2 import glow
 import anim
+import cliffmoves as CM
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
@@ -66,6 +67,17 @@ def _posed(rig, fn, ph, amount=1.0, lean=0.0):
     return anim.pose(fn(), rig, ph, amount, lean)
 
 
+# 0.27 cliff moves (jan's picks: climb B "jump and mantle", hop down C "scree slide", ledge dash B "vault"):
+# one strip per runner, <runner>_cliff@0-5 mantle (back view), @6-8 slide (front view, 8 = skid stop), @9-11 vault (back view)
+CLIFF = [('c2', i) for i in range(6)] + [('h3', i) for i in range(3)] + [('v2', i) for i in range(3)]
+CLIFF_PARTS = {'mantle': [0, 6], 'slide': [6, 3], 'vault': [9, 3]}
+
+
+def _cliffpose(rig, fn, fset, i):
+    p = CM.FRAMES[fset][1][i]
+    return anim.pose(fn(), rig, p[1], p[2], p[3]) if isinstance(p, tuple) else CM.pose2(fn(), rig, **p)
+
+
 def sheet(cells, rows, cols, sym_x=True, pad=1):
     """cells[r][c] = RGBA array (all same canvas). Crop to the union bbox (symmetric about the canvas centre in x
     so a mirrored sprite keeps its feet in place). Returns image, cell w/h, crop offset (x0, y0)."""
@@ -110,6 +122,15 @@ def build(OUT, only=None, workers=4):
                 else:
                     kw = dict(rig=rig, fn=fn, ph=0.25 + 0.5 * (c - 4), amount=1.5, lean=14.0)
                 jobs.append((key, r, c, (_posed, kw, mats, S, yaw, SC, (0.5, 0.88))))
+    for key in RUNNERS:
+        ck = key + '_cliff'
+        if not want(ck):
+            continue
+        rig, fn, mats, _ = WALKERS[key]
+        plan[ck] = dict(kind='frames', cols=len(CLIFF), rows=1, S=CM.S, anchor=(0.5, CM.ANCH), sc=SC, parts=CLIFF_PARTS)
+        for c, (fset, i) in enumerate(CLIFF):
+            yaw = CM.YAW[CM.FRAMES[fset][0]]
+            jobs.append((ck, 0, c, (_cliffpose, dict(rig=rig, fn=fn, fset=fset, i=i), mats, CM.S, yaw, SC, (0.5, CM.ANCH))))
     for key, (fn, mats, S, par) in FLYERS.items():
         if not want(key):
             continue
@@ -173,8 +194,10 @@ def build(OUT, only=None, workers=4):
             m.update(dirs=P['dirs'], frames=P['frames'], dash=P['dash'])
         if P['kind'] == 'swing':
             m['swing'] = P['swing']
+        if 'parts' in P:
+            m['parts'] = P['parts']
         tw = key.split('_')[0]
-        lk = LOOKS['_' + key.split('_', 1)[1]] if '_' in key else None
+        lk = LOOKS.get('_' + key.split('_', 1)[1]) if '_' in key else None
         top = {'cds': 2 * 2.6 + 1.2, 'core': 2 * 3.0 + 1.2}.get(tw, 2 * 3.2 + 1.2)
         def pr(pt):
             x, y = project(pt, S, S, P['anchor'], sc)

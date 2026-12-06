@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://4cmmar352gqv"
+path="res://.godot/imported/canyon_cliff.png-3ecc3f6ab1f8e6e4fa649aeb37fbb1e5.image"
+
+[deps]
+
+source_file="res://art/floors/canyon_cliff.png"
+dest_files=["res://.godot/imported/canyon_cliff.png-3ecc3f6ab1f8e6e4fa649aeb37fbb1e5.image"]
+
+[params]
+

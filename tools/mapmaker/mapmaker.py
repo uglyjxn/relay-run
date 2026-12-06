@@ -494,6 +494,7 @@ def build(spec_path, OUT):
     small = Image.fromarray((ok * 255).astype(np.uint8)).resize((320, 180), Image.BILINEAR)
     small = Image.fromarray(((np.array(small) > 200) * 255).astype(np.uint8))
     small.save(f'{out}/build.png')
+    cliff_mask(mp, f'{out}/cliff.png')
     spots = pick_spots(mp, ok)
     lamps = [(p['x'], p['y']) for p in props if lib()[p['k']]['light']]
     blockers = [(p['x'], p['y']) for p in props if p['block'] > 0]
@@ -504,6 +505,26 @@ def build(spec_path, OUT):
     check_image(mp, ok, props, f'{out}/check.png')
     print('built', S['name'], flush=True)
     return out
+
+
+MIN_CLIFF = 12.0   # faces lower than this (water banks, the core plinth) are not climbed
+
+
+def cliff_mask(mp, path):
+    """0.27 cliff moves: the game's climb map at 2 world units per cell (320 x 180), sampled at cell centres.
+    R = 255 on a cliff face the runner climbs / hops (face height >= MIN_CLIFF), G = height above the foot of the face
+    (0 = foot, 255 = top edge), B = face height in world units x 4. Water falls count as faces too (the runner wades)."""
+    cy = ((np.arange(180) + 0.5) * 2.0 / T).astype(int).clip(0, H - 1)
+    cx = ((np.arange(320) + 0.5) * 2.0 / T).astype(int).clip(0, W - 1)
+    face = mp.face[np.ix_(cy, cx)]; lip = mp.lip[np.ix_(cy, cx)]; fall = mp.fall[np.ix_(cy, cx)]
+    on = face & (fall >= MIN_CLIFF)
+    lab, n = ndi.label(on)
+    if n:
+        size = ndi.sum(on, lab, np.arange(1, n + 1))
+        on &= np.isin(lab, 1 + np.nonzero(size >= 24)[0])     # no slivers on the rounded sides of mesas
+    g = np.where(on, np.clip(lip / np.maximum(fall, 1e-3), 0, 1) * 255, 0)
+    b = np.where(on, np.clip(fall * 4, 0, 255), 0)
+    Image.fromarray(np.dstack([on * 255, g, b]).astype(np.uint8), 'RGB').save(path)
 
 
 def pick_spots(mp, ok, n=14, reach=70.0):
@@ -627,7 +648,7 @@ def install(out, repo, table, floor):
     """copy the floor layers into REPO/art/floors/<floor>_{base,lamps,build}.png and point TABLE at them"""
     a = json.load(open(f'{out}/arena.json'))
     dst = f'{repo}/art/floors'
-    for src, nm in (('base.png', 'base'), ('lamps.png', 'lamps'), ('build.png', 'build')):
+    for src, nm in (('base.png', 'base'), ('lamps.png', 'lamps'), ('build.png', 'build'), ('cliff.png', 'cliff')):
         p = f'{dst}/{floor}_{nm}.png'
         Image.open(f'{out}/{src}').save(p, optimize=True)
         if not os.path.exists(p + '.import'):
@@ -639,6 +660,7 @@ def install(out, repo, table, floor):
     t = _set_key(t, 'build_spots', _gd(a['build_spots']))
     t = _set_key(t, 'floor', _gd(floor))
     t = _set_key(t, 'build_mask', 'true')
+    t = _set_key(t, 'cliff_mask', 'true')
     t = _set_key(t, 'lamps', _gd(a['lamps']), starts='[')
     t = _set_key(t, 'props', _gd(a['props']))
     t = _set_key(t, 'lamp_clear', '0.0')
@@ -655,5 +677,7 @@ if __name__ == '__main__':
         render_all(o, sys.argv[4] if len(sys.argv) > 4 else '/tmp/B/lit')
     elif cmd == 'install':
         install(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+    elif cmd == 'cliff':   # 0.27: only the climb map (no render): cliff <spec> OUT_PNG
+        mp = Map(load_spec(sys.argv[2])); mp.paint_terrain(); mp.faces(); cliff_mask(mp, sys.argv[3])
     elif cmd == 'render':
         render_all(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else '/tmp/B/lit')

@@ -2,6 +2,26 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Cliff moves: mantle up, scree slide down, ledge-dash vault (0.27)
+
+jan picked three cliff moves (climb, hop down, ledge dash; not vine spots, high-ground bonus or runner flavour) and
+then one look each from 11 animated options (pick page https://claude.ai/artifact/G3hibLc9ayHV4aAQCN99VS): Climb B
+"jump and mantle", Hop down C "scree slide", Ledge dash B "vault", with the note that the vault must feel like dashing
+on flat ground.
+
+- **Climb:** walking north into a cliff face, the runner crouches, leaps, grabs the lip, pulls up and swings a knee
+  over (6 frames picked by height; the leap runs a little ahead of the real position). 0.625x speed: 0.30 s per ledge.
+- **Scree slide:** walking south off a ledge, the runner skids down on the heels with a dust stream (2 frames), then a
+  short skid frame and a dust ring at the bottom. 1.25x speed: 0.15 s per ledge.
+- **Vault:** dashing north into a face: hands on the lip, legs through, landing frame on top. Full dash speed; if the
+  dash runs out on the face it keeps going to the top (at most one face height longer), unless something blocks it.
+- No shadow on a face. Sideways along a face nothing changes. Cliffs never block the runner.
+- Art: `tools/art_b/cliffmoves.py` (free poses on the anim rig, the preview frames), `build_game.py` renders
+  `<runner>_cliff` strips for all four runners (`art/hd2/`, 12 frames: mantle 0-5, slide 6-8, vault 9-11).
+- Map maker: `cliff.png` climb map per floor (`art/floors/canyon_cliff.png`, `cliff_cliff.png`), `Balance.cliff_at`.
+- Bots: a vault into a tower right behind the lip kept the dash alive forever (the bot never fired a special again);
+  fixed and covered by `--test=cliff`. Smart bot seeds 1-4: Switchback 4/8 wins (0.26: 5/8), Alpha 3/8.
+
 ## New maps with a reason for every lane, and a map maker (0.26)
 
 jan asked for both maps to be reworked so the lanes have an in-world reason for their route, Sea of Stars style,
