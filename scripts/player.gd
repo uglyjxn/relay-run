@@ -1,6 +1,6 @@
 class_name Player
 extends Node2D
-## The runner. Moves with WASD, dashes, and triggers tower specials by entering zones.
+## The runner. Walks, hops and dashes through tower activation zones.
 
 var game: Game
 var vel: Vector2 = Vector2.ZERO
@@ -16,6 +16,16 @@ var hurt_flash: float = 0.0
 var step_anim: float = 0.0
 var moving: bool = false
 var trail: Array[Vector2] = []
+var speed_trail: Array[Dictionary] = []
+var air_t: float = 0.0
+var land_t: float = INF
+var landed_this_step: bool = false
+var hop_buffered: bool = false
+var hop_chain: int = 0
+var look_ang: float = 0.0
+var look_sector: int = 0
+var look_flip: bool = false
+var _hop_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var bounced: bool = false        # Ricochet Dash: this dash already rebounded
 var distance_moved: float = 0.0   # distance this frame, read by upgrades
 var dash_charges: int = 1         # Double Dash: dashes stored
@@ -49,6 +59,7 @@ var radius: float:
 
 func setup(g: Game) -> void:
 	game = g
+	_hop_rng.randomize()
 	apply_character()
 	hp = max_hp
 	dash_charges = max_dash_charges()
@@ -142,6 +153,9 @@ func on_special() -> void:
 
 
 func reset_wave() -> void:
+	if airborne() or land_t < INF:
+		vel = vel.limit_length(move_speed())
+	_reset_hop()
 	slingshot_t = 0.0
 	trip_t = 0.0
 	tailwind_t = 0.0
@@ -160,12 +174,21 @@ func is_dashing() -> bool:
 	return dash_t > 0.0
 
 
+func airborne() -> bool:
+	return air_t > 0.0
+
+
+func can_stamp_keg() -> bool:
+	return is_active() and (not airborne() or landed_this_step)
+
+
 func can_be_hit() -> bool:
 	return is_active() and iframe_t <= 0.0 and dash_t <= 0.0
 
 
 func update(delta: float) -> void:
 	var p: Dictionary = Balance.PLAYER
+	landed_this_step = false
 	iframe_t = maxf(0.0, iframe_t - delta)
 	dash_cd = maxf(0.0, dash_cd - delta)
 	if dash_cd <= 0.0 and dash_charges < max_dash_charges():
@@ -202,6 +225,15 @@ func update(delta: float) -> void:
 	if input.length() > 0.1:
 		facing = input.normalized()
 
+	var fresh: bool = game.wants_jump()
+	var held: bool = game.jump_held()
+	# Keep the seeded route simulations on their established movement model.
+	var classic: bool = game.bot_active and (game.bot_classic_movement or Bench.running) and not (fresh or held or airborne() or land_t < INF)
+	if not classic:
+		land_t += delta
+		if fresh and airborne() and air_t <= float(p["timing_window"]):
+			hop_buffered = true
+
 	var act: String = game.kit.action()
 	if act == "lantern":
 		if game.wants_dash():
@@ -227,8 +259,15 @@ func update(delta: float) -> void:
 		game.aug.on_dash_start(position)
 
 	var old_pos: Vector2 = position
+	var walk: float = move_speed()
+	var window: float = float(p["timing_window"])
+	var was_in_air: bool = airborne()
+	var dash_cancelled: bool = fresh and dash_t > 0.0 and not was_in_air
+	if dash_cancelled:
+		walk = _finish_dash(p)
+		_start_hop(input, walk, p, 0.0)
 	var dash_frame: bool = dash_t > 0.0
-	if dash_t > 0.0:
+	if dash_frame:
 		dash_t -= delta
 		vel = dash_dir * dash_speed()
 		trail.append(position)
@@ -237,9 +276,20 @@ func update(delta: float) -> void:
 	else:
 		if not trail.is_empty():
 			trail.pop_front()
-		var target: Vector2 = input * move_speed()
-		var rate: float = float(p["accel"]) if input.length() > 0.1 else float(p["friction"])
-		vel = vel.move_toward(target, rate * delta)
+		if was_in_air:
+			_air_control(delta, input, walk, p)
+		elif not dash_cancelled:
+			if classic or land_t > window:
+				hop_chain = 0
+				hop_buffered = false
+				var rate: float = float(p["accel"]) if input.length() > 0.1 else float(p["friction"])
+				if not classic and land_t < INF and vel.length() > walk + 1.0:
+					rate = float(p["ground_slow"])
+				vel = vel.move_toward(input * walk, rate * delta)
+			if fresh:
+				_start_hop(input, walk, p, float(p["hop_bonus"]), land_t > window)
+		if not classic:
+			vel = vel.limit_length(walk * float(p["speed_cap"]))
 
 	var step: Vector2 = vel * delta
 	_cliff_state(delta, dash_frame)
@@ -251,7 +301,7 @@ func update(delta: float) -> void:
 	var blocked: bool = _resolve_collisions()
 	# 0.27: a vault reaches the top at dash speed even when the dash runs out on the face (at most one face height
 	# longer, and never when something like a tower by the ledge stops the runner)
-	if cliff_move == "vault" and dash_t <= 0.0 and not blocked and _vault_extra < cliff_fall / maxf(1.0, dash_speed()):
+	if dash_frame and cliff_move == "vault" and dash_t <= 0.0 and not blocked and _vault_extra < cliff_fall / maxf(1.0, dash_speed()):
 		_vault_extra += delta
 		dash_t = 0.0001
 	elif cliff_move != "vault":
@@ -261,9 +311,27 @@ func update(delta: float) -> void:
 		dash_dir = -dash_dir
 		dash_t = float(p["dash_time"]) * float(Balance.AUGMENTS["ricochet_dash"]["bounce_time_frac"])
 		vel = dash_dir * float(p["dash_speed"])
+	elif not classic and blocked:
+		dash_t = 0.0
+		vel = vel.limit_length(walk * float(p["bump_keep"]))
+		hop_chain = 0
+	elif not classic and dash_frame and dash_t <= 0.0:
+		walk = _finish_dash(p)
+	if was_in_air:
+		air_t = maxf(0.0, air_t - delta)
+		if air_t <= 0.0:
+			landed_this_step = true
+			land_t = 0.0
+			Sfx.play("hop_land", _hop_rng.randf_range(float(p["hop_pitch_min"]), float(p["hop_pitch_max"])))
+			game.fx.dust(position + Vector2(0, 4), int(p["hop_dust_count"]), 3.0, Color(0.86, 0.8, 0.7, 0.4), 2.0, _hop_rng)
+	if not classic and dash_t <= 0.0 and not airborne() and land_t <= window:
+		if hop_buffered or (fresh and dash_frame):
+			_start_hop(input, walk, p, float(p["hop_bonus"]))
+		elif held and bool(p["auto_hop"]) and land_t == 0.0:
+			_start_hop(input, walk, p, float(p["auto_bonus"]))
 	distance_moved = position.distance_to(old_pos)
-	if _was_dashing and dash_t <= 0.0 and game.aug.has("slingshot"):
-		slingshot_t = game.aug.v("slingshot", "time")
+	if dash_t <= 0.0 and (_was_dashing if classic else dash_frame and blocked):
+		_start_slingshot()
 	_was_dashing = dash_t > 0.0
 	moving = vel.length() > 10.0
 	var hv: float = float(game.kit.def.get("hover_height", 0.0))
@@ -274,10 +342,112 @@ func update(delta: float) -> void:
 		step_anim += delta * 12.0
 		# 0.15: footstep puffs, a little more often while dashing
 		dust_t -= delta
-		if dust_t <= 0.0:
+		if dust_t <= 0.0 and not airborne() and not landed_this_step:
 			dust_t = 0.06 if dash_t > 0.0 else 0.2
 			game.fx.dust(position + Vector2(randf_range(-2, 2), 5), 1, 1.5, Color(0.86, 0.8, 0.7, 0.4 if dash_t <= 0.0 else 0.55), 2.0)
+	_update_look(delta, p)
+	_update_speed_trail(walk, p, classic)
 	queue_redraw()
+
+
+func _reset_hop() -> void:
+	air_t = 0.0
+	land_t = INF
+	hop_buffered = false
+	hop_chain = 0
+	landed_this_step = false
+	speed_trail.clear()
+
+
+func _finish_dash(p: Dictionary) -> float:
+	dash_t = 0.0
+	_start_slingshot()
+	var walk: float = move_speed()
+	vel = dash_dir * walk * minf(float(p["dash_carry"]), float(p["speed_cap"]))
+	if not airborne():
+		land_t = 0.0
+	return walk
+
+
+func _start_slingshot() -> void:
+	if game.aug.has("slingshot"):
+		slingshot_t = game.aug.v("slingshot", "time")
+
+
+func _start_hop(input: Vector2, walk: float, p: Dictionary, bonus: float, late: bool = false) -> void:
+	var speed: float = vel.length()
+	var has_input: bool = input.length() > 0.1
+	var direction: Vector2 = vel.normalized() if speed > 1.0 else facing
+	var cap: float = walk * float(p["speed_cap"])
+	if late or land_t > float(p["timing_window"]) or speed <= 1.0:
+		hop_chain = 0
+		speed = walk if has_input else minf(speed, walk)
+		if has_input:
+			direction = input.normalized()
+	else:
+		hop_chain += 1
+		var soft: float = walk * float(p["soft_cap"])
+		if speed > soft:
+			bonus *= clampf((cap - speed) / maxf(1.0, cap - soft), 0.0, 1.0)
+		speed *= 1.0 + bonus
+	vel = direction * minf(speed, cap)
+	air_t = float(p["hop_time"])
+	land_t = INF
+	hop_buffered = false
+	Sfx.play("hop", _hop_rng.randf_range(float(p["hop_pitch_min"]), float(p["hop_pitch_max"])))
+
+
+func _air_control(delta: float, input: Vector2, walk: float, p: Dictionary) -> void:
+	if input.length() < 0.1:
+		return
+	var speed: float = vel.length()
+	if speed < walk * 0.98:
+		vel = vel.move_toward(input.normalized() * walk, float(p["air_accel"]) * delta)
+		return
+	var angle: float = vel.angle()
+	var diff: float = wrapf(input.angle() - angle, -PI, PI)
+	if absf(diff) > deg_to_rad(float(p["air_brake_angle"])):
+		vel = vel.normalized() * maxf(walk, speed - float(p["air_brake"]) * delta)
+		return
+	var max_turn: float = float(p["air_turn"]) * delta
+	var turn: float = clampf(diff, -max_turn, max_turn)
+	speed *= maxf(0.0, 1.0 - float(p["turn_cost"]) * absf(turn))
+	vel = Vector2.from_angle(angle + turn) * maxf(speed, walk)
+
+
+func _hop_height() -> float:
+	var progress: float = 1.0 - air_t / float(Balance.PLAYER["hop_time"])
+	return 4.0 * progress * (1.0 - progress) * float(Balance.PLAYER["hop_height"]) if airborne() else 0.0
+
+
+func _update_look(delta: float, p: Dictionary) -> void:
+	var threshold: float = float(p["look_move_min"])
+	var target: float = (vel if vel.length_squared() > threshold * threshold else facing).angle()
+	var turn: float = float(p["look_turn"]) * delta
+	if is_dashing():
+		turn *= float(p["look_dash_mult"])
+	var diff: float = wrapf(target - look_ang, -PI, PI)
+	look_ang = wrapf(look_ang + clampf(diff, -turn, turn), -PI, PI)
+	var sector_width: float = TAU / 8.0
+	var sticky: float = sector_width * 0.5 + deg_to_rad(float(p["look_sticky"]))
+	if absf(wrapf(look_ang - float(look_sector) * sector_width, -PI, PI)) > sticky:
+		look_sector = posmod(roundi(look_ang / sector_width), 8)
+	if look_sector != 2 and look_sector != 6:
+		look_flip = look_sector >= 3 and look_sector <= 5
+
+
+func _look_frame(kind: String, frame: float) -> String:
+	var sector_direction: Vector2 = Vector2.from_angle(float(look_sector) * TAU / 8.0)
+	return String(Art.dir_frame(kind, frame, sector_direction)[0])
+
+
+func _update_speed_trail(walk: float, p: Dictionary, classic: bool) -> void:
+	if not classic and vel.length() > walk * float(p["hop_trail_threshold"]):
+		speed_trail.append({"pos": position + Vector2(0, 4.0 - hover_h - _hop_height()), "key": _runner_frame(), "flip": look_flip})
+		if speed_trail.size() > int(p["hop_trail_frames"]):
+			speed_trail.pop_front()
+	elif not speed_trail.is_empty():
+		speed_trail.pop_front()
 
 
 ## 0.27: which cliff move the runner is doing at its position (none off the faces), with the dust when one starts or
@@ -294,7 +464,7 @@ func _cliff_state(delta: float, dashing: bool) -> void:
 			if dash_dir.y < -0.35:
 				cliff_move = "vault"
 		elif vel.y < -10.0 and -vel.y >= absf(vel.x) * 0.5:
-			cliff_move = "climb"
+			cliff_move = "vault" if airborne() else "climb"
 		elif vel.y > 10.0 and vel.y >= absf(vel.x) * 0.5:
 			cliff_move = "slide"
 		elif vel.length() < 10.0 and (prev == "climb" or prev == "slide"):
@@ -403,8 +573,12 @@ func hurt(amount: int, from: Vector2) -> void:
 	hurt_flash = 0.25
 	var dir: Vector2 = (position - from).normalized()
 	vel = dir * float(Balance.PLAYER["knockback"])
+	hop_chain = 0
+	hop_buffered = false
+	land_t = INF
 	game.on_player_hurt()
 	if hp <= 0:
+		_reset_hop()
 		ko_t = float(Balance.PLAYER["ko_time"])
 		game.on_player_ko()
 
@@ -415,49 +589,54 @@ func _draw() -> void:
 	Prof.end(&"draw runner")
 
 
+func _runner_frame() -> String:
+	if is_dashing():
+		return _look_frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0)
+	if airborne():
+		return _look_frame(sprite_key, 1.0)
+	if moving:
+		return _look_frame(sprite_key, step_anim * 0.85)
+	if hover_h < 0.6 and Art.hd2.has(sprite_key + "_idle"):
+		return _look_frame(sprite_key + "_idle", 0.0)
+	return _look_frame(sprite_key, 0.0)
+
+
 func _draw_body() -> void:
 	if ko_t > 0.0:
 		_draw_knocked_out()
 		return
-	for i in trail.size():
-		var a: float = float(i + 1) / float(trail.size() + 1) * 0.4
-		draw_circle(trail[i] - position, 4.0, Color(0.6, 0.95, 1.0, a))
+	var p: Dictionary = Balance.PLAYER
+	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
+	for i in speed_trail.size():
+		var ghost: Dictionary = speed_trail[i]
+		var alpha: float = float(i + 1) / float(speed_trail.size() + 1) * float(p["hop_trail_alpha"])
+		Art.draw_at_foot(self, String(ghost["key"]), (ghost["pos"] as Vector2) - position, false, bool(ghost["flip"]), Color(0.72, 0.94, 1.0, alpha), chad)
+	if speed_trail.is_empty():
+		for i in trail.size():
+			var a: float = float(i + 1) / float(trail.size() + 1) * 0.4
+			draw_circle(trail[i] - position, 4.0, Color(0.6, 0.95, 1.0, a))
+	var hop_lift: float = _hop_height()
 	# shadow (none on a cliff face: the runner is up against the rock)
-	if cliff_move == "":
-		draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
+	if cliff_move == "" or airborne():
+		var shadow_scale: float = 1.0 - float(p["hop_shadow_shrink"]) * hop_lift / float(p["hop_height"])
+		draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45) * shadow_scale)
 		draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var bob: float = 0.0
-	# 0.6: run cycle while moving, dash lean while dashing, still frame when standing
-	var pkey: String = sprite_key
-	if dash_t > 0.0:
-		pkey = Art.frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0)
-	elif moving:
-		pkey = Art.frame(sprite_key, step_anim * 0.85)
 	var blink: bool = iframe_t > 0.0 and fmod(iframe_t * 16.0, 2.0) > 1.0
 	if blink:
 		return
-	var chad: float = game.aug.v("gigachad", "scale") if game.aug.has("gigachad") else 1.0
-	var cf: Array = _cliff_frame()
 	# 0.32 Rook hovers while she moves or dashes and lands when she stands still
-	var lift: float = hover_h + (sin(step_anim * 0.9) * float(game.kit.def.get("hover_bob", 0.0)) if hover_h > 0.5 else 0.0)
-	if String(cf[0]) != "":
-		Art.draw_at_foot(self, String(cf[0]), Vector2(0, 4) + (cf[1] as Vector2), hurt_flash > 0.15, false, Color.WHITE, chad)
-		return
+	var lift: float = hop_lift + hover_h + (sin(step_anim * 0.9) * float(game.kit.def.get("hover_bob", 0.0)) if hover_h > 0.5 else 0.0)
+	if not airborne():
+		var cf: Array = _cliff_frame()
+		if String(cf[0]) != "":
+			Art.draw_at_foot(self, String(cf[0]), Vector2(0, 4) + (cf[1] as Vector2), hurt_flash > 0.15, false, Color.WHITE, chad)
+			return
+	var frame: String = _runner_frame()
 	if Art.hd2.has(sprite_key):
-		# 0.24 style-B art: a view per facing, drawn by the feet (they stand on the shadow)
-		var df: Array
-		if dash_t > 0.0:
-			df = Art.dir_frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0, facing)
-		elif moving:
-			df = Art.dir_frame(sprite_key, step_anim * 0.85, facing)
-		elif hover_h < 0.6 and Art.hd2.has(sprite_key + "_idle"):
-			df = Art.dir_frame(sprite_key + "_idle", 0.0, facing)
-		else:
-			df = Art.dir_frame(sprite_key, 0.0, facing)
-		Art.draw_at_foot(self, df[0], Vector2(0, 4 - lift), hurt_flash > 0.15, df[1], Color.WHITE, chad)
+		Art.draw_at_foot(self, frame, Vector2(0, 4 - lift), hurt_flash > 0.15, look_flip, Color.WHITE, chad)
 		return
-	Art.draw_sprite(self, pkey, Vector2(0, (bob * 2.0 - 6.0) * chad), hurt_flash > 0.15, facing.x < -0.1, Color.WHITE, Art.WORLD * chad)
+	Art.draw_sprite(self, frame, Vector2(0, -6.0 * chad - lift), hurt_flash > 0.15, look_flip, Color.WHITE, Art.WORLD * chad)
 
 
 ## 0.15: the runner lies where they fell (tipped over, greyed, small stars), and a countdown
@@ -467,8 +646,8 @@ func _draw_knocked_out() -> void:
 	var k: float = clampf(1.0 - ko_t / total, 0.0, 1.0)
 	draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 8.0, Color(0, 0, 0, 0.3))
-	draw_set_transform(Vector2(0, 2), PI * 0.5 * (-1.0 if facing.x < 0.0 else 1.0), Vector2.ONE)
-	Art.draw_sprite(self, sprite_key, Vector2(0, -2), false, facing.x < -0.1, Color(0.62, 0.6, 0.68, 0.85), Art.WORLD)
+	draw_set_transform(Vector2(0, 2), PI * 0.5 * (-1.0 if look_flip else 1.0), Vector2.ONE)
+	Art.draw_sprite(self, _look_frame(sprite_key, 0.0), Vector2(0, -2), false, look_flip, Color(0.62, 0.6, 0.68, 0.85), Art.WORLD)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var anim: float = float(Time.get_ticks_msec()) / 1000.0
 	for i in 3:

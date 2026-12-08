@@ -259,7 +259,7 @@ func _button_under_mouse() -> String:
 				return "contract"
 			var ft: Tower = game.focus_tower()
 			if ft != null:
-				for p in 2:
+				for p in ft.levels.size():
 					if upgrade_rect(p).has_point(mp):
 						return "up%d" % p
 				if sell_rect().has_point(mp):
@@ -311,7 +311,7 @@ func tower_name_rect() -> Rect2:
 
 
 func upgrade_rect(i: int) -> Rect2:
-	return Rect2(120 + i * 259, BUILD_BAR_Y + 2, 255, 21)
+	return Rect2(120 + i * 173, BUILD_BAR_Y + 2, 169, 21)   # 0.36: three paths (was two, 255 wide)
 
 
 func sell_rect() -> Rect2:
@@ -913,7 +913,7 @@ func _draw_tower_panel(t: Tower) -> void:
 	var nr: Rect2 = tower_name_rect()
 	_panel(nr, t.color())
 	text(self, nr.position + Vector2(4, 9), String(t.def.get("card_name", t.def["name"])), 7, t.color())
-	text(self, nr.position + Vector2(4, 18), "%d-%d  %dg" % [t.lvl(0), t.lvl(1), t.invested], 7, DIM)
+	text(self, nr.position + Vector2(4, 18), "%d-%d-%d %dg" % [t.lvl(0), t.lvl(1), t.lvl(2), t.invested], 7, DIM)
 	var sr: Rect2 = sell_rect()
 	sr.position += _press_off(sr)
 	var hov: bool = sr.has_point(get_global_mouse_position())
@@ -926,7 +926,7 @@ func _draw_tower_panel(t: Tower) -> void:
 			draw_rect(sr, Color("ff9a5a"), false, 1.0)
 	text(self, sr.position + Vector2(0, 7), ("again?" if armed else "%s sell" % Settings.key_hint("sell")), 7, Color.WHITE if armed else GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 	text(self, sr.position + Vector2(0, 15), "+%dg" % game.sell_value(t), 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
-	for p in 2:
+	for p in t.levels.size():
 		var r: Rect2 = upgrade_rect(p)
 		r.position += _press_off(r)
 		var pc: Color = Balance.path_color(t.kind, p)
@@ -942,7 +942,7 @@ func _draw_tower_panel(t: Tower) -> void:
 				# 0.15: the pip just bought flashes white and glows
 				draw_rect(pr, Color(1, 1, 1, pip_t / 0.6))
 				draw_rect(pr.grow(1.0 + (0.6 - pip_t) * 4.0), Color(pc, pip_t / 0.6 * 0.8), false, 1.0)
-		var key: String = Settings.key_hint("upgrade_1" if p == 0 else "upgrade_2")
+		var key: String = Settings.key_hint("upgrade_%d" % (p + 1))
 		if block == "MAX" and game.overcharge_block_reason(t) == "":
 			# 0.25 Overcharge: the maxed path's card sells the next Overcharge level
 			var oc: Dictionary = Balance.ECONOMY["overcharge"]
@@ -962,7 +962,7 @@ func _draw_tower_panel(t: Tower) -> void:
 		var cost: int = game.upgrade_cost(t, p)
 		text(self, r.position + Vector2(4, 9), "%s  %s %d: %s" % [key, Balance.path_name(t.kind, p), next, td["name"]], 7, pc)
 		if block == "LOCKED":
-			text(self, r.position + Vector2(4, 18), "Locked: the other path is past tier 1", 7, Color("ff7a6a"))
+			text(self, r.position + Vector2(4, 18), "Locked: " + game.lock_text(t, p), 7, Color("ff7a6a"))
 		else:
 			_wrapped(r.position + Vector2(4, 18), String(td["desc"]), r.size.x - 44, 7, TXT, 1)
 			var afford: bool = cost <= game.gold
@@ -1665,7 +1665,7 @@ func _draw_menu() -> void:
 	if scr == "controls":
 		if Settings.rebind_note != "":
 			text(self, Vector2(320, 336), Settings.rebind_note, 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		text(self, Vector2(320, 350), "Controller: stick/d-pad move, A dash or place, X/Y upgrade, B sell, LB/RB tower type, Back starts the wave, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(320, 350), "Pad: stick/d-pad move, A jump/place, B/X/RT dash, X/Y/R3 upgrade, B sell, LB/RB towers, Back starts, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ------------------------------------------------------------ end screen
@@ -1781,7 +1781,7 @@ func _draw_debug() -> void:
 	for t: Tower in game.towers:
 		var d: float = t.dps(now)
 		total += d
-		text(self, Vector2(r.position.x + 5, y), "%s@%d,%d %d-%d" % [t.def["name"], int(t.home.x), int(t.home.y), t.lvl(0), t.lvl(1)], 7, t.color())
+		text(self, Vector2(r.position.x + 5, y), "%s@%d,%d %d-%d-%d" % [t.def["name"], int(t.home.x), int(t.home.y), t.lvl(0), t.lvl(1), t.lvl(2)], 7, t.color())
 		text(self, Vector2(r.position.x + 110, y), "%5.1f dps  %6d total" % [d, int(t.total_damage)], 7, TXT)
 		y += 10.0
 	var pd: float = game.aug.dps(now)

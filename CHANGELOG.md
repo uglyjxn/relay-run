@@ -2,15 +2,43 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
-## Controller menu input and repository tidy-up (0.35b, 2026-12-06)
+## Third upgrade paths and stronger towers (0.36)
 
-- jan's local edit, now in git: on the title, map select and runner select the controller D-pad moves the selection,
-  A picks and B goes back (Godot's `ui_*` actions did not cover the D-pad / face buttons there). Menu clicks use the
-  click event's position, not the current mouse position.
-- PRs 23-26 (0.33, 0.33b, 0.34, 0.35 + 0.35b) merged into `main` in order. README: what's new in 0.33-0.35b, known
-  issues, new screenshots (map select, a Frostgate Pass wave with Rook, a fresh augment draft).
-- Round 2 of the menus ("0.35b": darker late-afternoon scene, no core crystal, carved timber / iron / brass kit from
-  `tools/ui_art/trail2.py`) is described in the 0.35 notes below.
+jan asked for a third upgrade line on every tower and for towers to be stronger overall, because late elites were
+bullet sponges. Bot data showed late elites with 9.5k-19k HP living 40-60 s, with about half the damage fired at them
+lost to flat armour and the counter-crown. jan picked on https://claude.ai/artifact/SzrbgA37r7AZJMRt78JzUj:
+
+- **Global:** every tower hit deals +20% (`economy.tower_damage_mult` 1.2) and a counter-crowned elite takes 0.8 of its
+  tower's damage instead of 0.6. Smart bots (seeds 1-2) went from losing on waves 9-12 to wave 15 / victory.
+- **Rule:** each tower uses two of its three paths, one up to tier 3 and the other up to tier 1. Path 3 is bought with
+  T (pad: right stick click while a tower is selected). The panel shows three rows; the locked one says why.
+- **Ballista, Spotter:** Fresh Quiver (leaving the zone: +50% fire rate for 5 s), Tracer Run (the dash paints foes for 6 s:
+  every Ballista shoots them first for +40%), Crossfire (the special makes every other Ballista fire a 3-bolt volley).
+- **Bell, Knell:** Iron Clapper (pulses deal 10, through armour), Death Knell (pulses take 3% of an elite's max HP, 1% of
+  the boss's; weak foes under 15% are finished), Requiem (the special strikes every foe in the ring for 150).
+- **Mortar, Siege Gun:** Heavy Shells (+60% shell damage, 20% smaller blast), Shaped Charge (shells ignore armour, +50% on
+  heavies, elites and the boss), Bunker Buster (the special opens with a 900 shell on the toughest foe: x2 on elites and
+  the boss, 1.5 s stun).
+- **Coil, Overvolt:** High Voltage (+35% shocks), Arc Welder (each shock melts 1 armour for 4 s, up to 10), Thunderhead
+  (the special first strikes the toughest foe in 220 px for 10% of its max HP, 3% on the boss).
+- **C.D.S., Iron Cages:** Bear Traps (traps ignore armour, x2 on big foes), Lockdown (the first trap an elite steps on holds
+  it for 1.2 s, the boss 0.4 s), Iron Maiden (the special stands a maiden on the lane: the first elite to reach it takes
+  1200 + 6% of its max HP).
+- **Prism Relay, Lattice:** Linked Lenses (Prisms within 110 px share the highest charge), Sun Shard (a zone visit fully
+  charges the beam), Light Wall (the special lays a burning, slowing wall across the lane ahead of the leading foe).
+- **Spore Still, Fairy Ring:** Trodden Caps (walking into a cloud bursts it for 30), Footprints (after a zone visit,
+  running the lane leaves small clouds for 4 s), Fairy Ring (Full Bloom also grows 6 clouds on the busiest lane stretch).
+- **Kite Winch, Kite Corps:** Line Cutter (dashing through a line snaps it: 80 damage, 1 s stun, fresh line at once),
+  Quick Reel (a zone visit: +40% reel rate for 6 s), Kite Swarm (the special sends 3 kites that tether, slow and hurt more foes).
+- 16 new tower looks (stage I / II of every third path), shown to jan first.
+- Saves keep the third path (`c`; older saves load with 0). New suite `--test=paths36`.
+
+## Runner movement (0.36, made 2026-12-05)
+
+- Space or controller A jumps. Timed hops build more speed than holding the jump button. Air strafing trades speed for tighter turns, and walking or hitting an obstacle sheds momentum.
+- Shift or controller B, X or right trigger activates each runner's dash or kit action. Dashes retain speed on exit, and a jump can end a ground dash early.
+- Hopping runners still activate tower zones and can vault up cliff faces. Sapper kegs are stamped on ground contact.
+- All eight runners turn through intermediate views, including in their dash. Hops have a short sprite lift, a soft landing and speed afterimages.
 
 ## Pixel-art menus: title, map select, runner select (0.35)
 

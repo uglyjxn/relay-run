@@ -61,6 +61,10 @@ var lunge_cd: float = 1.0
 var lunge_dir: Vector2 = Vector2.ZERO
 var orbit_a: float = 0.0
 var armor_break_t: float = 0.0
+var paint_t: float = 0.0       # 0.36 Ballista Spotter: painted by the runner's dash
+var melt_n: int = 0            # 0.36 Coil Overvolt Arc Welder: armour melted away
+var melt_t: float = 0.0
+var locked_once: bool = false  # 0.36 C.D.S. Lockdown: already held by its first trap
 var bleed_dps: float = 0.0
 var bleed_t: float = 0.0
 var bleed_tower: Tower = null
@@ -153,6 +157,10 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	lunge_dir = Vector2.ZERO
 	orbit_a = randf() * TAU
 	armor_break_t = 0.0
+	paint_t = 0.0
+	melt_n = 0
+	melt_t = 0.0
+	locked_once = false
 	bleed_dps = 0.0
 	bleed_t = 0.0
 	bleed_tower = null
@@ -306,7 +314,8 @@ func check_shell() -> void:
 func armor() -> float:
 	if armor_break_t > 0.0:
 		return 0.0
-	return base_stat("armor") + (float(Balance.ELITE["armor_add"]) if elite else 0.0) + float(crown.get("armor_add", 0.0))
+	var a: float = base_stat("armor") + (float(Balance.ELITE["armor_add"]) if elite else 0.0) + float(crown.get("armor_add", 0.0))
+	return maxf(0.0, a - melt_n) if melt_n > 0 else a
 
 
 func stun(t: float) -> void:

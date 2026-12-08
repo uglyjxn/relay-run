@@ -215,6 +215,16 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Scene spots (core, lamps) are printed by `make_bg.py`; paste them into `UiKit.BG_*` when the scene changes.
 - Check menu changes with `--test=titleshots --shots=DIR` under a display and look at the pictures.
 
+## Third paths and tower buff (0.36, jan 2026-12-06)
+- jan picked one third path per tower on https://claude.ai/artifact/SzrbgA37r7AZJMRt78JzUj: Ballista Spotter, Bell Knell,
+  Mortar Siege Gun, Coil Overvolt, C.D.S. Iron Cages, Prism Lattice, Spore Still Fairy Ring, Kite Winch Kite Corps
+  (`paths[2]` in towers.tres, logic in `scripts/paths36.gd`, state in `Tower.p36` / Enemy paint_t, melt_n, locked_once).
+- A tower uses at most `economy.max_paths` (2) of its 3 paths; one may pass `max_secondary_tier`. Anything that loops
+  over paths uses `t.levels.size()`, never 2. Keys: Q / E / T, pad X / Y / R3 (R3 = speed when no tower is focused).
+- jan's fix for bullet-sponge elites: `economy.tower_damage_mult` 1.2 on every tower hit (in `Game.damage_enemy`) and
+  `counter_crown.damage_mult` 0.8. Older test suites run with the multiplier at 1.0 (exact numbers); `--test=paths36` checks it.
+- The hop movement (Space jump, Shift dash, jan 2026-12-05) shipped with 0.36.
+
 ## Runners (0.13, jan 2026-12-01)
 - *New run* opens a character select: Chuddy (Ballista), Kestrel (Coil), Lamplighter (Bell), Warden
   (Mortar). Each kit = passive + action on the dash button + signature, all in data/characters.tres,

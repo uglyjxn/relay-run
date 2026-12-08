@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_sl6ga")
-notes = "0.28: Prism Relay (prism), Spore Still (spore), Kite Winch (winch) from the ChatGPT pack (jan). 0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
+notes = "0.36 (jan): every tower has a third upgrade path (a tower uses at most economy.max_paths = 2 of its 3 paths, one past tier max_secondary_tier); economy.tower_damage_mult multiplies all tower damage (jan: +20% so late elites are no bullet sponges). 0.28: Prism Relay (prism), Spore Still (spore), Kite Winch (winch) from the ChatGPT pack (jan). 0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
 "economy": {
 "coin_life": 25.0,
@@ -15,10 +15,12 @@ data = {
 "extra_kind_tax": 0.5,
 "free_towers": 3,
 "max_secondary_tier": 1,
+"max_paths": 2,
 "max_per_kind": 5,
 "overcharge": {"base": 300, "growth": 2.0, "damage": 0.1, "rate": 0.1, "special": 0.1},
 "sell_refund": 0.5,
 "start_gold": 330,
+"tower_damage_mult": 1.2,
 "wave_bonus_base": 40,
 "wave_bonus_per_wave": 10
 },
@@ -91,6 +93,28 @@ data = {
 "net_mult": 2.0,
 "net_time": 4.0
 }]
+}, {
+"color": Color(0.603922, 0.643137, 0.752941, 1),
+"name": "Iron Cages",
+"tiers": [{
+"big_mult": 2.0,
+"cost": 70,
+"desc": "Traps ignore armour, x2 to Heavies, elites and the boss.",
+"name": "Bear Traps"
+}, {
+"boss_lock": 0.4,
+"cost": 150,
+"desc": "The first trap an elite steps on holds it 1.2s (boss 0.4s).",
+"lock_time": 1.2,
+"name": "Lockdown"
+}, {
+"cost": 300,
+"desc": "Special drops an Iron Maiden: the first elite or boss takes 1200 + 6% max HP.",
+"maiden_damage": 1200.0,
+"maiden_pct": 0.06,
+"maiden_radius": 12.0,
+"name": "Iron Maiden"
+}]
 }],
 "range": 120.0,
 "rearm_radius": 13.0,
@@ -159,6 +183,29 @@ data = {
 "harpoon_speed": 620.0,
 "name": "Harpoon"
 }]
+}, {
+"color": Color(1, 0.415686, 0.352941, 1),
+"name": "Spotter",
+"tiers": [{
+"cost": 60,
+"desc": "For 5s after you leave the zone, +50% attack speed.",
+"name": "Fresh Quiver",
+"quiver_rate": 1.5,
+"quiver_time": 5.0
+}, {
+"cost": 130,
+"desc": "Foes you dash through are painted 6s: Ballistas shoot them first, +40%.",
+"name": "Tracer Run",
+"paint_mult": 1.4,
+"paint_reach": 12.0,
+"paint_time": 6.0
+}, {
+"cost": 290,
+"cross_bolts": 3,
+"cross_damage": 60.0,
+"desc": "Special: every other Ballista fires 3 bolts at painted foes.",
+"name": "Crossfire"
+}]
 }],
 "range": 230.0,
 "short": "volley: pierce",
@@ -219,6 +266,27 @@ data = {
 "heal": 2.0,
 "name": "Sanctuary"
 }]
+}, {
+"color": Color(0.541176, 0.415686, 0.847059, 1),
+"name": "Knell",
+"tiers": [{
+"cost": 65,
+"desc": "Pulses deal 10 damage through armour.",
+"name": "Iron Clapper",
+"pulse_damage": 10.0
+}, {
+"boss_pct": 0.01,
+"cost": 140,
+"desc": "Pulses take 3% max HP from elites (boss 1%), finish foes under 15%.",
+"elite_pct": 0.03,
+"execute": 0.15,
+"name": "Death Knell"
+}, {
+"cost": 290,
+"desc": "Special strikes every foe in the ring for 150; marks count.",
+"name": "Requiem",
+"requiem_damage": 150.0
+}]
 }],
 "pulse_interval": 2.6,
 "pulse_radius": 72.0,
@@ -277,6 +345,27 @@ data = {
 "fan_deg": 22.0,
 "fan_mult": 0.75,
 "name": "Rainbow Fan"
+}]
+}, {
+"color": Color(1, 0.847059, 0.376471, 1),
+"name": "Lattice",
+"tiers": [{
+"cost": 60,
+"desc": "Prisms within 110px share the highest charge.",
+"link_range": 110.0,
+"name": "Linked Lenses"
+}, {
+"cost": 130,
+"desc": "Entering the zone fills the beam to full charge.",
+"name": "Sun Shard"
+}, {
+"cost": 290,
+"desc": "Special lays a light wall in front of the leading foe: 40/s, 40% slow, 5s.",
+"name": "Light Wall",
+"wall_dps": 40.0,
+"wall_half": 18.0,
+"wall_slow": 0.4,
+"wall_time": 5.0
 }]
 }],
 "ramp_max": 3.0,
@@ -342,6 +431,32 @@ data = {
 "desc": "After Full Bloom the clouds grow back where they were.",
 "name": "Fruiting Body"
 }]
+}, {
+"color": Color(0.690196, 0.541176, 0.909804, 1),
+"name": "Fairy Ring",
+"tiers": [{
+"cost": 60,
+"desc": "Running through a cloud bursts it for 30; it regrows (each once per 3s).",
+"name": "Trodden Caps",
+"trod_cd": 3.0,
+"trod_damage": 30.0
+}, {
+"cost": 140,
+"desc": "For 4s after a visit your steps on the lane leave small clouds.",
+"foot_dps_mult": 0.5,
+"foot_gap": 22.0,
+"foot_life": 3.0,
+"foot_radius_mult": 0.7,
+"foot_time": 4.0,
+"lane_reach": 20.0,
+"name": "Footprints"
+}, {
+"cost": 290,
+"desc": "Full Bloom also grows a ring of 6 clouds on the busiest lane stretch.",
+"name": "Fairy Ring",
+"ring_clouds": 6,
+"ring_radius": 26.0
+}]
 }],
 "range": 115.0,
 "short": "lane clouds",
@@ -398,6 +513,30 @@ data = {
 "impact_damage": 120.0,
 "impact_radius": 30.0,
 "name": "Crash Landing"
+}]
+}, {
+"color": Color(1, 0.65098, 0.290196, 1),
+"name": "Kite Corps",
+"tiers": [{
+"cost": 60,
+"cut_damage": 80.0,
+"cut_reach": 6.0,
+"cut_stun": 1.0,
+"desc": "Dash across a tether: 80 damage, stun 1s, it fires again at once.",
+"name": "Line Cutter"
+}, {
+"cost": 130,
+"desc": "For 6s after a visit, tethers fire 40% faster.",
+"name": "Quick Reel",
+"reel_rate": 1.4,
+"reel_time": 6.0
+}, {
+"cost": 290,
+"desc": "Special sends 3 kites that tether 3 more foes (ground too) for 5s.",
+"name": "Kite Swarm",
+"swarm_kites": 3,
+"swarm_slow": 0.35,
+"swarm_time": 5.0
 }]
 }],
 "range": 140.0,
@@ -459,6 +598,28 @@ data = {
 "cost": 300,
 "desc": "Firing any other special also fires a ready Coil's chain.",
 "name": "Relay Coil"
+}]
+}, {
+"color": Color(0.705882, 0.541176, 1, 1),
+"name": "Overvolt",
+"tiers": [{
+"cost": 70,
+"desc": "Shocks deal +35%.",
+"name": "High Voltage",
+"shock_mult": 1.35
+}, {
+"cost": 140,
+"desc": "Each shock melts 1 armour for 4s (up to 10).",
+"melt_max": 10,
+"melt_time": 4.0,
+"name": "Arc Welder"
+}, {
+"boss_pct": 0.03,
+"cost": 300,
+"desc": "Special first strikes the toughest foe in 220px for 10% max HP (boss 3%).",
+"name": "Thunderhead",
+"strike_pct": 0.1,
+"strike_range": 220.0
 }]
 }],
 "range": 140.0,
@@ -526,6 +687,28 @@ data = {
 "desc": "Special: x2 vs elites and boss, craters slow 50%.",
 "elite_mult": 2.0,
 "name": "Skyfall"
+}]
+}, {
+"color": Color(0.784314, 0.784314, 0.847059, 1),
+"name": "Siege Gun",
+"tiers": [{
+"aoe_mult": 0.8,
+"cost": 75,
+"desc": "Shells deal +60%, blast 20% smaller.",
+"name": "Heavy Shells",
+"shell_mult": 1.6
+}, {
+"big_mult": 1.5,
+"cost": 150,
+"desc": "Shells ignore armour, x1.5 to Heavies, elites and the boss.",
+"name": "Shaped Charge"
+}, {
+"buster_damage": 900.0,
+"cost": 300,
+"desc": "Special first shells the toughest foe: 900 (x2 elites and boss), stun 1.5s.",
+"elite_mult": 2.0,
+"name": "Bunker Buster",
+"stun": 1.5
 }]
 }],
 "range": 270.0,

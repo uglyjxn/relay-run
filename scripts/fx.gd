@@ -79,11 +79,15 @@ func puff(pos: Vector2, col: Color) -> void:
 
 
 ## 0.15: soft dust puffs (feet, dash starts, special recoil). `count` puffs spread around pos.
-func dust(pos: Vector2, count: int = 1, spread: float = 3.0, col: Color = Color(0.86, 0.8, 0.7, 0.55), size: float = 2.5) -> void:
+func dust(pos: Vector2, count: int = 1, spread: float = 3.0, col: Color = Color(0.86, 0.8, 0.7, 0.55), size: float = 2.5, rng: RandomNumberGenerator = null) -> void:
 	for i in count:
-		var dir: Vector2 = Vector2.from_angle(randf() * TAU)
-		add_puff({"pos": pos + dir * randf_range(0.0, spread), "vel": dir * randf_range(6.0, 16.0) + Vector2(0, -6),
-			"t": 0.0, "dur": randf_range(0.3, 0.5), "col": col, "size": size * randf_range(0.8, 1.2)})
+		var dir: Vector2 = Vector2.from_angle((rng.randf() if rng else randf()) * TAU)
+		var offset: float = rng.randf_range(0.0, spread) if rng else randf_range(0.0, spread)
+		var speed: float = rng.randf_range(6.0, 16.0) if rng else randf_range(6.0, 16.0)
+		var duration: float = rng.randf_range(0.3, 0.5) if rng else randf_range(0.3, 0.5)
+		var scale_factor: float = rng.randf_range(0.8, 1.2) if rng else randf_range(0.8, 1.2)
+		add_puff({"pos": pos + dir * offset, "vel": dir * speed + Vector2(0, -6),
+			"t": 0.0, "dur": duration, "col": col, "size": size * scale_factor})
 
 
 ## 0.15: a ring of dust around pos (special recoil at the tower base).

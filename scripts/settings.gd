@@ -26,12 +26,14 @@ const ACTIONS := [
 	{"id": "move_down", "label": "Move down", "keys": [KEY_S, KEY_DOWN], "joy": [JOY_BUTTON_DPAD_DOWN], "axes": [[JOY_AXIS_LEFT_Y, 1.0]]},
 	{"id": "move_left", "label": "Move left", "keys": [KEY_A, KEY_LEFT], "joy": [JOY_BUTTON_DPAD_LEFT], "axes": [[JOY_AXIS_LEFT_X, -1.0]]},
 	{"id": "move_right", "label": "Move right", "keys": [KEY_D, KEY_RIGHT], "joy": [JOY_BUTTON_DPAD_RIGHT], "axes": [[JOY_AXIS_LEFT_X, 1.0]]},
-	{"id": "dash", "label": "Dash", "keys": [KEY_SPACE, KEY_SHIFT], "joy": [JOY_BUTTON_A], "axes": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
+	{"id": "jump", "label": "Jump", "keys": [KEY_SPACE], "joy": [JOY_BUTTON_A], "axes": []},
+	{"id": "dash", "label": "Dash", "keys": [KEY_SHIFT], "joy": [JOY_BUTTON_B, JOY_BUTTON_X], "axes": [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]},
 	{"id": "start", "label": "Start wave", "keys": [KEY_ENTER, KEY_KP_ENTER], "joy": [JOY_BUTTON_BACK], "axes": []},
 	{"id": "contract", "label": "Build: toggle contract", "keys": [KEY_V], "joy": [JOY_BUTTON_LEFT_STICK], "axes": []},
 	{"id": "place", "label": "Build: place tower", "keys": [KEY_F], "joy": [JOY_BUTTON_A], "axes": []},
 	{"id": "upgrade_1", "label": "Build: upgrade path 1", "keys": [KEY_Q], "joy": [JOY_BUTTON_X], "axes": []},
 	{"id": "upgrade_2", "label": "Build: upgrade path 2", "keys": [KEY_E], "joy": [JOY_BUTTON_Y], "axes": []},
+	{"id": "upgrade_3", "label": "Build: upgrade path 3", "keys": [KEY_T], "joy": [JOY_BUTTON_RIGHT_STICK], "axes": []},
 	{"id": "sell", "label": "Build: sell tower", "keys": [KEY_X], "joy": [JOY_BUTTON_B], "axes": []},
 	{"id": "prev_tower", "label": "Build: previous tower type", "keys": [KEY_Z], "joy": [JOY_BUTTON_LEFT_SHOULDER], "axes": []},
 	{"id": "next_tower", "label": "Build: next tower type", "keys": [KEY_C, KEY_TAB], "joy": [JOY_BUTTON_RIGHT_SHOULDER], "axes": []},
@@ -96,10 +98,12 @@ func key_hint(id: String) -> String:
 ## Actions that are only read in one part of the game. Keys may be shared across contexts
 ## (R rerolls in a draft and nothing else uses it there), but not inside one.
 static func _context(id: String) -> String:
-	if id in ["place", "upgrade_1", "upgrade_2", "sell", "prev_tower", "next_tower", "start", "contract"]:
+	if id in ["place", "upgrade_1", "upgrade_2", "upgrade_3", "sell", "prev_tower", "next_tower", "start", "contract"]:
 		return "build"
 	if id == "reroll" or id == "freeze":
 		return "draft"
+	if id == "jump" or id == "dash":
+		return "wave"
 	return "any"
 
 
@@ -222,6 +226,13 @@ func load_settings() -> void:
 		if cf.has_section_key("keys", id):
 			var arr: Array = cf.get_value("keys", id, [])
 			bindings[id] = arr   # may be empty when its key was given to another action
+	# Pre-hop saves could bind Space to Dash or to another wave action.
+	if not cf.has_section_key("keys", "jump"):
+		(bindings["dash"] as Array).erase(KEY_SPACE)
+		for id: String in bindings:
+			if id != "jump" and (_context(id) in ["any", "wave"]) and (bindings[id] as Array).has(KEY_SPACE):
+				(bindings["jump"] as Array).clear()
+				break
 
 
 ## The game was called "Relay Run" until the rename to chud-run, and Godot keeps user data in a

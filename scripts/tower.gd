@@ -8,7 +8,7 @@ var game: Game
 var kind: String = "ballista"
 var def: Dictionary = {}
 var home: Vector2 = Vector2.ZERO   # 0.16: where the tower stands (free placement); a cancelled drag returns here
-var levels: Array[int] = [0, 0]   # upgrade tier per path
+var levels: Array[int] = [0, 0, 0]   # upgrade tier per path (0.36: three paths, at most two used)
 var first_path: int = -1         # path upgraded first (breaks look ties)
 var invested: int = 0             # gold spent on this tower (price + upgrades)
 var pop_stack: int = 0            # 0.25: upgrade name pop-ups in a row stack upwards instead of on top of each other
@@ -49,6 +49,7 @@ var tethers: Array[Enemy] = []
 var tether_left: Array[float] = []
 var tether_uid: Array[int] = []
 var tether_tick: float = 0.0
+var p36: Dictionary = {}   # 0.36 third-path state (timers, swarm kites, Iron Maiden), cleared each wave by Paths36.reset
 var flooded: bool = false          # 0.30 Tidemill Floodway: on the flooded shelf (no attacks, no specials)
 var special_kills: int = 0        # 0.14 Ratio: foes killed by this tower's specials
 var fresh_paint: bool = false     # 0.14 Fresh Paint: placed or moved this build phase
@@ -99,7 +100,7 @@ func set_level(path: int, level: int) -> void:
 	if first_path < 0 and level > 0:
 		first_path = path
 	levels[path] = level
-	if level == 0 and levels[1 - path] == 0:
+	if level == 0 and levels.max() == 0:
 		first_path = -1
 	queue_redraw()
 
@@ -124,8 +125,9 @@ func attack_range() -> float:
 ## (tiers 1-2 = stage 1, tier 3 = stage 2); a tie keeps the path bought first.
 func look_key() -> String:
 	var p: int = 0
-	if lvl(1) > lvl(0) or (lvl(1) == lvl(0) and first_path == 1):
-		p = 1
+	for q in range(1, levels.size()):
+		if lvl(q) > lvl(p) or (lvl(q) == lvl(p) and lvl(q) > 0 and first_path == q):
+			p = q
 	var l: int = lvl(p)
 	if l <= 0:
 		return kind
@@ -260,7 +262,7 @@ func _draw_body() -> void:
 	if kind != "bell" and attack_range() > 0.0 and InputMap.has_action("show_ranges") and Input.is_action_pressed("show_ranges"):
 		draw_arc(Vector2.ZERO, attack_range(), 0.0, TAU, 64, Color(c, 0.45), 1.0)
 	# ---- tier 3 crest: a coloured halo under the tower
-	for p in 2:
+	for p in levels.size():
 		if lvl(p) >= 3:
 			var pc: Color = Balance.path_color(kind, p)
 			draw_set_transform(Vector2(0, 5), 0.0, Vector2(1.0, 0.45))
@@ -317,11 +319,15 @@ func _draw_body() -> void:
 	else:
 		_draw_head(P, key, mod, kick, sk)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# ---- upgrade pips: left column path 1, right column path 2
-	for p in 2:
+	# ---- upgrade pips: one column per path in use (left = the lower path, right = the higher one)
+	var col_i: int = 0
+	for p in levels.size():
+		if lvl(p) <= 0:
+			continue
 		var pc2: Color = Balance.path_color(kind, p)
+		var x: float = -13.0 if col_i == 0 else 11.0
+		col_i += 1
 		for i in lvl(p):
-			var x: float = -13.0 if p == 0 else 11.0
 			draw_rect(Rect2(x, -4.0 - i * 4.0, 2, 3), Color(0.08, 0.06, 0.08))
 			draw_rect(Rect2(x, -4.0 - i * 4.0, 2, 2), pc2)
 	# 0.25: Overcharge levels as gold studs under the base
