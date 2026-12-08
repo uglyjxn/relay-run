@@ -344,6 +344,9 @@ func _hd2_cell(name: String, atlas: Texture2D, white: Texture2D, r: Rect2i, img:
 
 ## 0.24: the view of `kind` for a facing (screen direction): [dir, flip]. Walkers have s, se, e, ne, n
 ## (west mirrored); flyers have s, se, n. dir is "" for sprites without directions.
+const DIR_YAW: Dictionary = {"s": 0.0, "sse": 22.5, "se": 45.0, "ese": 67.5, "e": 90.0, "ene": 112.5, "ne": 135.0, "nne": 157.5, "n": 180.0}
+
+
 func facing_dir(kind: String, v: Vector2) -> Array:
 	var m: Dictionary = hd2.get(kind, {})
 	if not m.has("dirs"):
@@ -351,18 +354,15 @@ func facing_dir(kind: String, v: Vector2) -> Array:
 	var dirs: Array = m["dirs"]
 	if v.length_squared() < 0.0001:
 		v = Vector2(1, 1)
-	var a: float = atan2(v.y, absf(v.x))   # -PI/2 = up, PI/2 = down
-	var d: String = "n"
-	if a > 1.178:
-		d = "s"
-	elif a > 0.393:
-		d = "se"
-	elif a > -0.393:
-		d = "e"
-	elif a > -1.178:
-		d = "ne"
-	if not dirs.has(d):
-		d = "n" if d == "ne" else "se"
+	# 0.38: the view whose yaw is nearest (s = 0, e = 90, n = 180); runners have 9 views, foes 5, flyers 3
+	var yaw: float = 90.0 + rad_to_deg(atan2(-v.y, absf(v.x)))   # screen y is down: up = 180
+	var d: String = "se"
+	var best: float = INF
+	for dn in dirs:
+		var gap: float = absf(float(DIR_YAW.get(String(dn), 45.0)) - yaw)
+		if gap < best - 0.001:
+			best = gap
+			d = String(dn)
 	return [d, v.x < 0.0]
 
 

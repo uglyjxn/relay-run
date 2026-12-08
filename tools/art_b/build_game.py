@@ -16,12 +16,15 @@ import models5 as F5
 import models6 as T6
 import models7 as R7
 import models8 as M8
+import coins as CN
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
 CSC = 1.9          # core
 DIRS = {'s': 0, 'se': 45, 'e': 90, 'ne': 135, 'n': 180}
 FDIRS = {'s': 0, 'se': 45, 'n': 180}
+# 0.38 smooth 360 movement: runners get 16 facings (9 rendered, the west half mirrored)
+RDIRS = {'s': 0, 'sse': 22.5, 'se': 45, 'ese': 67.5, 'e': 90, 'ene': 112.5, 'ne': 135, 'nne': 157.5, 'n': 180}
 AIM = 32
 SWING = [-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36]
 
@@ -135,8 +138,9 @@ def build(OUT, only=None, workers=4):
         if not want(key):
             continue
         cols = 6 if key in RUNNERS else 4
-        plan[key] = dict(kind='unit', dirs=list(DIRS), cols=cols, frames=4, dash=2 if key in RUNNERS else 0, S=S, anchor=(0.5, 0.88))
-        for r, (dn, yaw) in enumerate(DIRS.items()):
+        udirs = RDIRS if key in RUNNERS else DIRS
+        plan[key] = dict(kind='unit', dirs=list(udirs), cols=cols, frames=4, dash=2 if key in RUNNERS else 0, S=S, anchor=(0.5, 0.88))
+        for r, (dn, yaw) in enumerate(udirs.items()):
             for c in range(cols):
                 if c < 4:
                     kw = dict(rig=rig, fn=fn, ph=c / 4.0)
@@ -147,8 +151,8 @@ def build(OUT, only=None, workers=4):
         if not want(key + '_idle'):
             continue
         rig, fn, mats, S = WALKERS[key]
-        plan[key + '_idle'] = dict(kind='unit', dirs=list(DIRS), cols=1, frames=1, dash=0, S=S, anchor=(0.5, 0.88))
-        for r, (dn, yaw) in enumerate(DIRS.items()):
+        plan[key + '_idle'] = dict(kind='unit', dirs=list(RDIRS), cols=1, frames=1, dash=0, S=S, anchor=(0.5, 0.88))
+        for r, (dn, yaw) in enumerate(RDIRS.items()):
             jobs.append((key + '_idle', r, 0, (anim.pose, dict(model=fn(), name=rig, phase=0.0, amount=0.0), mats, S, yaw, SC * R7_SCALE[key], (0.5, 0.88))))
     for key in RUNNERS:
         ck = key + '_cliff'
@@ -220,6 +224,13 @@ def build(OUT, only=None, workers=4):
             plan['cds' + suf] = dict(kind='frames', cols=4, rows=1, S=120, anchor=(0.5, 0.88))
             for c in range(4):
                 jobs.append(('cds' + suf, 0, c, (T.cds, dict(look=lk, frame=c), T.CDS_MATS, 120, 0, TSC, (0.5, 0.88))))
+    for t in CN.TIERS:   # 0.38 coins (jan's pick, coins.PICK): 8-frame spin / sway per value tier
+        ck = 'coin_%d' % t
+        if not want(ck):
+            continue
+        plan[ck] = dict(kind='frames', cols=CN.FRAMES, rows=1, S=CN.S, anchor=(0.5, 0.82), sc=CN.SC)
+        for c in range(CN.FRAMES):
+            jobs.append((ck, 0, c, (CN.model, dict(look=CN.PICK, tier=t), CN.mats(CN.PICK, t), CN.S, CN.yaw_of(CN.PICK, t, c), CN.SC, (0.5, 0.82))))
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
         res = list(ex.map(_job, [(j[0], j[3]) for j in jobs], chunksize=4))

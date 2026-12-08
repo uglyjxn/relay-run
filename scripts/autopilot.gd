@@ -199,6 +199,9 @@ func _run_async(name: String) -> void:
 		"bulwark": await _test_bulwark()
 		"cliff": await _test_cliff()
 		"hop": _test_hop()
+		"move360": _test_move360()
+		"move360shots": await _test_move360shots()
+		"coinshots": await _test_coinshots()
 		"targeting": await _test_targeting()
 		"characters": await _test_characters()
 		"runners32": await _test_runners32()
@@ -1433,6 +1436,128 @@ func _hop_until_landing(buffer_press: bool = false) -> int:
 	return 0
 
 
+## 0.38 coin look pick page: coins on the field (current look), then the same view without them + their positions.
+func _test_coinshots() -> void:
+	game.gold = 3000
+	game.place_tower(Balance.TOWER_ORDER[0], 2)
+	_empty_wave()
+	game.banner_t = 0.0
+	var pl: Player = game.player
+	pl.position = Vector2(470, 95)
+	game.bot_move = Vector2.ZERO
+	game.player.ko_t = 0.0
+	Balance.ECONOMY["pickup_radius"] = 10.0   # keep the coins on the ground for the picture
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5
+	var values: Array[int] = [1, 1, 2, 3, 1, 5, 2, 6, 1, 12, 3, 8, 1, 2, 15, 4]
+	game.coins.items.clear()
+	for v in values:
+		var at: Vector2 = Vector2(rng.randf_range(395, 560), rng.randf_range(60, 130))
+		while at.distance_to(pl.position) < 24.0:
+			at = Vector2(rng.randf_range(395, 560), rng.randf_range(60, 130))
+		game.coins.items.append({"pos": at, "value": v, "t": 0.0, "fly": false, "vel": Vector2.ZERO})
+	for i in 30:
+		game.state = Game.State.WAVE
+		game.bot_move = Vector2.ZERO
+		await get_tree().process_frame
+	pl.vel = Vector2.ZERO
+	await _shot("coins_now")
+	var dump: Array = []
+	for c: Dictionary in game.coins.items:
+		dump.append([(c["pos"] as Vector2).x, (c["pos"] as Vector2).y, int(c["value"])])
+	game.coins.visible = false
+	await _wait(0.1)
+	await _shot("coins_bare")
+	var f: FileAccess = FileAccess.open(shot_dir.path_join("coins.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"coins": dump, "player": [pl.position.x, pl.position.y]}))
+	f.close()
+	check(dump.size() == values.size(), "coin shots taken")
+
+
+## 0.38 preview: the same inputs with the old and the new movement, one PNG per 2 frames (xvfb-run ... --shots=DIR).
+func _test_move360shots() -> void:
+	var start: Vector2 = Vector2(float(OS.get_environment("M360_X")), float(OS.get_environment("M360_Y")))
+	var script: Array = [[Vector2.RIGHT, 0.55], [Vector2.UP, 0.5], [Vector2.LEFT, 0.55], [Vector2.DOWN, 0.4], [Vector2(1, 1), 0.35],
+		[Vector2.RIGHT, 0.3], [Vector2.ZERO, 0.25], [Vector2.ZERO, -2.0], [Vector2.ZERO, 0.4]]
+	for old: bool in [true, false]:
+		Player.old_movement = old
+		_empty_wave()
+		var pl: Player = game.player
+		_hop_reset(start)
+		pl.vel = Vector2.ZERO
+		pl.look_ang = 0.0
+		pl.look_sector = 0
+		var line: Line2D = Line2D.new()
+		line.width = 1.5
+		line.default_color = Color(1.0, 0.85, 0.3, 0.8) if not old else Color(0.75, 0.75, 0.8, 0.8)
+		line.z_index = 50
+		game.add_child(line)
+		var n: int = 0
+		for step: Array in script:
+			var dur: float = absf(float(step[1]))
+			for i in int(round(dur * 60.0)):
+				var mv: Vector2 = step[0]
+				if float(step[1]) < 0.0:   # analog stick circle
+					mv = Vector2.from_angle(-PI * 0.5 + float(i) / (dur * 60.0) * TAU) * 1.0
+				game.bot_move = mv.normalized() if mv.length() > 1.0 else mv
+				game.state = Game.State.WAVE
+				await get_tree().process_frame
+				line.add_point(pl.position)
+				if n % 2 == 0:
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png(shot_dir.path_join("%s_%04d.png" % ["old" if old else "new", n / 2]))
+				n += 1
+		line.queue_free()
+	Player.old_movement = false
+	check(true, "move360 shots taken")
+
+
+## 0.38 smooth 360 movement: a keyboard turn curves without a speed dip, analog input keeps any angle and its
+## strength, a reversal still plants, and the runner shows all 16 views.
+func _test_move360() -> void:
+	_empty_wave()
+	var pl: Player = game.player
+	var p: Dictionary = Balance.PLAYER
+	var walk: float = pl.move_speed()
+	_hop_reset(Vector2(160, 120))
+	for i in 20:
+		_hop_step()
+	game.bot_move = Vector2.UP
+	var min_speed: float = INF
+	var path: Array[Vector2] = []
+	for i in 30:
+		_hop_step()
+		min_speed = minf(min_speed, pl.vel.length())
+		path.append(pl.vel.normalized())
+	check(min_speed > walk * 0.97, "A 90 degree keyboard turn keeps walking speed (lowest %.1f of %.1f)" % [min_speed, walk])
+	var mid: int = 0
+	for v in path:
+		if v.x > 0.2 and v.y < -0.2:
+			mid += 1
+	check(mid >= 1 and mid <= 6, "The turn is a short curve through the diagonals (%d frames)" % mid)
+	check(pl.vel.normalized().dot(Vector2.UP) > 0.999, "The turn ends straight up")
+	var stick: Vector2 = Vector2.from_angle(deg_to_rad(-23.0)) * 0.6
+	game.bot_move = stick
+	for i in 60:
+		_hop_step()
+	check(absf(rad_to_deg(pl.vel.angle()) + 23.0) < 0.5, "An analog stick angle is kept (%.1f deg)" % rad_to_deg(pl.vel.angle()))
+	check(absf(pl.vel.length() - walk * 0.6) < 1.0, "A half-tilted stick walks slower (%.1f)" % pl.vel.length())
+	game.bot_move = Vector2.RIGHT
+	for i in 30:
+		_hop_step()
+	game.bot_move = Vector2.LEFT
+	_hop_step()
+	check(pl.vel.x > 0.0 and absf(pl.vel.y) < 0.01 and pl.vel.length() < walk * 0.9, "A reversal plants and pushes off (no U-turn arc)")
+	var seen: Dictionary = {}
+	for i in 16:
+		pl.vel = Vector2.ZERO
+		pl.facing = Vector2.from_angle(float(i) * TAU / 16.0)
+		for k in 40:
+			pl._update_look(HOP_DT, p)
+		seen[pl._look_frame(pl.sprite_key, 0.0) + ("/flip" if pl.look_flip else "")] = true
+	check(seen.size() == 16, "The runner shows 16 different views (%d)" % seen.size())
+
+
 func _test_hop() -> void:
 	_empty_wave()
 	var pl: Player = game.player
@@ -1538,15 +1663,21 @@ func _test_hop() -> void:
 
 	_hop_reset()
 	pl.look_ang = PI * 0.5
-	pl.look_sector = 2
+	pl.look_sector = pl.look_sectors() / 4
 	pl.facing = Vector2.UP
 	pl.vel = Vector2.UP * walk
-	var views: Array[int] = [2]
-	for i in 20:
+	var views: Array[int] = [pl.look_sector]
+	for i in 30:
 		pl._update_look(HOP_DT, p)
 		if views.back() != pl.look_sector:
 			views.append(pl.look_sector)
-	check(views == [2, 1, 0, 7, 6] or views == [2, 3, 4, 5, 6], "South-to-north reversal passes through the intermediate views %s" % str(views))
+	var ns: int = pl.look_sectors()
+	var cw: Array[int] = []
+	var ccw: Array[int] = []
+	for i in ns / 2 + 1:
+		ccw.append(posmod(ns / 4 - i, ns))
+		cw.append(ns / 4 + i)
+	check(views == ccw or views == cw, "South-to-north reversal passes through every intermediate view %s" % str(views))
 
 	# ---- 0.37 (jan): hops clear towers; walking still bumps; the core still blocks in the air
 	game.towers.erase(zone_tower)

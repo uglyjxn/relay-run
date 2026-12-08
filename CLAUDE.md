@@ -91,6 +91,13 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - jan replaced "no jumping over towers": a hop clears towers (never the core). Walking and ground dashes still bump
   into towers, so placement still shapes the route.
 
+## Smooth movement and coins (0.38, jan 2026-12-08)
+- Ground steering (`Player._ground_move`, arena tables `player.steer_*`, `smooth_move`): turns curve with no speed dip,
+  a reversal still plants. Seeded bots stay on the classic model (`classic` in `Player.update`), keep it that way so the
+  benchmark checksum holds. Runners have 16 views (9 rendered, `RDIRS` in build_game.py): a new runner needs all 9.
+- Coins: jan picked look D "Nuggets and bars" (https://claude.ai/artifact/Bazg7V2T7Gu634J8GCx6LJ), `tools/art_b/coins.py`
+  -> `art/hd2/coin_0..2` (nugget / bar / pile of bars by value, `Coins.tier_of`).
+
 ## Core reflect (0.33b, jan 2026-12-06)
 - A foe attacking the core takes back the same damage it deals (`Enemy._attack_core`, `enemies.tres` -> `core_reflect`),
   one armour-piercing hit per 0.5 s, credited to the "core" row. New core-attack code must keep feeding it.

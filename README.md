@@ -1,4 +1,4 @@
-# chud-run (alpha 0.37)
+# chud-run (alpha 0.38)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
@@ -50,6 +50,14 @@ Controls are listed [below](#controls).
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
+
+## What's new in 0.38
+
+Smooth 360° movement: the runner steers round a turn instead of cutting the corner, so a keyboard turn is a short
+curve with no speed dip (a full reversal still stops and pushes off). The controller stick keeps its exact angle,
+and a half-tilted stick walks slower. All eight runners now have 16 views instead of 8, so they turn through every
+angle. Dropped gold has a new painted look (jan's pick "Nuggets and bars"): a small nugget under 4 gold, a gold bar
+from 4 to 9, a pile of three bars from 10; the purse icon in the top bar is a nugget too.
 
 ## What's new in 0.37
 
@@ -490,6 +498,7 @@ godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts af
 godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
 godot --headless --fixed-fps 60 -- --test=cliff     # 0.27: climb (time, 6 mantle frames), scree slide (time, skid), ledge-dash vault at dash speed, blocked vault ends, sideways, both maps' masks
 godot --headless --fixed-fps 60 -- --test=hop       # hop timing, caps, dash carry, air steering, cliffs, kegs, activation zones, runner views, hops over towers (0.37)
+godot --headless --fixed-fps 60 -- --test=move360   # 0.38: smooth steering (no speed dip on turns, reversal plants), analog angle + strength, 16 runner views
 godot --headless --fixed-fps 60 -- --test=targeting # 0.37: target modes per tower (First / Strongest / Grouped), picks of all six targeting towers, button, save
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
 godot --headless --fixed-fps 60 -- --bench --bench-quit --bench-log   # 0.23: the Benchmark; prints a state line every second
