@@ -22,6 +22,8 @@ TSC = 1.7          # towers (a bit bigger than the units' scale so they read at 
 CSC = 1.9          # core
 DIRS = {'s': 0, 'se': 45, 'e': 90, 'ne': 135, 'n': 180}
 FDIRS = {'s': 0, 'se': 45, 'n': 180}
+# 0.38 smooth 360 movement: runners get 16 facings (9 rendered, the west half mirrored)
+RDIRS = {'s': 0, 'sse': 22.5, 'se': 45, 'ese': 67.5, 'e': 90, 'ene': 112.5, 'ne': 135, 'nne': 157.5, 'n': 180}
 AIM = 32
 SWING = [-0.36, -0.24, -0.12, 0.0, 0.12, 0.24, 0.36]
 
@@ -135,8 +137,9 @@ def build(OUT, only=None, workers=4):
         if not want(key):
             continue
         cols = 6 if key in RUNNERS else 4
-        plan[key] = dict(kind='unit', dirs=list(DIRS), cols=cols, frames=4, dash=2 if key in RUNNERS else 0, S=S, anchor=(0.5, 0.88))
-        for r, (dn, yaw) in enumerate(DIRS.items()):
+        udirs = RDIRS if key in RUNNERS else DIRS
+        plan[key] = dict(kind='unit', dirs=list(udirs), cols=cols, frames=4, dash=2 if key in RUNNERS else 0, S=S, anchor=(0.5, 0.88))
+        for r, (dn, yaw) in enumerate(udirs.items()):
             for c in range(cols):
                 if c < 4:
                     kw = dict(rig=rig, fn=fn, ph=c / 4.0)
@@ -147,8 +150,8 @@ def build(OUT, only=None, workers=4):
         if not want(key + '_idle'):
             continue
         rig, fn, mats, S = WALKERS[key]
-        plan[key + '_idle'] = dict(kind='unit', dirs=list(DIRS), cols=1, frames=1, dash=0, S=S, anchor=(0.5, 0.88))
-        for r, (dn, yaw) in enumerate(DIRS.items()):
+        plan[key + '_idle'] = dict(kind='unit', dirs=list(RDIRS), cols=1, frames=1, dash=0, S=S, anchor=(0.5, 0.88))
+        for r, (dn, yaw) in enumerate(RDIRS.items()):
             jobs.append((key + '_idle', r, 0, (anim.pose, dict(model=fn(), name=rig, phase=0.0, amount=0.0), mats, S, yaw, SC * R7_SCALE[key], (0.5, 0.88))))
     for key in RUNNERS:
         ck = key + '_cliff'

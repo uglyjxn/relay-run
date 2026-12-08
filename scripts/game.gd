@@ -1792,6 +1792,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("debug"):
 		Settings.debug_overlay = not Settings.debug_overlay
 		Settings.save_settings()
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo and (event as InputEventKey).keycode == KEY_F7:
+		Player.old_movement = not Player.old_movement   # 0.38 PREVIEW: compare with the 0.37 movement
+		if player:
+			player.look_sector = posmod(roundi(player.look_ang / (TAU / float(player.look_sectors()))), player.look_sectors())
+		banner("OLD movement (0.37)" if Player.old_movement else "NEW smooth 360 movement", 2.0)
 	if event.is_action_pressed("profiler"):
 		Prof.overlay = not Prof.overlay
 	if event.is_action_pressed("profiler_report"):

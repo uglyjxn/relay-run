@@ -56,6 +56,7 @@ var _vault_extra: float = 0.0     # how long a vault has kept the dash going pas
 # glides on (at most hop_tower_hang s, drawn at hop_roof_lift) until it is clear.
 var over_tower: bool = false
 var _roof_t: float = 0.0
+static var old_movement: bool = false   # 0.38 PREVIEW: F7 switches back to the 0.37 movement to compare
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])
@@ -289,7 +290,7 @@ func update(delta: float) -> void:
 				var rate: float = float(p["accel"]) if input.length() > 0.1 else float(p["friction"])
 				if not classic and land_t < INF and vel.length() > walk + 1.0:
 					rate = float(p["ground_slow"])
-				vel = vel.move_toward(input * walk, rate * delta)
+				_ground_move(delta, input, walk, p, rate, classic)
 			if fresh:
 				_start_hop(input, walk, p, float(p["hop_bonus"]), land_t > window)
 		if not classic:
@@ -428,6 +429,25 @@ func _air_control(delta: float, input: Vector2, walk: float, p: Dictionary) -> v
 	vel = Vector2.from_angle(angle + turn) * maxf(speed, walk)
 
 
+## 0.38 smooth 360 movement (jan): on the ground the runner steers round instead of cutting the corner. The heading
+## turns toward the stick / keys at steer_turn rad/s while the speed eases to the target, so a keyboard turn is a short
+## curve with no speed dip; a sharp reversal (past steer_reverse_angle) still plants and pushes off. Seeded bot runs
+## keep the old model (classic).
+func _ground_move(delta: float, input: Vector2, walk: float, p: Dictionary, rate: float, classic: bool) -> void:
+	var want: Vector2 = input * walk
+	var speed: float = vel.length()
+	if classic or old_movement or not bool(p.get("smooth_move", false)) or input.length() <= 0.1 or speed < float(p["steer_min_speed"]):
+		vel = vel.move_toward(want, rate * delta)
+		return
+	var diff: float = wrapf(want.angle() - vel.angle(), -PI, PI)
+	if absf(diff) > deg_to_rad(float(p["steer_reverse_angle"])):
+		vel = vel.move_toward(want, rate * delta)
+		return
+	var max_turn: float = float(p["steer_turn"]) * delta
+	speed = move_toward(speed, want.length(), rate * delta)
+	vel = Vector2.from_angle(vel.angle() + clampf(diff, -max_turn, max_turn)) * speed
+
+
 func _hop_height() -> float:
 	if not airborne():
 		return 0.0
@@ -446,16 +466,23 @@ func _update_look(delta: float, p: Dictionary) -> void:
 		turn *= float(p["look_dash_mult"])
 	var diff: float = wrapf(target - look_ang, -PI, PI)
 	look_ang = wrapf(look_ang + clampf(diff, -turn, turn), -PI, PI)
-	var sector_width: float = TAU / 8.0
+	# 0.38: 16 views (sector 0 = right, clockwise; the runner atlases hold 9, the west half is mirrored)
+	var n: int = look_sectors()
+	var sector_width: float = TAU / float(n)
 	var sticky: float = sector_width * 0.5 + deg_to_rad(float(p["look_sticky"]))
 	if absf(wrapf(look_ang - float(look_sector) * sector_width, -PI, PI)) > sticky:
-		look_sector = posmod(roundi(look_ang / sector_width), 8)
-	if look_sector != 2 and look_sector != 6:
-		look_flip = look_sector >= 3 and look_sector <= 5
+		look_sector = posmod(roundi(look_ang / sector_width), n)
+	var lx: float = cos(float(look_sector) * sector_width)
+	if absf(lx) > 0.01:
+		look_flip = lx < 0.0
+
+
+func look_sectors() -> int:
+	return 8 if old_movement else int(Balance.PLAYER.get("look_sectors", 8))
 
 
 func _look_frame(kind: String, frame: float) -> String:
-	var sector_direction: Vector2 = Vector2.from_angle(float(look_sector) * TAU / 8.0)
+	var sector_direction: Vector2 = Vector2.from_angle(float(look_sector) * TAU / float(look_sectors()))
 	return String(Art.dir_frame(kind, frame, sector_direction)[0])
 
 
