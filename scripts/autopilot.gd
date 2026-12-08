@@ -199,6 +199,7 @@ func _run_async(name: String) -> void:
 		"bulwark": await _test_bulwark()
 		"cliff": await _test_cliff()
 		"hop": _test_hop()
+		"targeting": await _test_targeting()
 		"characters": await _test_characters()
 		"runners32": await _test_runners32()
 		"charshots": await _test_charshots()
@@ -1547,6 +1548,56 @@ func _test_hop() -> void:
 			views.append(pl.look_sector)
 	check(views == [2, 1, 0, 7, 6] or views == [2, 3, 4, 5, 6], "South-to-north reversal passes through the intermediate views %s" % str(views))
 
+	# ---- 0.37 (jan): hops clear towers; walking still bumps; the core still blocks in the air
+	game.towers.erase(zone_tower)
+	zone_tower.queue_free()
+	var md: float = Balance.TOWER_RADIUS + pl.radius
+	var wall: Tower = game._create_tower("ballista", HOP_TEST_START + Vector2(24, 0))
+	_hop_reset()
+	for i in 30:
+		_hop_step()
+	check(pl.position.x < wall.position.x - md + 0.5, "Walking into a tower still stops the runner (x %.1f)" % pl.position.x)
+	_hop_reset()
+	game.bot_jump = true
+	var min_d: float = INF
+	for i in 40:
+		_hop_step()
+		min_d = minf(min_d, pl.position.distance_to(wall.position))
+	check(min_d < 2.0 and pl.position.x > wall.position.x + md - 0.5 and not pl.airborne(),
+		"A hop goes over a tower and lands on the far side (closest %.1f, x %.1f)" % [min_d, pl.position.x])
+	game.towers.erase(wall)
+	wall.queue_free()
+	var roof: Tower = game._create_tower("ballista", HOP_TEST_START + Vector2(walk * float(p["hop_time"]) - 3.0, 0))
+	_hop_reset()
+	game.bot_jump = true
+	var glided: bool = false
+	var land_d: float = -1.0
+	for i in 60:
+		_hop_step()
+		if pl.over_tower and pl._hop_height() >= float(p["hop_roof_lift"]) - 0.01:
+			glided = true
+		if pl.landed_this_step:
+			land_d = pl.position.distance_to(roof.position)
+			break
+	check(glided and land_d >= md - 0.5, "A hop that would come down on a roof glides on and lands clear (%.1f from the tower)" % land_d)
+	game.bot_move = Vector2.ZERO
+	_hop_reset(roof.position + Vector2(-md + 2.0, 0))
+	pl.vel = Vector2.ZERO
+	game.bot_move = Vector2.ZERO
+	game.bot_jump = true
+	for i in 60:
+		_hop_step()
+	check(pl.position.distance_to(roof.position) >= md - 0.5 and not pl.airborne(), "Hopping in place on a roof edge ends beside the tower, not inside it")
+	game.towers.erase(roof)
+	roof.queue_free()
+	_hop_reset(Balance.CORE_POS + Vector2(-Balance.CORE_RADIUS - pl.radius - 6.0, 0))
+	game.bot_jump = true
+	var core_min: float = INF
+	for i in 40:
+		_hop_step()
+		core_min = minf(core_min, pl.position.distance_to(Balance.CORE_POS))
+	check(core_min >= Balance.CORE_RADIUS + pl.radius - 0.5, "The core still blocks a hop (closest %.1f)" % core_min)
+
 	game.set_map("switchback")
 	var face: Vector2 = Vector2(200, 125)
 	_hop_reset(face)
@@ -1563,6 +1614,86 @@ func _test_hop() -> void:
 	_hop_step()
 	check(pl.airborne() and pl.cliff_move == "slide" and is_equal_approx(pl.position.distance_to(face), walk * HOP_DT * float(Balance.PLAYER["cliff_hop_mult"])),
 		"Downhill hop keeps its velocity and applies the slide multiplier")
+
+
+## 0.37 (jan): every tower that picks a target has First / Strongest / Grouped; Bell and C.D.S. have none.
+func _test_targeting() -> void:
+	_empty_wave()
+	for t0: Tower in game.towers.duplicate():
+		game.towers.erase(t0)
+		t0.queue_free()
+	game.player.position = Vector2(600, 40)
+	var at: Vector2 = Vector2(150, 150)
+	for k: String in Balance.TOWER_ORDER:
+		var t: Tower = game._create_tower(k, at)
+		game.selected_tower = t
+		if k == "bell" or k == "cds":
+			check(t.target_mode == "" and not t.cycle_target() and game.hud.target_rect() == Rect2(), "%s has no target mode" % k)
+		else:
+			check(t.target_mode == Balance.default_target_mode(k) and t.target_mode != "", "%s starts on %s" % [k, t.target_mode])
+			var seen: Array[String] = [t.target_mode]
+			for i in 3:
+				t.cycle_target()
+				seen.append(t.target_mode)
+			check(seen.size() == 4 and seen[0] == seen[3] and seen.slice(0, 3).has("first") and seen.slice(0, 3).has("strong") and seen.slice(0, 3).has("group"),
+				"%s cycles through all three modes %s" % [k, str(seen)])
+		game.towers.erase(t)
+		t.queue_free()
+	var lone: Enemy = _frozen_at("grunt", Vector2(200, 170), 100.0)       # nearest to the core
+	var big: Enemy = _frozen_at("heavy", Vector2(150, 95), 5000.0)        # most HP
+	var pack: Array[Enemy] = [_frozen_at("grunt", Vector2(100, 150), 100.0), _frozen_at("grunt", Vector2(104, 154), 100.0), _frozen_at("grunt", Vector2(96, 146), 100.0)]
+	var want: Dictionary = {"first": [lone], "strong": [big], "group": pack}
+	for k: String in ["ballista", "mortar", "coil", "prism", "spore", "winch"]:
+		var t: Tower = game._create_tower(k, at)
+		for mode: String in ["first", "strong", "group"]:
+			t.target_mode = mode
+			var pick: Enemy
+			match k:
+				"ballista": pick = game.ballista_target(t, t.attack_range())
+				"mortar": pick = game.mortar_target(t)
+				"prism": pick = game._prism_pick(t, t.attack_range(), null)
+				"spore": pick = game.mode_target(t, t.attack_range(), 0.0, false) if mode != "group" else null
+				_: pick = game.mode_target(t, t.attack_range())
+			if k == "spore" and mode == "group":
+				t.attack_timer = 0.0
+				check(game._spore_attack(t), "Spore Still seeds a cloud in Grouped mode")
+				var hit: bool = false
+				for g: Dictionary in game.ground:
+					if g["kind"] == "spore" and g["tw"] == t:
+						hit = (g["pos"] as Vector2).distance_to(Vector2(100, 150)) < 20.0
+				check(hit, "Spore Still Grouped seeds on the pack")
+				continue
+			check((want[mode] as Array).has(pick), "%s %s picks the %s foe" % [k, mode, {"first": "leading", "strong": "toughest", "group": "grouped"}[mode]])
+		game.towers.erase(t)
+		t.queue_free()
+	# the game's own fire path follows the mode (Coil: was always the nearest)
+	var c: Tower = game._create_tower("coil", at)
+	c.target_mode = "strong"
+	game.tower_basic_attack(c)
+	check(c.last_pick == big and big.hp < 5000.0, "A Coil on Strongest zaps the Heavy first")
+	# switching, the button and the save
+	game.state = Game.State.BUILD
+	game.selected_tower = c
+	check(game.hud.target_rect().size.x > 0.0 and game.hud.target_rect().end.x <= 640.0 and game.hud.upgrade_rect(2).end.x < game.hud.target_rect().position.x, "The target button sits right of the upgrade cards")
+	var b: Tower = game._create_tower("ballista", Vector2(260, 100))
+	b.target_mode = "first"
+	game.cycle_target(b)
+	check(b.target_mode == "strong", "Switching moves First -> Strongest")
+	var snap: Dictionary = SaveGame.snapshot(game)
+	var modes: Array[String] = []
+	for td: Dictionary in snap["towers"]:
+		modes.append(String(td.get("tm", "?")))
+	check(modes.has("strong"), "The save keeps each tower's target mode %s" % str(modes))
+	SaveGame.apply(game, snap)
+	var back: Array[String] = []
+	for t2: Tower in game.towers:
+		back.append(t2.target_mode)
+	check(back.count("strong") == 2, "Loading restores the target modes %s" % str(back))
+	var old: Dictionary = snap.duplicate(true)
+	for td2: Dictionary in old["towers"]:
+		td2.erase("tm")
+	SaveGame.apply(game, old)
+	check(game.towers.size() == 2 and game.towers[0].target_mode == "first", "Older saves load with the default mode")
 
 
 func _test_cliff() -> void:

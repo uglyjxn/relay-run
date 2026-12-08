@@ -4,8 +4,15 @@
 
 [resource]
 script = ExtResource("1_sl6ga")
-notes = "0.36 (jan): every tower has a third upgrade path (a tower uses at most economy.max_paths = 2 of its 3 paths, one past tier max_secondary_tier); economy.tower_damage_mult multiplies all tower damage (jan: +20% so late elites are no bullet sponges). 0.28: Prism Relay (prism), Spore Still (spore), Kite Winch (winch) from the ChatGPT pack (jan). 0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
+notes = "0.37 (jan): targeting = the per-tower target modes (First / Strongest / Grouped) for towers that pick a target, default = the mode a new tower starts with, group_radius = how close foes count as a group (Mortar and Spore Still use their own blast / cloud size). 0.36 (jan): every tower has a third upgrade path (a tower uses at most economy.max_paths = 2 of its 3 paths, one past tier max_secondary_tier); economy.tower_damage_mult multiplies all tower damage (jan: +20% so late elites are no bullet sponges). 0.28: Prism Relay (prism), Spore Still (spore), Kite Winch (winch) from the ChatGPT pack (jan). 0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
+"targeting": {
+"modes": ["first", "strong", "group"],
+"names": {"first": "First", "strong": "Strongest", "group": "Grouped"},
+"desc": {"first": "foe furthest along the lane", "strong": "foe with the most HP", "group": "foe with the most others close by"},
+"default": {"ballista": "first", "coil": "first", "mortar": "group", "prism": "first", "spore": "group", "winch": "first"},
+"group_radius": 28.0
+},
 "economy": {
 "coin_life": 25.0,
 "kill_gold_mult": 0.4,
