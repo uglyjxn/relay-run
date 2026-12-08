@@ -6,6 +6,21 @@ Between waves you buy, upgrade and place towers anywhere off the lane, which pla
 During a wave the towers attack on their own, and entering a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
 
+<p align="center">
+  <a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.exe">
+    <img alt="Download the alpha for Windows" src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20THE%20ALPHA-Windows%20.exe-e8a33d?style=for-the-badge" height="56">
+  </a>
+</p>
+
+<p align="center">
+  <b><a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.exe">Download chud-run.exe</a></b>
+  (Windows 10/11, 64-bit, one file, nothing to install) ·
+  <a href="https://github.com/uglyjxn/relay-run/releases">all versions</a>
+</p>
+
+If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The game isn't code-signed.
+Controls are listed [below](#controls).
+
 ![Title screen](docs/screenshots/title.png)
 
 | | |
