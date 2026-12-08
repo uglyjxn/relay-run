@@ -59,6 +59,7 @@ var TOWER_ORDER: Array = []
 var TOWERS: Dictionary = {}
 var ECONOMY: Dictionary = {}
 var MOTION: Dictionary = {}   # 0.16 tower motion (looks only)
+var TARGETING: Dictionary = {}   # 0.37 per-tower target modes (First / Strongest / Grouped)
 
 # ---------------------------------------------------------------- enemies & waves
 var ENEMIES: Dictionary = {}
@@ -97,6 +98,7 @@ func _init() -> void:
 	TOWERS = t["towers"]
 	ECONOMY = t["economy"]
 	MOTION = t.get("motion", {})
+	TARGETING = t.get("targeting", {})
 	var e: Dictionary = _table("enemies")
 	ENEMIES = e["enemies"]
 	ELITE = e["elite"]
@@ -262,3 +264,17 @@ func econ(key: String) -> float:
 ## A runner's kit table ({} for "" = no kit, used by the older headless tests).
 func character(id: String) -> Dictionary:
 	return CHARACTERS.get(id, {})
+
+
+## 0.37: true if towers of this kind pick a target (and so get a First / Strongest / Grouped toggle).
+func targets(kind: String) -> bool:
+	return (TARGETING.get("default", {}) as Dictionary).has(kind)
+
+
+## 0.37: the target mode a new tower of this kind starts with ("" for towers that do not target).
+func default_target_mode(kind: String) -> String:
+	return String((TARGETING.get("default", {}) as Dictionary).get(kind, ""))
+
+
+func target_mode_name(mode: String) -> String:
+	return String((TARGETING.get("names", {}) as Dictionary).get(mode, mode.capitalize()))

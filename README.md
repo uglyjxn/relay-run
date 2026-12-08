@@ -1,10 +1,25 @@
-# chud-run (alpha 0.36)
+# chud-run (alpha 0.37)
 
 An original top-down tower-defense roguelite made in Godot 4 with typed GDScript (called Relay Run
 until 0.10; the folder, the class names and the repository keep the old name).
 Between waves you buy, upgrade and place towers anywhere off the lane, which plans the route you will run.
 During a wave the towers attack on their own, and entering a tower's activation zone fires its
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
+
+<p align="center">
+  <a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.exe">
+    <img alt="Download the alpha for Windows" src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20THE%20ALPHA-Windows%20.exe-e8a33d?style=for-the-badge" height="56">
+  </a>
+</p>
+
+<p align="center">
+  <b><a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.exe">Download chud-run.exe</a></b>
+  (Windows 10/11, 64-bit, one file, nothing to install) ·
+  <a href="https://github.com/uglyjxn/relay-run/releases">all versions</a>
+</p>
+
+If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The game isn't code-signed.
+Controls are listed [below](#controls).
 
 ![Title screen](docs/screenshots/title.png)
 
@@ -35,6 +50,16 @@ special attack if it is ready. Hunters and Harriers chase you, so the route you 
 - Original painted pixel art (3D-modelled, rendered to sprites), original procedural sound and music.
 
 Version history: [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).
+
+## What's new in 0.37
+
+Every tower that picks a target has a target mode you can switch per tower: **First** (the foe furthest along the
+lane), **Strongest** (the foe with the most HP) or **Grouped** (the foe with the most others close by, good for
+splash). Select a tower and click the target button right of the upgrade cards, or press B (controller: left
+trigger). Each tower keeps its mode in the save. The Bell (it pulses around itself) and the C.D.S. (it throws traps)
+do not target, so they have no button. The runner can now hop over towers: in the air towers do not block, and a hop
+that would come down on a roof glides on until it is clear. Walking and ground dashes still bump into towers, so
+placement still shapes the route, and the core still blocks.
 
 ## What's new in 0.36
 
@@ -85,7 +110,7 @@ kegs need ground contact.
 | Keyboard / mouse | Controller | Action |
 | --- | --- | --- |
 | WASD / arrow keys | Left stick / d-pad | Move |
-| Space | A | Jump. Tap near landing for the largest speed bonus, or hold to auto-hop |
+| Space | A | Jump. Tap near landing for the largest speed bonus, or hold to auto-hop. A hop clears towers (0.37), not the core |
 | Shift | B / X / right trigger | Dash (short, invulnerable). Lamplighter plants a lantern, Bracken tosses a toadstool, and Warden uses Shield Bash |
 | Enter a zone | Enter a zone | Fire that tower's special (only when it shows READY) |
 | Stay inside a zone | | Nothing happens. Step out and back in to fire again ("STEP OUT") |
@@ -94,6 +119,7 @@ kegs need ground contact.
 | Build: 1–8, Z / C, Tab, mouse wheel | LB / RB | Choose the tower type |
 | Build: left-click a tower | Stand next to it | Select it: the bottom panel shows its upgrades |
 | Build: Q / E / T or click the card | X / Y / right stick click | Buy the next tier of upgrade path 1 / 2 / 3 (0.36: two of the three paths per tower). On a finished tower the maxed path's card buys Overcharge (0.25) |
+| Build: B, or click the target button right of the upgrade cards | Left trigger | Switch the selected tower's target mode: First, Strongest, Grouped (0.37; not on the Bell and C.D.S.) |
 | Build: X, right-click a tower | B | Sell the tower. A tower you bought earlier (not this build phase) asks for a second press within 2.5 s |
 | Build: drag a tower | | Move it anywhere valid (drop on another tower to swap; Esc cancels) |
 | Esc with a tower selected | Start | Close the tower panel (the next Esc opens the pause menu) |
@@ -177,6 +203,12 @@ kegs need ground contact.
 Flyers: the Mortar cannot hit them until it has **Airburst**. The other towers can.
 
 ### Towers and upgrade paths
+
+**Target modes (0.37).** Ballista, Mortar, Coil, Prism Relay, Spore Still and Kite Winch each have a target mode,
+set per tower: First (furthest along the lane; flyers and chasers count by how close they are to the core),
+Strongest (most HP) or Grouped (most foes within 28 px; the Mortar counts its blast, the Spore Still its cloud).
+New towers start on First, except the Mortar and the Spore Still (Grouped, their old picks). Upgrade rules still
+come first: painted foes (Tracer Run) and, with Long Sight, flyers for the Ballista; flyers for the Kite Winch.
 
 Each tower has two paths of three tiers. One path can go to tier 3 while the other stays at tier 1
 (3-1 or 1-3). Bought tiers show as coloured pips beside the tower; a tier 3 adds a coloured halo.
@@ -457,7 +489,8 @@ godot --headless --fixed-fps 60 -- --test=paths36   # 0.36: third paths (2-of-3 
 godot --headless --fixed-fps 60 -- --test=drafts    # 0.20: 2 rerolls, drafts after waves 1, 3, 5..., Freeze (carry, one at a time, reroll / pick end it, save)
 godot --headless --fixed-fps 60 -- --test=bulwark   # 0.25: Bulwark shield (front blocked, side / back / shattered not), waves of both maps, atlas
 godot --headless --fixed-fps 60 -- --test=cliff     # 0.27: climb (time, 6 mantle frames), scree slide (time, skid), ledge-dash vault at dash speed, blocked vault ends, sideways, both maps' masks
-godot --headless --fixed-fps 60 -- --test=hop       # hop timing, caps, dash carry, air steering, cliffs, kegs, activation zones, runner views
+godot --headless --fixed-fps 60 -- --test=hop       # hop timing, caps, dash carry, air steering, cliffs, kegs, activation zones, runner views, hops over towers (0.37)
+godot --headless --fixed-fps 60 -- --test=targeting # 0.37: target modes per tower (First / Strongest / Grouped), picks of all six targeting towers, button, save
 godot --headless --fixed-fps 60 -- --test=towercap  # 0.20: max 5 per type, refused 6th costs nothing, Layaway, swap, sell frees a slot, save (windowed: preview label + pictures)
 godot --headless --fixed-fps 60 -- --bench --bench-quit --bench-log   # 0.23: the Benchmark; prints a state line every second
                                                                      #   and a checksum (same build + same flags = same checksum)

@@ -1572,6 +1572,15 @@ func _create_tower(kind: String, at: Vector2) -> Tower:
 	return t
 
 
+## 0.37: switch tower t to its next target mode (First -> Strongest -> Grouped), saved with the tower.
+func cycle_target(t: Tower) -> void:
+	if t == null or not t.cycle_target():
+		return
+	t.last_pick = null
+	Sfx.play("ui_click", 1.3, 0.02)
+	fx.text(t.position + Vector2(0, -30), "Target: " + Balance.target_mode_name(t.target_mode), t.color(), 7, 0.9)
+
+
 ## Pre-0.16 entry point (tests, autopilot): buy a tower on suggested position `spot`.
 func place_tower(kind: String, spot: int) -> bool:
 	return place_tower_at(kind, Balance.BUILD_SPOTS[spot])
@@ -1900,6 +1909,8 @@ func _build_input(event: InputEvent) -> void:
 		try_upgrade(focus_tower(), 1)
 	if event.is_action_pressed("upgrade_3"):
 		try_upgrade(focus_tower(), 2)
+	if event.is_action_pressed("target"):
+		cycle_target(focus_tower())
 	if event.is_action_pressed("sell"):
 		var ft: Tower = focus_tower()
 		if ft != null:
@@ -1919,6 +1930,9 @@ func _build_input(event: InputEvent) -> void:
 						return
 				if hud.sell_rect().has_point(mp):
 					request_sell(ft2)
+					return
+				if hud.target_rect().has_point(mp):
+					cycle_target(ft2)
 					return
 			else:
 				for i in Balance.TOWER_ORDER.size():
@@ -3416,13 +3430,8 @@ func tower_basic_attack(t: Tower) -> bool:
 	match t.kind:
 		"ballista":
 			var rng_px: float = t.attack_range()
-			var target: Enemy = p36.painted_target(t, rng_px)   # 0.36 Tracer Run: painted foes first
-			if target == null and t.lvl(1) >= 1:
-				target = _nearest_enemy(t.position, rng_px, false, true)
-			if target == null:
-				target = _furthest_lane_enemy(t.position, rng_px)
-			if target == null:
-				target = _nearest_enemy(t.position, rng_px, false)
+			var target: Enemy = ballista_target(t, rng_px)
+			t.last_pick = target
 			if target == null:
 				return false
 			var dir: Vector2 = (target.position + target.vel * 0.15 - t.position).normalized()
@@ -3487,24 +3496,8 @@ func tower_basic_attack(t: Tower) -> bool:
 				Sfx.play("pulse", 1.0, 0.2)
 			return any
 		"mortar":
-			var flyers: bool = mortar_flyers(t)
-			var best: Enemy = null
-			var best_n: int = 0
-			for e: Enemy in enemies:
-				if e.dead or e.is_phased() or (e.is_flying() and not flyers):
-					continue
-				var dist: float = e.position.distance_to(t.position)
-				if dist > float(d["range"]) * range_mult(t) or dist < float(d["min_range"]):
-					continue
-				var n: int = 0
-				for o: Enemy in enemies:
-					if not o.dead and (flyers or not o.is_flying()) and o.position.distance_to(e.position) <= float(d["aoe"]):
-						n += 1
-				if e.on_lane():
-					n += 1   # prefer lane groups: they stand still long enough to be hit
-				if n > best_n:
-					best_n = n
-					best = e
+			var best: Enemy = mortar_target(t)
+			t.last_pick = best
 			if best == null:
 				return false
 			var lead: Vector2 = best.vel * float(d["flight"]) * 0.8 if not best.at_core else Vector2.ZERO
@@ -3516,7 +3509,8 @@ func tower_basic_attack(t: Tower) -> bool:
 		"cds":
 			return _cds_throw(t)
 		"coil":
-			var target2: Enemy = _nearest_enemy(t.position, float(d["range"]) * range_mult(t), false)
+			var target2: Enemy = mode_target(t, float(d["range"]) * range_mult(t))   # 0.37: target mode (was nearest)
+			t.last_pick = target2
 			if target2 == null:
 				return false
 			var cdmg: float = float(d["damage"]) * dmg_mult
@@ -3560,32 +3554,63 @@ func tower_basic_attack(t: Tower) -> bool:
 
 ## 0.16: which foe a tower's head follows between shots (looks only; same picks as its attack).
 func track_target(t: Tower) -> Enemy:
+	if t.target_mode == "group" and t.kind in ["ballista", "mortar", "coil"]:
+		# 0.37: Grouped picks cost a foe-by-foe count, too much every frame: follow the last pick instead
+		var lp: Enemy = t.last_pick
+		if lp != null and is_instance_valid(lp) and not lp.dead and not lp.is_phased() and lp.position.distance_to(t.position) <= t.attack_range() * 1.2:
+			return lp
+		return _nearest_enemy(t.position, t.attack_range(), false, false)
 	match t.kind:
 		"ballista":
-			var r: float = t.attack_range()
-			var e: Enemy = p36.painted_target(t, r)
-			if e == null and t.lvl(1) >= 1:
-				e = _nearest_enemy(t.position, r, false, true)
-			if e == null:
-				e = _furthest_lane_enemy(t.position, r)
-			if e == null:
-				e = _nearest_enemy(t.position, r, false)
-			return e
+			return ballista_target(t, t.attack_range())
 		"mortar":
-			var flyers: bool = mortar_flyers(t)
-			var best: Enemy = null
-			var bd: float = INF
-			for e2: Enemy in enemies:
-				if e2.dead or e2.is_phased() or (e2.is_flying() and not flyers):
-					continue
-				var dd: float = e2.position.distance_to(t.position)
-				if dd <= float(t.def["range"]) * range_mult(t) and dd >= float(t.def["min_range"]) and dd < bd:
-					bd = dd
-					best = e2
-			return best
+			return mortar_target(t)
 		"coil":
-			return _nearest_enemy(t.position, float(t.def["range"]) * range_mult(t), false)
+			return mode_target(t, float(t.def["range"]) * range_mult(t))
 	return null
+
+
+## 0.37: the Ballista's pick: painted foes first (0.36 Tracer Run), flyers first with Hawkeye, then its target mode.
+## "First" keeps the pre-0.37 order (furthest lane foe, else the nearest foe off the lane).
+func ballista_target(t: Tower, r: float) -> Enemy:
+	var e: Enemy = p36.painted_target(t, r)
+	if e == null and t.lvl(1) >= 1:
+		e = _nearest_enemy(t.position, r, false, true) if t.target_mode == "first" else mode_target(t, r, 0.0, true, true)
+	if e != null:
+		return e
+	if t.target_mode == "first":
+		e = _furthest_lane_enemy(t.position, r)
+		if e == null:
+			e = _nearest_enemy(t.position, r, false)
+		return e
+	return mode_target(t, r)
+
+
+## 0.37: the Mortar's pick. "Grouped" is the pre-0.37 pick (most foes in one blast, lane groups preferred).
+func mortar_target(t: Tower) -> Enemy:
+	var d: Dictionary = t.def
+	var flyers: bool = mortar_flyers(t)
+	var r: float = float(d["range"]) * range_mult(t)
+	if t.target_mode != "group":
+		return mode_target(t, r, float(d["min_range"]), flyers)
+	var best: Enemy = null
+	var best_n: int = 0
+	for e: Enemy in enemies:
+		if e.dead or e.is_phased() or (e.is_flying() and not flyers):
+			continue
+		var dist: float = e.position.distance_to(t.position)
+		if dist > r or dist < float(d["min_range"]):
+			continue
+		var n: int = 0
+		for o: Enemy in enemies:
+			if not o.dead and (flyers or not o.is_flying()) and o.position.distance_to(e.position) <= float(d["aoe"]):
+				n += 1
+		if e.on_lane():
+			n += 1   # prefer lane groups: they stand still long enough to be hit
+		if n > best_n:
+			best_n = n
+			best = e
+	return best
 
 
 ## 0.25: the READY zone nearest the runner (not jammed, not the one the runner stands in); null if none.
@@ -3599,6 +3624,51 @@ func next_ready_tower() -> Tower:
 		if d < bd:
 			bd = d
 			best = t
+	return best
+
+
+## 0.37: how far along a foe is for "First": lane progress; flyers and chasers count by how close they are to
+## the core; a foe at the core comes first of all.
+func first_score(e: Enemy) -> float:
+	var prog: float = e.progress if e.on_lane() else 2000.0 - e.position.distance_to(Balance.CORE_POS)
+	return prog + (10000.0 if e.at_core else 0.0)
+
+
+## 0.37: the foe tower t picks in its target mode (t.target_mode) among foes between min_r and r from it.
+## flyers: may pick flyers; flyers_only: only flyers; group_r: how close others must stand to count for "Grouped"
+## (0 = Balance.TARGETING.group_radius); skip: a foe to leave out; free_line: Kite Winch (no foe another line holds).
+func mode_target(t: Tower, r: float, min_r: float = 0.0, flyers: bool = true, flyers_only: bool = false, group_r: float = 0.0, skip: Enemy = null, free_line: bool = false) -> Enemy:
+	var mode: String = t.target_mode
+	if group_r <= 0.0:
+		group_r = float(Balance.TARGETING.get("group_radius", 28.0))
+	var best: Enemy = null
+	var bs: float = -INF
+	for e: Enemy in enemies:
+		if e.dead or e.is_phased() or e == skip:
+			continue
+		var fly: bool = e.is_flying()
+		if (fly and not flyers) or (flyers_only and not fly):
+			continue
+		if free_line and (t.tethers.has(e) or (e.tether_by != null and is_instance_valid(e.tether_by) and e.tether_by != t)):
+			continue
+		var dd: float = e.position.distance_to(t.position)
+		if dd > r or dd < min_r:
+			continue
+		var score: float
+		match mode:
+			"strong":
+				score = e.hp * 1000.0 + first_score(e) * 0.001
+			"group":
+				var n: int = 0
+				for o: Enemy in enemies:
+					if not o.dead and not o.is_phased() and (flyers or not o.is_flying()) and o.position.distance_to(e.position) <= group_r:
+						n += 1
+				score = float(n) * 100000.0 + first_score(e)
+			_:
+				score = first_score(e)
+		if score > bs:
+			bs = score
+			best = e
 	return best
 
 
@@ -4716,6 +4786,8 @@ func prism_charge(t: Tower) -> float:
 
 
 func _prism_pick(t: Tower, r: float, other: Enemy) -> Enemy:
+	if t.target_mode != "first":
+		return mode_target(t, r, 0.0, true, false, 0.0, other)   # 0.37 target modes ("First" = the pick below)
 	var best: Enemy = null
 	var bp: float = -1.0
 	for e: Enemy in enemies:
@@ -4924,21 +4996,24 @@ func _spore_attack(t: Tower) -> bool:
 	var cr: float = spore_radius(t)
 	var best: Enemy = null
 	var best_n: float = 0.0
-	for e: Enemy in enemies:
-		if e.dead or e.is_phased() or e.is_flying() or e.position.distance_to(t.position) > r:
-			continue
-		var n: float = 0.0
-		for o: Enemy in enemies:
-			if not o.dead and not o.is_flying() and o.position.distance_to(e.position) <= cr * 1.4:
-				n += 1.0
-		# spread out: a foe already standing in one of this still's clouds is worth much less
-		for c: Dictionary in ground:
-			if c["kind"] == "spore" and c["tw"] == t and (c["pos"] as Vector2).distance_to(e.position) < float(c["r"]):
-				n *= 0.25
-				break
-		if n > best_n:
-			best_n = n
-			best = e
+	if t.target_mode != "group":
+		best = mode_target(t, r, 0.0, false)   # 0.37 target modes ("Grouped" = the pick below)
+	if t.target_mode == "group":
+		for e: Enemy in enemies:
+			if e.dead or e.is_phased() or e.is_flying() or e.position.distance_to(t.position) > r:
+				continue
+			var n: float = 0.0
+			for o: Enemy in enemies:
+				if not o.dead and not o.is_flying() and o.position.distance_to(e.position) <= cr * 1.4:
+					n += 1.0
+			# spread out: a foe already standing in one of this still's clouds is worth much less
+			for c: Dictionary in ground:
+				if c["kind"] == "spore" and c["tw"] == t and (c["pos"] as Vector2).distance_to(e.position) < float(c["r"]):
+					n *= 0.25
+					break
+			if n > best_n:
+				best_n = n
+				best = e
 	if best == null:
 		return false
 	var lead: Vector2 = best.vel * 0.5 if not best.at_core else Vector2.ZERO
@@ -5104,20 +5179,10 @@ func _winch_attack(t: Tower) -> bool:
 		for i in t.tether_left.size():
 			t.tether_left[i] = a34.tether_time(t)
 		return true
-	var pick: Enemy = null
-	var bd: float = r
-	for pass_i in 2:
-		for e: Enemy in enemies:
-			if e.dead or e.is_phased() or t.tethers.has(e) or (e.tether_by != null and is_instance_valid(e.tether_by) and e.tether_by != t):
-				continue
-			if pass_i == 0 and not e.is_flying():
-				continue
-			var dd: float = e.position.distance_to(t.position)
-			if dd <= bd:
-				bd = dd
-				pick = e
-		if pick != null:
-			break
+	# flyers first (the Winch grounds them), then anyone; 0.37: in the tower's target mode (was the nearest)
+	var pick: Enemy = mode_target(t, r, 0.0, true, true, 0.0, null, true)
+	if pick == null:
+		pick = mode_target(t, r, 0.0, true, false, 0.0, null, true)
 	if pick == null:
 		return false
 	t.tethers.append(pick)

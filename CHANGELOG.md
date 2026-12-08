@@ -2,6 +2,29 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Target modes and hopping over towers (0.37)
+
+jan asked (2026-12-08) for a First / Strongest / Grouped toggle on every tower that can target, and for the runner to
+be able to jump over towers.
+
+- **Target modes:** Ballista, Mortar, Coil, Prism Relay, Spore Still and Kite Winch have a per-tower mode. First = the
+  foe furthest along its lane (flyers and chasers by how close they are to the core, foes at the core first),
+  Strongest = most HP, Grouped = most foes within `targeting.group_radius` (28 px). The Mortar's Grouped is its old
+  pick (most foes in one blast, lane groups preferred); the Spore Still's Grouped is its old pick (busiest spot not yet in
+  one of its clouds). Upgrades that choose targets still go first (Tracer Run paint, Long Sight flyers, Kite Winch flyers).
+  The Bell and the C.D.S. do not target and have no mode.
+- **Defaults** (`towers.tres` -> `targeting.default`): First for Ballista, Coil, Prism, Winch; Grouped for Mortar and
+  Spore Still. Ballista, Mortar, Prism and Spore start with exactly their old pick. **Coil and Kite Winch change:** they used
+  to take the nearest foe and now take the leading one on First, so the benchmark checksum changes on purpose.
+- **UI:** a target button sits right of the three upgrade cards (they are 16 px narrower for it) and shows the key and
+  the mode; hovering explains the three modes. B (rebindable) or the left trigger switches the selected tower; a
+  "Target: ..." label pops over the tower. Saved per tower (`tm`), older saves load the defaults.
+- **Hops clear towers:** while airborne the runner is not pushed out of towers (`Player._resolve_collisions(skip_towers)`).
+  A hop that would come down on a roof glides on at `player.hop_roof_lift` height for up to `player.hop_tower_hang`
+  (0.25 s) until it is clear; hopping in place on a roof edge lands beside the tower. Walking, ground dashes and the
+  core still block, so tower placement still shapes the route. Bots keep their classic (no-hop) movement.
+- Checks: `--test=targeting` (new) and 5 new `--test=hop` checks.
+
 ## Third upgrade paths and stronger towers (0.36)
 
 jan asked for a third upgrade line on every tower and for towers to be stronger overall, because late elites were

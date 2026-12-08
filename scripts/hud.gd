@@ -264,6 +264,8 @@ func _button_under_mouse() -> String:
 						return "up%d" % p
 				if sell_rect().has_point(mp):
 					return "sell"
+				if target_rect().has_point(mp):
+					return "target"
 			else:
 				for i in Balance.TOWER_ORDER.size():
 					if build_card_rect(i).has_point(mp):
@@ -311,7 +313,23 @@ func tower_name_rect() -> Rect2:
 
 
 func upgrade_rect(i: int) -> Rect2:
+	if _focus_targets():
+		return Rect2(120 + i * 157, BUILD_BAR_Y + 2, 153, 21)   # 0.37: room for the target mode button
 	return Rect2(120 + i * 173, BUILD_BAR_Y + 2, 169, 21)   # 0.36: three paths (was two, 255 wide)
+
+
+## 0.37: the target mode button right of the upgrade cards (only for towers that pick a target).
+func target_rect() -> Rect2:
+	if not _focus_targets():
+		return Rect2()
+	return Rect2(591, BUILD_BAR_Y + 2, 45, 21)
+
+
+func _focus_targets() -> bool:
+	if game == null:
+		return false
+	var ft: Tower = game.focus_tower()
+	return ft != null and ft.target_mode != ""
 
 
 func sell_rect() -> Rect2:
@@ -926,6 +944,8 @@ func _draw_tower_panel(t: Tower) -> void:
 			draw_rect(sr, Color("ff9a5a"), false, 1.0)
 	text(self, sr.position + Vector2(0, 7), ("again?" if armed else "%s sell" % Settings.key_hint("sell")), 7, Color.WHITE if armed else GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
 	text(self, sr.position + Vector2(0, 15), "+%dg" % game.sell_value(t), 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER, sr.size.x)
+	if t.target_mode != "":
+		_draw_target_button(t)
 	for p in t.levels.size():
 		var r: Rect2 = upgrade_rect(p)
 		r.position += _press_off(r)
@@ -971,6 +991,23 @@ func _draw_tower_panel(t: Tower) -> void:
 			text(self, r.position + Vector2(r.size.x - 30 + dx, 18), str(cost), 7, (GOLD if afford else Color("ff7a6a")).lerp(Color("ff3030"), clampf(absf(dx), 0.0, 1.0)))
 			if hover and _count_lines(String(td["desc"]), r.size.x - 44, 7) > 1:
 				_tooltip(r, String(td["desc"]))
+
+
+## 0.37: the target mode button: key, mode name, three dots for First / Strongest / Grouped (lit = current).
+func _draw_target_button(t: Tower) -> void:
+	var r: Rect2 = target_rect()
+	r.position += _press_off(r)
+	var hover: bool = r.has_point(get_global_mouse_position())
+	_panel(r, t.color() if hover else EDGE)
+	text(self, r.position + Vector2(0, 9), "%s target" % Settings.key_hint("target"), 7, DIM, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	text(self, r.position + Vector2(0, 18), Balance.target_mode_name(t.target_mode), 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	if hover:
+		var modes: Array = Balance.TARGETING["modes"]
+		var desc: Dictionary = Balance.TARGETING.get("desc", {})
+		var lines: PackedStringArray = []
+		for m: String in modes:
+			lines.append("%s%s: %s" % ["> " if m == t.target_mode else "", Balance.target_mode_name(m), desc.get(m, "")])
+		_tooltip(r, "Target mode (click or %s to switch).  %s" % [Settings.key_hint("target"), "  ".join(lines)])
 
 
 ## 0.25: a thin bar under the top bar: how much of the wave is done, with a crown mark per crowned foe left.
@@ -1665,7 +1702,7 @@ func _draw_menu() -> void:
 	if scr == "controls":
 		if Settings.rebind_note != "":
 			text(self, Vector2(320, 336), Settings.rebind_note, 7, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		text(self, Vector2(320, 350), "Pad: stick/d-pad move, A jump/place, B/X/RT dash, X/Y/R3 upgrade, B sell, LB/RB towers, Back starts, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
+		text(self, Vector2(320, 350), "Pad: stick/d-pad move, A jump/place, B/X/RT dash, X/Y/R3 upgrade, LT target, B sell, LB/RB towers, Back starts, Start pauses.", 7, DIM, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ------------------------------------------------------------ end screen

@@ -83,6 +83,14 @@ Persistent rules for anyone (human or Claude) working in this folder.
   only ever slow the runner (never block, never touch towers or foes).
 - Keep floors muted: Frostgate uses the grey-blue `drift` snow, not `snow`.
 
+## Target modes and tower hops (0.37, jan 2026-12-08)
+- Towers that pick a target (Ballista, Mortar, Coil, Prism, Spore, Winch) have a per-tower `Tower.target_mode`
+  (first / strong / group, saved as `tm`); numbers + defaults in `towers.tres` -> `targeting`. A new targeting tower
+  needs a `targeting.default` entry and must pick through `Game.mode_target` (or keep its own pick as one of the modes).
+  Bell and C.D.S. do not target. Upgrade picks (paint, flyers first) stay ahead of the mode.
+- jan replaced "no jumping over towers": a hop clears towers (never the core). Walking and ground dashes still bump
+  into towers, so placement still shapes the route.
+
 ## Core reflect (0.33b, jan 2026-12-06)
 - A foe attacking the core takes back the same damage it deals (`Enemy._attack_core`, `enemies.tres` -> `core_reflect`),
   one armour-piercing hit per 0.5 s, credited to the "core" row. New core-attack code must keep feeding it.
