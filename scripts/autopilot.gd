@@ -201,6 +201,7 @@ func _run_async(name: String) -> void:
 		"hop": _test_hop()
 		"move360": _test_move360()
 		"move360shots": await _test_move360shots()
+		"coinshots": await _test_coinshots()
 		"targeting": await _test_targeting()
 		"characters": await _test_characters()
 		"runners32": await _test_runners32()
@@ -1433,6 +1434,44 @@ func _hop_until_landing(buffer_press: bool = false) -> int:
 		if game.player.landed_this_step:
 			return i + 1
 	return 0
+
+
+## 0.38 coin look pick page: coins on the field (current look), then the same view without them + their positions.
+func _test_coinshots() -> void:
+	game.gold = 3000
+	game.place_tower(Balance.TOWER_ORDER[0], 2)
+	_empty_wave()
+	game.banner_t = 0.0
+	var pl: Player = game.player
+	pl.position = Vector2(470, 95)
+	game.bot_move = Vector2.ZERO
+	game.player.ko_t = 0.0
+	Balance.ECONOMY["pickup_radius"] = 10.0   # keep the coins on the ground for the picture
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5
+	var values: Array[int] = [1, 1, 2, 3, 1, 5, 2, 6, 1, 12, 3, 8, 1, 2, 15, 4]
+	game.coins.items.clear()
+	for v in values:
+		var at: Vector2 = Vector2(rng.randf_range(395, 560), rng.randf_range(60, 130))
+		while at.distance_to(pl.position) < 24.0:
+			at = Vector2(rng.randf_range(395, 560), rng.randf_range(60, 130))
+		game.coins.items.append({"pos": at, "value": v, "t": 0.0, "fly": false, "vel": Vector2.ZERO})
+	for i in 30:
+		game.state = Game.State.WAVE
+		game.bot_move = Vector2.ZERO
+		await get_tree().process_frame
+	pl.vel = Vector2.ZERO
+	await _shot("coins_now")
+	var dump: Array = []
+	for c: Dictionary in game.coins.items:
+		dump.append([(c["pos"] as Vector2).x, (c["pos"] as Vector2).y, int(c["value"])])
+	game.coins.visible = false
+	await _wait(0.1)
+	await _shot("coins_bare")
+	var f: FileAccess = FileAccess.open(shot_dir.path_join("coins.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"coins": dump, "player": [pl.position.x, pl.position.y]}))
+	f.close()
+	check(dump.size() == values.size(), "coin shots taken")
 
 
 ## 0.38 preview: the same inputs with the old and the new movement, one PNG per 2 frames (xvfb-run ... --shots=DIR).

@@ -16,6 +16,7 @@ import models5 as F5
 import models6 as T6
 import models7 as R7
 import models8 as M8
+import coins as CN
 
 SC = 1.45          # unit model scale (texels per model unit); game texel = 0.375 world
 TSC = 1.7          # towers (a bit bigger than the units' scale so they read at their zone size)
@@ -223,6 +224,13 @@ def build(OUT, only=None, workers=4):
             plan['cds' + suf] = dict(kind='frames', cols=4, rows=1, S=120, anchor=(0.5, 0.88))
             for c in range(4):
                 jobs.append(('cds' + suf, 0, c, (T.cds, dict(look=lk, frame=c), T.CDS_MATS, 120, 0, TSC, (0.5, 0.88))))
+    for t in CN.TIERS:   # 0.38 coins (jan's pick, coins.PICK): 8-frame spin / sway per value tier
+        ck = 'coin_%d' % t
+        if not want(ck):
+            continue
+        plan[ck] = dict(kind='frames', cols=CN.FRAMES, rows=1, S=CN.S, anchor=(0.5, 0.82), sc=CN.SC)
+        for c in range(CN.FRAMES):
+            jobs.append((ck, 0, c, (CN.model, dict(look=CN.PICK, tier=t), CN.mats(CN.PICK, t), CN.S, CN.yaw_of(CN.PICK, t, c), CN.SC, (0.5, 0.82))))
     t0 = time.time()
     with ProcessPoolExecutor(workers) as ex:
         res = list(ex.map(_job, [(j[0], j[3]) for j in jobs], chunksize=4))

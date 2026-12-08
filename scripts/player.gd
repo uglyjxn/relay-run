@@ -56,7 +56,7 @@ var _vault_extra: float = 0.0     # how long a vault has kept the dash going pas
 # glides on (at most hop_tower_hang s, drawn at hop_roof_lift) until it is clear.
 var over_tower: bool = false
 var _roof_t: float = 0.0
-static var old_movement: bool = false   # 0.38 PREVIEW: F7 switches back to the 0.37 movement to compare
+static var old_movement: bool = false   # 0.38: the 0.37 movement (8 views, no steering), only for --test=move360shots
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])

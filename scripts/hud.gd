@@ -690,6 +690,9 @@ func _draw_warnings() -> void:
 func _coin(c: Vector2, ci: CanvasItem = null) -> void:
 	if ci == null:
 		ci = self
+	if Art.hd2.has("coin_0"):
+		Art.draw_at_foot(ci, "coin_0@0", c + Vector2(0, 3))   # 0.38: the painted nugget (jan picked Nuggets and bars)
+		return
 	ci.draw_circle(c, 4.0, Color("1a1424"))
 	ci.draw_circle(c, 3.0, Color("e0a420"))
 	ci.draw_circle(c + Vector2(-0.5, -0.5), 2.0, GOLD)

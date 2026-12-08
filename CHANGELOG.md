@@ -2,6 +2,28 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Smooth 360° movement and new coins (0.38)
+
+jan asked (2026-12-08) for "smooth 360 movement", saw a preview (side-by-side GIF + an exe with an old/new switch) and
+approved it, then asked for a coin rework and picked look D "Nuggets and bars" from four
+(https://claude.ai/artifact/Bazg7V2T7Gu634J8GCx6LJ).
+
+- **Steering:** on the ground the heading turns toward the input at `player.steer_turn` (15 rad/s) while the speed eases
+  to the target (`Player._ground_move`), so a 90° keyboard turn is a ~0.1 s curve with no speed dip. Past
+  `steer_reverse_angle` (140°) the runner still plants and pushes off; below `steer_min_speed` it starts like before.
+  `smooth_move` turns it off. Numbers in every arena table. Air control, hops, dashes and cliffs are unchanged.
+- **Analog:** the stick's angle and strength were already read with `Input.get_vector`; now steering keeps the exact
+  angle (no pull toward 8 directions) and a half tilt walks at half speed (`--test=move360`).
+- **16 runner views:** the runner atlases have 9 rendered views (s, sse, se, ese, e, ene, ne, nne, n; the west half is
+  mirrored), `build_game.py` `RDIRS`; `Player.look_sectors()` = `player.look_sectors` (16). `Art.facing_dir` now picks the
+  view with the nearest yaw from whatever views an atlas has (foes keep 5, flyers 3). Rook's idle atlas too.
+- **Coins:** `tools/art_b/coins.py` (4 looks, `PICK = 'ingot'`) renders `art/hd2/coin_0..2` (8 sway frames each) through
+  `build_game.py`; `Coins.tier_of` picks the tier (under 4 / 4-9 / 10+). The purse and flying coins in the HUD use the
+  nugget. Looks only.
+- Seeded bot runs keep the classic movement, so the benchmark checksum is unchanged (1387510579, same as 0.37).
+- New suites: `--test=move360`; `--test=move360shots` / `--test=coinshots` (under a display, `--shots=DIR`) make the
+  preview pictures.
+
 ## Target modes and hopping over towers (0.37)
 
 jan asked (2026-12-08) for a First / Strongest / Grouped toggle on every tower that can target, and for the runner to

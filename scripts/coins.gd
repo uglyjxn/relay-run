@@ -12,6 +12,13 @@ const COIN_RIM: Color = Color("5a3a08")
 const COIN_GOLD: Color = Color("ffd84a")
 const COIN_SHINE: Color = Color("fff4b0")
 const COIN_SHADOW: Color = Color(0.04, 0.02, 0.08, 0.35)
+const COIN_FRAMES: int = 8
+const COIN_FPS: float = 10.0
+
+
+## 0.38: the look tier of a coin worth `value` gold (small / medium / big drop)
+static func tier_of(value: int) -> int:
+	return 0 if value < 4 else (1 if value < 10 else 2)
 
 
 func _ready() -> void:
@@ -136,11 +143,17 @@ func _draw_body() -> void:
 			continue   # blink before it fades
 		var pos: Vector2 = (c["pos"] as Vector2).round()
 		var v: int = int(c["value"])
-		var r: float = 2.5 if v < 4 else (3.5 if v < 10 else 4.5)
+		var tier: int = tier_of(v)
+		var r: float = [3.0, 4.0, 5.0][tier]
 		var bob: float = 0.0 if bool(c["fly"]) else roundf(sin(anim * 4.0 + pos.x) * 1.0)
 		draw_set_transform(pos + Vector2(0, 3), 0.0, Vector2(1.0, 0.45))
 		draw_circle(Vector2.ZERO, r, COIN_SHADOW)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# 0.38 (jan's pick): painted coins from art/hd2/coin_<tier>, 8 spin / sway frames
+		var key: String = "coin_%d" % tier
+		if Art.hd2.has(key):
+			Art.draw_at_foot(self, "%s@%d" % [key, posmod(int(anim * COIN_FPS + pos.x * 0.37), COIN_FRAMES)], pos + Vector2(0, 3.5 + bob))
+			continue
 		var spin: float = absf(cos(anim * 3.0 + pos.y * 0.1))
 		var w: float = maxf(1.0, r * spin)
 		var cp: Vector2 = pos + Vector2(0, -2 + bob)
