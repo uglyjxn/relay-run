@@ -46,7 +46,7 @@ Persistent rules for anyone (human or Claude) working in this folder.
 ## Maps 0.26 (jan 2026-12-05)
 - Lanes must have an in-world reason for their route (canyon walls, ledges, hedges, water + bridges). jan picked
   Red Canyon Oasis (Alpha Map) and Wild Cliffside (Switchback, "lush"); he rejected canal, lagoon, hedge-garden themes.
-- Maps are made with the map maker (`tools/mapmaker/`, README "Map maker"): edit the spec in `tools/mapmaker/maps/`,
+- Maps are made with the map maker (`tools/mapmaker/`, docs/DEVELOPMENT.md "Map maker"): edit the spec in `tools/mapmaker/maps/`,
   build + render, look at check.png, then `install`. Never hand-edit `art/floors/<floor>_*.png`.
 - The ground you fight on is flat; height (ledges, mesas) only explains the route. Water, cliff faces, fields and big
   props are not build ground (`<floor>_build.png`); the runner is never blocked (jan). Show jan map concepts first.
@@ -294,9 +294,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   (relative paths kept) and add a line to its README.txt.
 
 ## Verification before calling something done
-- Run the headless checks (see README "Automated checks"): every `--test=` suite and full
+- Run the headless checks (see docs/DEVELOPMENT.md "Automated checks"): every `--test=` suite and full
   autopilot runs for both layouts (victory or defeat, then restart).
 - Check victory, defeat, activation cooldowns, restart and save/continue in Godot.
-- Keep README.md current (controls, launch, known issues).
+- Keep README.md current (controls, launch, known issues, a one-line update summary per version); deep detail goes in docs/DEVELOPMENT.md, docs/GAME_REFERENCE.md and CHANGELOG.md. No credits in the README unless jan asks.
 - If Windows export templates are installed, export to `builds/windows/` and launch the .exe once.
 - Report which checks actually ran, and whether the export was built and launched.
