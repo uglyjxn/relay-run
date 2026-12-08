@@ -7,14 +7,14 @@ During a wave the towers attack on their own, and entering a tower's activation 
 special attack if it is ready. Hunters and Harriers chase you, so the route you planned may stop being safe.
 
 <p align="center">
-  <a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.zip">
-    <img alt="Download the alpha for Windows" src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20THE%20ALPHA-Windows-e8a33d?style=for-the-badge" height="56">
+  <a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.exe">
+    <img alt="Download the alpha for Windows" src="https://img.shields.io/badge/%E2%AC%87%20DOWNLOAD%20THE%20ALPHA-Windows%20.exe-e8a33d?style=for-the-badge" height="56">
   </a>
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.zip">Download chud-run.zip</a></b>
-  (Windows 10/11, 64-bit: unzip it and double-click chud-run.exe, nothing to install) ·
+  <b><a href="https://github.com/uglyjxn/relay-run/releases/latest/download/chud-run.exe">Download chud-run.exe</a></b>
+  (Windows 10/11, 64-bit, one file, nothing to install) ·
   <a href="https://github.com/uglyjxn/relay-run/releases">all versions</a>
 </p>
 
