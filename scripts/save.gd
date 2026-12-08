@@ -19,7 +19,7 @@ static func snapshot(g: Game) -> Dictionary:
 	var unmoved: Array = []
 	for t: Tower in g.towers:
 		unmoved.append(t.unmoved_waves)
-		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "c": t.lvl(2), "invested": t.invested, "f": t.first_path, "oc": t.overcharge})
+		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "c": t.lvl(2), "invested": t.invested, "f": t.first_path, "oc": t.overcharge, "tm": t.target_mode})
 	return {
 		"version": VERSION,
 		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
@@ -117,6 +117,8 @@ static func apply(g: Game, d: Dictionary) -> void:
 		t.set_level(1, int(tdict.get("b", 0)))
 		t.set_level(2, int(tdict.get("c", 0)))   # 0.36 third path (older saves: 0)
 		t.first_path = int(tdict.get("f", t.first_path))
+		if t.target_mode != "" and String(tdict.get("tm", "")) in (Balance.TARGETING["modes"] as Array):
+			t.target_mode = String(tdict["tm"])   # 0.37 (older saves: the kind's default)
 		t.invested = int(tdict.get("invested", 0))
 		t.overcharge = int(tdict.get("oc", 0))
 		t.unmoved_waves = int(unmoved[ti]) if ti < unmoved.size() else 0

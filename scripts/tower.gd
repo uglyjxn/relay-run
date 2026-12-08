@@ -10,6 +10,8 @@ var def: Dictionary = {}
 var home: Vector2 = Vector2.ZERO   # 0.16: where the tower stands (free placement); a cancelled drag returns here
 var levels: Array[int] = [0, 0, 0]   # upgrade tier per path (0.36: three paths, at most two used)
 var first_path: int = -1         # path upgraded first (breaks look ties)
+var target_mode: String = ""      # 0.37: "first" / "strong" / "group" (towers that pick a target; "" for Bell, C.D.S.)
+var last_pick: Enemy = null       # 0.37: the foe the last basic attack picked (the head follows it in Grouped mode)
 var invested: int = 0             # gold spent on this tower (price + upgrades)
 var pop_stack: int = 0            # 0.25: upgrade name pop-ups in a row stack upwards instead of on top of each other
 var pop_stack_t: float = 0.0
@@ -88,8 +90,21 @@ func setup(g: Game, k: String, at: Vector2) -> void:
 func set_kind(k: String) -> void:
 	kind = k
 	def = Balance.TOWERS[k]
+	if not Balance.targets(k):
+		target_mode = ""
+	elif target_mode == "":
+		target_mode = Balance.default_target_mode(k)
 	attack_timer = 0.3
 	queue_redraw()
+
+
+## 0.37: next target mode (First -> Strongest -> Grouped -> First). Returns false for towers that do not target.
+func cycle_target() -> bool:
+	if not Balance.targets(kind):
+		return false
+	var modes: Array = Balance.TARGETING["modes"]
+	target_mode = String(modes[(modes.find(target_mode) + 1) % modes.size()])
+	return true
 
 
 func lvl(path: int) -> int:

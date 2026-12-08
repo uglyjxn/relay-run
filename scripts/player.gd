@@ -52,6 +52,10 @@ var cliff_after_t: float = 0.0
 var cliff_anim: float = 0.0
 var _cliff_dust_t: float = 0.0
 var _vault_extra: float = 0.0     # how long a vault has kept the dash going past its normal end
+# 0.37 (jan): a hop clears towers. In the air the runner passes over them; a hop that would come down on a roof
+# glides on (at most hop_tower_hang s, drawn at hop_roof_lift) until it is clear.
+var over_tower: bool = false
+var _roof_t: float = 0.0
 
 var radius: float:
 	get: return float(Balance.PLAYER["radius"])
@@ -298,7 +302,8 @@ func update(delta: float) -> void:
 	elif cliff_move == "slide":
 		step *= float(p.get("cliff_hop_mult", 1.0))
 	position += step
-	var blocked: bool = _resolve_collisions()
+	var blocked: bool = _resolve_collisions(airborne())
+	over_tower = airborne() and _on_tower()
 	# 0.27: a vault reaches the top at dash speed even when the dash runs out on the face (at most one face height
 	# longer, and never when something like a tower by the ledge stops the runner)
 	if dash_frame and cliff_move == "vault" and dash_t <= 0.0 and not blocked and _vault_extra < cliff_fall / maxf(1.0, dash_speed()):
@@ -319,7 +324,12 @@ func update(delta: float) -> void:
 		walk = _finish_dash(p)
 	if was_in_air:
 		air_t = maxf(0.0, air_t - delta)
-		if air_t <= 0.0:
+		if air_t <= 0.0 and over_tower and _roof_t < float(p.get("hop_tower_hang", 0.0)):
+			_roof_t += delta
+			air_t = 0.0001   # 0.37: still over a roof: glide on until clear
+		elif air_t <= 0.0:
+			over_tower = false
+			_roof_t = 0.0
 			landed_this_step = true
 			land_t = 0.0
 			Sfx.play("hop_land", _hop_rng.randf_range(float(p["hop_pitch_min"]), float(p["hop_pitch_max"])))
@@ -352,6 +362,8 @@ func update(delta: float) -> void:
 
 func _reset_hop() -> void:
 	air_t = 0.0
+	_roof_t = 0.0
+	over_tower = false
 	land_t = INF
 	hop_buffered = false
 	hop_chain = 0
@@ -392,6 +404,7 @@ func _start_hop(input: Vector2, walk: float, p: Dictionary, bonus: float, late: 
 		speed *= 1.0 + bonus
 	vel = direction * minf(speed, cap)
 	air_t = float(p["hop_time"])
+	_roof_t = 0.0
 	land_t = INF
 	hop_buffered = false
 	Sfx.play("hop", _hop_rng.randf_range(float(p["hop_pitch_min"]), float(p["hop_pitch_max"])))
@@ -416,8 +429,13 @@ func _air_control(delta: float, input: Vector2, walk: float, p: Dictionary) -> v
 
 
 func _hop_height() -> float:
+	if not airborne():
+		return 0.0
 	var progress: float = 1.0 - air_t / float(Balance.PLAYER["hop_time"])
-	return 4.0 * progress * (1.0 - progress) * float(Balance.PLAYER["hop_height"]) if airborne() else 0.0
+	var h: float = 4.0 * progress * (1.0 - progress) * float(Balance.PLAYER["hop_height"])
+	if over_tower:
+		h = maxf(h, float(Balance.PLAYER.get("hop_roof_lift", 0.0)))   # 0.37: skims the roof, never sinks into it
+	return h
 
 
 func _update_look(delta: float, p: Dictionary) -> void:
@@ -535,16 +553,27 @@ func dash_speed() -> float:
 	return game.kit.n("bash_speed") if game.kit.action() == "bash" else float(Balance.PLAYER["dash_speed"])
 
 
-func _resolve_collisions() -> bool:
+## 0.37 (jan): in the air (a hop) towers do not block; the core and the arena edge still do.
+func _resolve_collisions(skip_towers: bool = false) -> bool:
 	var r: float = radius
 	var blocked: bool = false
-	for t: Tower in game.towers:
-		blocked = _push_out(t.position, Balance.TOWER_RADIUS + r) or blocked
+	if not skip_towers:
+		for t: Tower in game.towers:
+			blocked = _push_out(t.position, Balance.TOWER_RADIUS + r) or blocked
 	blocked = _push_out(Balance.CORE_POS, Balance.CORE_RADIUS + r) or blocked
 	var before: Vector2 = position
 	position.x = clampf(position.x, r + 2.0, Balance.ARENA.x - r - 2.0)
 	position.y = clampf(position.y, Balance.PLAY_TOP + r, Balance.PLAY_BOTTOM - r)
 	return blocked or before != position
+
+
+## 0.37: the runner's body overlaps a tower (it would be pushed out on the ground).
+func _on_tower() -> bool:
+	var md: float = Balance.TOWER_RADIUS + radius
+	for t: Tower in game.towers:
+		if position.distance_squared_to(t.position) < md * md:
+			return true
+	return false
 
 
 func _push_out(center: Vector2, min_dist: float) -> bool:
