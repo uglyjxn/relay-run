@@ -114,6 +114,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   freeze every 3 shops, lens levels below, bench, placement view). No tower upgrades in this mode: 3 copies merge (L1 ->
   L2 -> L3) along `stand.merge.recipes`; a new tower needs a recipe there. jan: keep the shop nearly text-free (no
   "buy = ..." labels, no rule lines), the UI must show the rules; shop art is pixel art from `tools/ui_art/make_vault.py`.
+- Title button: jan picked look C "Blood Seal" (https://claude.ai/artifact/FHWKjVZUCzdK2kCv6haJBA): the trail wood board with a
+  wax keep seal, red band and chains, from `tools/ui_art/make_stand_button.py --install` (`art/ui/stand_btn/`, never hand-edit);
+  the title layout leaves extra room around it (`Hud.menu_item_rect`, `Hud.stand_button_look`).
 - A new Last Stand card needs `mode: "stand"` (Normal drafts skip those, Last Stand drafts only use those).
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).

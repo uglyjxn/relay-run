@@ -28,6 +28,9 @@ and asked for far less text and more pixel art in the shop.
 - **Balance:** merged towers made the old numbers far too easy. More foes (threat budget 2 -> 7 per s over the run),
   tougher foes (hp x7.9 by minute 12), kill gold 0.34 x base value, level needs raised to match. Five rounds of 4 bot
   runs; the last: 3 of 4 won (one with skill 0.35), Chuddy (skill 0.7) fell at 11:36.
+- **Title button:** the Last Stand button got its own pixel art. jan picked look C "Blood Seal" of three
+  (https://claude.ai/artifact/FHWKjVZUCzdK2kCv6haJBA): a red wax seal of the keep over the wooden board, a red band and two
+  short chains; the seal pulses when selected. `tools/ui_art/make_stand_button.py` -> `art/ui/stand_btn/`.
 - Normal: unchanged, all 55 suites pass, benchmark checksum 1387510579.
 
 ## Last Stand, a tower-survival mode (0.39)

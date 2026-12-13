@@ -259,7 +259,9 @@ tower.gd / hud.gd all check that, so Normal runs never touch it.
 - **Removed towers:** a merged or sold tower is hidden and kept in `StandShop.removed` until the next chapter starts
   (`free_removed`), because C.D.S. traps and augment lines may still point at it.
 - **Shop art:** `python3 tools/ui_art/make_vault.py .` writes `art/ui/vault/` (panels, slots, buttons, plaque,
-  braziers, runes, chains, icons, gems, pips). Never hand-edit those PNGs.
+  braziers, runes, chains, icons, gems, pips). Never hand-edit those PNGs. The title button art comes from
+  `python3 tools/ui_art/make_stand_button.py --install` (`art/ui/stand_btn/`, look C "Blood Seal"; `OUTDIR TITLE.png` makes
+  mock-ups of all three looks; `-- --ls-button=none` shows the plain button).
 - **Checks:**
 
 ```

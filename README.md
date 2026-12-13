@@ -262,7 +262,7 @@ Only the versions where the look changed. Click a picture for a bigger view.
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
 - **0.40:** Last Stand rework: XP and levels from every kill, a full-screen pixel-art shop on each level-up (towers
-  and cards, rerolls, freeze), towers merge 3 into 1 along their own paths, and a bench to keep them on.
+  and cards, rerolls, freeze), towers merge 3 into 1 along their own paths, and a bench to keep them on. The Last Stand title button has its own sealed look.
 - **0.39:** New mode **Last Stand**: hold the Black Keep on Hollow Hill for 12 minutes against foes from every side,
   with a damage circle on the mouse, three bosses, a shop between chapters, its own cards, dark foe art and music.
 

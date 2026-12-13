@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Last Stand title button: three pixel-art looks for jan to pick from (2026-12-13).
+"""Last Stand title button: three pixel-art looks for jan to pick from (2026-12-13). jan picked C "Blood Seal".
 
     python3 tools/ui_art/make_stand_button.py OUTDIR [TITLE_SHOT_2X.png]
     python3 tools/ui_art/make_stand_button.py --install      # frames for the game (art/ui/stand_btn/)
@@ -276,6 +276,8 @@ def install():
     d = os.path.join(REPO, "art", "ui", "stand_btn")
     os.makedirs(d, exist_ok=True)
     for key, _name, fn in LOOKS:
+        if key != "seal":   # jan picked C "Blood Seal"; only it ships
+            continue
         for sel in (False, True):
             for f in range(4):
                 art, _col = fn(sel, f)

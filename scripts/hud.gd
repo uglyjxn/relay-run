@@ -1373,8 +1373,8 @@ func _draw_title() -> void:
 	text(self, Vector2(634, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, Color(P["dim"], 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## Last Stand title button looks (mock-ups for jan, tools/ui_art/make_stand_button.py): "iron", "gate", "seal" via
-## `-- --ls-button=<look>`; "" = the plain menu button.
+## Last Stand title button (jan picked look C "Blood Seal", 2026-12-13): pixel art from tools/ui_art/make_stand_button.py
+## in art/ui/stand_btn/. `-- --ls-button=<look>` shows another look (only "seal" ships), `--ls-button=none` the plain button.
 var _ls_look: String = "?"
 var _ls_tex: Dictionary = {}
 const LS_BUTTON_TEXT: Dictionary = {
@@ -1384,10 +1384,12 @@ const LS_BUTTON_TEXT: Dictionary = {
 
 func stand_button_look() -> String:
 	if _ls_look == "?":
-		_ls_look = ""
+		_ls_look = "seal"
 		for a: String in OS.get_cmdline_user_args():
 			if a.begins_with("--ls-button="):
 				_ls_look = a.get_slice("=", 1)
+		if _ls_look == "none" or not ResourceLoader.exists("res://art/ui/stand_btn/%s_idle_0.png" % _ls_look):
+			_ls_look = ""
 	return _ls_look
 
 
