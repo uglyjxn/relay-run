@@ -359,9 +359,19 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 	match game.menu_screen():
 		"title":
 			# 0.35: pixel buttons under the logo. With a save, "Continue run" is taller (save info under the label)
+			var y: float = 128.0 + i * 27
 			if SaveGame.exists():
-				return Rect2(232, 120, 176, 32) if i == 0 else Rect2(232, 130 + i * 27, 176, 23)
-			return Rect2(232, 128 + i * 27, 176, 23)
+				if i == 0:
+					return Rect2(232, 120, 176, 32)
+				y = 130.0 + i * 27
+			if stand_button_look() != "":
+				# the decorated Last Stand button needs air for its crenels above and chains / banner below
+				var si: int = 2 if SaveGame.exists() else 1
+				if i == si:
+					y += 6.0
+				elif i > si:
+					y += 16.0
+			return Rect2(232, y, 176, 23)
 		"pause":
 			return Rect2(36, 104 + i * 19, 236, 16)
 		"settings":
@@ -1345,6 +1355,8 @@ func _draw_title() -> void:
 		if sel:
 			rr.position.y -= 1.0
 			draw_rect(Rect2(r.position + Vector2(2, r.size.y - 1), Vector2(r.size.x - 4, 2)), Color(0, 0, 0, 0.45))
+		if String(it["id"]) == "stand" and _draw_stand_button(rr, sel):
+			continue
 		UiKit.nine(self, "button_sel" if sel else "button", rr)
 		var col: Color = P["btn_sel"] if sel else P["btn"]
 		if String(it["id"]) == "continue":
@@ -1359,6 +1371,47 @@ func _draw_title() -> void:
 			_pixel_arrow(Vector2(rr.end.x + 6, rr.get_center().y), -1, P["accent"])
 	UiKit.hint(self, Vector2(320, 346), ["[Up]", "[Down]", "choose", "  ", "[Enter]", "[A]", "confirm"] as Array[String])
 	text(self, Vector2(634, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, Color(P["dim"], 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## Last Stand title button looks (mock-ups for jan, tools/ui_art/make_stand_button.py): "iron", "gate", "seal" via
+## `-- --ls-button=<look>`; "" = the plain menu button.
+var _ls_look: String = "?"
+var _ls_tex: Dictionary = {}
+const LS_BUTTON_TEXT: Dictionary = {
+	"iron": [Color("e8c8b0"), Color("fff2b8")], "gate": [Color("d8ccd8"), Color("ffe0b0")], "seal": [],
+}
+
+
+func stand_button_look() -> String:
+	if _ls_look == "?":
+		_ls_look = ""
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with("--ls-button="):
+				_ls_look = a.get_slice("=", 1)
+	return _ls_look
+
+
+func _draw_stand_button(rr: Rect2, sel: bool) -> bool:
+	var look: String = stand_button_look()
+	if look == "":
+		return false
+	var key: String = "%s_%s_%d" % [look, "sel" if sel else "idle", int(anim * 6.0) % 4]
+	if not _ls_tex.has(key):
+		var p: String = "res://art/ui/stand_btn/%s.png" % key
+		_ls_tex[key] = load(p) as Texture2D if ResourceLoader.exists(p) else null
+	var tx: Texture2D = _ls_tex[key]
+	if tx == null:
+		return false
+	draw_texture(tx, (rr.position - Vector2(14, 14)).round())
+	var P: Dictionary = UiKit.pal()
+	var cols: Array = LS_BUTTON_TEXT.get(look, [])
+	var col: Color = (cols[1] if sel else cols[0]) if cols.size() == 2 else (P["btn_sel"] if sel else P["btn"])
+	text(self, Vector2(rr.get_center().x, rr.position.y + 16), "Last Stand", 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+	if sel:
+		var ax: float = 7.0 if look == "iron" else 20.0
+		_pixel_arrow(Vector2(rr.position.x - ax, rr.get_center().y), 1, P["accent"])
+		_pixel_arrow(Vector2(rr.end.x + ax - 1.0, rr.get_center().y), -1, P["accent"])
+	return true
 
 
 ## Small pixel arrow (5 px tall) pointing towards dir (+1 right, -1 left), with a 1 px bob.
