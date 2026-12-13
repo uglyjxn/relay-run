@@ -26,7 +26,7 @@ If Windows shows "Windows protected your PC", click **More info**, then **Run an
 | ![Map select](docs/screenshots/map-select.png) | ![Runner select](docs/screenshots/runner-select.png) |
 
 **Contents:** [How a run works](#how-a-run-works) · [Controls](#controls) · [Runners](#runners) · [Towers](#towers) ·
-[Foes](#foes) · [Maps](#maps) · [Augments](#augments-and-sets) · [Updates](#updates) · [Known issues](#known-issues) ·
+[Foes](#foes) · [Maps](#maps) · [Augments](#augments-and-sets) · [Looks over time](#how-it-looked-over-time) · [Updates](#updates) · [Known issues](#known-issues) ·
 [For developers](#for-developers)
 
 ## At a glance
@@ -204,6 +204,25 @@ Every card belongs to a set. Own 2 or 4 cards of a set for its bonus:
 
 The pause menu lists what every augment you own does. Full card lists:
 [docs/GAME_REFERENCE.md](docs/GAME_REFERENCE.md#augments).
+
+## How it looked over time
+
+Only the versions where the look changed. Click a picture for a bigger view.
+
+<table>
+<tr>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.2.1.jpg"><img width="220" src="docs/screenshots/history/v0.2.1.jpg" alt="Version 0.2.1"></a><br><b>0.2.1</b> first pixel art</td>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.6.1.jpg"><img width="220" src="docs/screenshots/history/v0.6.1.jpg" alt="Version 0.6.1"></a><br><b>0.6.1</b> town square, day to night</td>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.9.jpg"><img width="220" src="docs/screenshots/history/v0.9.jpg" alt="Version 0.9"></a><br><b>0.9</b> 32 px HD art</td>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.14.jpg"><img width="220" src="docs/screenshots/history/v0.14.jpg" alt="Version 0.14"></a><br><b>0.14</b> Gilded UI</td>
+</tr>
+<tr>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.24.jpg"><img width="220" src="docs/screenshots/history/v0.24.jpg" alt="Version 0.24"></a><br><b>0.24</b> painted 3D-modelled art</td>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.26.jpg"><img width="220" src="docs/screenshots/history/v0.26.jpg" alt="Version 0.26"></a><br><b>0.26</b> Red Canyon Oasis map</td>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.28.jpg"><img width="220" src="docs/screenshots/history/v0.28.jpg" alt="Version 0.28"></a><br><b>0.28</b> more maps (Frostgate Pass)</td>
+<td width="25%" align="center"><a href="docs/screenshots/history/v0.35.jpg"><img width="220" src="docs/screenshots/history/v0.35.jpg" alt="Version 0.35"></a><br><b>0.35</b> pixel-art menus</td>
+</tr>
+</table>
 
 ## Updates
 
