@@ -48,6 +48,7 @@ var aug: Augments
 var kit: Kit                        # 0.13: the runner's character kit
 var a34: Aug34                      # 0.34: augments for the newer towers (scripts/aug34.gd)
 var p36: Paths36                    # 0.36: the third upgrade path of every tower (scripts/paths36.gd)
+var stand: Stand                    # 0.39: Last Stand, the tower-survival mode (scripts/stand.gd)
 var character: String = ""          # 0.13: id in data/characters.tres ("" = no kit, older tests)
 var augment_options: Array[String] = []
 var traps: Array[Dictionary] = []    # 0.17 C.D.S. cage traps on the lane
@@ -128,6 +129,7 @@ var core_sfx_t: float = 0.0
 
 # menus: a stack of screens ("title", "pause", "settings", "controls")
 var menu_stack: Array[String] = []
+var map_mode: String = ""           # 0.39: "stand" while the map select lists the Last Stand maps
 var menu_index: int = 0
 var rebinding: String = ""
 var wave_snapshot: Dictionary = {}
@@ -189,6 +191,8 @@ func _ready() -> void:
 	for a0: String in user_args:
 		if a0.begins_with("--autopilot") or a0.begins_with("--test"):
 			map_id = Balance.default_map()
+		if a0.begins_with("--stand="):
+			map_id = String(Balance.STAND_MAPS[0]["id"])   # 0.39: Last Stand bot / tests (scripts/stand_bot.gd)
 	for a0: String in user_args:
 		if a0.begins_with("--map="):
 			map_id = a0.split("=")[1]
@@ -225,6 +229,9 @@ func _ready() -> void:
 	coins = Coins.new()
 	coins.game = self
 	world.add_child(coins)
+	stand = Stand.new()
+	world.add_child(stand)
+	stand.setup(self)
 	_cam = Camera2D.new()
 	_cam.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
 	add_child(_cam)
@@ -248,6 +255,12 @@ func _ready() -> void:
 			bot_classic_movement = a.begins_with("--autopilot")
 			if a.begins_with("--test"):
 				forced_augment = ""
+		if a.begins_with("--stand="):
+			var sb: Node = load("res://scripts/stand_bot.gd").new()
+			sb.set("game", self)
+			sb.set("arg", a)
+			add_child(sb)
+			bot_active = true
 		if a.begins_with("--augment="):
 			forced_augment = a.split("=")[1]
 	if not bot_active:
@@ -273,7 +286,7 @@ func _pick_character() -> String:
 	for a0: String in OS.get_cmdline_user_args():
 		if a0.begins_with("--test"):
 			id = ""
-		elif a0.begins_with("--autopilot"):
+		elif a0.begins_with("--autopilot") or a0.begins_with("--stand="):
 			id = Balance.DEFAULT_CHARACTER
 	for a1: String in OS.get_cmdline_user_args():
 		if a1.begins_with("--char="):
@@ -286,6 +299,16 @@ func set_character(id: String) -> void:
 	character = id if Balance.CHARACTERS.has(id) else ""
 	kit.setup(self, character)
 	player.apply_character()
+
+
+## 0.39: true while a Last Stand map is loaded.
+func stand_on() -> bool:
+	return Balance.MODE == "stand"
+
+
+## 0.39: what enters tower zones: the runner, or in Last Stand the centre of the lens.
+func zone_probe() -> Vector2:
+	return stand.cur if stand_on() else player.position
 
 
 ## Activation zone radius for this runner (Chuddy's zones are bigger).
@@ -302,6 +325,8 @@ static func lane_name(li: int) -> String:
 
 static func distance_to_lanes(p: Vector2) -> float:
 	var best: float = INF
+	if Balance.MODE == "stand":
+		return best   # 0.39 Last Stand: radial lanes cover the field; there is no road to keep clear
 	for lane: Array in Balance.LANES:
 		for i in lane.size() - 1:
 			var q: Vector2 = Geometry2D.get_closest_point_to_segment(p, lane[i], lane[i + 1])
@@ -395,6 +420,10 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 	for t: Tower in towers:
 		if t != ignore and t.position.distance_to(p) < Balance.TOWER_SPACING:
 			return "too close to a tower"
+	if stand_on():
+		for w: Tower in stand.wrecks:
+			if w.position.distance_to(p) < Balance.TOWER_SPACING:
+				return "rubble (right-click: clear)"
 	return ""
 
 
@@ -467,6 +496,8 @@ func core_max() -> float:
 		m -= aug.v("doomer", "core_hp_loss")
 	if has_upgrade("crowned_core"):
 		m += aug.v("crowned_core", "core_hp")
+	if has_upgrade("ls_keep_walls"):
+		m += aug.v("ls_keep_walls", "core_hp")   # 0.39 Last Stand
 	return m
 
 
@@ -774,6 +805,8 @@ func spend(amount: int, what: String = "") -> bool:
 
 
 func wave_bonus() -> int:
+	if stand_on():
+		return stand.chapter_bonus()   # 0.39 Last Stand: the boss pays out
 	var b: float = Balance.econ("wave_bonus_base") + Balance.econ("wave_bonus_per_wave") * wave_index
 	b *= aug.set_value("salvage", "wave_bonus_mult", 1.0)
 	return int(round(b))
@@ -803,6 +836,10 @@ func _start_run() -> void:
 	endless_seed = absi(hash("%d:%s" % [rng.seed, Balance.MAP_ID])) % 1000000007
 	gold = int(Balance.econ("start_gold"))
 	core_hp = Balance.CORE_HP
+	stand.refresh_visible()
+	if stand_on():
+		gold = int(Stand.num("start_gold", 200.0))
+		stand.start_run()
 	if forced_augment != "-":
 		aug.owned.clear()
 		if forced_augment != "":
@@ -863,6 +900,8 @@ func _roll_augments(start: bool) -> void:
 
 ## 0.20: is there a draft after the wave just cleared (wave_index = waves cleared)?
 func draft_due() -> bool:
+	if stand_on():
+		return true   # 0.39 Last Stand: a draft before every shop
 	return (wave_index - 1) % Balance.DRAFT_EVERY == 0
 
 
@@ -949,6 +988,8 @@ func _rarity_pool(rarity: String) -> Array[String]:
 	for id: String in Balance.AUGMENTS.keys():
 		if aug.has(id) or augment_options.has(id) or not kit.allows_augment(id) or not augment_unlocked(id):
 			continue
+		if (String(Balance.AUGMENTS[id].get("mode", "")) == "stand") != stand_on():
+			continue   # 0.39: Last Stand has its own card pool
 		if bool(Balance.AUGMENTS[id].get("endless", false)) and not endless:
 			continue   # 0.20: Endless cards only show up once the run goes on into Endless
 		if String(Balance.AUGMENTS[id]["rarity"]) == rarity:
@@ -1040,6 +1081,8 @@ func pick_augment(i: int) -> void:
 	if id == frozen_id:
 		frozen_id = ""
 	aug.add(id)
+	if stand_on():
+		stand.on_pick(id)
 	if id == "crowned_core":
 		core_hp += aug.v("crowned_core", "core_hp")
 	core_hp = minf(core_hp, core_max())
@@ -1081,6 +1124,8 @@ static func _scaled_group(g: Dictionary) -> bool:
 # ================================================================ Normal / Endless (0.19)
 ## Waves in the map's Normal run (the wave table). Endless waves come after these.
 func normal_waves() -> int:
+	if stand_on():
+		return stand.chapters()   # 0.39 Last Stand: one "wave" per 4-minute chapter
 	return Balance.WAVES.size()
 
 
@@ -1093,6 +1138,8 @@ func in_endless_wave(i: int = -1) -> bool:
 func wave_def(i: int = -1) -> Dictionary:
 	if i < 0:
 		i = wave_index
+	if stand_on():
+		return stand.chapter_def(i)
 	if i < normal_waves():
 		return Balance.WAVES[i]
 	if endless_wave.is_empty() or int(endless_wave.get("index", -1)) != i:
@@ -1191,7 +1238,7 @@ func wave_crowns(groups: Array) -> Array[String]:
 func start_wave() -> void:
 	if state != State.BUILD:
 		return
-	if towers.is_empty():
+	if towers.is_empty() and not stand_on():
 		banner("Place at least one tower first", 1.5)
 		Sfx.play("denied")
 		return
@@ -1247,6 +1294,8 @@ func start_wave() -> void:
 				spawn_queue.append({"t": float(g["t"]) + i * gap + offs, "type": g["type"], "lane": lanes[k], "elite": elite, "crown": crown, "reserve": is_reserve})
 				if is_reserve:
 					reserve_total += 1
+	if stand_on():
+		spawn_queue = stand.chapter_queue(wave_index)   # 0.39 Last Stand: formations from every edge, then the boss
 	spawn_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["t"]) < float(b["t"]))
 	wave_foes_total = maxi(1, spawn_queue.size())
 	_flood_wave_start()
@@ -1256,7 +1305,7 @@ func start_wave() -> void:
 		t.attack_timer = 0.5
 		t.jam_t = 0.0
 		t.fresh_spent = 0
-		t.player_inside = player.position.distance_to(t.position) <= zone_radius()
+		t.player_inside = zone_probe().distance_to(t.position) <= zone_radius()
 	trip_anchor = null
 	trip_others.clear()
 	for t5: Tower in towers:
@@ -1323,6 +1372,8 @@ func start_wave() -> void:
 	warned_t.clear()
 	heartbeat_t = 0.0
 	stats["core_damage_by_wave"].append(0.0)
+	if stand_on():
+		stand.on_chapter_start()
 
 
 func _wave_cleared() -> void:
@@ -1390,7 +1441,9 @@ func _wave_cleared() -> void:
 	contract_bell_slow = true
 	hud.tick_gold(maxi(0, bonus))   # 0.15: the bonus counts into the purse during the draft
 	wave_index += 1
-	counter_tower = leading_wave_tower() if wave_index + 1 >= int(Balance.COUNTER_CROWN["from_wave"]) else ""
+	counter_tower = leading_wave_tower() if wave_index + 1 >= int(Balance.COUNTER_CROWN["from_wave"]) and not stand_on() else ""
+	if stand_on():
+		stand.on_chapter_cleared()
 	player.hp = player.max_hp
 	if wave_index >= normal_waves() and not endless:
 		_end(true)
@@ -1468,9 +1521,11 @@ func quit_to_title(save: bool) -> void:
 
 ## Title map selector: load a map and make it the one new runs (and restarts) use.
 func set_map(id: String) -> void:
-	Settings.map = id
-	Settings.save_settings()
+	if not Balance.is_stand_map(id):
+		Settings.map = id   # 0.39: the Normal map select remembers its pick; Last Stand has its own button
+		Settings.save_settings()
 	Balance.select_map(id)
+	stand.refresh_visible()
 	core_hp = Balance.CORE_HP
 	arena.load_floor()
 	player.position = Balance.CORE_POS + Vector2(0, 34)
@@ -1484,8 +1539,8 @@ func cycle_map(dir: int) -> void:
 	set_map(String(Balance.MAPS[i]["id"]))
 
 
-func continue_run() -> void:
-	var data: Dictionary = SaveGame.read()
+func continue_run(slot: int = 0) -> void:
+	var data: Dictionary = SaveGame.read(slot)
 	if data.is_empty():
 		Sfx.play("denied")
 		return
@@ -1569,6 +1624,8 @@ func _create_tower(kind: String, at: Vector2) -> Tower:
 	world.add_child(t)
 	towers.append(t)
 	_note_built(kind, false)   # 0.34: also covers loaded towers (older saves have no built list)
+	if stand_on():
+		stand.on_tower_placed(t)   # 0.39 Last Stand: full health
 	return t
 
 
@@ -1589,6 +1646,10 @@ func place_tower(kind: String, spot: int) -> bool:
 ## 0.16: buy a tower of `kind` at point p, if a tower may stand there. Returns true on success.
 func place_tower_at(kind: String, p: Vector2) -> bool:
 	if placement_block(p) != "":
+		return false
+	if stand_on() and stand.build_block(kind) != "":
+		refuse_place(p, stand.build_block(kind))   # 0.39 Last Stand: only this shop's three kinds, 6 towers in all
+		hud.deny("card:" + kind)
 		return false
 	if kind_full(kind):
 		refuse_place(p, "max %d %s" % [kind_cap(kind), Balance.TOWERS[kind].get("card_name", Balance.TOWERS[kind]["name"])])
@@ -1648,6 +1709,8 @@ func try_upgrade(t: Tower, path: int) -> bool:
 	fx.text(t.position + Vector2(0, -26.0 - 10.0 * mini(t.pop_stack, 4)), String(td["name"]).to_upper(), Balance.path_color(t.kind, path), 8, 1.2)
 	t.pop_stack += 1
 	t.pop_stack_t = 1.2
+	if stand_on():
+		stand.refresh_tower_hp(t)
 	return true
 
 
@@ -1922,6 +1985,11 @@ func _build_input(event: InputEvent) -> void:
 			if hud.contract_rect().has_point(hud.get_local_mouse_position()):
 				toggle_contract()
 				return
+			if stand_on() and stand.shop_click(hud.get_local_mouse_position()):
+				return   # 0.39 Last Stand: lens levels, keep repair
+			if stand_on() and mp.y < Hud.BUILD_BAR_Y and stand.wreck_at(mp) != null:
+				stand.try_rebuild(stand.wreck_at(mp))
+				return
 			var ft2: Tower = focus_tower()
 			if ft2 != null:
 				for pi in ft2.levels.size():
@@ -1967,6 +2035,9 @@ func _build_input(event: InputEvent) -> void:
 			drag_tower = null
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			var t3: Tower = tower_at(mp)
+			if stand_on() and t3 == null and stand.wreck_at(mp) != null:
+				stand.clear_wreck(stand.wreck_at(mp))
+				return
 			if t3 != null:
 				request_sell(t3)
 			else:
@@ -1997,7 +2068,7 @@ func _record_run(won: bool) -> void:
 	if Bench.running or Bench.pending:
 		return
 	for a: String in OS.get_cmdline_user_args():
-		if a.begins_with("--autopilot") or a.begins_with("--test"):
+		if a.begins_with("--autopilot") or a.begins_with("--test") or a.begins_with("--stand="):
 			return
 	var r: Dictionary = (Settings.records.get(Balance.MAP_ID, {}) as Dictionary).duplicate(true)
 	r["best"] = maxi(int(r.get("best", 0)), wave_index + (0 if won else 1))
@@ -2011,8 +2082,16 @@ func _record_run(won: bool) -> void:
 
 ## 0.32 (jan): New run opens the map select (a grid of map cards), then the character select.
 func open_map_select() -> void:
+	map_mode = ""
 	open_menu("maps")
 	menu_index = maxi(0, Balance.map_index(Balance.MAP_ID))
+
+
+## 0.39 Last Stand: the title's button opens its own map select (then the runner select).
+func open_stand_select() -> void:
+	map_mode = "stand"
+	open_menu("maps")
+	menu_index = maxi(0, Balance.stand_map_index(Balance.MAP_ID))
 
 
 func pick_map(id: String) -> void:
@@ -2076,10 +2155,19 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 				var cname: String = String(Balance.character(String(sv.get("character", ""))).get("name", ""))
 				items.append({"id": "continue", "label": "Continue run", "value": "%s%s, %s %d, %d gold" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map()))), "Endless" if bool(sv.get("endless", false)) else "wave", int(sv.get("wave_index", 0)) + 1, int(sv.get("gold", 0))] if not bool(sv.get("victory_offer", false)) else "%s%s, victory: Endless waits" % [cname + ", " if cname != "" else "", Balance.map_name(String(sv.get("map", Balance.default_map())))]})
 			items.append({"id": "new", "label": "New run", "value": "press again: the saved run is lost" if confirm_id == "new" and not sv.is_empty() else ""})
+			if not Balance.STAND_MAPS.is_empty():
+				items.append({"id": "stand", "label": "Last Stand", "value": ""})   # 0.39: the tower-survival mode
 			items.append({"id": "settings", "label": "Settings", "value": ""})
 			items.append({"id": "quit", "label": "Quit", "value": ""})
+		"stand":
+			var ss: Dictionary = SaveGame.peek(1)
+			if not ss.is_empty():
+				var cn: String = String(Balance.character(String(ss.get("character", ""))).get("name", ""))
+				items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [cn, "Endless" if bool(ss.get("endless", false)) else "chapter", int(ss.get("wave_index", 0)) + 1, int(ss.get("gold", 0))]})
+			items.append({"id": "stand_new", "label": "New stand", "value": "press again: the saved stand is lost" if confirm_id == "stand_new" and not ss.is_empty() else ""})
+			items.append({"id": "back", "label": "Back", "value": ""})
 		"maps":
-			for m: Variant in Balance.MAPS:
+			for m: Variant in (Balance.STAND_MAPS if map_mode == "stand" else Balance.MAPS):
 				items.append({"id": "mapsel:" + String((m as Dictionary)["id"]), "label": String((m as Dictionary)["name"]), "value": String((m as Dictionary).get("tier", ""))})
 		"character":
 			for cid: Variant in Balance.CHARACTER_ORDER:
@@ -2191,6 +2279,20 @@ func menu_activate(id: String, dir: int) -> void:
 		"continue":
 			if dir == 0:
 				continue_run()
+		"stand":
+			if dir == 0:
+				if SaveGame.exists(1):
+					open_menu("stand")
+				else:
+					open_stand_select()
+		"stand_continue":
+			if dir == 0:
+				continue_run(1)
+		"stand_new":
+			if dir == 0:
+				if SaveGame.exists(1) and not _confirmed("stand_new"):
+					return
+				open_stand_select()
 		"map":
 			cycle_map(dir)
 		"new":
@@ -2345,7 +2447,10 @@ func _process(delta: float) -> void:
 	if paused:
 		return
 	if state == State.BUILD:
-		player.update(dt)
+		if stand_on():
+			stand.pin_runner(dt)   # 0.39 Last Stand: the runner stays on the keep
+		else:
+			player.update(dt)
 		for t: Tower in towers:
 			t.pop_t = maxf(0.0, t.pop_t - dt)
 			t.pop_stack_t -= dt
@@ -2379,7 +2484,7 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			if wave_alive_cap > 0 and enemies.size() >= wave_alive_cap:
 				break
 			var e: Dictionary = spawn_queue.pop_front()
-			var ne: Enemy = _spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)), String(e.get("crown", "")))
+			var ne: Enemy = stand.spawn_entry(e) if stand_on() else _spawn(String(e["type"]), int(e["lane"]), bool(e.get("elite", false)), String(e.get("crown", "")))
 			if ne != null and bool(e.get("reserve", false)):
 				ne.reserve = true
 			last_spawn_t = wave_time
@@ -2391,9 +2496,12 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 			f.call()
 	Prof.end(&"spawns + timers")
 	Prof.begin(&"runner + kit")
-	player.update(dt)
-	_update_waystones(dt)
-	kit.update(dt)
+	if stand_on():
+		stand.update(dt)   # 0.39 Last Stand: the lens, the runner's shot on the keep, the boss and the rout
+	else:
+		player.update(dt)
+		_update_waystones(dt)
+		kit.update(dt)
 	Prof.end(&"runner + kit")
 	Prof.begin(&"zones + augments")
 	_update_zones(dt)
@@ -2450,6 +2558,8 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 	Prof.end(&"cleanup")
 	if core_hp <= 0.0 and has_upgrade("copium_tank") and not copium_used:
 		_copium()
+	if core_hp <= 0.0 and stand_on():
+		stand.save_keep()
 	if core_hp <= 0.0:
 		core_hp = 0.0
 		_end(false)
@@ -2492,6 +2602,8 @@ func _spawn(kind: String, lane: int, elite: bool = false, crown: String = "") ->
 		e.max_hp *= float(wd.get("hp_mult", 1.0)) * Balance.WAVE_HP_SCALE
 		if elite:
 			e.max_hp *= float(wd.get("elite_hp_mult", 1.0))   # 0.19: Endless crowns get tougher too
+		if stand_on():
+			e.max_hp *= stand.hp_mult_at(stand.minute())   # 0.39 Last Stand: foes toughen minute by minute
 		e.hp = e.max_hp
 	enemies.append(e)
 	_enemy_grid.spawned(e)
@@ -2574,7 +2686,10 @@ func _update_kegs(dt: float) -> void:
 		var k: Dictionary = kegs[i]
 		var kp: Vector2 = k["pos"]
 		k["t"] = float(k["t"]) - dt
-		if player.can_stamp_keg() and player.position.distance_to(kp) <= float(k["r"]) + player.radius:
+		var stamp: bool = player.can_stamp_keg() and player.position.distance_to(kp) <= float(k["r"]) + player.radius
+		if stand_on():
+			stamp = stand.cur.distance_to(kp) <= float(k["r"]) + 4.0   # 0.39 Last Stand: the lens centre stamps kegs out
+		if stamp:
 			kegs.remove_at(i)
 			stats["kegs_stamped"] = int(stats.get("kegs_stamped", 0)) + 1
 			var kt: Tower = k["tower"]
@@ -2769,8 +2884,9 @@ func _update_cloak(dt: float) -> void:
 # ================================================================ zones & specials
 func _update_zones(dt: float) -> void:
 	var any_inside: bool = false
+	var probe: Vector2 = zone_probe()
 	for t: Tower in towers:
-		var inside: bool = player.is_active() and player.position.distance_to(t.position) <= zone_radius()
+		var inside: bool = (player.is_active() or stand_on()) and probe.distance_to(t.position) <= zone_radius()
 		if inside:
 			any_inside = true
 		if inside and not t.player_inside:
@@ -2827,7 +2943,7 @@ func _on_zone_enter(t: Tower) -> void:
 
 
 func special_cooldown_mult(t: Tower) -> float:
-	var m: float = aug.set_value("circuit", "special_cd_mult", 1.0)
+	var m: float = aug.set_value("circuit", "special_cd_mult", 1.0) * aug.set_value("wake", "special_cd_mult", 1.0)
 	if has_upgrade("overdrive"):
 		m *= aug.v("overdrive", "cd_mult")
 	if has_upgrade("tight_circuit"):
@@ -2853,6 +2969,10 @@ func attack_interval_mult(t: Tower) -> float:
 		m *= aug.v("full_roster", "rate_mult")
 	if t.overcharge > 0:
 		m /= overcharge_mult(t, "rate")
+	if t.turret:
+		m *= stand.turret_rate_mult()   # 0.39 Last Stand: the runner's shot
+	elif stand_on() and has_upgrade("ls_watchfire") and t.position.distance_to(Balance.CORE_POS) <= stand.aug_v("ls_watchfire", "reach", 90.0):
+		m /= stand.aug_v("ls_watchfire", "rate_mult", 1.2)
 	return m * p36.rate_mult(t)
 
 
@@ -2866,6 +2986,10 @@ func basic_damage_mult(t: Tower) -> float:
 		m *= aug.v("lane_watch", "dmg_mult")
 	if t.overcharge > 0:
 		m *= overcharge_mult(t, "damage")
+	if t.turret:
+		m *= stand.turret_mult()   # 0.39 Last Stand: the runner's shot grows each chapter
+	elif stand.iron_will_on:
+		m *= stand.aug_v("ls_iron_will", "mult", 1.4)
 	return m * p36.basic_mult(t)
 
 
@@ -2878,6 +3002,8 @@ func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) ->
 	if has_upgrade("blood_pact"):
 		power += aug.v("blood_pact", "power")
 	power += aug.set_value("greentext", "special_power", 0.0)
+	if stand_on():
+		power += aug.set_value("wake", "special_power", 0.0) + stand.on_special(t)
 	if has_upgrade("gigachad"):
 		power += aug.v("gigachad", "power")
 	if has_upgrade("all_in"):
@@ -3257,7 +3383,8 @@ func _danger_close(t: Tower, power: float, aoe: float, flyers: bool) -> void:
 	for e: Enemy in enemies:
 		if not e.dead and (flyers or not e.is_flying()):
 			cands.append(e)
-	cands.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_to(player.position) < b.position.distance_to(player.position))
+	var pp3: Vector2 = zone_probe()
+	cands.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_to(pp3) < b.position.distance_to(pp3))
 	var placed: Array[Vector2] = []
 	for e: Enemy in cands:
 		if placed.size() >= int(aug.v("danger_close", "shells")):
@@ -3573,6 +3700,8 @@ func track_target(t: Tower) -> Enemy:
 ## 0.37: the Ballista's pick: painted foes first (0.36 Tracer Run), flyers first with Hawkeye, then its target mode.
 ## "First" keeps the pre-0.37 order (furthest lane foe, else the nearest foe off the lane).
 func ballista_target(t: Tower, r: float) -> Enemy:
+	if t.turret and stand.turret_pick(t, r) != null:
+		return stand.turret_pick(t, r)   # 0.39: Chuddy's bolts go where the lens is
 	var e: Enemy = p36.painted_target(t, r)
 	if e == null and t.lvl(1) >= 1:
 		e = _nearest_enemy(t.position, r, false, true) if t.target_mode == "first" else mode_target(t, r, 0.0, true, true)
@@ -3630,6 +3759,8 @@ func next_ready_tower() -> Tower:
 ## 0.37: how far along a foe is for "First": lane progress; flyers and chasers count by how close they are to
 ## the core; a foe at the core comes first of all.
 func first_score(e: Enemy) -> float:
+	if stand_on():
+		return 2000.0 - e.position.distance_to(Balance.CORE_POS) + (10000.0 if e.at_core else 0.0)   # 0.39: nearest the keep
 	var prog: float = e.progress if e.on_lane() else 2000.0 - e.position.distance_to(Balance.CORE_POS)
 	return prog + (10000.0 if e.at_core else 0.0)
 
@@ -3805,6 +3936,8 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 			size = 11
 		if source == "player":
 			col = Color("9ff0ff")
+		elif source == "cursor":
+			col = stand.color().lerp(Color.WHITE, 0.55)   # 0.39 Last Stand: lens hits in the runner's hue
 		elif source == "core":
 			col = Color("9fe8ff")   # 0.33b core reflect
 		if armor > 0.0 and raw - dmg >= raw * 0.4:
@@ -3842,12 +3975,14 @@ static func credit_for(tw: Tower, source: String, credit: String = "") -> String
 	if credit != "":
 		return credit
 	if tw != null and is_instance_valid(tw):
-		return "tower:" + tw.kind
+		return "runner" if tw.turret else "tower:" + tw.kind
 	return "runner" if source == "player" else "other"
 
 
 ## The row of a tower that may be gone by the time its bolt, shell or burn lands.
 static func tower_credit(tw: Tower) -> String:
+	if tw != null and is_instance_valid(tw) and tw.turret:
+		return "runner"
 	return "tower:" + tw.kind if tw != null and is_instance_valid(tw) else ""
 
 
@@ -3912,6 +4047,7 @@ static func damage_row_name(row: String) -> String:
 	match row:
 		"runner": return "Runner"
 		"core": return "Core"
+		"cursor": return "Lens"   # 0.39 Last Stand
 	return "Other"
 
 
@@ -3931,6 +4067,8 @@ static func damage_row_color(row: String) -> Color:
 		return Color("9ff0ff")
 	if row == "core":
 		return Color("9fe8ff")
+	if row == "cursor":
+		return Color("ff9a7a")
 	return Color("a8a8a8")
 
 
@@ -3941,7 +4079,7 @@ static func enemy_gold_value(e: Enemy) -> float:
 
 
 func rolled_kill_gold(value: float) -> int:
-	var scaled: float = value * Balance.econ("kill_gold_mult")
+	var scaled: float = value * (Stand.num("kill_gold_mult", 1.0) if stand_on() else Balance.econ("kill_gold_mult"))
 	return int(floor(scaled)) + (1 if rng.randf() < scaled - floor(scaled) else 0)
 
 
@@ -3960,6 +4098,11 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		g += aug.v("cage_fee", "gold") / maxf(0.01, Balance.econ("kill_gold_mult"))   # paid in full, like Based
 		fx.text(e.position + Vector2(0, -18), "CAGE FEE", Color("ffd84a"), 7, 0.9)
 	g += aug.set_value("greentext", "kill_gold_add", 0.0)
+	if stand_on():
+		g *= aug.set_value("hoard", "kill_gold_mult", 1.0)
+		g += stand.aug_v("ls_scavenger", "per_kill", 0.0)
+		if e.elite:
+			g += stand.aug_v("ls_bounty_board", "per_elite", 0.0)
 	if by_special and has_upgrade("midas_touch"):
 		g *= aug.v("midas_touch", "mult")
 	if by_special and tw != null and is_instance_valid(tw):
@@ -4104,6 +4247,8 @@ func explode_shell(s: Shell) -> void:
 
 func damage_core(amount: float, source: String = "ko") -> void:
 	var a: float = amount
+	if stand_on():
+		a *= stand.core_damage_mult()
 	if core_shield > 0.0:
 		var absorbed: float = minf(core_shield, a)
 		core_shield -= absorbed
@@ -4187,13 +4332,18 @@ func boss_switch(b: Enemy) -> void:
 	var frac: float = b.progress / maxf(1.0, lane_length(b.lane))
 	var new_lane: int = (b.lane + 1) % Balance.LANES.size()
 	var from: Vector2 = b.position
-	if Balance.LANES.size() > 1:
+	if stand_on():
+		new_lane = b.lane   # 0.39 Last Stand: it leaps back out along its own line
+		b.siege = null
+		b.rejoin = false
+		b.place_on_lane(b.lane, maxf(0.0, b.progress - float(b.def.get("leap_back", 0.35)) * lane_length(b.lane)))
+	elif Balance.LANES.size() > 1:
 		b.place_on_lane(new_lane, frac * lane_length(new_lane))
 	else:
 		b.place_on_lane(0, maxf(0.0, b.progress - float(b.def.get("leap_back", 0.35)) * lane_length(0)))
 	fx.ring(from, 30.0, 4.0, 0.4, Color("ff9a5a"), 3.0)
 	fx.ring(b.position, 4.0, 60.0, 0.6, Color("ff9a5a"), 3.0)
-	if Balance.LANES.size() > 1:
+	if Balance.LANES.size() > 1 and not stand_on():
 		banner("THE BREAKER SWITCHES TO THE %s LANE" % lane_name(new_lane), 2.5)
 	else:
 		banner("THE BREAKER LEAPS BACK UP THE LANE", 2.5)

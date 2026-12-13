@@ -116,6 +116,11 @@ func _process(delta: float) -> void:
 				open = false
 		if g.state == Game.State.WAVE and _current == "boss" and g.boss == null:
 			want = "boss"   # keep the boss theme until the wave is cleared
+		if g.stand_on() and g.state != Game.State.TITLE:
+			# 0.39 Last Stand: its own dark loop, the war drums from the boss warning until the rout
+			want = _current if want == _current and (g.state == Game.State.VICTORY or g.state == Game.State.DEFEAT) else "stand"
+			if g.state == Game.State.WAVE and not g.stand.routed and g.wave_time >= g.stand.boss_at() - 6.0:
+				want = "stand_boss"
 	play(want)
 	# filter + duck follow smoothly (works while the game is paused or sped up)
 	var target_hz := OPEN_HZ if open else MUFFLED_HZ

@@ -264,7 +264,9 @@ func _draw_route_arrow() -> void:
 
 ## Where a Coil special starts its chain (the runner, or the lantern that fired it).
 func special_origin() -> Vector2:
-	return origin_override if origin_override != Vector2.INF else game.player.position
+	if origin_override != Vector2.INF:
+		return origin_override
+	return game.zone_probe() if game.stand_on() else game.player.position   # 0.39 Last Stand: specials start at the lens
 
 
 ## After a special: Grand Relay, Festival count, Siege Order count.

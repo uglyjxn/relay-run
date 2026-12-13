@@ -1,4 +1,4 @@
-# chud-run (alpha 0.38)
+# chud-run (alpha 0.39)
 
 **A top-down tower-defense roguelite where you are the relay.** Between waves you build towers anywhere off the
 road. During a wave they shoot on their own, but their big special attacks only fire when *you* run into them.
@@ -25,7 +25,7 @@ If Windows shows "Windows protected your PC", click **More info**, then **Run an
 | ![A wave in progress](docs/screenshots/wave-combat.png) | ![Augment draft](docs/screenshots/augment-draft.png) |
 | ![Map select](docs/screenshots/map-select.png) | ![Runner select](docs/screenshots/runner-select.png) |
 
-**Contents:** [How a run works](#how-a-run-works) · [Controls](#controls) · [Runners](#runners) · [Towers](#towers) ·
+**Contents:** [How a run works](#how-a-run-works) · [Last Stand](#last-stand-mode) · [Controls](#controls) · [Runners](#runners) · [Towers](#towers) ·
 [Foes](#foes) · [Maps](#maps) · [Augments](#augments-and-sets) · [Looks over time](#how-it-looked-over-time) · [Updates](#updates) · [Known issues](#known-issues) ·
 [For developers](#for-developers)
 
@@ -37,6 +37,7 @@ If Windows shows "Windows protected your PC", click **More info**, then **Run an
 - **15 foe types** plus crowned elites, optional contracts and a boss, **The Breaker**.
 - **189 augments** in pick-1-of-3 drafts, with rerolls, a freeze slot and six synergy sets.
 - **Normal** is 15 waves. Win it and you can carry on into **Endless**.
+- **Last Stand**, a second mode: hold a keep against foes from every side with a damage circle on your mouse.
 - Painted pixel art (modelled in 3D, rendered to sprites), a day-to-night shift across the run, and original
   procedural music and sound.
 
@@ -65,6 +66,29 @@ If Windows shows "Windows protected your PC", click **More info**, then **Run an
 
 The run saves itself at every build phase, wave start and wave clear. *Save and quit* during a wave replays that
 wave on *Continue*. Full rules and numbers: [docs/GAME_REFERENCE.md](docs/GAME_REFERENCE.md).
+
+## Last Stand mode
+
+A dark-fantasy survival mode, picked with **Last Stand** on the title screen (it has its own save and its own map,
+**Hollow Hill**).
+
+![Last Stand](docs/screenshots/last-stand.png)
+
+- Your runner stands on top of the **Black Keep** in the middle and shoots on its own, like its tower.
+- Foes walk in from **every side of the screen**. There are no roads. They break any tower in their way before they
+  go for the keep. A broken tower leaves a wreck you can rebuild for half its price.
+- Your mouse carries the **lens**, a circle that hurts every foe inside it 4 times a second (crits flash yellow).
+  Move the **centre** of the lens into a READY tower ring to fire that tower's special.
+- A run is **12 minutes in 3 chapters**. The clock never stops. At 3:30 of each chapter a boss group comes; kill
+  it and the rest flee. Then you draft a card and the **shop** opens: build or move towers (6 at most, 3 kinds on sale
+  each time), level the lens (damage, radius, tick rate, crit) and mend the keep. Win and carry on into **Endless**.
+- Every runner gives the lens a trick: Chuddy's bolts follow it, Kestrel's ticks arc, Lamplighter's lens slows,
+  Warden calls shells onto it, Vesper's fast sweeps leave burning light, Bracken's kills burst into spores, Rook pulls
+  flyers down, Latch cages the foe it rests on.
+- Its own 33 cards in four sets (Lens, Wake, Rampart, Hoard) plus a few jokes. Normal cards don't show up there.
+
+Controls: move the mouse (or the right stick). Click towers and the shop buttons between chapters, right-click a
+wreck to clear it. Enter starts the next chapter.
 
 ## Controls
 
@@ -228,6 +252,9 @@ Only the versions where the look changed. Click a picture for a bigger view.
 
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
+- **0.39:** New mode **Last Stand**: hold the Black Keep on Hollow Hill for 12 minutes against foes from every side,
+  with a damage circle on the mouse, three bosses, a shop between chapters, its own cards, dark foe art and music.
+
 - **0.38:** Smooth 360° movement: the runner curves through turns without slowing down, the controller stick keeps
   its exact angle, and every runner has 16 facings. New painted gold: nuggets, bars and piles of bars by value.
 - **0.37:** Target modes per tower (First, Strongest, Grouped). The runner can hop over towers (not the core).
@@ -278,6 +305,7 @@ Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 - With many sets owned, the set badges in the top bar shorten to 3 letters.
 - With lots of towers firing at once (some augments copy specials) the screen gets busy.
 - Sound levels were set by measurement, not tuned by ear yet.
+- Last Stand is new and balanced with bots only. A careful bot usually wins it, a sloppy one falls in chapter 3.
 - Fullscreen, controllers and alt-tab still need more testing on real Windows PCs.
 
 Older and development-side notes: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-issues-and-test-notes).

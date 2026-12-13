@@ -77,6 +77,13 @@ var lane_sample_range: float = 0.0
 var lane_samples: Array = []
 var total_damage: float = 0.0
 var _damage_window := DamageWindow.new()
+# 0.39 Last Stand: towers have health; foes break them into wrecks (rebuilt in the shop). The runner's shot is a
+# hidden `turret` tower on the keep (not in Game.towers).
+var hp: float = 0.0
+var hp_max: float = 0.0
+var wrecked: bool = false
+var turret: bool = false
+var hurt_t: float = 0.0
 
 
 func setup(g: Game, k: String, at: Vector2) -> void:
@@ -144,10 +151,13 @@ func look_key() -> String:
 		if lvl(q) > lvl(p) or (lvl(q) == lvl(p) and lvl(q) > 0 and first_path == q):
 			p = q
 	var l: int = lvl(p)
-	if l <= 0:
-		return kind
-	var key: String = "%s_%d_%d" % [kind, p, 1 if l <= 2 else 2]
-	return key if Art.tex.has(key) else kind
+	var key: String = kind if l <= 0 else "%s_%d_%d" % [kind, p, 1 if l <= 2 else 2]
+	if not Art.tex.has(key):
+		key = kind
+	# 0.39 Last Stand: the dark-fantasy look (art/hd2/<key>_dk) when the mode is on
+	if Balance.MODE == "stand" and Art.hd2.has(key + "_dk"):
+		return key + "_dk"
+	return key
 
 
 ## 0.16: towers stand anywhere valid (Game.placement_block). Close Quarters and Lane Watch
@@ -195,6 +205,7 @@ func update(delta: float) -> void:
 	pop_stack_t -= delta
 	if pop_stack_t <= 0.0:
 		pop_stack = 0
+	hurt_t = maxf(0.0, hurt_t - delta)
 	jam_t = maxf(0.0, jam_t - delta)
 	if cooldown <= 0.0 and game.state == Game.State.WAVE:
 		ready_wait += delta
@@ -228,6 +239,9 @@ func _draw() -> void:
 
 
 func _draw_body() -> void:
+	if wrecked:
+		_draw_wreck()
+		return
 	var zr: float = game.zone_radius()
 	var c: Color = color()
 	var in_wave: bool = game.state == Game.State.WAVE
@@ -298,6 +312,8 @@ func _draw_body() -> void:
 		mod = Color(0.55, 0.7, 0.85)
 	if special_flash > 0.15:
 		mod = Color(1.7, 1.7, 1.7)   # a bright blink as the special goes off
+	if hurt_t > 0.0:
+		mod = Color(1.6, 0.7, 0.6)   # 0.39 Last Stand: hit by a foe
 	# ground shadow, cast down-right (light comes from the top-left)
 	draw_set_transform(Vector2(1.5, 5.0), 0.0, Vector2(1.0, 0.42))
 	draw_circle(Vector2.ZERO, 10.5 if hd else 12.0, Color(0.04, 0.02, 0.08, 0.3 if hd else 0.38))
@@ -350,6 +366,11 @@ func _draw_body() -> void:
 		var ox: float = (i - (mini(overcharge, 6) - 1) * 0.5) * 4.0
 		draw_rect(Rect2(ox - 1.5, 8.0, 3, 3), Color(0.1, 0.07, 0.02))
 		draw_rect(Rect2(ox - 1.0, 8.0, 2, 2), Color("ffd84a"))
+	# 0.39 Last Stand: a health bar once the tower has been hit
+	if hp_max > 0.0 and hp < hp_max - 0.5:
+		var hk: float = clampf(hp / hp_max, 0.0, 1.0)
+		draw_rect(Rect2(-10, 11, 20, 3), Color(0, 0, 0, 0.75))
+		draw_rect(Rect2(-9.5, 11.5, 19.0 * hk, 2), Color("8cf06b") if hk > 0.5 else (Color("ffd84a") if hk > 0.25 else Color("ff5a4a")))
 	# ---- labels
 	if flooded and in_wave:
 		Hud.text(self, Vector2(0, -26), "FLOODED", 7, Color("8fc3d6"), HORIZONTAL_ALIGNMENT_CENTER)
@@ -359,6 +380,35 @@ func _draw_body() -> void:
 		Hud.text(self, Vector2(0, -26), str(ceili(cooldown)), 8, Color(0.85, 0.85, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	elif in_wave and is_ready() and player_inside:
 		Fx.outlined(self, Vector2(0, -28), "STEP OUT", 7, c.lightened(0.3), 0.95)
+
+
+## 0.39 Last Stand: a broken tower: its sprite squashed low and darkened, rubble and a wisp of smoke.
+## In the shop the HUD offers the rebuild.
+func _draw_wreck() -> void:
+	draw_set_transform(Vector2(1.5, 5.0), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2.ZERO, 11.0, Color(0.04, 0.02, 0.08, 0.35))
+	draw_set_transform(Vector2(0, 4.0), 0.0, Vector2(1.08, 0.45))
+	var look: String = look_key()
+	if Art.hd2.has(look) and kind != "coil" and kind != "ballista" and kind != "mortar" and kind != "bell":
+		Art.draw_at_foot(self, frame_key28(look) if kind in ["prism", "spore", "winch"] else (dispense_key(look) if kind == "cds" else look), Vector2.ZERO, false, false, Color(0.38, 0.34, 0.4))
+	elif Art.hd2.has(look) and kind != "coil":
+		var k2: String = Art.aim_key(look, -PI * 0.5) if kind != "bell" else Art.swing_key(look, 0.3)
+		Art.draw_at_foot(self, k2, Vector2.ZERO, false, false, Color(0.38, 0.34, 0.4))
+	else:
+		Art.draw_sprite(self, look, Vector2(0, -Art.height(look) * 0.5), false, false, Color(0.38, 0.34, 0.4), Art.WORLD)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var rocks: Array[Vector2] = [Vector2(-8, 4), Vector2(7, 5), Vector2(-3, 7), Vector2(4, 1), Vector2(-6, -1)]
+	for i in rocks.size():
+		draw_rect(Rect2(rocks[i] - Vector2(1.5, 1), Vector2(3 + i % 2, 2)), Color("2e2a36"))
+		draw_rect(Rect2(rocks[i] - Vector2(1.5, 1), Vector2(2, 1)), Color("5a5662"))
+	var st: float = fmod(anim_wreck(), 2.0)
+	draw_circle(Vector2(sin(st * 3.0) * 2.0, -6.0 - st * 8.0), 2.0 + st, Color(0.3, 0.28, 0.32, 0.35 * (1.0 - st / 2.0)))
+	if game.state == Game.State.BUILD and game.stand != null and game.stand.on():
+		Fx.outlined(self, Vector2(0, -16), "REBUILD %dg" % game.stand.rebuild_cost(self), 7, Color("ffd84a"), 0.95)
+
+
+func anim_wreck() -> float:
+	return float(Time.get_ticks_msec()) / 1000.0 + position.x * 0.01
 
 
 ## 0.28: the 4 action frames of the Prism Relay (charge glow), Spore Still (puff) and Kite Winch

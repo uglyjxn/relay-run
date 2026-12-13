@@ -111,6 +111,11 @@ var grounded_t: float = 0.0   # 0.28 Kite Winch Reel In: a flyer pulled down (no
 var grounded_mult: float = 1.0
 var tether_by: Tower = null   # 0.28 Kite Winch holding this foe
 var pickings: int = 0    # 0.32 Latch Easy Pickings: caught by a cage, the next tower hit(s) deal double
+# 0.39 Last Stand: ground foes break the towers in their way first (Stand.foe_update)
+var siege: Tower = null      # the tower it is going for / hitting
+var rejoin: bool = false     # walking back onto its lane after a tower fell
+var scan_t: float = 0.0      # time to the next look for towers in the way
+var chief: bool = false      # part of the chapter's boss group (the chapter ends when all chiefs are down)
 
 static var _next_uid: int = 1
 
@@ -206,6 +211,10 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	grounded_mult = 1.0
 	tether_by = null
 	pickings = 0
+	siege = null
+	rejoin = false
+	scan_t = 0.0
+	chief = false
 	phase_t = randf_range(0.0, maxf(0.0, float(def.get("phase_cycle", 0.0)) - float(def.get("phase_time", 0.0))))
 	if role == "hunter":
 		position = spawn_pos
@@ -266,6 +275,8 @@ func in_fade_window() -> bool:
 
 ## The runner keeps a Glimmer solid while close to it.
 func held_by_runner() -> bool:
+	if Balance.MODE == "stand":
+		return game.stand.cur.distance_to(position) <= float(def.get("anchor_radius", 0.0)) + game.stand.radius()   # 0.39: the lens holds it
 	var p: Player = game.player
 	return p != null and p.is_active() and p.position.distance_to(position) <= float(def.get("anchor_radius", 0.0))
 
@@ -289,6 +300,14 @@ func base_stat(key: String) -> float:
 ## 0.28: the atlas this foe draws from (Kilnback cracking / open, Standardbearer and Threadkeeper casting,
 ## a loaded Tollwing).
 func look() -> String:
+	var k: String = _look_base()
+	# 0.39 Last Stand: the dark-fantasy look (art/hd2/<key>_dk) when the mode is on
+	if Balance.MODE == "stand" and Art.hd2.has(k + "_dk"):
+		return k + "_dk"
+	return k
+
+
+func _look_base() -> String:
 	match kind:
 		"kilnback":
 			return "kilnback_tell" if shell_state == 1 else ("kilnback_open" if shell_state == 2 else kind)
@@ -396,6 +415,9 @@ func update(delta: float) -> void:
 	var speed: float = base_stat("speed") * (haste_mult if haste_t > 0.0 else 1.0) * (1.0 - slow_amt) * (float(Balance.ELITE["speed_mult"]) if elite else 1.0) * crown_speed * game.contract_speed * game.foe_speed_mult(self)
 	if lure_state != 0:
 		_update_lure(delta, speed)
+		queue_redraw()
+		return
+	if Balance.MODE == "stand" and game.stand.foe_update(self, delta, speed):
 		queue_redraw()
 		return
 	match role:

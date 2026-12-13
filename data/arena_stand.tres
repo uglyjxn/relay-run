@@ -1,0 +1,256 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_stand"]
+
+[resource]
+script = ExtResource("1_stand")
+notes = "0.39 Last Stand (jan 2026-12-13): Hollow Hill. The Black Keep stands at core_pos; foes walk in on radial lanes the game makes (stand.lanes from every screen edge to the keep's foot ring, bastion_rx x bastion_ry). stand = every number of the mode: chapters, the boss time, gold, the shop (max_towers, offers, rebuild_mult, repair), tower health, how foes go for towers (foe), the lens (cursor: radius, tick seconds, damage, crit, level steps and prices) and each runner's lens passive and colour (runners). The runner's shot = its own tower's attack, turret_per_chapter stronger each chapter. day_night is one fixed dusk step."
+data = {
+"ambience": {
+"butterflies": 0,
+"fireflies": 14,
+"flock": 0,
+"lamp_clear": 0.0,
+"lamps": [Vector2(250, 128), Vector2(390, 128), Vector2(250, 240), Vector2(390, 240)],
+"leaf_every": [3.0, 7.0],
+"leaf_max": 4,
+"moths": true,
+"pigeon_return": [8.0, 16.0],
+"pigeons": 0,
+"props": [Vector2(468, 204), Vector2(403, 275), Vector2(289, 291), Vector2(193, 243), Vector2(171, 159), Vector2(236, 88), Vector2(350, 72), Vector2(446, 120), Vector2(250, 128), Vector2(390, 128), Vector2(250, 240), Vector2(390, 240), Vector2(24, 26), Vector2(612, 30), Vector2(22, 330), Vector2(616, 338), Vector2(80, 16), Vector2(566, 18), Vector2(596, 296), Vector2(48, 270), Vector2(84, 120), Vector2(100, 128), Vector2(70, 136), Vector2(560, 240), Vector2(578, 252), Vector2(470, 334), Vector2(180, 30), Vector2(440, 24), Vector2(196, 300), Vector2(452, 70), Vector2(140, 60), Vector2(520, 310), Vector2(566.4, 111.5), Vector2(264.9, 349.9), Vector2(10.3, 106), Vector2(292.8, 3.1), Vector2(121.7, 273), Vector2(510.2, 49.4)],
+"scare_dist": 30.0,
+"wind": Vector2(18, 4)
+},
+"arena": Vector2(640, 360),
+"build_spots": [],
+"core_hp": 420.0,
+"core_pos": Vector2(320, 182),
+"core_radius": 24.0,
+"day_night": {
+"fade_time": 2.0,
+"light_add": true,
+"night_luma": 0.72,
+"steps": [{
+"lamps": 1.0,
+"lanterns": 0.0,
+"name": "Dusk",
+"tint": Color(0.74, 0.68, 0.82, 1.0)
+}],
+"waves_per_step": 99
+},
+"floor": "hollow",
+"flyer_spawns": [Vector2(-14, 200), Vector2(654, 160), Vector2(180, -12), Vector2(460, -12), Vector2(120, 372), Vector2(520, 372)],
+"hunter_spawns": [Vector2(320, 14), Vector2(320, 350), Vector2(-12, 330), Vector2(652, 40)],
+"juice": {
+"hitstop_boss": 0.12,
+"hitstop_elite_kill": 0.07,
+"hitstop_special": 0.035,
+"shake_boom": 5.0,
+"shake_heavy_kill": 4.0,
+"shake_hurt": 4.0,
+"shake_special": 2.5
+},
+"lane_side_dist": 58.0,
+"lanes": [[Vector2(-60, -60), Vector2(-50, -60)]],
+"lane_names": ["EDGE"],
+"lanes_two_entrances": [[Vector2(-16, 70), Vector2(110, 70), Vector2(110, 284), Vector2(222, 284), Vector2(222, 188), Vector2(300, 188)], [Vector2(656, 300), Vector2(530, 300), Vector2(530, 96), Vector2(418, 96), Vector2(418, 188), Vector2(340, 188)]],
+"near_core_dist": 110.0,
+"play_bottom": 340.0,
+"play_top": 24.0,
+"player": {
+"ground_slow": 700.0,
+"hop_time": 0.35,
+"hop_height": 10.0,
+"hop_tower_hang": 0.25,
+"hop_roof_lift": 5.0,
+"timing_window": 0.12,
+"hop_bonus": 0.15,
+"auto_bonus": 0.04,
+"auto_hop": true,
+"soft_cap": 1.6,
+"speed_cap": 2.2,
+"bump_keep": 1.0,
+"air_turn": 4.5,
+"turn_cost": 0.12,
+"air_accel": 700.0,
+"air_brake": 500.0,
+"air_brake_angle": 135.0,
+"dash_carry": 1.6,
+"look_turn": 14.0,
+"look_sticky": 8.0,
+"look_move_min": 20.0,
+"look_dash_mult": 3.0,
+"smooth_move": true,
+"steer_turn": 15.0,
+"steer_reverse_angle": 140.0,
+"steer_min_speed": 24.0,
+"look_sectors": 16,
+"hop_trail_threshold": 1.3,
+"hop_trail_frames": 6,
+"hop_trail_alpha": 0.34,
+"hop_shadow_shrink": 0.18,
+"hop_pitch_min": 0.95,
+"hop_pitch_max": 1.05,
+"hop_dust_count": 4,
+"accel": 1500.0,
+"cliff_climb_mult": 0.625,
+"cliff_hop_mult": 1.25,
+"cliff_skid_time": 0.09,
+"dash_cooldown": 0.8,
+"dash_speed": 410.0,
+"dash_time": 0.14,
+"friction": 1800.0,
+"hp": 5,
+"iframes": 1.0,
+"knockback": 170.0,
+"ko_core_damage": 12.0,
+"ko_time": 3.0,
+"radius": 6.0,
+"speed": 128.0
+},
+"tight_circuit_dist": 150.0,
+"tower_spacing": 22.0,
+"lane_clear": 22.0,
+"core_clear": 58.0,
+"tower_radius": 10.0,
+"zone_radius": 26.0,
+"build_mask": true,
+"cliff_mask": true,
+"stand": {
+"lanes": 64,
+"spawn_margin": 14.0,
+"bastion_rx": 30.0,
+"bastion_ry": 15.0,
+"deck_lift": 37.6,
+"chapter_time": 240.0,
+"chapters": 3,
+"boss_at": 210.0,
+"start_gold": 220,
+"keep_damage_mult": 0.6,
+"keep_mend": 0.2,
+"kill_gold_mult": 0.7,
+"boss_gold": [160, 220, 280, 320],
+"max_towers": 6,
+"offers": 3,
+"rebuild_mult": 0.5,
+"repair": {
+"hp": 60.0,
+"cost": 50,
+"growth": 1.3
+},
+"turret_per_chapter": 0.4,
+"turret_rate": 1.0,
+"tower_hp": {
+"base": 340.0,
+"per_tier": 0.22,
+"per_chapter": 0.35,
+"ballista": 1.0,
+"bell": 1.25,
+"mortar": 1.1,
+"coil": 1.0,
+"cds": 0.9,
+"prism": 0.9,
+"spore": 1.0,
+"winch": 1.0
+},
+"foe": {
+"aggro": 52.0,
+"heavy_aggro_mult": 1.4,
+"block_dist": 12.0,
+"tower_dps_mult": 0.7,
+"heavy_tower_mult": 2.0,
+"hunter_aggro": 420.0
+},
+"cursor": {
+"armor_mult": 0.5,
+"radius": 30.0,
+"tick": 0.25,
+"damage": 12.0,
+"crit_chance": 0.05,
+"crit_mult": 2.5,
+"crit_hitstop": 0.03,
+"arc_reach": 34.0,
+"thread_slow": 0.6,
+"pad_speed": 360.0,
+"assist": 0.25,
+"assist_reach": 22.0,
+"levels": {
+"damage": {
+"step": 0.25,
+"cost": 70,
+"growth": 1.4
+},
+"radius": {
+"step": 4.0,
+"cost": 80,
+"growth": 1.45
+},
+"rate": {
+"step": 0.12,
+"cost": 90,
+"growth": 1.45
+},
+"crit": {
+"step": 0.05,
+"cost": 60,
+"growth": 1.4
+}
+}
+},
+"runners": {
+"chuddy": {
+"hue": "4ab8e8",
+"text": "Bolts fly at the foe nearest the lens."
+},
+"kestrel": {
+"hue": "5ad2ff",
+"arc_every": 4,
+"arc_count": 3,
+"arc_mult": 0.8,
+"text": "Every 4th tick arcs to 3 foes just outside the lens."
+},
+"lamplighter": {
+"hue": "f4d24a",
+"lens_mult": 1.25,
+"lens_slow": 0.3,
+"lens_slow_time": 0.4,
+"echo_cd": 8.0,
+"echo_power": 0.6,
+"text": "The lens slows foes 30%. A special fired by the lens also rings the keep (8s)."
+},
+"warden": {
+"hue": "e8885a",
+"spot_time": 0.6,
+"shell_every": 3.0,
+"shell_mult": 1.0,
+"text": "Foes in the lens are spotted (towers hit harder). A shell lands on the lens every 3s."
+},
+"vesper": {
+"hue": "ff7ad8",
+"sweep_speed": 320.0,
+"line_time": 1.0,
+"line_dps": 30.0,
+"text": "Fast sweeps leave a line of burning light for 1s."
+},
+"bracken": {
+"hue": "8cf06b",
+"text": "Foes that die in the lens burst into a spore cloud."
+},
+"rook": {
+"hue": "b8a0ff",
+"lens_mult": 1.25,
+"ground_time": 0.4,
+"ground_mult": 1.25,
+"text": "Flyers in the lens are pulled down (grounded)."
+},
+"latch": {
+"hue": "c8a0fa",
+"lens_mult": 1.25,
+"hold_time": 1.0,
+"cage_time": 1.5,
+"hold_cd": 1.0,
+"text": "Rest the lens on a foe for 1s: it is caged and the next tower hit deals double."
+}
+}
+}
+}

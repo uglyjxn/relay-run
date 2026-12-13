@@ -177,6 +177,75 @@ tower this run (your runner's own tower counts from the start; selling does not 
 two towers need both (`needs` / `needs_any` in augments.tres).
 The pause menu lists what each one you own does. Runner damage (cyan numbers) stays small on purpose.
 
+## Last Stand (0.39)
+
+Hollow Hill, 12 minutes in 3 chapters of 4:00. Bosses at 3:30: **The Crowned Pack** (a crowned Heavy and four crowned
+Grunts from every side), **The Breaker** with an escort, **The Breaker** behind a crowned shieldwall. 24 s before each
+boss a ring of foes closes from 8 sides. Kill every boss foe and the rest flee. Then a draft (Last Stand cards only)
+and the shop. After chapter 3: Endless, a boss every 4 minutes.
+
+**Keep:** 420 health, takes 60% of what foes deal, mends 20% after each chapter. Mend more in the shop (+60, 50 gold,
+x1.3 each time). **Gold:** 220 at the start, kills pay 0.7 x their base value (Normal: 0.4), bosses pay 160 / 220 / 280 / 320.
+
+**Lens:** radius 30, a tick every 0.25 s, 12 damage, 5% crits for x2.5. Armour counts at half. Shop levels (no caps):
+Damage +25% (70 gold, x1.4), Radius +4 (80, x1.45), Tick rate +12% (90, x1.45), Crit +5% (60, x1.4).
+
+**Towers:** at most 6 (wrecks count), 3 kinds for sale in each shop, built and moved only in the shop. Health 340 x the
+kind's factor, +22% per upgrade tier, +35% per chapter. Ground foes hit the towers in their way first (heavies and
+Kilnbacks deal double to towers). A wreck rebuilds for 50% of what the tower cost, upgrades kept.
+
+| Runner | On the keep | Lens passive |
+| --- | --- | --- |
+| Chuddy | Ballista | Bolts fly at the foe nearest the lens. |
+| Kestrel | Coil | Every 4th tick arcs to 3 foes just outside the lens. |
+| Lamplighter | Bell (rings round the keep's foot) | The lens slows foes 30%. A special fired by the lens also rings the keep (8 s). Lens +25%. |
+| Warden | Mortar | Foes in the lens are spotted (towers hit harder). A shell lands on the lens every 3 s. |
+| Vesper | Prism Relay | Fast sweeps leave a line of burning light for 1 s. |
+| Bracken | Spore Still | Foes that die in the lens burst into a spore cloud. |
+| Rook | Kite Winch | Flyers in the lens are pulled down (grounded). Lens +25%. |
+| Latch | C.D.S. | Rest the lens on a foe for 1 s: it is caged and the next tower hit deals double. Lens +25%. |
+
+**Cards** (only in Last Stand):
+
+| Card | Rarity | Set | Effect |
+| --- | --- | --- | --- |
+| Wide Lens | Standard | Lens | The lens is 20% wider. |
+| Rapid Lens | Standard | Lens | The lens ticks 30% faster but each tick deals 10% less. |
+| Keen Lens | Standard | Lens | Lens crit chance +10%, crits deal +1x more. |
+| Heavy Lens | Standard | Lens | Lens ticks ignore armour (normally half of it counts). |
+| Frost Lens | Rare | Lens | Foes in the lens are slowed 35%. The lens turns ice blue. |
+| Arc Lens | Rare | Lens | Every tick arcs from the centre to 2 foes just outside the lens for 50% damage. |
+| Focus Lens | Rare | Lens | Hold the lens still for 0.5s: it narrows to 70% and deals double. |
+| Executioner | Rare | Lens | Lens ticks deal triple to foes under 25% health. |
+| Twin Lens | Mythic | Lens | A second lens (60% size and damage) trails behind the first. |
+| Slam | Mythic | Lens | Click to slam: triple damage in a 50% wider ring, knocks foes back. 4s cooldown. |
+| Chalk Wake | Standard | Wake | A fast sweep through a foe chips it for 6 (grows with lens damage). |
+| Tailwind Lens | Standard | Wake | For 2s after a special the lens ticks 50% faster. |
+| Ember Trail | Rare | Wake | The lens leaves embers behind it for 2s: ground foes on them burn 15/s. |
+| Undertow | Rare | Wake | Foes in the lens are dragged toward its centre. |
+| Sweeper | Rare | Wake | A special fired within 2s of another gets +30% power. |
+| Afterimage | Mythic | Wake | Every special sends a shockwave from the lens: 40 damage around it. |
+| Stone Skin | Standard | Rampart | Towers have 40% more health. |
+| Keep Walls | Standard | Rampart | The keep gets +100 max health and heals 100. |
+| Rebuild | Standard | Rampart | Rebuilding a wreck costs 25% instead of 50%, and it comes back at full health. |
+| Murder Slits | Standard | Rampart | The runner on the keep shoots 30% faster. |
+| Thornwall | Rare | Rampart | Foes hitting a tower take half of that damage back. |
+| Murder Holes | Rare | Rampart | Foes at the keep take 25 damage a second, through armour. |
+| Watchfire | Rare | Rampart | Towers within 90 of the keep attack 20% faster. |
+| Iron Will | Rare | Rampart | Below 30% keep health, towers and the lens deal 40% more. |
+| Bulwark Ring | Mythic | Rampart | Every 20s the keep shoves ground foes near it back and stuns them. |
+| War Chest | Standard | Hoard | +120 gold now. |
+| Interest | Standard | Hoard | Each shop pays 8% of your unspent gold. |
+| Scavenger | Standard | Hoard | Kills drop +1 gold. Clearing a wreck pays back 25% of it. |
+| Bounty Board | Rare | Hoard | Crowned foes drop +20 gold and bosses pay 50% more. |
+| Tithe | Rare | Hoard | Every 30s of a chapter pays 12 gold. |
+| Mouse Enjoyer | Standard | Greentext | The lens deals 15% more while you move it fast. |
+| Gamer Grip | Rare | Greentext | Lens crit chance +15%, but crits no longer freeze the frame. |
+| Copium Wall | Mythic | Greentext | The first time the keep would fall, it holds at 1 health. |
+
+Sets: **Lens** 2: lens damage +15%, 4: lens radius +15%. **Wake** 2: special cooldowns -10%, 4: specials +20% power.
+**Rampart** 2: towers +25% health, 4: the keep takes 20% less. **Hoard** 2: kill gold +20%, 4: boss gold doubled.
+
 ## Settings
 
 *Settings* (title or pause menu): master volume, music volume, sound-effects volume, fullscreen, screen shake, damage numbers, hit-stop,

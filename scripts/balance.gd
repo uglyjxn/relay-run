@@ -16,8 +16,13 @@ const TABLES := {
 }
 
 # ---------------------------------------------------------------- maps (data/maps.tres)
-var MAPS: Array = []               # [{id, name, desc, arena, waves}] in title-screen order
+var MAPS: Array = []               # [{id, name, desc, arena, waves}] in title-screen order (Normal maps only)
+var STAND_MAPS: Array = []         # 0.39: Last Stand maps (mode "stand" in maps.tres), their own map select
 var MAP_ID: String = ""            # the map whose arena and waves are loaded
+var MODE: String = ""              # 0.39: "" = Normal, "stand" = Last Stand (from the loaded map)
+var STAND: Dictionary = {}         # 0.39 Last Stand numbers (the arena table's "stand" dict)
+var STAND_WAVES: Dictionary = {}   # 0.39 Last Stand spawner: budget ramp, formations, bosses (the wave table)
+var _ALL_MAPS: Array = []
 
 # ---------------------------------------------------------------- arena (data/arena.tres or the map's table)
 var ARENA: Vector2 = Vector2(640, 360)
@@ -92,7 +97,12 @@ var DEFAULT_CHARACTER: String = "chuddy"
 func _init() -> void:
 	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
 	if m != null:
-		MAPS = m.data.get("maps", [])
+		_ALL_MAPS = m.data.get("maps", [])
+		for mp: Dictionary in _ALL_MAPS:
+			if String(mp.get("mode", "")) == "stand":
+				STAND_MAPS.append(mp)
+			else:
+				MAPS.append(mp)
 	var t: Dictionary = _table("towers")
 	TOWER_ORDER = t["order"]
 	TOWERS = t["towers"]
@@ -130,7 +140,27 @@ func default_map() -> String:
 
 
 func has_map(id: String) -> bool:
-	return map_index(id) >= 0
+	return _find_map(id) >= 0
+
+
+func _find_map(id: String) -> int:
+	for i in _ALL_MAPS.size():
+		if String(_ALL_MAPS[i]["id"]) == id:
+			return i
+	return -1
+
+
+## 0.39: true for a Last Stand map id.
+func is_stand_map(id: String) -> bool:
+	var i: int = _find_map(id)
+	return i >= 0 and String(_ALL_MAPS[i].get("mode", "")) == "stand"
+
+
+func stand_map_index(id: String) -> int:
+	for i in STAND_MAPS.size():
+		if String(STAND_MAPS[i]["id"]) == id:
+			return i
+	return -1
 
 
 func map_index(id: String) -> int:
@@ -141,8 +171,8 @@ func map_index(id: String) -> int:
 
 
 func map_info(id: String = "") -> Dictionary:
-	var i: int = map_index(MAP_ID if id == "" else id)
-	return MAPS[i] if i >= 0 else {}
+	var i: int = _find_map(MAP_ID if id == "" else id)
+	return _ALL_MAPS[i] if i >= 0 else {}
 
 
 func map_name(id: String = "") -> String:
@@ -165,6 +195,10 @@ func select_map(id: String) -> void:
 	CORE_HP = float(a["core_hp"])
 	LANES = a["lanes"]
 	LANE_NAMES = a.get("lane_names", [])
+	MODE = String(info.get("mode", ""))
+	STAND = a.get("stand", {})
+	if MODE == "stand":
+		LANES = stand_lanes()
 	HUNTER_SPAWNS = a["hunter_spawns"]
 	FLYER_SPAWNS = a.get("flyer_spawns", [])
 	BUILD_SPOTS = a["build_spots"]
@@ -196,6 +230,33 @@ func select_map(id: String) -> void:
 	WAVE_COUNT_MULT = float(wv.get("count_mult", 1.0))
 	WAVE_GAP_MULT = float(wv.get("gap_mult", 1.0))
 	WAVE_HP_SCALE = float(wv.get("hp_scale", 1.0))
+	STAND_WAVES = wv.get("stand", {})
+
+
+## 0.39 Last Stand: no roads. Foes walk straight in from every screen edge, so the mode makes `lanes` radial
+## lanes (lane 0 starts east, then clockwise), each from just outside the screen to the bastion's foot ring
+## (an ellipse, rx x ry). The lane systems (progress, First targeting, pull-backs, C.D.S. throws) keep working.
+func stand_lanes() -> Array:
+	var out: Array = []
+	var n: int = int(STAND.get("lanes", 64))
+	var margin: float = float(STAND.get("spawn_margin", 14.0))
+	var rx: float = float(STAND.get("bastion_rx", 30.0))
+	var ry: float = float(STAND.get("bastion_ry", 16.0))
+	var c: Vector2 = CORE_POS
+	for i in n:
+		var d: Vector2 = Vector2.from_angle(TAU * i / n)
+		# where the ray leaves the screen rectangle (+ margin)
+		var tx: float = INF if absf(d.x) < 0.0001 else ((ARENA.x + margin - c.x) / d.x if d.x > 0.0 else (-margin - c.x) / d.x)
+		var ty: float = INF if absf(d.y) < 0.0001 else ((ARENA.y + margin - c.y) / d.y if d.y > 0.0 else (-margin - c.y) / d.y)
+		var start: Vector2 = c + d * minf(tx, ty)
+		var k: float = 1.0 / sqrt(pow(d.x / rx, 2.0) + pow(d.y / ry, 2.0))
+		out.append([start, c + d * k])
+	return out
+
+
+## 0.39: Last Stand value (arena table "stand" dict), with a fallback.
+func stand(key: String, fallback: Variant = 0.0) -> Variant:
+	return STAND.get(key, fallback)
 
 
 ## 0.26: false on water, hedges, cliff faces, flower beds and big props (the map's build mask).

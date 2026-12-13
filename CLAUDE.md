@@ -98,6 +98,21 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Coins: jan picked look D "Nuggets and bars" (https://claude.ai/artifact/Bazg7V2T7Gu634J8GCx6LJ), `tools/art_b/coins.py`
   -> `art/hd2/coin_0..2` (nugget / bar / pile of bars by value, `Coins.tier_of`).
 
+## Last Stand (0.39, jan 2026-12-13)
+- jan's tower-survival mode (concept + answers: https://claude.ai/artifact/VNag5WQiQHspjULWqrTv1j): the runner stands on
+  the Black Keep, foes come from every screen side on radial lanes, the cursor "lens" deals ticks and its CENTRE fires
+  READY zones. 12 min = 3 chapters with boss minutes, shop only after a boss (draft first), max 6 towers, 3 kinds per
+  shop, towers have health and become wrecks (rebuild 50%), own `ls_*` card pool, own save slot, Endless after the win.
+- All of it is in `scripts/stand.gd`, gated by `Balance.MODE == "stand"` / `Game.stand_on()`. Normal must stay identical:
+  keep every hook behind that check and compare the benchmark checksum. Numbers: `arena_stand.tres` / `waves_stand.tres`
+  -> `stand` (`tools/stand/make_tables.py --numbers`). docs/DEVELOPMENT.md "Last Stand".
+- jan wanted it "way more dark fantasy": dark foe / tower atlases `<key>_dk` and the keep from `tools/art_b/dark_stand.py`
+  (used only in this mode), Hollow Hill (map maker, `props_dark.py`), lighter dusk, iron / dark-red HUD (`Ornate.style`
+  "iron"), own music. A new foe or tower needs its `_dk` atlas too.
+- A new Last Stand card needs `mode: "stand"` (Normal drafts skip those, Last Stand drafts only use those).
+- Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
+  usually win, sloppy ones fall late).
+
 ## Core reflect (0.33b, jan 2026-12-06)
 - A foe attacking the core takes back the same damage it deals (`Enemy._attack_core`, `enemies.tres` -> `core_reflect`),
   one armour-piercing hit per 0.5 s, credited to the "core" row. New core-attack code must keep feeding it.
