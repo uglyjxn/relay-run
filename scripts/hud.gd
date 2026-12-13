@@ -419,6 +419,14 @@ func _draw_body() -> void:
 			_draw_top_bar()
 			_draw_end()
 			return
+	if game.stand_on() and game.stand.phase == "shop":
+		# 0.40 Last Stand: the full-screen Iron Vault shop covers everything
+		game.stand.shop.draw_shop(self)
+		_draw_banner()
+		if not game.menu_stack.is_empty():
+			_draw_pause_backdrop()
+			_draw_menu()
+		return
 	if game.player.ko_t > 0.0 and game.state == Game.State.WAVE:
 		# 0.15: knocked out: the world goes grey-blue (the runner lies where they fell, see Player)
 		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.32, 0.34, 0.42, 0.28))
@@ -432,8 +440,11 @@ func _draw_body() -> void:
 			_draw_wave_progress()
 	_draw_speed_button()
 	_draw_boss_bar()
-	if game.state == Game.State.BUILD:
-		_draw_build_bar()
+	if game.stand_on() and game.stand.phase == "place":
+		game.stand.shop.draw_place(self)   # 0.40 Last Stand: the field with the bench
+	elif game.state == Game.State.BUILD:
+		if not game.stand_on():
+			_draw_build_bar()
 	else:
 		_draw_wave_bar()
 	_draw_banner()
@@ -776,16 +787,9 @@ func _draw_build_bar() -> void:
 		var info: Rect2 = Rect2(550, by + 2, 86, 21)
 		_panel(info)
 		var tax: int = roundi(game.tower_tax(game.selected_kind) * 100.0)
-		if game.stand_on():
-			text(self, info.position + Vector2(5, 9), "Towers %d/%d" % [game.stand.tower_total(), game.stand.max_towers()], 7, TXT)
-			text(self, info.position + Vector2(5, 18), "shop sells %d kinds" % game.stand.offers.size(), 7, DIM)
-		else:
-			text(self, info.position + Vector2(5, 9), "Towers %d" % game.towers.size(), 7, TXT)
-			text(self, info.position + Vector2(5, 18), "next +%d%% price" % tax, 7, DIM)
-	if game.stand_on():
-		game.stand.draw_shop(self)   # 0.39 Last Stand: lens levels, keep repair, the shop's towers
-	else:
-		_draw_wave_preview()
+		text(self, info.position + Vector2(5, 9), "Towers %d" % game.towers.size(), 7, TXT)
+		text(self, info.position + Vector2(5, 18), "next +%d%% price" % tax, 7, DIM)
+	_draw_wave_preview()
 	# 0.16: the label over the placement preview (or over the tower under the mouse)
 	if game.hover_on and game.state == Game.State.BUILD and focus_free():
 		var ht: Tower = game.hover_tower if game.drag_tower == null else null

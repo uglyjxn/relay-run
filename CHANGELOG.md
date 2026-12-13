@@ -2,6 +2,34 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand rework: levels, the Iron Vault and merging (0.40)
+
+jan asked (2026-12-13) for a new Last Stand flow: every kill counts toward a level, a level-up opens a full-screen shop
+(towers and cards, each priced, rerolls with a rising price), and towers merge 3 into 1 instead of buying upgrades, with
+a path of their own in this mode. Two rounds of questions and a concept page
+(https://claude.ai/artifact/7xCFc125ANFvFbkTup3s7r) came first; jan took all of my round-2 picks (look C "Iron Vault")
+and asked for far less text and more pixel art in the shop.
+
+- **Levels** (`Stand.gain_xp`): a kill gives its threat cost as XP (crowned x3, boss foes +30). Needs come from
+  `stand.levels.xp` (fast early, slower later, then x1.08 per level). The runner's turret gains 6% per level.
+- **Level-up:** a ring, "LEVEL n", then every foe slides back to its lane start (0.75 s) and the shop opens. The clock
+  and spawns stop while the shop or the placement view is open (`Stand.phase`, `update_intermission`). A boss rout gives
+  XP and gold; a chapter clear only opens the shop when a level is due. The run starts in the shop at level 1 (no draft).
+- **The Iron Vault** (`scripts/stand_shop.gd`, art `tools/ui_art/make_vault.py` -> `art/ui/vault/`): towers left, cards
+  right, 3 each. Rerolls: free, then 10, 20, 35, 55, 80, 110 and x1.3 after, reset every shop. Freeze keeps the whole
+  shop for the next one, ready once every 3 shops (three lamps). Tower price 60 flat, L2 offers from level 6 (x3.3).
+  Card prices by rarity 60 / 110 / 180, +8% per Last Stand card owned; rarity odds shift with the level. Lens levels and
+  Mend sit under the shop. Hardly any text: icons, prices, sockets and lamps show the rules.
+- **Merging:** 3 copies of a kind at the same level (bench or field) merge at once; the field tower keeps its spot.
+  Each kind has its own L2 / L3 recipe built from its normal upgrade tiers (`stand.merge.recipes`), plus damage, health
+  and special-power multipliers per level. The old upgrade buttons are gone in this mode.
+- **Bench and placement:** bought towers go to the bench (no limit); the placement view after the shop lets you drag
+  towers between bench and field (6 on the field), rebuild or clear wrecks and sell (bench full price, field half).
+- **Balance:** merged towers made the old numbers far too easy. More foes (threat budget 2 -> 7 per s over the run),
+  tougher foes (hp x7.9 by minute 12), kill gold 0.34 x base value, level needs raised to match. Five rounds of 4 bot
+  runs; the last: 3 of 4 won (one with skill 0.35), Chuddy (skill 0.7) fell at 11:36.
+- Normal: unchanged, all 55 suites pass, benchmark checksum 1387510579.
+
 ## Last Stand, a tower-survival mode (0.39)
 
 jan asked (2026-12-13) for a new mode inspired by arena-survival games (not their card packs): a big tower in the

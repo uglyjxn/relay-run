@@ -128,7 +128,7 @@ data = {
 "start_gold": 220,
 "keep_damage_mult": 0.6,
 "keep_mend": 0.2,
-"kill_gold_mult": 0.7,
+"kill_gold_mult": 0.34,
 "boss_gold": [160, 220, 280, 320],
 "max_towers": 6,
 "offers": 3,
@@ -140,6 +140,95 @@ data = {
 },
 "turret_per_chapter": 0.4,
 "turret_rate": 1.0,
+"levels": {
+"xp": [68, 98, 128, 158, 188, 225, 248, 270, 293, 315, 330, 345, 360],
+"xp_growth": 1.08,
+"elite_mult": 3.0,
+"chief_xp": 30.0,
+"push_time": 0.75,
+"turret_per_level": 0.06
+},
+"shop": {
+"towers": 3,
+"augments": 3,
+"tower_price": 60,
+"l2_price_mult": 3.3,
+"l2_from": 6,
+"l2_chance": 0.12,
+"l2_per_level": 0.03,
+"l2_max": 0.4,
+"aug_price": {
+"standard": 60,
+"rare": 110,
+"mythic": 180
+},
+"aug_step": 0.08,
+"rarity": {
+"standard": [1.0, -0.05],
+"rare": [0.2, 0.05],
+"mythic": [-0.1, 0.025]
+},
+"reroll": [0, 10, 20, 35, 55, 80, 110],
+"reroll_growth": 1.3,
+"freeze_every": 3,
+"sell_field": 0.5,
+"interest_cap": 0
+},
+"merge": {
+"dmg": [1.0, 1.7, 3.2],
+"hp": [1.0, 1.9, 3.6],
+"special": [1.0, 1.4, 2.0],
+"recipes": {
+"ballista": {
+"2": [[0, 2]],
+"3": [[0, 3], [1, 2]],
+"names": ["Twin Rack", "Skewer"],
+"text": ["Bolts pierce and fly in pairs", "Bleeding bolts, triple volley"]
+},
+"bell": {
+"2": [[2, 1], [0, 1]],
+"3": [[0, 3], [2, 2]],
+"names": ["Deep Toll", "Death Knell"],
+"text": ["Tolls hurt and mark foes", "Tolls execute, special stuns 3s"]
+},
+"mortar": {
+"2": [[0, 1], [2, 1]],
+"3": [[0, 3], [2, 1]],
+"names": ["Cluster Shells", "Hellfire"],
+"text": ["Heavy shells burst in 3", "Burning ground, carpet bombing"]
+},
+"coil": {
+"2": [[0, 1], [2, 1]],
+"3": [[0, 2], [2, 2], [1, 1]],
+"names": ["Forked Coil", "Storm Crown"],
+"text": ["Chains fork, +35% shock", "Long chains melt armour"]
+},
+"cds": {
+"2": [[2, 2]],
+"3": [[2, 2], [0, 2]],
+"names": ["Iron Cages", "Gibbet"],
+"text": ["Traps pierce armour and lock elites", "Traps bleed and blow up"]
+},
+"prism": {
+"2": [[1, 1], [0, 1]],
+"3": [[1, 2], [0, 2]],
+"names": ["Split Beam", "Twin Sun"],
+"text": ["A second beam", "Twin full beams burn through armour"]
+},
+"spore": {
+"2": [[1, 2]],
+"3": [[0, 3], [1, 2]],
+"names": ["Bloom", "Blight"],
+"text": ["Wider clouds that last and slow", "Acid clouds that spread on death"]
+},
+"winch": {
+"2": [[0, 1], [1, 1]],
+"3": [[1, 3], [0, 2]],
+"names": ["Twin Lines", "Gallows"],
+"text": ["Two tethers, foes stay down", "Steel lines, crash landings"]
+}
+}
+},
 "tower_hp": {
 "base": 340.0,
 "per_tier": 0.22,

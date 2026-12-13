@@ -840,6 +840,10 @@ func _start_run() -> void:
 	if stand_on():
 		gold = int(Stand.num("start_gold", 200.0))
 		stand.start_run()
+		if forced_augment == "-" or forced_augment == "":
+			_enter_build("")
+			stand.open_start_shop()   # 0.40 Last Stand: no draft, the shop opens at level 1
+			return
 	if forced_augment != "-":
 		aug.owned.clear()
 		if forced_augment != "":
@@ -1111,7 +1115,8 @@ func _enter_build(msg: String) -> void:
 	core_hp = minf(core_hp, core_max())
 	for t: Tower in towers:
 		t.fresh_spent = 0
-	banner(msg, 3.0)
+	if msg != "":
+		banner(msg, 3.0)
 	SaveGame.write(SaveGame.snapshot(self))
 
 
@@ -1156,6 +1161,10 @@ func continue_to_endless() -> void:
 	confirm_id = ""
 	wave_def()   # roll the first Endless wave now, so the draft's save already holds it
 	Sfx.play("pick")
+	if stand_on():
+		_enter_build("")
+		stand.open_start_shop()   # 0.40 Last Stand: a shop before Endless instead of a draft
+		return
 	_roll_augments(false)
 	state = State.DRAFT
 	banner_t = 0.0
@@ -1450,6 +1459,9 @@ func _wave_cleared() -> void:
 		return
 	if endless:
 		wave_def()   # roll the next Endless wave now, so the draft save holds it
+	if stand_on():
+		stand.after_chapter()   # 0.40 Last Stand: no drafts; the next chapter (or the shop if a level is due)
+		return
 	if not draft_due():
 		# 0.20 (jan): augments only every second wave
 		_enter_build("Wave %d cleared (+%d gold). Next augment after wave %d. Press %s" % [wave_index, bonus, next_draft_wave(), Settings.key_hint("start")])
@@ -1928,6 +1940,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				open_menu("pause")
 				return
 			# 0.36: in the build phase the controller's right-stick click buys path 3 (it is also the speed button)
+			if stand_on() and stand.phase != "":
+				if stand.phase != "push":
+					stand.shop.input(event)   # 0.40 Last Stand: the shop and the placement view take all input
+				return
 			if event.is_action_pressed("speed") and not (event is InputEventJoypadButton and state == State.BUILD and focus_tower() != null):
 				toggle_speed()
 				return
@@ -1985,8 +2001,6 @@ func _build_input(event: InputEvent) -> void:
 			if hud.contract_rect().has_point(hud.get_local_mouse_position()):
 				toggle_contract()
 				return
-			if stand_on() and stand.shop_click(hud.get_local_mouse_position()):
-				return   # 0.39 Last Stand: lens levels, keep repair
 			if stand_on() and mp.y < Hud.BUILD_BAR_Y and stand.wreck_at(mp) != null:
 				stand.try_rebuild(stand.wreck_at(mp))
 				return
@@ -2445,6 +2459,17 @@ func _process(delta: float) -> void:
 			fx.update(dt)
 			return
 	if paused:
+		return
+	if stand_on() and stand.phase != "":
+		stand.update_intermission(dt)   # 0.40 Last Stand: level-up push, shop, placement (the chapter stands still)
+		stand.pin_runner(dt)
+		for t0: Tower in towers:
+			t0.pop_t = maxf(0.0, t0.pop_t - dt)
+			t0.hurt_t = maxf(0.0, t0.hurt_t - dt)       # hit flashes and beams fade instead of hanging in the shop
+			t0.beam_vis = maxf(0.0, t0.beam_vis - dt)
+			t0.motion(dt)
+			t0.queue_redraw()
+		fx.update(dt)
 		return
 	if state == State.BUILD:
 		if stand_on():
@@ -2987,9 +3012,11 @@ func basic_damage_mult(t: Tower) -> float:
 	if t.overcharge > 0:
 		m *= overcharge_mult(t, "damage")
 	if t.turret:
-		m *= stand.turret_mult()   # 0.39 Last Stand: the runner's shot grows each chapter
+		m *= stand.turret_mult()   # 0.39 Last Stand: the runner's shot grows with the level (0.40)
 	elif stand.iron_will_on:
 		m *= stand.aug_v("ls_iron_will", "mult", 1.4)
+	if stand_on():
+		m *= stand.merge_mult(t, "dmg")   # 0.40: merged towers hit harder
 	return m * p36.basic_mult(t)
 
 
@@ -3004,6 +3031,7 @@ func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) ->
 	power += aug.set_value("greentext", "special_power", 0.0)
 	if stand_on():
 		power += aug.set_value("wake", "special_power", 0.0) + stand.on_special(t)
+		power *= stand.merge_mult(t, "special")   # 0.40: merged towers fire bigger specials
 	if has_upgrade("gigachad"):
 		power += aug.v("gigachad", "power")
 	if has_upgrade("all_in"):
@@ -3406,14 +3434,19 @@ func _danger_close(t: Tower, power: float, aoe: float, flyers: bool) -> void:
 ## Barrage tier 3: a line of shells walking up the lane with the most ground foes.
 func _carpet_bomb(t: Tower, power: float, aoe: float) -> void:
 	var d: Dictionary = t.def
-	var counts: Array[int] = [0, 0]
-	var lead: Array[float] = [0.0, 0.0]
+	var counts: Array[int] = []
+	var lead: Array[float] = []
+	counts.resize(maxi(2, Balance.LANES.size()))
+	lead.resize(maxi(2, Balance.LANES.size()))
 	for e: Enemy in enemies:
-		if e.dead or not e.on_lane():
+		if e.dead or not e.on_lane() or e.lane >= counts.size():
 			continue
 		counts[e.lane] += 1
 		lead[e.lane] = maxf(lead[e.lane], e.progress)
-	var li: int = 0 if counts[0] >= counts[1] else 1
+	var li: int = 0
+	for i in counts.size():
+		if counts[i] > counts[li]:
+			li = i   # 0.40: any number of lanes (Last Stand has 64); ties keep the lower lane like before
 	var n: int = int(t.tv(0, 3, "carpet_shells"))
 	var spacing: float = t.tv(0, 3, "carpet_spacing")
 	var start: float = lead[li] + spacing
@@ -4087,6 +4120,8 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 	e.dead = true
 	_spore_on_kill(e)
 	stats["kills"] = int(stats["kills"]) + 1
+	if stand_on():
+		stand.gain_xp(e)   # 0.40 Last Stand: every kill fills the level bar
 	var g: float = enemy_gold_value(e) * aug.set_value("salvage", "kill_gold_mult", 1.0)
 	if e.elite and has_upgrade("bounty_board"):
 		g *= aug.v("bounty_board", "mult")
