@@ -2,6 +2,47 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand, a tower-survival mode (0.39)
+
+jan asked (2026-12-13) for a new mode inspired by arena-survival games (not their card packs): a big tower in the
+middle with the runner on top, foes from every side, and a damage circle on the cursor. Three rounds of questions and a
+concept page with mock-ups (https://claude.ai/artifact/VNag5WQiQHspjULWqrTv1j) came first; jan asked for it to look
+"way more dark fantasy", picked look A "Black Keep" (with a round platform that matches its perspective), new dark foe
+art, towers a little more on theme, darker music and an iron / dark-red HUD, then approved the build.
+
+- **Flow:** title **Last Stand** -> its own page (Continue / New stand) -> its own map select (Hollow Hill) -> runner
+  select (shows the keep shot and lens passive). Own save `user://stand_save.json` (`SaveGame.path(1)`). Maps with
+  `mode: "stand"` in maps.tres are only listed there (`Balance.STAND_MAPS`); `Balance.MODE` says which mode is loaded.
+- **Run:** 3 chapters of 4 minutes (one "wave" each for the wave machinery). The spawner never pauses: a threat budget
+  (`waves_stand.tres` -> `stand.budget`) buys formations (pack, wedge, line, pincer, swarm, siege, hunters, shieldwall,
+  tollers, rally, weavers, kiln, brood, ambush opposite the lens from minute 9) on 64 radial lanes
+  (`Balance.stand_lanes`), foe health follows `hp_ramp`. 24 s before each boss a ring closes from 8 sides, then the boss
+  group (crowned pack / The Breaker / The Breaker behind a crowned shieldwall). Killing every `chief` routs the rest and
+  wins the chapter; past 4:00 the clock runs into overtime. Draft, then the shop. Endless after the win loops
+  `endless_bosses`.
+- **Lens** (`scripts/stand.gd`): radius 30, 4 ticks/s, 12 damage, 5% crits x2.5 (big yellow number + 30 ms hit-stop),
+  hits flyers, armour counts at half (`cursor.armor_mult`). The lens centre fires READY zones and stamps kegs.
+  Shop levels: damage +25%, radius +4, tick rate +12%, crit +5%, no caps. Credited to the new **Lens** damage row.
+- **Runner:** stands on the keep, can't be hit, shoots with a hidden tower of its own kind (`Stand.turret`,
+  `turret_per_chapter`), plus a lens passive per runner (`arena_stand.tres` -> `stand.runners`). Lamplighter, Rook and
+  Latch, whose towers deal little damage, get a 25% stronger lens.
+- **Towers:** free placement, built / moved only in the shop, at most 6 (wrecks count), 3 random kinds on sale per shop
+  (the runner's own in the first). Towers have health (`stand.tower_hp`, grows per tier and per chapter); ground foes
+  attack the towers in their way first (heavies and kilnbacks x2), flyers ignore them. A broken tower becomes a wreck:
+  click to rebuild for 50% of what it cost (upgrades kept), right-click to clear it.
+- **Keep:** 420 health, takes 60% of the core damage, core reflect kept, mends 20% after each chapter, more for gold.
+- **Cards:** 33 `ls_*` cards (`mode: "stand"`) in four new sets Lens, Wake, Rampart, Hoard plus Greentext jokes;
+  Normal drafts never show them and Last Stand drafts show only them.
+- **Look:** Hollow Hill floor from the map maker (dead trees, graves, braziers, banners: `tools/mapmaker/props_dark.py`),
+  the Black Keep model and dark foe / tower atlases (`tools/art_b/dark_stand.py` -> `<key>_dk` atlases, picked through
+  `Enemy.look()` and `Tower.look_key()` only in this mode), fog banks and embers, the `iron` Ornate palette, new loops
+  `stand` and `stand_boss` (`tools/audio/music.py`).
+- **Balance:** bot runs (`--stand=bot`, cursor AI with reaction delay and capped speed): at skill 0.7, 7 of 8 runners won
+  their seed (the loss came at minute 11.6); at skill 0.35, 2 of 3 fell in chapter 3. After a last small raise of the
+  late budget one check run (Warden, seed 5) won with the keep at full health. Normal is untouched: every `--test=`
+  suite passes and the benchmark checksum is still 1387510579.
+- Tests: `--stand=test` (29 checks), `--stand=bot`, `--stand=shots` / `--stand=menushots` (under a display).
+
 ## Smooth 360° movement and new coins (0.38)
 
 jan asked (2026-12-08) for "smooth 360 movement", saw a preview (side-by-side GIF + an exe with an old/new switch) and

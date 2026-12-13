@@ -227,6 +227,39 @@ so run those (and `qol`) one at a time (not in parallel with other runs).
 The autopilot buys towers and upgrades from a fixed plan, prints per-wave results, then presses R on
 the end screen and checks that the restart is clean.
 
+## Last Stand (0.39)
+
+The tower-survival mode lives in `scripts/stand.gd` (class `Stand`, one node made by `Game._ready`). It is on while a map
+with `mode: "stand"` (maps.tres) is loaded: `Balance.MODE == "stand"`, `Game.stand_on()`. Hooks in game.gd / enemy.gd /
+tower.gd / hud.gd all check that, so Normal runs never touch it.
+
+- **Numbers:** `data/arena_stand.tres` -> `stand` (keep, shop, tower health, foe vs tower rules, lens and its levels,
+  runner passives) and `data/waves_stand.tres` -> `stand` (hp_ramp, budget, costs, formations, encircle, bosses).
+  They were first written by `tools/stand/make_tables.py`; `python3 tools/stand/make_tables.py --numbers` rewrites only
+  those numbers (keeps the map maker's floor data in arena_stand.tres). Edit the script or the .tres, not both.
+- **Lanes:** `Balance.stand_lanes()` makes `stand.lanes` straight lanes from just off every screen edge to the keep's
+  foot ellipse (`bastion_rx` x `bastion_ry`), so the lane code (progress, place_on_lane, flyers) works unchanged.
+  `Game.distance_to_lanes` is INF here, so towers may stand anywhere on build ground.
+- **Chapters** are the waves: `Stand.chapter_queue(i)` fills the spawn queue for a whole chapter (seeded by
+  `endless_seed`, cached so a reload replays it). Entries may carry `chief` (the boss group), `hp` and `opp` (Ambush:
+  the lane opposite the lens at spawn time).
+- **Art:** `python3 tools/art_b/dark_stand.py OUT [keys]` renders the dark atlases (`<key>_dk`) and the `keep` still,
+  then `install_game.py OUT .` as usual. `Enemy.look()` and `Tower.look_key()` add `_dk` only in this mode.
+  Hollow Hill: `tools/mapmaker/maps/hollow_hill.py` (props in `tools/mapmaker/props_dark.py`).
+- **Music:** `python3 tools/audio/music.py OUT stand stand_boss`, then ogg as above. `Music` plays them in this mode.
+- **Checks:**
+
+```
+godot --headless --fixed-fps 60 -- --stand=test                       # 29 checks: lanes, queue, shop rules, lens, zones, wrecks, rout, save
+godot --headless --fixed-fps 60 -- --stand=bot --seed=N [--char=id] [--skill=0..1] [--endless=N]
+xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 -- --stand=shots --shots=DIR      # in-game pictures
+xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 -- --stand=menushots --shots=DIR  # its menus
+```
+
+The bot (`scripts/stand_bot.gd`, left out of the export) moves the lens at a capped speed after a reaction delay
+(`--skill` scales both), sweeps through READY zones with foes near them and spends everything in each shop (two lens
+levels per tower upgrade). Run several in parallel; a full 12-minute run takes ~4 minutes headless.
+
 ## Combat performance
 
 - 0.23: F9 / F10 and the Benchmark (see the 0.23 notes in CHANGELOG.md). Code times a system with

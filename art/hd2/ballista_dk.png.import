@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bgwjmrhnropuu"
+path="res://.godot/imported/ballista_dk.png-b1092db7d3a42376b1ef36748aec3e16.image"
+
+[deps]
+
+source_file="res://art/hd2/ballista_dk.png"
+dest_files=["res://.godot/imported/ballista_dk.png-b1092db7d3a42376b1ef36748aec3e16.image"]
+
+[params]
+

@@ -6,12 +6,19 @@ extends RefCounted
 ## continuing replays the wave. The save is deleted when a run ends.
 
 const PATH := "user://run_save.json"
+const STAND_PATH := "user://stand_save.json"   # 0.39: Last Stand keeps its own run (slot 1)
 const VERSION := 4
 const MIN_VERSION := 3
 
 static var disabled: bool = false   # 0.23: the benchmark never touches the run save
-static var _cache: Dictionary = {}
-static var _cached: bool = false
+static var _cache: Dictionary = {}   # slot -> peeked save
+
+
+## 0.39: slot 0 = the Normal run, 1 = the Last Stand run, -1 = the mode of the loaded map.
+static func path(slot: int = -1) -> String:
+	if slot < 0:
+		slot = 1 if Balance.MODE == "stand" else 0
+	return STAND_PATH if slot == 1 else PATH
 
 
 static func snapshot(g: Game) -> Dictionary:
@@ -62,6 +69,7 @@ static func snapshot(g: Game) -> Dictionary:
 		"contract_rewards": g.contract_rewards,
 		"endless_wave": g.endless_wave.duplicate(true) if g.in_endless_wave() else {},
 		"victory_offer": g.victory_offer,
+		"stand": g.stand.snapshot() if g.stand_on() else {},   # 0.39 Last Stand: lens levels, offers, wrecks
 	}
 
 
@@ -123,6 +131,8 @@ static func apply(g: Game, d: Dictionary) -> void:
 		t.overcharge = int(tdict.get("oc", 0))
 		t.unmoved_waves = int(unmoved[ti]) if ti < unmoved.size() else 0
 		ti += 1
+	if g.stand_on():
+		g.stand.apply(d.get("stand", {}))
 	var st: Dictionary = d.get("stats", {})
 	for k: String in st.keys():
 		g.stats[k] = st[k]
@@ -135,19 +145,19 @@ static func apply(g: Game, d: Dictionary) -> void:
 static func write(d: Dictionary) -> void:
 	if disabled:
 		return
-	var f: FileAccess = FileAccess.open(PATH, FileAccess.WRITE)
+	var f: FileAccess = FileAccess.open(path(), FileAccess.WRITE)
 	if f == null:
 		push_warning("could not write save")
 		return
 	f.store_string(JSON.stringify(d))
 	f.close()
-	_cached = false
+	_cache.clear()
 
 
-static func read() -> Dictionary:
-	if not FileAccess.file_exists(PATH):
+static func read(slot: int = -1) -> Dictionary:
+	if not FileAccess.file_exists(path(slot)):
 		return {}
-	var txt: String = FileAccess.get_file_as_string(PATH)
+	var txt: String = FileAccess.get_file_as_string(path(slot))
 	var parsed: Variant = JSON.parse_string(txt)
 	if parsed is Dictionary:
 		var version: int = int((parsed as Dictionary).get("version", 0))
@@ -157,20 +167,20 @@ static func read() -> Dictionary:
 
 
 ## Cached read for the title menu, which asks every frame.
-static func peek() -> Dictionary:
-	if not _cached:
-		_cache = read()
-		_cached = true
-	return _cache
+static func peek(slot: int = 0) -> Dictionary:
+	if not _cache.has(slot):
+		_cache[slot] = read(slot)
+	return _cache[slot]
 
 
-static func exists() -> bool:
-	return not peek().is_empty()
+## The title's Continue asks about the Normal run (slot 0); Last Stand asks about slot 1.
+static func exists(slot: int = 0) -> bool:
+	return not peek(slot).is_empty()
 
 
 static func erase() -> void:
 	if disabled:
 		return
-	if FileAccess.file_exists(PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
-	_cached = false
+	if FileAccess.file_exists(path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path()))
+	_cache.clear()

@@ -43,6 +43,9 @@ func value_on_field() -> int:
 func update(delta: float) -> void:
 	anim += delta
 	var p: Vector2 = game.player.position
+	var auto: bool = Balance.MODE == "stand"   # 0.39 Last Stand: coins fly to the keep on their own
+	if auto:
+		p = game.stand.deck_pos()
 	var reach: float = Balance.econ("pickup_radius") * game.pickup_mult()
 	var life: float = Balance.econ("coin_life") * game.coin_life_mult()
 	for i in range(items.size() - 1, -1, -1):
@@ -54,7 +57,7 @@ func update(delta: float) -> void:
 			var vel: Vector2 = c["vel"]
 			pos += vel * delta
 			c["vel"] = vel * maxf(0.0, 1.0 - 6.0 * delta)
-			if game.player.is_active() and pos.distance_to(p) <= reach:
+			if (auto and float(c["t"]) >= 0.35) or (game.player.is_active() and pos.distance_to(p) <= reach):
 				c["fly"] = true
 			elif float(c["t"]) >= life:
 				game.fx.puff(pos, Color("8a7a4a"))

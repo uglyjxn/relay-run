@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_maps1")
-notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go)."
+notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go). 0.39: mode = stand marks a Last Stand map (its own title button and map select, not in the Normal list)."
 data = {
 "default": "alpha",
 "maps": [{
@@ -63,5 +63,13 @@ data = {
 "tier": "Expert",
 "name": "Waystone Divide",
 "waves": "res://data/waves_waystone.tres"
+}, {
+"arena": "res://data/arena_stand.tres",
+"desc": "Hollow Hill, a barrow hill at dusk. No roads: foes come from every side and break your towers first. Hold the Black Keep with the lens for twelve minutes and three bosses. Then Endless.",
+"id": "hollow",
+"mode": "stand",
+"tier": "Advanced",
+"name": "Hollow Hill",
+"waves": "res://data/waves_stand.tres"
 }]
 }

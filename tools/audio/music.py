@@ -482,8 +482,47 @@ def menu():
     return s
 
 
+PHRYGIAN = [0, 1, 3, 5, 7, 8, 10]
+
+
+def stand():
+    # 0.39 Last Stand: D phrygian 4/4, slow and heavy: low string drone, pulsing synth bass, a tolling bell,
+    # a sparse dark music-box line and a heartbeat frame drum
+    prog = [0, 0, 1, 1, 5, 5, 6, 0] * 2
+    s = Song("stand", 50, PHRYGIAN, 84, 4, 16, prog, 909)
+    s.comp_hold("strings", -1, 0.34, rev=0.6)
+    s.bass_oompah("synth_bass", -2, 0.5, pattern="eighths")
+    s.melody("strings", 0, 0.26, pan=-0.2, rev=0.5, density=0.3, seed=91)
+    s.melody("musicbox", 1, 0.22, pan=0.25, rev=0.65, bars=range(8, 16), density=0.35, seed=92)
+    for b in range(0, 16, 2):
+        s.note("bell", s.deg_to_midi(s.chord(b)[0], -1), b, 0, 3, 0.4, 0.0, 0.75)
+    s.perc_pattern("frame", [(0, 1.0), (0.5, 0.55), (2, 0.85), (2.5, 0.45)], 0.6)
+    s.perc_pattern("tom", [(3, 0.7), (3.5, 0.9)], 0.4, every=4, pan=-0.2, bars=range(8, 16))
+    s.perc_pattern("cymbal", [(0, 1.0)], 0.3, every=8)
+    return s
+
+
+def stand_boss():
+    # 0.39 Last Stand boss minute: C# phrygian 138, war drums, low brass stabs, string ostinato
+    prog = [0, 0, 1, 0, 5, 5, 6, 1] * 2
+    s = Song("stand_boss", 49, PHRYGIAN, 138, 4, 16, prog, 919)
+    s.bass_oompah("synth_bass", -1, 0.65, pattern="eighths")
+    s.arpeggio("strings", 0, 0.3, 0.5, (0, 1, 0, 2), pan=-0.3, rev=0.3)
+    for b in range(16):
+        for beat in ([0, 0.75, 2] if b % 2 == 0 else [0, 2.5, 3]):
+            for dg in s.chord(b):
+                s.note("brass", s.deg_to_midi(dg, -1), b, beat, 0.45, 0.4, 0.15, 0.3)
+    s.melody("brass", 0, 0.42, pan=-0.1, bars=range(8, 16), density=0.6, seed=93)
+    s.perc_pattern("kick", [(0, 1.0), (0.75, 0.7), (2, 1.0), (2.75, 0.6)], 0.8)
+    s.perc_pattern("tom", [(1, 0.6), (3, 0.8), (3.5, 1.0)], 0.55, pan=0.2)
+    s.perc_pattern("frame", [(i * 0.5, 1.0 if i % 2 == 0 else 0.5) for i in range(8)], 0.3, pan=-0.35)
+    s.perc_pattern("cymbal", [(0, 1.0)], 0.55, every=4)
+    return s
+
+
 SONGS = dict(noon=noon, golden_hour=golden, dusk=dusk, night=night, night_market=night_market,
-             deepest_night=deepest_night, boss=boss, menu=menu)
+             deepest_night=deepest_night, boss=boss, menu=menu,
+             stand=stand, stand_boss=stand_boss)
 
 
 def build(outdir, names=None):

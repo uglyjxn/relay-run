@@ -377,8 +377,9 @@ _lib = None
 def lib():
     global _lib
     if _lib is None:
-        import props_lush
+        import props_lush, props_dark
         _lib = props_lush.build_lib()
+        props_dark.add(_lib)   # 0.39 Last Stand (Hollow Hill): keys deadtree*, grave*, brazier, stakes*, banner, dpillar*, dboulder*, dbush*
     return _lib
 
 

@@ -275,6 +275,15 @@ func _spawn_frozen_line(from: Vector2, to: Vector2, n: int) -> Array[Enemy]:
 	return arr
 
 
+## 0.39: augments of the Normal pool (Last Stand cards have mode "stand").
+func _normal_augments() -> int:
+	var n: int = 0
+	for id: String in Balance.AUGMENTS.keys():
+		if String(Balance.AUGMENTS[id].get("mode", "")) != "stand":
+			n += 1
+	return n
+
+
 func _test_combo() -> void:
 	match step:
 		0:
@@ -2936,7 +2945,7 @@ func _test_maps() -> void:
 	game.cycle_map(-1)
 	check(Balance.MAP_ID == "alpha" and game.arena.floor_tex != null, "Back on the Alpha Map with its floor")
 	game.continue_run()
-	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Continue loads the saved run's map")
+	check(Balance.MAP_ID == "switchback" and Settings.map == "switchback", "Continue loads the saved run's map (%s, %s)" % [Balance.MAP_ID, Settings.map])
 	# a save from before the map selector (no "map" key) is an Alpha Map run
 	snap.erase("map")
 	SaveGame.write(snap)
@@ -2979,7 +2988,7 @@ func _test_menus() -> void:
 	carried["settings"] = saved_settings
 	check(game.state == Game.State.TITLE and game.menu_screen() == "title", "Game opens on the title menu")
 	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
-	check(ids == ["new", "settings", "quit"], "No save: title offers New run, Settings, Quit %s" % str(ids))
+	check(ids == ["new", "stand", "settings", "quit"], "No save: title offers New run, Last Stand, Settings, Quit %s" % str(ids))
 	_select("settings")
 	await _press("ui_accept")
 	check(game.menu_screen() == "settings", "Settings opens from the title")
@@ -4681,6 +4690,8 @@ func _test_augments3() -> void:
 	var rar: Dictionary = {}
 	for id: String in Balance.AUGMENTS.keys():
 		var a: Dictionary = Balance.AUGMENTS[id]
+		if String(a.get("mode", "")) == "stand":
+			continue   # 0.39: Last Stand cards are counted by --stand=test
 		rar[String(a["rarity"])] = int(rar.get(String(a["rarity"]), 0)) + 1
 		if String(a.get("tag", "")) == "greentext":
 			jokes += 1
@@ -5136,7 +5147,7 @@ func _test_augments5() -> void:
 	game.forced_augment = "-"
 	game.gold = 20000
 	var p: Player = game.player
-	check(Balance.AUGMENTS.size() == 189, "189 augments in the pool (%d)" % Balance.AUGMENTS.size())
+	check(_normal_augments() == 189, "189 augments in the pool (%d)" % _normal_augments())
 	for id: String in ["spring_steel", "long_reach", "trappers_stride", "cage_fee", "snare_drum", "spring_cleaning", "choir_practice", "bare_steel", "vigil", "napalm", "flak_screen", "faraday_suit", "static_cling", "kick_em", "cross_training", "masterwork", "proving_ground", "full_roster", "mixed_bag", "franchise", "overtime", "afterglow", "keg_stand"]:
 		check(Balance.AUGMENTS.has(id) and String(Balance.AUGMENTS[id].get("desc", "")) != "", "%s is in the pool with a card text" % id)
 	# ---- C.D.S.
@@ -6599,7 +6610,7 @@ func _test_augments34() -> void:
 	for id: String in Balance.AUGMENTS.keys():
 		if ["prism", "spore", "winch", "cds"].has(String(Balance.AUGMENTS[id].get("tower", ""))):
 			n34 += 1
-	check(Balance.AUGMENTS.size() == 189 and n34 == 36, "189 augments, 36 for the newer towers (%d, %d)" % [Balance.AUGMENTS.size(), n34])
+	check(_normal_augments() == 189 and n34 == 36, "189 augments, 36 for the newer towers (%d, %d)" % [_normal_augments(), n34])
 	game._start_run()
 	game._enter_build("")
 	game.gold = 5000

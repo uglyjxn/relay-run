@@ -188,7 +188,22 @@ func can_stamp_keg() -> bool:
 
 
 func can_be_hit() -> bool:
+	if Balance.MODE == "stand":
+		return false   # 0.39 Last Stand: the runner stands on the keep, out of reach
 	return is_active() and iframe_t <= 0.0 and dash_t <= 0.0
+
+
+## 0.39 Last Stand: the runner stands still on the keep and turns to look at the lens.
+func stand_face(v: Vector2, delta: float) -> void:
+	vel = Vector2.ZERO
+	moving = false
+	dash_t = 0.0
+	ko_t = 0.0
+	if v.length_squared() > 4.0:
+		facing = v.normalized()
+	step_anim += delta * 2.0
+	_update_look(delta, Balance.PLAYER)
+	queue_redraw()
 
 
 func update(delta: float) -> void:
@@ -672,8 +687,10 @@ func _draw_body() -> void:
 			var a: float = float(i + 1) / float(trail.size() + 1) * 0.4
 			draw_circle(trail[i] - position, 4.0, Color(0.6, 0.95, 1.0, a))
 	var hop_lift: float = _hop_height()
+	if Balance.MODE == "stand" and game.stand != null:
+		hop_lift += game.stand.deck_lift()   # 0.39 Last Stand: on top of the keep (no ground shadow)
 	# shadow (none on a cliff face: the runner is up against the rock)
-	if cliff_move == "" or airborne():
+	if Balance.MODE != "stand" and (cliff_move == "" or airborne()):
 		var shadow_scale: float = 1.0 - float(p["hop_shadow_shrink"]) * hop_lift / float(p["hop_height"])
 		draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45) * shadow_scale)
 		draw_circle(Vector2.ZERO, 7.0, Color(0, 0, 0, 0.35))

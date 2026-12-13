@@ -382,6 +382,8 @@ func _draw_lane_and_ground() -> void:
 	var chev: Color = Color("f4e0c0").lerp(Color("ffe8b0"), lamps) if art else Color("8a6c50")
 	# lanes (the floor art already has the brick road)
 	for li in Balance.LANES.size():
+		if Balance.MODE == "stand":
+			break   # 0.39 Last Stand: no roads, foes come straight in from every edge
 		var pts: PackedVector2Array = PackedVector2Array(Balance.LANES[li])
 		if not art:
 			draw_polyline(pts, Color("4a382e"), 22.0)
@@ -543,6 +545,8 @@ func _draw_spots_and_core() -> void:
 	# 0.16: no fixed build spots; in the build phase the placement preview is drawn instead
 	if game.state == Game.State.BUILD:
 		_draw_placement()
+	if Balance.MODE == "stand":
+		return   # 0.39 Last Stand: the keep is drawn by Stand.KeepArt
 	# core
 	var cp: Vector2 = Balance.CORE_POS
 	draw_circle(cp, Balance.CORE_RADIUS + 3.0, Color(0.2, 0.6, 0.9, 0.12 + 0.05 * sin(anim * 3.0)))

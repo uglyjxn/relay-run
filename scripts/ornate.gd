@@ -18,6 +18,13 @@ static func pal() -> Dictionary:
 			"metal": Color("9aa6c8"), "metal_hi": Color("e4ecff"), "metal_lo": Color("4a5272"),
 			"glow": Color("6fe3ff"), "gem": Color("6fe3ff"), "title": Color("dff6ff"),
 		}
+	if style == "iron":
+		# 0.39 Last Stand: blackened iron + dried-blood red
+		return {
+			"fill": Color("1a1416"), "fill2": Color("231b1d"), "bar": Color("141012"),
+			"metal": Color("8a8088"), "metal_hi": Color("cfc4c8"), "metal_lo": Color("3a3236"),
+			"glow": Color("e0483a"), "gem": Color("b0261e"), "title": Color("f0d8cc"),
+		}
 	return {
 		"fill": Color("2a1d1c"), "fill2": Color("36261f"), "bar": Color("221815"),
 		"metal": Color("d69a48"), "metal_hi": Color("ffe39a"), "metal_lo": Color("6b4418"),

@@ -7,6 +7,296 @@ script = ExtResource("1_eq05b")
 notes = "0.34: 189 augments (24 for Prism Relay, Spore Still, Kite Winch and C.D.S.; jan took all of the pick page). 0.32: 165 augments (16 runner-only ones for Vesper, Bracken, Rook and Latch, 4 each). 0.28: 149 augments (6 for the new towers: Hot Lens, Kaleidoscope, Bloom Season, Thick Fog, Long Line, Kite Fight). 0.20 (jan): rerolls_per_slot 2 (was 1); draft_every = a draft after waves 1, 1 + draft_every, ... (plus the start draft and the Endless offer); one card per draft can be frozen into the next draft. 0.20: 143 augments (23 from Workshop 2: C.D.S., Bell Ward, Mortar Firebed / Flak, Storm Cloak, status, crosspath, tower cap, Endless (endless = only offered in Endless), Glimmer, Sapper). 0.17: 120 augments (18 new: Hot Spot ... Lucky Coin), no max caps any more, Fresh cards first in drafts, 5 reworks (All In, Magnet Dash = pickpocket, Coupon, Underdog = overclock, Second Wind). 0.15: 102 augments: 16 runner-only ones (runner = only offered to that runner; kit = changes to that runner's kit numbers: add / mult / set) and 6 new general ones. 0.14: 80 augments, 16 joke ones in the Greentext set. Augments (picked 1 of 3 at the start and after every wave), rarities, synergy sets and rerolls per draft card. tower = the tower an augment is built for (shown on its card). 0.34 (jan): a card with tower only joins drafts once that tower was built this run (the runner's own tower counts from the start); needs = every tower listed must be built too, needs_any = at least one of them."
 data = {
 "augments": {
+"ls_wide_lens": {
+"name": "Wide Lens",
+"rarity": "standard",
+"tag": "lens",
+"mode": "stand",
+"desc": "The lens is 20% wider.",
+"radius_mult": 1.2
+},
+"ls_rapid_lens": {
+"name": "Rapid Lens",
+"rarity": "standard",
+"tag": "lens",
+"mode": "stand",
+"desc": "The lens ticks 30% faster but each tick deals 10% less.",
+"rate_mult": 1.3,
+"dmg_mult": 0.9
+},
+"ls_keen_lens": {
+"name": "Keen Lens",
+"rarity": "standard",
+"tag": "lens",
+"mode": "stand",
+"desc": "Lens crit chance +10%, crits deal +1x more.",
+"chance": 0.1,
+"mult_add": 1.0
+},
+"ls_heavy_lens": {
+"name": "Heavy Lens",
+"rarity": "standard",
+"tag": "lens",
+"mode": "stand",
+"desc": "Lens ticks ignore armour (normally half of it counts)."
+},
+"ls_frost_lens": {
+"name": "Frost Lens",
+"rarity": "rare",
+"tag": "lens",
+"mode": "stand",
+"desc": "Foes in the lens are slowed 35%. The lens turns ice blue.",
+"slow": 0.35,
+"time": 0.6
+},
+"ls_arc_lens": {
+"name": "Arc Lens",
+"rarity": "rare",
+"tag": "lens",
+"mode": "stand",
+"desc": "Every tick arcs from the centre to 2 foes just outside the lens for 50% damage.",
+"count": 2,
+"mult": 0.5
+},
+"ls_focus_lens": {
+"name": "Focus Lens",
+"rarity": "rare",
+"tag": "lens",
+"mode": "stand",
+"desc": "Hold the lens still for 0.5s: it narrows to 70% and deals double.",
+"after": 0.5,
+"radius_mult": 0.7,
+"dmg_mult": 2.0
+},
+"ls_executioner": {
+"name": "Executioner",
+"rarity": "rare",
+"tag": "lens",
+"mode": "stand",
+"desc": "Lens ticks deal triple to foes under 25% health.",
+"below": 0.25,
+"mult": 3.0
+},
+"ls_twin_lens": {
+"name": "Twin Lens",
+"rarity": "mythic",
+"tag": "lens",
+"mode": "stand",
+"desc": "A second lens (60% size and damage) trails behind the first.",
+"radius_mult": 0.6,
+"dmg_mult": 0.6
+},
+"ls_slam": {
+"name": "Slam",
+"rarity": "mythic",
+"tag": "lens",
+"mode": "stand",
+"desc": "Click to slam: triple damage in a 50% wider ring, knocks foes back. 4s cooldown.",
+"cd": 4.0,
+"radius_mult": 1.5,
+"mult": 3.0,
+"push": 22.0
+},
+"ls_chalk_wake": {
+"name": "Chalk Wake",
+"rarity": "standard",
+"tag": "wake",
+"mode": "stand",
+"desc": "A fast sweep through a foe chips it for 6 (grows with lens damage).",
+"speed": 250.0,
+"damage": 6.0
+},
+"ls_tailwind": {
+"name": "Tailwind Lens",
+"rarity": "standard",
+"tag": "wake",
+"mode": "stand",
+"desc": "For 2s after a special the lens ticks 50% faster.",
+"time": 2.0,
+"rate_mult": 1.5
+},
+"ls_ember_trail": {
+"name": "Ember Trail",
+"rarity": "rare",
+"tag": "wake",
+"mode": "stand",
+"desc": "The lens leaves embers behind it for 2s: ground foes on them burn 15/s.",
+"gap": 18.0,
+"time": 2.0,
+"dps": 15.0
+},
+"ls_undertow": {
+"name": "Undertow",
+"rarity": "rare",
+"tag": "wake",
+"mode": "stand",
+"desc": "Foes in the lens are dragged toward its centre.",
+"pull": 18.0
+},
+"ls_sweeper": {
+"name": "Sweeper",
+"rarity": "rare",
+"tag": "wake",
+"mode": "stand",
+"desc": "A special fired within 2s of another gets +30% power.",
+"window": 2.0,
+"power": 0.3
+},
+"ls_afterimage": {
+"name": "Afterimage",
+"rarity": "mythic",
+"tag": "wake",
+"mode": "stand",
+"desc": "Every special sends a shockwave from the lens: 40 damage around it.",
+"radius": 50.0,
+"damage": 40.0
+},
+"ls_stone_skin": {
+"name": "Stone Skin",
+"rarity": "standard",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Towers have 40% more health.",
+"hp_mult": 1.4
+},
+"ls_keep_walls": {
+"name": "Keep Walls",
+"rarity": "standard",
+"tag": "rampart",
+"mode": "stand",
+"desc": "The keep gets +100 max health and heals 100.",
+"core_hp": 100.0,
+"heal": 100.0
+},
+"ls_rebuild": {
+"name": "Rebuild",
+"rarity": "standard",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Rebuilding a wreck costs 25% instead of 50%, and it comes back at full health.",
+"cost_mult": 0.5,
+"hp_mult": 1.0
+},
+"ls_mortar_holes": {
+"name": "Murder Slits",
+"rarity": "standard",
+"tag": "rampart",
+"mode": "stand",
+"desc": "The runner on the keep shoots 30% faster.",
+"rate_mult": 1.3
+},
+"ls_thornwall": {
+"name": "Thornwall",
+"rarity": "rare",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Foes hitting a tower take half of that damage back.",
+"mult": 0.5
+},
+"ls_murder_holes": {
+"name": "Murder Holes",
+"rarity": "rare",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Foes at the keep take 25 damage a second, through armour.",
+"dps": 25.0
+},
+"ls_watchfire": {
+"name": "Watchfire",
+"rarity": "rare",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Towers within 90 of the keep attack 20% faster.",
+"reach": 90.0,
+"rate_mult": 1.2
+},
+"ls_iron_will": {
+"name": "Iron Will",
+"rarity": "rare",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Below 30% keep health, towers and the lens deal 40% more.",
+"below": 0.3,
+"mult": 1.4
+},
+"ls_bulwark_ring": {
+"name": "Bulwark Ring",
+"rarity": "mythic",
+"tag": "rampart",
+"mode": "stand",
+"desc": "Every 20s the keep shoves ground foes near it back and stuns them.",
+"every": 20.0,
+"radius": 70.0,
+"push": 40.0,
+"stun": 0.6
+},
+"ls_war_chest": {
+"name": "War Chest",
+"rarity": "standard",
+"tag": "hoard",
+"mode": "stand",
+"desc": "+120 gold now.",
+"gold": 120.0
+},
+"ls_interest": {
+"name": "Interest",
+"rarity": "standard",
+"tag": "hoard",
+"mode": "stand",
+"desc": "Each shop pays 8% of your unspent gold.",
+"rate": 0.08
+},
+"ls_scavenger": {
+"name": "Scavenger",
+"rarity": "standard",
+"tag": "hoard",
+"mode": "stand",
+"desc": "Kills drop +1 gold. Clearing a wreck pays back 25% of it.",
+"per_kill": 1.0,
+"refund": 0.25
+},
+"ls_bounty_board": {
+"name": "Bounty Board",
+"rarity": "rare",
+"tag": "hoard",
+"mode": "stand",
+"desc": "Crowned foes drop +20 gold and bosses pay 50% more.",
+"per_elite": 20.0,
+"boss_mult": 1.5
+},
+"ls_tithe": {
+"name": "Tithe",
+"rarity": "rare",
+"tag": "hoard",
+"mode": "stand",
+"desc": "Every 30s of a chapter pays 12 gold.",
+"every": 30.0,
+"gold": 12.0
+},
+"ls_mouse_enjoyer": {
+"name": "Mouse Enjoyer",
+"rarity": "standard",
+"tag": "greentext",
+"mode": "stand",
+"desc": "The lens deals 15% more while you move it fast.",
+"speed": 200.0,
+"mult": 1.15
+},
+"ls_gamer_grip": {
+"name": "Gamer Grip",
+"rarity": "rare",
+"tag": "greentext",
+"mode": "stand",
+"desc": "Lens crit chance +15%, but crits no longer freeze the frame.",
+"chance": 0.15
+},
+"ls_copium_wall": {
+"name": "Copium Wall",
+"rarity": "mythic",
+"tag": "greentext",
+"mode": "stand",
+"desc": "The first time the keep would fall, it holds at 1 health."
+},
 "relay_chain": {
 "desc": "A Refraction that passes another Prism Relay fires again from it at the most foes, at full damage (each Prism once per special).",
 "name": "Relay Chain",
@@ -1571,6 +1861,58 @@ data = {
 "frozen_slot_rerolls": 0,
 "draft_every": 2,
 "sets": {
+"lens": {
+"color": Color(0.9098, 0.3608, 0.2745, 1.0),
+"name": "Lens",
+"tiers": [{
+"count": 2,
+"desc": "Lens damage +15%",
+"damage_mult": 1.15
+}, {
+"count": 4,
+"desc": "Lens radius +15%",
+"radius_mult": 1.15
+}]
+},
+"wake": {
+"color": Color(1.0, 0.6902, 0.4392, 1.0),
+"name": "Wake",
+"tiers": [{
+"count": 2,
+"desc": "Special cooldowns -10%",
+"special_cd_mult": 0.9
+}, {
+"count": 4,
+"desc": "Specials +20% power",
+"special_power": 0.2
+}]
+},
+"rampart": {
+"color": Color(0.6588, 0.6275, 0.7216, 1.0),
+"name": "Rampart",
+"tiers": [{
+"count": 2,
+"desc": "Towers +25% health",
+"tower_hp_mult": 1.25
+}, {
+"count": 4,
+"desc": "The keep takes 20% less damage",
+"core_damage_mult": 0.8
+}]
+},
+"hoard": {
+"color": Color(1.0, 0.8471, 0.2902, 1.0),
+"name": "Hoard",
+"tiers": [{
+"count": 2,
+"desc": "Kill gold +20%",
+"kill_gold_mult": 1.2
+}, {
+"count": 4,
+"desc": "Boss gold doubled",
+"boss_mult": 2.0
+}]
+},
 "greentext": {
 "color": Color(0.470588, 0.8, 0.290196, 1),
 "name": "Greentext",
