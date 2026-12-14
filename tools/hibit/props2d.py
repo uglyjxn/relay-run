@@ -5,7 +5,7 @@ from scipy import ndimage as ndi
 import pix as X
 from pix import ellipse_cap, Canvas, ramp, sphere, cyl_v, noise, lam_tone
 
-GREENS = ['#3f7a30', '#2f6a3e', '#5a7c26']
+GREENS = ['#3f7a30', '#2f6a3e', '#5a7c26', '#2c4a34']
 BARK = '#6a4a3a'
 WOOD = '#8a5a3a'
 WOOD_D = '#6a4430'
@@ -526,6 +526,7 @@ def scale_tiles(c, mask, rmp, normal, seed=1, tw=7, th=5, base=3.2, moss=None):
     out = v > edge_r + 0.2
     slope = (yy - top) / max(np.nonzero(mask)[0].max() - top, 1) * -0.6
     tid = r * 1000 + (xx + off) // tw
+    tid = np.clip(tid, 0, None)
     var = rng.uniform(-0.5, 0.5, int(tid.max()) + 2)[tid]
     tone = base + var + slope - u * 0.18
     tone = np.where(v == 0, base - 1.5 + slope, tone)
@@ -867,3 +868,263 @@ def keep(seed=1, lit=True, banner_col='#8a2a2a'):
 
 
 KEEP_DECK = 4 + 7 + 22 - 1 - 4 + 46 - 2     # foot -> top deck centre (see keep)
+
+
+# ---------------------------------------------------------------- round 4: cozy dark fantasy
+def shear(c, lean, fy):
+    """lean a finished canvas: rows shift sideways by (fy - y) * lean (crooked old houses)"""
+    H, W = c.H, c.W
+    for y in range(H):
+        d = int(round((fy - y) * lean))
+        if d == 0:
+            continue
+        for arr in (c.rgb, c.n):
+            arr[y] = np.roll(arr[y], d, axis=0)
+        for arr in (c.a, c.e, c.pid, c.ink):
+            arr[y] = np.roll(arr[y], d)
+        if hasattr(c, 'sep_mask'):
+            c.sep_mask[y] = np.roll(c.sep_mask[y], d)
+    return c
+
+
+def old_house(seed=1, lit=True, tall=False, lean=0.0, roof=3, wall='timber', w=None, ivy=False):
+    """crooked old house: darker plaster, slate or plum roof, sagging, a little lean"""
+    global PLASTER, ROOFT
+    keep_p, keep_r = PLASTER, ROOFT
+    PLASTER = '#a8957a'
+    ROOFT = ['#8a3a30', '#5a3e5a', '#454a5e', '#4e4038']
+    try:
+        if tall:
+            c, f = cottage(seed, w=w or 54, wall_h=52, roof_h=30, lit=lit, roof=roof, wall=wall, chimney=True, dormer=True,
+                           clutter=False, ivy=ivy)
+        else:
+            c, f = cottage(seed, w=w or 66, wall_h=38, roof_h=30, lit=lit, roof=roof, wall=wall, ivy=ivy)
+    finally:
+        PLASTER, ROOFT = keep_p, keep_r
+    if lean:
+        pad = int(abs(lean) * c.H) + 2
+        c2 = Canvas(c.W + 2 * pad, c.H)
+        for nm in ('rgb', 'n'):
+            getattr(c2, nm)[:, pad:pad + c.W] = getattr(c, nm)
+        for nm in ('a', 'e', 'pid', 'ink'):
+            getattr(c2, nm)[:, pad:pad + c.W] = getattr(c, nm)
+        c2.sep_mask = np.zeros((c2.H, c2.W), bool)
+        if hasattr(c, 'sep_mask'):
+            c2.sep_mask[:, pad:pad + c.W] = c.sep_mask
+        c2._pid = c._pid
+        c = shear(c2, lean, f[1])
+        f = (f[0] + pad, f[1])
+    return c, f
+
+
+def _branch(c, mask_acc, x, y, ang, length, width, depth, rng):
+    if depth == 0 or length < 3:
+        return
+    x2, y2 = x + np.cos(ang) * length, y - np.sin(ang) * length
+    seg = c.m('line', [(x, y), (x2, y2)], max(int(round(width)), 1))
+    mask_acc |= seg
+    n = 2 if depth > 1 else rng.integers(1, 3)
+    for k in range(n):
+        da = rng.uniform(0.35, 0.75) * (1 if k == 0 else -1)
+        _branch(c, mask_acc, x2, y2, ang + da + rng.uniform(-0.15, 0.15), length * rng.uniform(0.6, 0.78), width * 0.62, depth - 1, rng)
+
+
+def dead_tree(seed=1, size=1.0, lantern=True):
+    rng = np.random.default_rng(seed)
+    W, H = int(90 * size), int(100 * size)
+    c = Canvas(W, H)
+    fx, fy = W // 2, H - 4
+    yy, xx = np.mgrid[0:H, 0:W]
+    acc = np.zeros((H, W), bool)
+    trunk_top = fy - 34 * size
+    acc |= c.m('poly', [(fx - 6 * size, fy), (fx - 3 * size, trunk_top), (fx + 3 * size, trunk_top), (fx + 7 * size, fy)])
+    acc |= c.m('poly', [(fx - 12 * size, fy + 1), (fx - 4, fy - 6 * size), (fx, fy)]) | c.m('poly', [(fx + 13 * size, fy + 1), (fx + 4, fy - 7 * size), (fx, fy)])
+    for a0 in (1.2, 1.9, 1.55):
+        _branch(c, acc, fx + rng.uniform(-2, 2), trunk_top + 2, a0 + rng.uniform(-0.1, 0.1), 16 * size, 4 * size, 4, rng)
+    n, lam = cyl_v(W, H, fx, 8 * size)
+    bk = ramp('#5a4a4a', 7)
+    t = lam_tone(lam, 1.0, 4.4) + (noise(H, W, 2, seed, 1) - 0.5) * 0.8
+    c.part(acc, bk, t, n)
+    groove = acc & (np.sin(xx * 1.9 + noise(H, W, 5, seed + 1, 1) * 5) > 0.85) & (yy > trunk_top)
+    c.darken(groove, 0.65)
+    if lantern:
+        ys, xs = np.nonzero(acc & (yy < trunk_top - 8) & ((xx - fx) > 10))
+        if len(ys):
+            i = np.argmax(xs - ys * 0.2); lx, ly = xs[i] - 2, ys[i] + 1
+            c.part(c.m('rect', lx, ly, lx + 1, ly + 5), ramp('#3e3c4a', 7), 2.0, X.SOUTH[0])
+            c.part(c.m('rect', lx - 2, ly + 5, lx + 3, ly + 11), ramp('#3e3c4a', 7), 2.0, X.SOUTH[0])
+            c.part(c.m('rect', lx - 1, ly + 6, lx + 2, ly + 10), ramp('#f0a040', 7), 5.0, X.SOUTH[0], emit=1.0)
+    return c, (fx, fy)
+
+
+def graves(seed=1, n=3):
+    rng = np.random.default_rng(seed)
+    c = Canvas(18 * n + 14, 34)
+    fy = 30
+    st = ramp('#7a7884', 7)
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    order = list(range(n))
+    for i in order:
+        x = 8 + i * 18 + int(rng.integers(-3, 4)); y = fy - int(rng.integers(0, 8))
+        kind = rng.integers(0, 3)
+        tilt = rng.uniform(-0.12, 0.12)
+        if kind == 0:
+            m = c.m('rect', x - 5, y - 14, x + 5, y) | c.m('ellipse', x, y - 14, 5, 4)
+        elif kind == 1:
+            m = c.m('rect', x - 1, y - 18, x + 2, y) | c.m('rect', x - 5, y - 14, x + 6, y - 11)
+        else:
+            m = c.m('rect', x - 6, y - 10, x + 6, y) | c.m('poly', [(x - 6, y - 10), (x, y - 15), (x + 6, y - 10)])
+        c.part(m, st, 3.2 + (xx < x - 2) * 1.0 - (xx > x + 3) * 0.9 + (noise(c.H, c.W, 2, seed + i, 1) - 0.5) * 0.6, X.SOUTH[0], sep=True)
+        mo = m & (yy > y - 4) & (rng.random((c.H, c.W)) < 0.6)
+        c.part(mo, ramp('#4a6a3a', 7), 3.0, X.SOUTH[0])
+        c.px([(x - 2, y - 9), (x - 1, y - 9), (x, y - 9), (x + 1, y - 9), (x - 1, y - 7), (x, y - 7)], st[1])
+        c.part(c.m('ellipse', x, y + 1, 7, 2) & ~m, ramp('#4a3a30', 7), 2.0, X.UP[0])
+        if rng.random() < 0.6:
+            cx_ = x + 5
+            c.part(c.m('rect', cx_, y - 3, cx_ + 2, y + 1), ramp('#e0d4b8', 7), 4.0, X.SOUTH[0])
+            c.px([(cx_, y - 4)], '#ffd070', emit=1.0); c.px([(cx_, y - 5)], '#fff0b0', emit=1.0)
+    return c, (c.W // 2, fy)
+
+
+def brazier(seed=1, lit=True):
+    c = Canvas(22, 34)
+    fx, fy = 11, 31
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    ir = ramp('#3e3a46', 7)
+    for (a, b) in (((fx - 6, fy), (fx - 2, fy - 13)), ((fx + 6, fy), (fx + 2, fy - 13)), ((fx, fy + 1), (fx, fy - 13))):
+        c.part(c.m('line', [a, b], 2), ir, 2.6 + (xx < fx) * 1.0, X.SOUTH[0])
+    bowl = c.m('ellipse', fx, fy - 15, 8, 4) | c.m('rect', fx - 8, fy - 17, fx + 9, fy - 14)
+    c.part(bowl, ir, 2.4 + (xx < fx - 2) * 1.2 + (yy == fy - 17) * 1.4, X.SOUTH[0])
+    c.part(c.m('ellipse', fx, fy - 17, 7, 2), ramp('#5a2a1a', 7), 2.0, X.UP[0], emit=0.6 if lit else 0)
+    if lit:
+        fl = c.m('poly', [(fx - 6, fy - 17), (fx - 3, fy - 25), (fx - 1, fy - 21), (fx + 1, fy - 30), (fx + 3, fy - 22), (fx + 5, fy - 26), (fx + 7, fy - 17)])
+        fr = ramp('#ff8a2a', 7)
+        c.part(fl, fr, 3.6 + (np.abs(xx - fx) < 3) * 1.4 + (yy > fy - 21) * 1.0, X.SOUTH[0], emit=1.0)
+        c.px([(fx, fy - 19), (fx + 1, fy - 20), (fx - 1, fy - 19)], '#fff4c0', emit=1.0)
+    return c, (fx, fy)
+
+
+def lantern_post(seed=1, lit=True):
+    """crooked wooden post with a hanging lantern on an arm"""
+    c = Canvas(26, 50)
+    fx, fy = 8, 47
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    wd = ramp('#5a4434', 7)
+    c.part(c.m('poly', [(fx - 2, fy), (fx - 1, fy - 40), (fx + 2, fy - 40), (fx + 2, fy)]), wd, 3.0 + (xx < fx) * 1.0, X.SOUTH[0])
+    c.part(c.m('line', [(fx, fy - 38), (fx + 13, fy - 41)], 2), wd, 3.4, X.SOUTH[0])
+    c.part(c.m('line', [(fx + 1, fy - 31), (fx + 7, fy - 39)], 1), wd, 2.6, X.SOUTH[0])
+    lx = fx + 12
+    ir = ramp('#3e3c4a', 7)
+    c.part(c.m('rect', lx, fy - 40, lx + 1, fy - 36), ir, 2.0, X.SOUTH[0])
+    c.part(c.m('poly', [(lx - 3, fy - 33), (lx + 0.5, fy - 37), (lx + 4, fy - 33)]), ir, 3.0, X.UP[0])
+    c.part(c.m('rect', lx - 3, fy - 33, lx + 4, fy - 25), ir, 2.0, X.SOUTH[0])
+    c.part(c.m('rect', lx - 2, fy - 32, lx + 3, fy - 26), ramp('#f0a040', 7), 4.8 + (yy < fy - 30) * 1.0, X.SOUTH[0], emit=1.0 if lit else 0)
+    c.part(c.m('rect', lx - 3, fy - 25, lx + 4, fy - 24), ir, 3.0, X.SOUTH[0])
+    c.part(c.m('ellipse', fx, fy, 4, 1.5), ramp('#4a3a30', 7), 2.0, X.UP[0])
+    return c, (fx, fy)
+
+
+def pumpkins(seed=1):
+    rng = np.random.default_rng(seed)
+    c = Canvas(30, 18)
+    fy = 15
+    for (x, r, lit) in ((8, 5, False), (18, 6, True), (25, 3.5, False)):
+        n, lam = sphere(c.W, c.H, x - 1, fy - r - 1, r + 1, r * 0.85)
+        m = c.m('ellipse', x, fy - r * 0.8, r, r * 0.8)
+        c.part(m, ramp('#c86a2a', 7), lam_tone(lam, 1.2, 5.0) + ((np.mgrid[0:c.H, 0:c.W][1] - x) % 3 == 0) * -0.9, n, sep=True)
+        c.px([(x, int(fy - r * 1.6)), (x, int(fy - r * 1.6) - 1)], '#4a5a2a')
+        if lit:
+            for (dx, dy) in ((-2, -1), (2, -1), (-1, 2), (0, 2), (1, 2)):
+                c.px([(x + dx, int(fy - r * 0.8 + dy))], '#ffd060', emit=1.0)
+    return c, (15, fy)
+
+
+def keep_tall(seed=1, lit=True):
+    """round 4 keep (jan: 'more like the Booster Pack Heroes tower', our own design): a tall slim dark-stone tower,
+    corbelled crenellated parapet, arched door with warm light, slit windows glowing, a little lean-to and firewood at
+    its foot. The runner stands on the top deck (KEEP_TALL_DECK px above the foot)."""
+    rng = np.random.default_rng(seed)
+    W, H = 96, 150
+    c = Canvas(W, H)
+    fx, fy = W // 2 - 4, H - 4
+    yy, xx = np.mgrid[0:H, 0:W]
+    import ground2 as G2
+    st = ramp('#5e5c6a', 7)
+    # footing
+    foot = c.m('ellipse', fx, fy - 3, 26, 7) | c.m('rect', fx - 26, fy - 6, fx + 26, fy - 3)
+    n0, l0 = cyl_v(W, H, fx - 3, 27)
+    stone_courses(c, foot & (yy > fy - 9), st, n0, seed=seed, row=3, wmin=5, wmax=9, base=2.6, moss=ramp('#3e5a34', 7))
+    # tower body: slight taper
+    r0, r1 = 21, 18
+    top = fy - 80
+    tb = fy - 6
+    rr = r0 + (r1 - r0) * np.clip((tb - yy) / (tb - top), 0, 1)
+    body = (np.abs(xx + 0.5 - fx) <= rr) & (yy >= top) & (yy <= tb) | c.m('ellipse', fx, tb, r0, 6)
+    n, lam = cyl_v(W, H, fx - 5, r0 + 2)
+    curve = np.sqrt(np.clip(1 - ((xx + 0.5 - fx) / rr) ** 2, 0, 1)) * 6
+    rowi = ((yy - curve) // 5).astype(int)
+    u = np.arcsin(np.clip((xx + 0.5 - fx) / rr, -1, 1)) * r0 * 1.3
+    segi = np.floor((u + (rowi % 2) * 4) / 8).astype(int)
+    ti, _, _ = G2.tiles_from_ids(rowi * 512 + segi, body, seed + 2, base=3.0, var=0.5)
+    c.part(body, st, ti + lam_tone(lam, -2.4, 0.8), n, clean=False)
+    c.darken(body & (xx > fx + rr * 0.5), 0.78)
+    mm = body & (noise(H, W, 5, seed + 3, 2) > 0.68) & (yy > tb - 20)
+    c.part(mm & (rng.random((H, W)) < 0.6), ramp('#3e5a34', 7), 2.6, n, clean=False)
+    # door
+    dw = 12; dtop = tb - 22
+    door = c.m('rect', fx - dw // 2, dtop + 4, fx + dw // 2, tb + 4) | c.m('ellipse', fx, dtop + 4, dw / 2, 5)
+    frame = ndi.binary_dilation(door, np.ones((5, 5), bool)) & ~door & body
+    c.part(frame, st, 4.0 + (xx < fx) * 0.8, X.SOUTH[0])
+    c.part(door, ramp('#e89040', 7), 3.6 + (yy > dtop + 10) * 1.2, X.SOUTH[0], emit=1.0 if lit else 0.2)
+    planks(c, door & (yy > dtop + 2) & (xx > fx), ramp('#4a3226', 7), X.SOUTH[0], seed=seed + 4, vertical=True, pw=3, base=2.6, nails=False)
+    c.part(c.m('rect', fx - 9, tb + 3, fx + 9, tb + 6), st, 4.2 + (yy == tb + 3), X.UP[0])        # step
+    # windows: slits with warm light, one round window up high
+    for (wx, wy, wh) in ((fx - 10, top + 34, 9), (fx + 7, top + 44, 7), (fx - 1, top + 16, 8)):
+        wm = c.m('rect', wx, wy, wx + 3, wy + wh) | c.m('ellipse', wx + 1.5, wy, 1.5, 1.5)
+        c.part(ndi.binary_dilation(wm, np.ones((3, 3), bool)) & ~wm, st, 4.4, X.SOUTH[0])
+        c.part(wm, ramp('#f0a040', 7), 4.6, X.SOUTH[0], emit=1.0 if lit else 0.2)
+    # corbels + parapet
+    pr = r1 + 4
+    py = top - 2
+    for k in range(-4, 5):
+        cxk = fx + k * 4.6
+        if abs(cxk - fx) < pr - 1:
+            c.part(c.m('poly', [(cxk - 1.5, py + 2), (cxk + 1.5, py + 2), (cxk + 0.5, py + 7), (cxk - 0.5, py + 7)]), st, 3.0, X.SOUTH[0])
+    ring = (c.m('rect', fx - pr, py - 10, fx + pr, py + 2) | c.m('ellipse', fx, py + 2, pr, 5)) & ~c.m('ellipse', fx, py - 10, pr - 3, 5)
+    n2, l2 = cyl_v(W, H, fx - 4, pr + 2)
+    rowi2 = ((yy - py) // 4).astype(int)
+    segi2 = np.floor((np.arcsin(np.clip((xx + 0.5 - fx) / pr, -1, 1)) * pr * 1.3 + (rowi2 % 2) * 3) / 6).astype(int)
+    ti2, _, _ = G2.tiles_from_ids(rowi2 * 512 + segi2, ring, seed + 5, base=3.4, var=0.4)
+    c.part(ring, st, ti2 + lam_tone(l2, -2.0, 0.6), n2, clean=False)
+    deck = c.m('ellipse', fx, py - 10, pr - 3, 5)
+    planks(c, deck, ramp('#5a4434', 7), X.UP[0], seed=seed + 6, vertical=True, pw=3, base=2.6, nails=False)
+    c.darken(deck & (yy < py - 11), 0.7)
+    wall_top = c.m('ellipse', fx, py - 10, pr, 6) & ~deck
+    c.part(wall_top, st, 4.6, X.UP[0])
+    # merlons on the front half (back ones behind the deck)
+    for k in range(10):
+        ang = k / 10 * 2 * np.pi + 0.3
+        mx, my = fx + np.cos(ang) * (pr - 1.5), py - 10 + np.sin(ang) * 5
+        mer = c.m('rect', mx - 2, my - 6, mx + 2, my + 1)
+        c.part(mer, st, 3.6 - np.cos(ang) * 0.9, X.SOUTH[0], sep=np.sin(ang) > 0)
+        c.part(c.m('rect', mx - 2, my - 7, mx + 2, my - 5), st, 5.0, X.UP[0])
+    # banner hanging from the parapet
+    bx = fx + 7
+    bm = c.m('poly', [(bx, py + 2), (bx + 8, py + 2), (bx + 8, py + 24), (bx + 4, py + 20), (bx, py + 24)])
+    c.part(bm, ramp('#6a2030', 7), 3.0 + np.sin((xx - bx) * 1.3) * 0.8, X.SOUTH[0])
+    for (ex, ey) in ((3, 9), (4, 9), (2, 10), (3, 10), (4, 10), (5, 10), (3, 11), (4, 11), (3, 12), (4, 12)):
+        c.px([(bx + ex, py + ey)], '#d8a848')
+    # lean-to with firewood on the right foot
+    lx = fx + 18
+    lean = c.m('poly', [(lx, tb - 16), (lx + 20, tb - 6), (lx + 20, tb - 3), (lx, tb - 12)])
+    scale_tiles(c, lean, ramp('#4e4038', 7), X.ROOF[0], seed=seed + 7, tw=4, th=3, base=3.2)
+    c.part(c.m('rect', lx + 17, tb - 5, lx + 19, fy - 2), ramp('#4a3226', 7), 2.8, X.SOUTH[0])
+    for r_ in range(3):
+        for k in range(4 - r_):
+            wx_, wy_ = lx + 3 + k * 3 + r_ * 1.5, fy - 4 - r_ * 3
+            c.part(c.m('ellipse', wx_ + 1.5, wy_, 1.7, 1.6), ramp('#a07a52', 7), 3.8, X.SOUTH[0])
+            c.px([(int(wx_ + 1), int(wy_))], '#d8b88a')
+    return c, (fx, fy)
+
+
+KEEP_TALL_DECK = 4 + 80 + 2 + 10 - 2     # foot -> top deck centre (see keep_tall)
