@@ -351,3 +351,62 @@ def cloud_sprite(seed, w, h):
     img = np.zeros((h, w, 4), np.uint8)
     img[val >= 0, :3] = cols[q[val >= 0]]; img[val >= 0, 3] = 255
     return Image.fromarray(img, 'RGBA')
+
+
+def ruin_wall(length=30.0, seed=0, h=12.0):
+    """broken courtyard wall: stone courses, crenels, a jagged broken top, rubble at the foot"""
+    def f():
+        m = Model(); rng = np.random.default_rng(seed)
+        def courses(lp, ln):
+            out = none_arr(len(lp)); row = np.floor((lp[:, 1] + 30) / 2.2).astype(int)
+            out[(((lp[:, 1] + 30) % 2.2) < 0.45) | (np.abs(((lp[:, 0] + (row % 2) * 2.2 + 60) % 4.4) - 2.2) > 1.95)] = 'stone2'
+            out[(_noise3(lp / 2.6 + seed) > 0.5) & (lp[:, 1] < -3)] = 'moss'
+            out[ln[:, 1] > 0.8] = 'stonetop'
+            return out
+        m.add('box', 'stone', c=(0, h / 2, 0), b=(length / 2, h / 2, 2.4), r=0.4, paint=courses)
+        n = int(length / 5)
+        for i in range(n):
+            x = -length / 2 + 2.5 + i * 5
+            if rng.random() < 0.75:
+                m.add('box', 'stone', c=(x, h + 1.4, 0), b=(1.6, 1.4, 2.4), r=0.3, paint=courses)
+        for i in range(3):   # broken notches
+            x = rng.uniform(-length / 2, length / 2)
+            m.add('box', 'stone', c=(x, h + 1, 0), R=rot_z(deg(rng.uniform(-30, 30))), b=(rng.uniform(2, 4), rng.uniform(3, 6), 4), sub=True)
+        for i in range(5):
+            m.add('box', 'stone', c=(rng.uniform(-length / 2, length / 2), 0.8, rng.uniform(2.5, 5)), R=rot_y(rng.uniform(0, 3)),
+                  b=(rng.uniform(0.8, 1.6), 0.8, rng.uniform(0.8, 1.4)), r=0.3)
+        return m
+    return f
+
+
+def brazier_hb():
+    m = Model()
+    def fl(lp, ln):
+        out = none_arr(len(lp)); a = np.degrees(np.arctan2(lp[:, 0], lp[:, 2]))
+        out[np.abs(((a + 720) % 45) - 22.5) > 20] = 'stone2'; out[ln[:, 1] > 0.8] = 'stonetop'; return out
+    m.add('box', 'stone', c=(0, 1.2, 0), b=(4.6, 1.2, 4.6), r=0.4, paint=fl)
+    m.add('cyl', 'stone', c=(0, 7, 0), h=4.6, r=1.8, rr=0.3, paint=fl)
+    m.add('cap', 'iron', a=(0, 11.4, 0), b=(0, 14.2, 0), ra=2.0, rb=4.4, k=0.6)
+    for i in range(6):
+        a = i / 6 * 2 * np.pi
+        m.add('cap', 'iron', a=(np.sin(a) * 4.0, 13.6, np.cos(a) * 4.0), b=(np.sin(a) * 5.0, 16.0, np.cos(a) * 5.0), ra=0.5, rb=0.1)
+    m.add('ell', 'flame', c=(0, 14.8, 0), r=(3.6, 1.6, 3.6))
+    m.add('cap', 'flame', a=(0, 15, 0), b=(0.6, 21, 0.2), ra=2.6, rb=0.3)
+    m.add('cap', 'flame', a=(-1.6, 15, 0.6), b=(-2.4, 19, 0.6), ra=1.4, rb=0.2)
+    return m
+
+
+def winged_statue():
+    m = Model()
+    def fl(lp, ln):
+        out = none_arr(len(lp)); out[(_noise3(lp / 2.0) > 0.45) & (ln[:, 1] > 0.2)] = 'moss'; return out
+    m.add('box', 'stone', c=(0, 4, 0), b=(6, 4, 6), r=0.8)
+    m.add('box', 'stonetop', c=(0, 8.4, 0), b=(6.4, 0.4, 6.4), r=0.2)
+    m.add('cap', 'statue', a=(0, 9, 0), b=(0, 22, 0), ra=4.0, rb=2.6, k=0.6, paint=fl)
+    m.add('sph', 'statue', c=(0, 25.0, 0.6), r=2.9, k=0.8, paint=fl)
+    m.add('cap', 'statue', a=(0, 22, 1.2), b=(0, 12, 6.0), ra=1.0, rb=0.8)     # sword held down
+    for s in (-1, 1):
+        m.add('ell', 'statue', c=(6.0 * s, 21, -1.5), R=rot_z(deg(-35 * s)), r=(6.0, 1.0, 3.2), k=0.5, paint=fl)
+        m.add('ell', 'statue', c=(8.5 * s, 25, -2.0), R=rot_z(deg(-55 * s)), r=(4.0, 0.8, 2.2), k=0.4, paint=fl)
+    m.add('sph', 'rune', c=(-0.9, 25.4, 3.3), r=0.5); m.add('sph', 'rune', c=(0.9, 25.4, 3.3), r=0.5)
+    return m

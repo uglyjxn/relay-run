@@ -11,6 +11,8 @@ var env := {}
 var flick: Array[PointLight2D] = []
 var flick_base: Array[float] = []
 var t := 0.0
+var world := Vector2(854, 480)
+var view0 := Vector2.ZERO
 var clouds: Array[Sprite2D] = []
 
 func _ready() -> void:
@@ -19,10 +21,15 @@ func _ready() -> void:
 		elif a.begins_with("--mode="): mode = a.substr(7)
 	var js: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "/scene.json"))
 	env = js["env"][mode]
+	var gimg := Image.load_from_file(dir + "/ground.png")
+	world = Vector2(gimg.get_width(), gimg.get_height())
+	view0 = (world - Vector2(854, 480)) * 0.5
+	var cam := Camera2D.new(); cam.position = world * 0.5; add_child(cam); cam.make_current()
+	var lamps_on: bool = env.get("lamps", mode == "night")
 	var cm := CanvasModulate.new(); cm.color = Color(env["ambient"]); add_child(cm)
 	# ground
 	if env.has("sky"):
-		var sr := ColorRect.new(); sr.size = Vector2(854, 480); sr.z_index = -4096
+		var sr := ColorRect.new(); sr.size = Vector2(854, 480); sr.position = view0; sr.z_index = -4096
 		var sm := ShaderMaterial.new(); sm.shader = load("res://sky.gdshader")
 		var sc: Array = env["sky"]
 		sm.set_shader_parameter("c0", Color(sc[0])); sm.set_shader_parameter("c1", Color(sc[1])); sm.set_shader_parameter("c2", Color(sc[2]))
@@ -34,11 +41,17 @@ func _ready() -> void:
 			add_child(cs); clouds.append(cs)
 	# the ground is cut into 61x60 tiles: the canvas shader lights at most 16 lights per item
 	var gt := _ctex(dir + "/ground.png", dir + "/ground_n.png")
-	for ty in 8:
-		for tx in 14:
+	for ty in int(ceil(world.y / 60.0)):
+		for tx in int(ceil(world.x / 61.0)):
 			var g := Sprite2D.new(); g.centered = false; g.texture = gt; g.z_index = -4000
 			g.region_enabled = true; g.region_rect = Rect2(tx * 61, ty * 60, 61, 60); g.position = Vector2(tx * 61, ty * 60)
 			add_child(g)
+	if FileAccess.file_exists(dir + "/ground_g.png"):     # glowing ember seams: unshaded, with a few warm lights
+		var gg := Sprite2D.new(); gg.centered = false; gg.texture = _tex(dir + "/ground_g.png"); gg.z_index = -3995
+		var um := CanvasItemMaterial.new(); um.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; gg.material = um
+		add_child(gg)
+		for p in js.get("ground_glow", []):
+			_light(Vector2(p[0], p[1]), Color("#ff6a2a"), 0.8, 60.0, 12.0, true)
 	# contact + cast shadows
 	var shadows := CanvasGroup.new(); shadows.z_index = -3990; shadows.self_modulate = Color(0.16, 0.1, 0.24, env["shadow_alpha"])
 	add_child(shadows)
@@ -59,10 +72,10 @@ func _ready() -> void:
 			gl.texture = _tex(dir + "/spr/" + it["key"] + "_g.png"); gl.offset = sp.offset
 			var mat := CanvasItemMaterial.new(); mat.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED; gl.material = mat
 			sp.add_child(gl)
-			if mode == "night" and env.get("windows", false):
+			if lamps_on and env.get("windows", false):
 				for p in s["glow"]:
 					var px: float = (s["w"] - p[0]) if flip else p[0]
-					_light(Vector2(x + ox + px, y - s["fy"] + p[1] + 3), Color("#ffb45a"), 0.7, 34.0, 18.0, true)
+					_light(Vector2(x + ox + px, y - s["fy"] + p[1] + 3), Color("#ffb45a"), 0.75, 34.0 * float(js.get("zoom", 1.0)), 18.0, true)
 		if it["shadow"]:
 			var sh := Sprite2D.new(); sh.centered = false; sh.flip_h = flip; sh.texture = sp.texture.diffuse_texture
 			sh.offset = sp.offset; sh.modulate = Color(0, 0, 0, 1)
@@ -72,7 +85,7 @@ func _ready() -> void:
 			b.scale = Vector2(s["w"] / 64.0 * 0.9, minf(s["w"], 60.0) / 64.0 * 0.35); b.modulate = Color(0, 0, 0, 0.9)
 			shadows.add_child(b)
 		var L = it["light"]
-		if L != null and (mode == "night" or L.get("day", false)):
+		if L != null and (lamps_on or L.get("day", false)):
 			_light(Vector2(x + (-L.get("dx", 0.0) if flip else L.get("dx", 0.0)), y + L.get("dy", 0.0)), Color(L["color"]), L["energy"], L["radius"], 30.0, true)
 	# sun / moon
 	var sun := DirectionalLight2D.new(); sun.color = Color(env["sun"]); sun.energy = env["sun_energy"]; sun.height = env["height"]
@@ -82,13 +95,17 @@ func _ready() -> void:
 	add_child(sun)
 	# overlays
 	if env.get("dapple", false): _overlay("res://dapple.gdshader", 3950)
-	if mode == "day": _overlay("res://rays.gdshader", 3960)
-	if mode == "night": _overlay("res://fog.gdshader", 3955)
+	if env.get("rays", mode == "day"): _overlay("res://rays.gdshader", 3960)
+	if env.get("fog", mode == "night"): _overlay("res://fog.gdshader", 3955)
 	_motes(Color(env["motes"]))
 	var layer := CanvasLayer.new(); layer.layer = 10; add_child(layer)
 	var gr := ColorRect.new(); gr.size = Vector2(854, 480); var gm := ShaderMaterial.new(); gm.shader = load("res://grade.gdshader")
 	if mode == "night":
 		gm.set_shader_parameter("lift", Vector3(0.02, 0.03, 0.08)); gm.set_shader_parameter("gain", Vector3(0.95, 1.0, 1.1)); gm.set_shader_parameter("vignette", 0.5)
+	if env.has("grade_lift"):
+		var gl_: Array = env["grade_lift"]; var gg: Array = env["grade_gain"]
+		gm.set_shader_parameter("lift", Vector3(gl_[0], gl_[1], gl_[2])); gm.set_shader_parameter("gain", Vector3(gg[0], gg[1], gg[2]))
+		gm.set_shader_parameter("sat", env.get("grade_sat", 1.0)); gm.set_shader_parameter("vignette", env.get("vignette", 0.4))
 	gr.material = gm; layer.add_child(gr)
 
 func _process(delta: float) -> void:
@@ -135,12 +152,12 @@ func _light(p: Vector2, c: Color, e: float, r: float, h: float, fl: bool) -> voi
 		flick.append(l); flick_base.append(e)
 
 func _overlay(sh: String, z: int) -> void:
-	var r := ColorRect.new(); r.size = Vector2(854, 480); r.z_index = z
+	var r := ColorRect.new(); r.size = Vector2(854, 480); r.position = view0; r.z_index = z
 	var m := ShaderMaterial.new(); m.shader = load(sh); r.material = m
 	add_child(r)
 
 func _motes(c: Color) -> void:
-	var p := CPUParticles2D.new(); p.position = Vector2(427, 240); p.z_index = 3970
+	var p := CPUParticles2D.new(); p.position = world * 0.5; p.z_index = 3970
 	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE; p.emission_rect_extents = Vector2(440, 250)
 	p.amount = 70; p.lifetime = 6.0; p.preprocess = 6.0; p.gravity = Vector2(0, -2); p.initial_velocity_min = 2; p.initial_velocity_max = 6
 	p.direction = Vector2(1, -0.3); p.spread = 60; p.color = c

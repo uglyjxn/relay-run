@@ -12,6 +12,7 @@ from shade import shade
 from hibit import shade_hb, crop, render_ss
 import build_game as B, models5 as F5, models3 as T, dark_stand as D
 import props_hb as PH
+import models_hb as MH
 
 
 class F5Pose:
@@ -43,8 +44,11 @@ def job(args):
         a = shade(b, mats, 'painted')
         (a,), _ = crop(a)
         return a
-    s2 = S // 2 + 2
-    b = render_ss(fn(), s2, s2, yaw=deg(yaw), anchor=anchor, scale=sc / 2, ss=3)
+    Z = 1.35 if look == 'hades' else 1.0          # round 2 is shown at the closer camera
+    if key == 'keep' and look == 'hades':
+        fn = MH.keep_hb; mats = MH.keep_mats(PH.keep_mats()); Z = 1.35 * 0.95
+    s2 = int(S * Z) // 2 + 2
+    b = render_ss(fn(), s2, s2, yaw=deg(yaw), anchor=anchor, scale=sc / 2 * Z, ss=3)
     a, n, e = shade_hb(b, mats, look)
     (a,), _ = crop(a)
     return a.resize((a.width * 2, a.height * 2), Image.NEAREST)
@@ -53,11 +57,11 @@ def job(args):
 def main(out):
     os.makedirs(out, exist_ok=True)
     G = groups()
-    looks = ('today', 'east', 'owl')
-    with ProcessPoolExecutor(4) as ex:
+    looks = ('today', 'east', 'hades')
+    with ProcessPoolExecutor(4) as ex, ProcessPoolExecutor(4, initializer=MH.patch) as ex2:
         for grp, items in G.items():
-            jobs = [(grp, i, lk) for lk in looks for i in range(len(items))]
-            res = list(ex.map(job, jobs))
+            jobs = [(grp, i, lk) for lk in looks[:2] for i in range(len(items))]
+            res = list(ex.map(job, jobs)) + list(ex2.map(job, [(grp, i, 'hades') for i in range(len(items))]))
             n = len(items)
             rows = [res[j * n:(j + 1) * n] for j in range(3)]
             cw = [max(rows[r][i].width for r in range(3)) + 14 for i in range(n)]

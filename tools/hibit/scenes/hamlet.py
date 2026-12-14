@@ -10,11 +10,28 @@ from sdf import deg
 
 W, H = 854, 480
 CX, CY = 427, 262
-NIGHT = os.environ.get("HB_NIGHT") == "1"
-V = PH.mats_village(lit=NIGHT); VL = PH.mats_village(lit=True)
+import models_hb as MH
+MH.patch()
+ZOOM = 1.35          # round 2: closer, Eastward-like camera (the edges of this layout fall outside the view)
+LIT = True           # dusk and night: windows lit
+
+
+def dk(m, f=0.86):
+    """darken a palette (round 2: 'a little darker')"""
+    out = {}
+    for k, v in m.items():
+        if 'base' in v:
+            h = v['base'].lstrip('#'); c = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+            out[k] = dict(v, base='#%02x%02x%02x' % tuple(int(x * f) for x in c))
+        else:
+            out[k] = v
+    return out
+
+
+V = MH.mats_for(dk(PH.mats_village(lit=LIT))); VL = MH.mats_for(dk(PH.mats_village(lit=True)))
 GROUND = dict(size=(W, H), seed=7,
-    mats={'grass': dict(base='#7d944c', spread=0.5), 'dirt': dict(base='#9c8266', spread=0.45),
-          'cobble': dict(base='#a29a8e', spread=0.6), 'path': dict(base='#a88c6a', spread=0.45)},
+    mats={'grass': dict(base='#66783e', spread=0.5), 'dirt': dict(base='#85705a', spread=0.45),
+          'cobble': dict(base='#8a8478', spread=0.6), 'path': dict(base='#907860', spread=0.45)},
     kinds={'grass': 'grass', 'dirt': 'soil', 'cobble': 'cobble', 'path': 'soil'},
     height_order={'grass': 1},
     layers=[dict(mat='grass', shape=('rect', 0, 0, W, H), ragged=False),
@@ -24,7 +41,7 @@ GROUND = dict(size=(W, H), seed=7,
             dict(mat='path', shape=('path', [(CX, CY), (180, CY + 14), (-20, CY + 4)], 46), warp=7),
             dict(mat='path', shape=('path', [(CX, CY), (690, CY - 10), (W + 20, CY - 2)], 46), warp=7),
             dict(mat='cobble', shape=('ellipse', (CX, CY + 4), (165, 98)), warp=5)],
-    calm=(CX, CY), calm_r=(250, 150), tufts=0.014, flowers=0.005, cobble_size=10, normal_strength=1.1)
+    calm=(CX, CY), calm_r=(250, 150), tufts=0.014, flowers=0.005, cobble_size=7, normal_strength=1.1)
 
 def tower(fn, **kw):
     return lambda: fn(**kw)
@@ -49,7 +66,7 @@ KINDS = {
     'stall2': (P.stall, dict(V, **P.stall_mats('#e8dcc0', '#b0483a')), 1.5, -20, 90, {}),
     'signpost': (PL.signpost, V, 1.6, 20, 60, {}), 'haystack': (PL.haystack, V, 1.6, 0, 60, {}),
     'cart': (P.cart, dict(V, ore=dict(base='#c09a5a'), oreg=dict(base='#8aa050')), 1.4, 30, 80, {}),
-    'keep': (D.keep_model, PH.keep_mats(), 1.1, 0, 240, dict(anchor=(0.5, 0.8), light=dict(color='#ffcf80', energy=0.7, radius=70, dy=-18))),
+    'keep': (MH.keep_hb, MH.keep_mats(dk(PH.keep_mats())), 1.1, 0, 260, dict(anchor=(0.5, 0.8), zoom=0.95, light=dict(color='#ffcf80', energy=0.7, radius=70, dy=-18))),
     # units / towers (same models as the game, new shading)
     'runner': (M8.chuddy_a, M8.CHUDDY8, 0.725, 25, 80, {}),
     'ballista': (tower(T.ballista, aim=deg(-35)), T.BALLISTA_MATS, 0.85, 0, 90, {}),
@@ -77,14 +94,16 @@ ITEMS = [
     ('stall', 222, 238), ('stall2', 640, 380), ('signpost', 478, 445), ('signpost', 100, 330, dict(flip=True)),
     ('haystack', 205, 440), ('haystack', 225, 452), ('cart', 760, 372), ('barrel', 612, 400), ('crate', 252, 222),
     ('keep', CX, CY + 18),
-    ('runner', CX, CY + 18 - 50),
+    ('runner', CX, CY + 18 - 47),
     ('ballista', 345, 262), ('bell', 520, 318), ('mortar', 512, 236), ('coil', 350, 330),
-    ('grunt', 70, 268), ('grunt2', 100, 284), ('grunt', 40, 286), ('heavy', 432, 52), ('hunter', 785, 262),
-    ('mender', 420, 445), ('harrier', 680, 120, dict(shadow=False)),
+    ('grunt', 160, 268), ('grunt2', 188, 284), ('grunt', 138, 290), ('heavy', 436, 98), ('hunter', 708, 252),
+    ('mender', 422, 405), ('harrier', 640, 130, dict(shadow=False)),
 ]
 ENV = dict(
-    day=dict(ambient='#c4b4a4', sun='#ffe2b0', sun_energy=0.5, sun_dir=[-0.6, -0.55], height=0.55, grade='warm',
-             shadow_skew=[-0.6, 0.38], shadow_alpha=0.32, dapple=True, motes='#fff0b0'),
-    night=dict(ambient='#3a4670', sun='#8aa6e0', sun_energy=0.35, sun_dir=[0.5, -0.6], height=0.6, grade='night',
-               shadow_skew=[0.4, 0.3], shadow_alpha=0.22, dapple=False, motes='#c8ff80', windows=True),
+    dusk=dict(ambient='#857488', sun='#ff9a5a', sun_energy=0.6, sun_dir=[-0.85, -0.3], height=0.35, shadow_skew=[-0.9, 0.42],
+              shadow_alpha=0.42, dapple=True, rays=True, fog=False, lamps=True, windows=True, motes='#ffc070',
+              grade_lift=[0.035, 0.012, 0.06], grade_gain=[1.08, 0.97, 0.88], grade_sat=1.05, vignette=0.6),
+    night=dict(ambient='#2c3150', sun='#7a90d0', sun_energy=0.3, sun_dir=[0.5, -0.6], height=0.6, shadow_skew=[0.4, 0.3],
+               shadow_alpha=0.25, dapple=False, rays=False, fog=True, lamps=True, windows=True, motes='#d0ff80',
+               grade_lift=[0.015, 0.02, 0.06], grade_gain=[0.98, 0.98, 1.08], grade_sat=0.95, vignette=0.65),
 )
