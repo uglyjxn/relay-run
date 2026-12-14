@@ -111,7 +111,7 @@ def pose(model, name, P):
         elif g == 'head':
             _move(pr, rot_x(deg(P.get('nod', 0))) @ rot_y(deg(P.get('look', 0))), rig['neck'], (0, P.get('hdy', 0), 0))
         elif g == 'cape':
-            _move(pr, rot_x(-deg(P.get('cape', 0))), (0, rig['sh'][1] + 1.0, -2.0))
+            _move(pr, rot_x(-deg(P.get('cape', 0))), rig.get('cape_piv', (0, rig['sh'][1] + 1.0, -2.0)))
         _move(pr, Rb, (0, 0, 0), tb)
         keep.append(pr)
     m.prims = keep
@@ -187,14 +187,312 @@ ATTACKS = {
               (1.00, dict(), 'io')],
     # Breaker: hoist the maul back off the shoulder, hold, swing it over and down in front, heavy follow-through
     'breaker': [(0.00, dict(), 'io'),
-                (0.32, dict(armR=-30, armRz=10, armL=50, armLz=6, lean=-12, twist=22, dy=1.2, nod=-8, legL=8, legR=-6), 'out'),
-                (0.44, dict(armR=-36, armRz=12, armL=55, armLz=6, lean=-14, twist=26, dy=1.4, nod=-10, legL=8, legR=-6), 'io'),
-                (0.54, dict(armR=118, armRz=-4, armL=70, lean=18, twist=-14, dy=-2.4, nod=12, legL=12, legR=-8), 'in'),
-                (0.66, dict(armR=128, armRz=-4, armL=66, lean=20, twist=-16, dy=-3.0, nod=14, legL=12, legR=-8), 'out'),
-                (0.86, dict(armR=40, armL=24, lean=6, twist=-4, dy=-0.8, nod=4, legL=4, legR=-2), 'io'),
+                (0.32, dict(armR=34, armRz=10, armL=50, armLz=6, lean=-12, twist=22, dy=1.2, nod=-8, legL=8, legR=-6), 'out'),
+                (0.44, dict(armR=40, armRz=12, armL=55, armLz=6, lean=-14, twist=26, dy=1.4, nod=-10, legL=8, legR=-6), 'io'),
+                (0.54, dict(armR=-125, armRz=-4, armL=70, lean=18, twist=-14, dy=-2.4, nod=12, legL=12, legR=-8, flash=1.0), 'in'),
+                (0.66, dict(armR=-132, armRz=-4, armL=66, lean=20, twist=-16, dy=-3.0, nod=14, legL=12, legR=-8, flash=0.6), 'out'),
+                (0.86, dict(armR=-50, armL=24, lean=6, twist=-4, dy=-0.8, nod=4, legL=4, legR=-2), 'io'),
                 (1.00, dict(), 'io')],
 }
 
 
 def attack_pose(name, t):
     return keyed(ATTACKS[name], t)
+
+
+# ------------------------------------------------------------------ round 6 (jan 2A: animate every unit)
+_back = lambda *mats: (lambda c, m: m in mats and c[2] < -4.5)
+RIGS.update({
+    'kestrel': _rig(11.0, 3.2, (6.8, 19.2, 0.2), (0, 21.5, 0.5), 7.0, (10.0, 20.0), 22.6,
+                    rules=[('body', _back('copper', 'cap_', 'iron', 'orb', 'scarf'))]),
+    'lamplighter': _rig(4.0, 2.6, (5.6, 20.0, 0.0), (0, 22.5, 0.5), 6.2, (11.0, 20.0), 23.0,
+                        rules=[('armR', lambda c, m: m in ('staff', 'iron', 'glass', 'bronze', 'flame') and c[0] > 7)],
+                        walk=dict(A=14, B=12, bob=0.7, roll=1.5, lift=1.0, lean=2)),
+    'warden': _rig(10.0, 4.0, (8.0, 18.0, 0.0), (0, 22.0, 0.5), 9.0, (8.0, 19.0), 23.0,
+                   rules=[('body', _back('mortar', 'shell', 'brass', 'fuse', 'leather'))],
+                   walk=dict(A=18, B=12, bob=1.0, roll=2.5, lean=3)),
+    'vesper': _rig(0.0, 3.0, (5.2, 19.6, 0.0), (0, 22.5, 0.5), 5.8, (11.0, 24.0), 23.5,
+                   rules=[('armL', lambda c, m: m in ('prism', 'brass', 'flame') and c[0] < -7 and c[1] > 27),
+                          ('body', lambda c, m: m == 'prism')],
+                   walk=dict(A=0, B=8, bob=1.4, roll=2.0, lift=0, lean=2)),
+    'bracken': _rig(8.6, 3.0, (6.4, 15.0, 0.6), (0, 18.0, 1.0), 7.0, (8.0, 15.5), 18.5,
+                    rules=[('body', _back('copper', 'glass'))],
+                    walk=dict(A=26, B=22, bob=1.2, roll=3.0, lean=3)),
+    'rook': _rig(11.5, 2.7, (6.4, 19.2, 0.0), (0, 22.0, 0.5), 7.0, (12.0, 21.5), 23.0,
+                 rules=[('cape', lambda c, m: m in ('kite', 'kite2') or (m == 'wood' and c[2] < -4) or (m == 'coatdk' and c[1] < 12)
+                         or (m == 'scarf' and c[2] < -3)),
+                        ('body', lambda c, m: m in ('wood', 'rope'))],
+                 walk=dict(A=10, B=14, bob=2.0, roll=2.0, lift=0.6, lean=6)),
+    'latch': _rig(11.0, 3.4, (6.8, 18.6, 0.6), (0, 21.5, 1.0), 7.2, (10.0, 19.0), 21.5,
+                  rules=[('body', _back('cage', 'wood', 'leather'))],
+                  walk=dict(A=20, B=16, bob=1.1, roll=2.5, lean=7)),
+    'mender': _rig(0.0, 3.0, (4.8, 17.0, 0.0), (0, 19.0, 0.5), 5.4, (10.0, 17.5), 19.5,
+                   rules=[('armR', lambda c, m: m in ('staff', 'orb') and c[0] > 5)],
+                   walk=dict(A=0, B=8, bob=1.6, roll=2.0, lift=0, lean=3)),
+    'hunter': _rig(4.0, 4.6, (6.0, 12.0, 0.0), (0, 17.0, 0.0), 99.0, (0.0, 0.0), 17.0,
+                   rules=[('body', lambda c, m: m == 'claw' and c[2] > 7), ('cape', lambda c, m: m in ('skindk', 'leaf'))],
+                   walk=dict(A=30, B=0, bob=2.0, roll=3.0, lift=2.0, lean=4)),
+    'sapper': _rig(4.0, 3.2, (6.2, 13.0, 1.0), (0, 15.0, 1.5), 6.6, (0.0, 13.5), 15.5,
+                   rules=[('body', _back('keg', 'hoop', 'fuse', 'spark')), ('armR', lambda c, m: m in ('wooddk', 'iron') and c[0] > 6)],
+                   walk=dict(A=28, B=20, bob=1.0, roll=3.5, lean=6)),
+    'harrier': _rig(-99.0, 0.0, (3.0, 17.0, 1.0), (0, 18.0, 6.0), 99.0, (0.0, 0.0), 99.0,
+                    walk=dict(A=0, B=0, bob=2.0, roll=4.0, lift=0, lean=0)),
+    'darter': _rig(-99.0, 0.0, (1.6, 16.0, 0.0), (0, 18.0, 4.0), 99.0, (0.0, 0.0), 99.0,
+                   walk=dict(A=0, B=0, bob=1.4, roll=3.0, lift=0, lean=0)),
+})
+RIGS['hunter']['cape_piv'] = (0, 6.0, -6.0)
+RIGS['kestrel']['flash'] = [((10.6, 9.6, 7.0), 2.4, 'orb'), ((10.8, 9.0, 9.4), 1.2, 'eyehi')]
+RIGS['kestrel']['rules'].insert(0, ('armR', lambda c, m: m in ('orb', 'eyehi') and c[0] > 9 and c[1] < 12))
+RIGS['lamplighter']['flash'] = [((12.6, 35.4, 3.2), 3.4, 'flame')]
+RIGS['warden']['flash'] = [((4.8, 37.4, -11.0), 3.2, 'fuse'), ((5.0, 40.0, -12.0), 2.0, 'fuse')]
+RIGS['vesper']['flash'] = [((-8.6, 32.0, 4.0), 4.6, 'prism')]
+RIGS['bracken']['flash'] = [((8.8, 9.0, 5.0), 2.4, 'glass')]
+RIGS['bracken']['rules'].insert(0, ('armR', lambda c, m: m == 'glass' and c[0] > 7))
+RIGS['mender']['flash'] = [((7.0, 30.4, 3.0), 4.0, 'orb')]
+RIGS['sapper']['flash'] = [((3.4, 20.0, -7.6), 2.0, 'spark')]
+
+# flyers flap through the model's own flap parameter (wings are built for it); walk = one flap per cycle
+FLAP = {'harrier': lambda ph: 0.5 + 0.45 * np.sin(2 * np.pi * ph), 'darter': lambda ph: 0.5 + 0.5 * np.sin(4 * np.pi * ph)}
+
+ATTACKS.update({
+    # Kestrel: raise the coil gauntlet, charge (orb swells), discharge with a flash, shake it off
+    'kestrel': [(0.00, dict(), 'io'),
+                (0.30, dict(armR=70, armRz=20, twist=26, lean=-2, look=-10, legL=-6, legR=6, flash=0.4), 'out'),
+                (0.42, dict(armR=74, armRz=22, twist=28, lean=-3, look=-12, legL=-6, legR=6, flash=0.7), 'io'),
+                (0.48, dict(armR=86, armRz=24, twist=22, lean=-8, look=-10, legL=-6, legR=6, flash=1.0, dy=0.4), 'out'),
+                (0.62, dict(armR=78, armRz=22, twist=26, lean=-5, look=-10, legL=-6, legR=6, flash=0.6), 'io'),
+                (0.85, dict(armR=24, armRz=6, twist=8, legL=-2, legR=2), 'io'),
+                (1.00, dict(), 'io')],
+    # Lamplighter: lean back, swing the lantern pole forward so its bell rings, the lamp flares
+    'lamplighter': [(0.00, dict(), 'io'),
+                    (0.32, dict(armR=-22, lean=-6, twist=14, nod=-6, legL=4, legR=-4), 'out'),
+                    (0.42, dict(armR=-26, lean=-7, twist=16, nod=-7, legL=4, legR=-4), 'io'),
+                    (0.52, dict(armR=34, lean=8, twist=-8, nod=6, legL=6, legR=-6, flash=1.0), 'in'),
+                    (0.62, dict(armR=26, lean=6, twist=-6, nod=4, legL=6, legR=-6, flash=0.8), 'out'),
+                    (0.72, dict(armR=34, lean=7, twist=-7, nod=5, legL=6, legR=-6, flash=0.5), 'io'),
+                    (1.00, dict(), 'io')],
+    # Warden: squat, brace behind the shield, the back mortar booms (flash + recoil)
+    'warden': [(0.00, dict(), 'io'),
+               (0.34, dict(dy=-1.6, lean=10, armL=40, armLz=10, armR=20, nod=6, legL=10, legR=-10), 'out'),
+               (0.44, dict(dy=-1.8, lean=12, armL=44, armLz=10, armR=22, nod=7, legL=10, legR=-10), 'io'),
+               (0.50, dict(dy=-0.6, lean=-8, armL=36, armLz=10, armR=10, nod=-6, legL=10, legR=-10, flash=1.0), 'out'),
+               (0.64, dict(dy=-1.0, lean=2, armL=38, armLz=10, armR=14, legL=10, legR=-10, flash=0.5), 'io'),
+               (0.86, dict(armL=12, legL=3, legR=-3), 'io'),
+               (1.00, dict(), 'io')],
+    # Vesper: lift the prism hand high, the prism blazes, the robe sways back
+    'vesper': [(0.00, dict(), 'io'),
+               (0.34, dict(armL=30, armLz=12, lean=-6, dy=1.0, nod=-8, roll=-3, flash=0.4), 'out'),
+               (0.48, dict(armL=36, armLz=14, lean=-8, dy=1.6, nod=-10, roll=-4, flash=1.0), 'io'),
+               (0.64, dict(armL=34, armLz=14, lean=-7, dy=1.4, nod=-9, roll=-4, flash=0.9), 'io'),
+               (0.86, dict(armL=8, lean=-2, dy=0.4, flash=0.3), 'io'),
+               (1.00, dict(), 'io')],
+    # Bracken: wind the arm back, lob a glowing spore bottle overhand
+    'bracken': [(0.00, dict(), 'io'),
+                (0.34, dict(armR=-60, armL=30, twist=24, lean=-8, legL=10, legR=-8, nod=-6, flash=1.0), 'out'),
+                (0.44, dict(armR=-66, armL=34, twist=26, lean=-9, legL=10, legR=-8, nod=-7, flash=1.0), 'io'),
+                (0.54, dict(armR=150, armL=-10, twist=-18, lean=12, dy=0.6, legL=12, legR=-10, nod=6), 'in'),
+                (0.66, dict(armR=120, armL=-6, twist=-14, lean=10, legL=12, legR=-10, nod=5), 'out'),
+                (0.86, dict(armR=30, twist=-4, lean=3, legL=4, legR=-3), 'io'),
+                (1.00, dict(), 'io')],
+    # Rook: kite pulls up (hover rises), then a hard yank on the line, wings snap
+    'rook': [(0.00, dict(), 'io'),
+             (0.30, dict(dy=2.0, armR=60, lean=-6, cape=-18, legL=-10, legR=-6, nod=-6), 'out'),
+             (0.42, dict(dy=2.4, armR=64, lean=-7, cape=-22, legL=-12, legR=-8, nod=-7), 'io'),
+             (0.52, dict(dy=0.4, armR=-30, armL=20, lean=12, cape=6, legL=8, legR=10, nod=8), 'in'),
+             (0.64, dict(dy=0.8, armR=-24, armL=16, lean=10, cape=2, legL=6, legR=8, nod=6), 'out'),
+             (1.00, dict(), 'io')],
+    # Latch: heave the trap up with both arms, slam it down, the cage on the back bounces
+    'latch': [(0.00, dict(lean=7), 'io'),
+              (0.34, dict(armL=150, armR=150, armLz=-6, armRz=-6, lean=-8, dy=0.8, nod=-8, legL=6, legR=-6), 'out'),
+              (0.44, dict(armL=158, armR=158, armLz=-6, armRz=-6, lean=-10, dy=1.0, nod=-9, legL=6, legR=-6), 'io'),
+              (0.54, dict(armL=40, armR=40, lean=22, dy=-1.6, nod=10, legL=10, legR=-8), 'in'),
+              (0.64, dict(armL=30, armR=30, lean=24, dy=-1.9, nod=12, legL=10, legR=-8), 'out'),
+              (0.86, dict(armL=10, armR=10, lean=12, dy=-0.4, legL=3, legR=-3), 'io'),
+              (1.00, dict(lean=7), 'io')],
+    # Mender: rise, staff up, a healing pulse from the orb
+    'mender': [(0.00, dict(), 'io'),
+               (0.34, dict(dy=1.4, armR=40, armRz=14, lean=-6, nod=-6, flash=0.3), 'out'),
+               (0.50, dict(dy=2.0, armR=48, armRz=16, lean=-8, nod=-8, flash=1.0), 'io'),
+               (0.66, dict(dy=1.8, armR=44, armRz=16, lean=-7, nod=-7, flash=0.8), 'io'),
+               (1.00, dict(), 'io')],
+    # Hunter: crouch, pounce (airborne, stretched forward), land with a squash
+    'hunter': [(0.00, dict(), 'io'),
+               (0.30, dict(dy=-1.6, lean=14, legL=-16, legR=-16, nod=8, cape=-8), 'out'),
+               (0.40, dict(dy=-1.8, lean=16, legL=-18, legR=-18, nod=9, cape=-10), 'io'),
+               (0.52, dict(dy=7.0, lean=28, legL=-30, legR=-30, liftL=4, liftR=4, nod=-10, cape=34), 'out'),
+               (0.66, dict(dy=1.0, lean=22, legL=20, legR=20, liftL=1, liftR=1, nod=6, cape=24), 'in'),
+               (0.74, dict(dy=-1.4, lean=12, legL=10, legR=10, nod=10, cape=8), 'out'),
+               (1.00, dict(), 'io')],
+    # Sapper: shovel up, stab it into the ground, fuse spark flares
+    'sapper': [(0.00, dict(lean=6), 'io'),
+               (0.34, dict(armR=150, armL=60, lean=-8, dy=0.6, nod=-6, flash=0.6), 'out'),
+               (0.44, dict(armR=158, armL=64, lean=-9, dy=0.8, nod=-7, flash=0.8), 'io'),
+               (0.54, dict(armR=-10, armL=20, lean=20, dy=-1.2, nod=10, flash=1.0), 'in'),
+               (0.68, dict(armR=-4, armL=16, lean=18, dy=-1.2, nod=9, flash=0.6), 'out'),
+               (1.00, dict(lean=6), 'io')],
+    # Harrier: climb, fold the wings, dive and pull out
+    'harrier': [(0.00, dict(), 'io'),
+                (0.30, dict(dy=3.0, lean=-14, _flap=0.95), 'out'),
+                (0.42, dict(dy=3.4, lean=-16, _flap=1.0), 'io'),
+                (0.56, dict(dy=-6.0, lean=34, _flap=0.15), 'in'),
+                (0.70, dict(dy=-4.0, lean=10, _flap=0.9), 'out'),
+                (1.00, dict(_flap=0.5), 'io')],
+    # Darter: hover back, then a straight sting lunge with the tail glowing
+    'darter': [(0.00, dict(), 'io'),
+               (0.34, dict(dy=1.6, lean=-20, twist=0), 'out'),
+               (0.46, dict(dy=1.8, lean=-24), 'io'),
+               (0.56, dict(dy=-2.6, lean=36), 'in'),
+               (0.70, dict(dy=-2.0, lean=30), 'out'),
+               (1.00, dict(), 'io')],
+})
+
+
+def model_kw(name, kind, t):
+    """extra kwargs for the model function (flyers' wing flap)"""
+    if name not in FLAP:
+        return {}
+    if kind == 'walk':
+        return dict(flap=float(FLAP[name](t)))
+    P = attack_pose(name, t)
+    f = P.get('_flap', 0.0)
+    return dict(flap=float(f if f else FLAP[name](t * 3)))
+
+
+# ------------------------------------------------------------------ towers: attack cycles (t 0..1), built on the model
+TOP = 7.6                                   # MH.plinth_hb deck height
+TNA = 16
+
+
+def _pulse(t, t0, t1):
+    """0 -> 1 -> 0 bump between t0 and t1 (smooth)"""
+    if t <= t0 or t >= t1:
+        return 0.0
+    u = (t - t0) / (t1 - t0)
+    return float(np.sin(np.pi * u) ** 2)
+
+
+def _env(t, t0, t1):
+    """0 before t0, eased 0..1 between, 1 after"""
+    return float(_ease(np.clip((t - t0) / max(t1 - t0, 1e-6), 0, 1)))
+
+
+def _sel(m, f):
+    return [pr for pr in m.prims if f(centre(pr), pr.mat)]
+
+
+FX_MATS = {'smoke': dict(base='#5a5664')}
+
+
+def tower_frame(name, fn, t):
+    """returns the posed tower model for attack time t (0..1). Motion: anticipation, a fast release, settle."""
+    m = fn()
+    top = TOP
+    if name == 'ballista':
+        aim = deg(-35); Ra = rot_y(aim)
+        back = Ra @ V([0, 0, -1.0])
+        draw = _env(t, 0.0, 0.42) * (1 - _env(t, 0.46, 0.50))          # winch the string back, release
+        recoil = _pulse(t, 0.46, 0.75) * 1.8
+        head = _sel(m, lambda c, mm: c[1] > top + 6 and np.hypot(c[0], c[2]) < 15 and not (mm in ('shaft', 'tip', 'fletch') and c[0] > 5)
+                    and mm not in ('cloth',) and not (mm == 'wooddk' and abs(c[0] + 6) < 1))
+        for pr in head:
+            _move(pr, np.eye(3), (0, 0, 0), back * 1.6 * recoil)
+        loaded = _sel(m, lambda c, mm: mm in ('shaft', 'tip', 'fletch') and c[1] > top + 8)
+        for pr in loaded:
+            _move(pr, np.eye(3), (0, 0, 0), back * 2.6 * draw)
+        if 0.46 <= t < 0.60:                                           # the bolt leaves the rail
+            fly = (t - 0.46) / 0.14
+            for pr in loaded:
+                _move(pr, np.eye(3), (0, 0, 0), -back * (2.6 * draw + 4 + 22 * fly))
+        elif 0.60 <= t < 0.85:
+            ids = {id(p) for p in loaded}; m.prims = [p for p in m.prims if id(p) not in ids]
+        for pr in _sel(m, lambda c, mm: mm == 'string'):
+            _move(pr, np.eye(3), (0, 0, 0), back * 1.8 * draw)
+        f = _pulse(t, 0.44, 0.62)
+        if f > 0.2:
+            tip = V([0, top + 9.0, 0]) + Ra @ V([0, 4.6, 15.0])
+            m.add('sph', 'flame', c=tuple(tip), r=2.4 * f)
+    elif name == 'bell':
+        sw = 26 * np.exp(-3.2 * max(t - 0.38, 0)) * np.sin(2 * np.pi * 2.2 * max(t - 0.38, 0))
+        sw += -14 * _pulse(t, 0.0, 0.40) * (t < 0.38)                  # pulled back first
+        piv = (0, top + 19.0, 0)
+        for pr in _sel(m, lambda c, mm: mm == 'bell' or (mm == 'iron' and c[1] < top + 10 and abs(c[0]) < 2)):
+            _move(pr, rot_z(deg(sw)), piv)
+        for pr in _sel(m, lambda c, mm: mm == 'rope'):
+            _move(pr, rot_z(deg(sw * 0.4)), piv)
+        r = _env(t, 0.40, 0.95)
+        if 0.40 < t < 0.95:                                            # the toll: a widening glowing ring on the deck
+            m.add('tor', 'flame', c=(0, top + 0.6, 0), r=0.5 * (1 - r) + 0.15).p['R'] = 7 + 16 * r
+    elif name == 'mortar':
+        squat = _pulse(t, 0.25, 0.48) * 0.6 + _pulse(t, 0.48, 0.70) * 1.6
+        barrel = _sel(m, lambda c, mm: mm in ('iron', 'shell', 'brass', 'iron2') and c[1] > top + 2.5 and abs(c[0]) < 7)
+        for pr in barrel:
+            _move(pr, np.eye(3), (0, 0, 0), (0, -squat, 0))
+        MR = rot_y(deg(30)) @ rot_x(deg(32))
+        mouth = V([0, top + 8.0, 0]) + MR @ V([0, 9.6, 0])
+        f = _pulse(t, 0.46, 0.64)
+        if f > 0.2:
+            m.add('sph', 'flame', c=tuple(mouth), r=3.0 * f)
+        for i in range(3):                                              # smoke puffs rise after the shot
+            u = _env(t, 0.50 + i * 0.06, 0.98)
+            if 0 < u < 1:
+                m.add('sph', 'smoke', c=tuple(mouth + V([np.sin(i * 2.1) * 2 * u, 5 * u + i, np.cos(i * 2.1) * 2 * u])), r=1.6 + 1.6 * u * (1 - 0.5 * u))
+    elif name == 'coil':
+        ch = _env(t, 0.0, 0.45)
+        spin = 360 * t * 1.5
+        rings = _sel(m, lambda c, mm: mm == 'copper' and c[1] > top + 14)
+        for i, pr in enumerate(rings):
+            _move(pr, rot_y(deg(spin * (1 if i % 2 else -1))), (0, 0, 0), (0, 0.8 * np.sin(2 * np.pi * (t * 2 + i / 3)), 0))
+        for pr in _sel(m, lambda c, mm: mm == 'orb' and c[1] > top + 19 and np.hypot(c[0], c[2]) > 1.5):
+            _move(pr, rot_y(deg(70 * np.floor(t * 8))), (0, 0, 0))
+        f = ch * (1 - _env(t, 0.5, 0.56)) * 0.6 + _pulse(t, 0.46, 0.66) * 1.2
+        if f > 0.15:
+            m.add('sph', 'orb', c=(0, top + 20.0, 0), r=3.6 + 2.6 * f)
+    elif name == 'cds':
+        drop = _env(t, 0.20, 0.62)
+        cage = _sel(m, lambda c, mm: mm == 'cage' and abs(c[0]) < 1.5 and c[2] > -1)
+        path = lambda u: V([0, 0, 0]) + V([0, -9.0 * u, 0]) if u < 0.6 else V([0, -5.4 - 10 * (u - 0.6), 9.0 * (u - 0.6) / 0.4])
+        if t < 0.70:
+            for pr in cage:
+                _move(pr, np.eye(3), (0, 0, 0), path(drop) * 0.6 + V([0, 0.6 * _pulse(t, 0.05, 0.2), 0]))
+        else:                                                          # the next cage drops in from above
+            for pr in cage:
+                _move(pr, np.eye(3), (0, 0, 0), (0, 6 * (1 - _env(t, 0.70, 0.95)), 0))
+        for pr in _sel(m, lambda c, mm: mm in ('wood', 'iron') and c[0] > 6.5):
+            _move(pr, rot_x(deg(-180 * drop)), (7.2, top + 7.0, 0))
+        f = _pulse(t, 0.55, 0.75)
+        if f > 0.2:
+            m.add('sph', 'smoke', c=(0, top + 0.4, 10.0), r=2.6 * f)
+    elif name == 'prism':
+        f = _env(t, 0.1, 0.45)
+        for s in (-1, 1):
+            for pr in _sel(m, lambda c, mm: mm == 'mirror' and np.sign(c[0]) == s):
+                _move(pr, rot_x(deg(-20 * f)) @ rot_y(deg(-12 * s * f)), (6.0 * s, top + 8.6, 2.0))
+        for pr in _sel(m, lambda c, mm: mm == 'prism'):
+            _move(pr, np.eye(3), (0, 0, 0), (0, 1.2 * np.sin(2 * np.pi * t) + 0.8 * f, 0))
+        b = _pulse(t, 0.42, 0.86)
+        if b > 0.15:
+            m.add('sph', 'prism', c=(0, top + 19.0 + 0.8 * f, 0), r=2.0 + 2.4 * b)
+            m.add('cap', 'prism', a=(0, top + 19.0, 0), b=(-14.0, top + 21.0, 16.0), ra=0.9 * b, rb=0.5 * b)
+    elif name == 'spore':
+        sq = _pulse(t, 0.15, 0.45) - 0.6 * _pulse(t, 0.45, 0.60)
+        for pr in _sel(m, lambda c, mm: mm in ('copper', 'iron', 'glass') and c[1] > top + 4):
+            _move(pr, np.eye(3), (0, 0, 0), (0, -1.0 * sq, 0))
+        jar = V([8.2, top + 10.0, 1.2])
+        f = _pulse(t, 0.44, 0.62)
+        if f > 0.2:
+            m.add('sph', 'glass', c=tuple(jar + V([0, 1, 0])), r=2.6 * f + 1.0)
+        for i in range(4):
+            u = _env(t, 0.46 + i * 0.05, 0.98)
+            if 0 < u < 1:
+                m.add('sph', 'glass', c=tuple(jar + V([np.sin(i * 1.7) * 6 * u, 3 + 8 * u, np.cos(i * 1.7) * 5 * u])), r=(1.4 - 0.2 * i) * (1 - 0.6 * u) + 0.3)
+    elif name == 'winch':
+        reel = _env(t, 0.25, 0.50) * (1 - _env(t, 0.62, 1.0))
+        kite = _sel(m, lambda c, mm: (mm in ('kite', 'cloth') or (mm == 'wood' and c[1] > top + 20)))
+        for pr in kite:
+            _move(pr, rot_z(deg(25 * reel)), (-4.0, top + 34.0, -6.0), (2.0 * reel, -9.0 * reel, 3.0 * reel))
+        for pr in _sel(m, lambda c, mm: mm == 'line'):
+            _move(pr, rot_z(deg(-10 * reel)), (0, top + 13.4, 0))
+        for pr in _sel(m, lambda c, mm: mm == 'iron' and c[0] > 6):
+            _move(pr, rot_x(deg(-360 * reel)), (7.8, top + 10.0, 0))
+    return m
+
