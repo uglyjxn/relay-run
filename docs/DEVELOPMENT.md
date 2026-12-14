@@ -265,6 +265,7 @@ tower.gd / hud.gd all check that, so Normal runs never touch it.
 - **Checks:**
 
 ```
+godot --fixed-fps 60 -- --test=standonly                             # 0.41: Last Stand-only title (maps.tres stand_only)
 godot --headless --fixed-fps 60 -- --stand=test                       # lanes, queue, shop, reroll, freeze, merges, bench, levels, push, lens, zones, wrecks, rout, save
 godot --headless --fixed-fps 60 -- --stand=bot --seed=N [--char=id] [--skill=0..1] [--endless=N]
 xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 -- --stand=shots --shots=DIR      # in-game pictures

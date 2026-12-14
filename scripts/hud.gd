@@ -360,13 +360,16 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 		"title":
 			# 0.35: pixel buttons under the logo. With a save, "Continue run" is taller (save info under the label)
 			var y: float = 128.0 + i * 27
-			if SaveGame.exists():
+			var slot: int = 1 if Balance.STAND_ONLY else 0   # 0.41: the Last Stand-only build shows the stand save
+			if SaveGame.exists(slot):
 				if i == 0:
 					return Rect2(232, 120, 176, 32)
 				y = 130.0 + i * 27
 			if stand_button_look() != "":
 				# the decorated Last Stand button needs air for its crenels above and chains / banner below
-				var si: int = 2 if SaveGame.exists() else 1
+				var si: int = 2 if SaveGame.exists(slot) else 1
+				if Balance.STAND_ONLY:
+					si = 1 if SaveGame.exists(slot) else 0
 				if i == si:
 					y += 6.0
 				elif i > si:
@@ -1355,11 +1358,11 @@ func _draw_title() -> void:
 		if sel:
 			rr.position.y -= 1.0
 			draw_rect(Rect2(r.position + Vector2(2, r.size.y - 1), Vector2(r.size.x - 4, 2)), Color(0, 0, 0, 0.45))
-		if String(it["id"]) == "stand" and _draw_stand_button(rr, sel):
+		if String(it["id"]) in ["stand", "stand_new"] and _draw_stand_button(rr, sel, String(it["label"]), String(it["value"])):
 			continue
 		UiKit.nine(self, "button_sel" if sel else "button", rr)
 		var col: Color = P["btn_sel"] if sel else P["btn"]
-		if String(it["id"]) == "continue":
+		if String(it["id"]) in ["continue", "stand_continue"]:
 			text(self, Vector2(rr.get_center().x, rr.position.y + 15), String(it["label"]), 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
 			text(self, Vector2(rr.get_center().x, rr.position.y + 26), String(it["value"]), 7, P["value"] if sel else Color(P["btn_dim"], 0.9), HORIZONTAL_ALIGNMENT_CENTER, -1.0)
 		else:
@@ -1393,7 +1396,7 @@ func stand_button_look() -> String:
 	return _ls_look
 
 
-func _draw_stand_button(rr: Rect2, sel: bool) -> bool:
+func _draw_stand_button(rr: Rect2, sel: bool, label: String = "Last Stand", value: String = "") -> bool:
 	var look: String = stand_button_look()
 	if look == "":
 		return false
@@ -1408,7 +1411,9 @@ func _draw_stand_button(rr: Rect2, sel: bool) -> bool:
 	var P: Dictionary = UiKit.pal()
 	var cols: Array = LS_BUTTON_TEXT.get(look, [])
 	var col: Color = (cols[1] if sel else cols[0]) if cols.size() == 2 else (P["btn_sel"] if sel else P["btn"])
-	text(self, Vector2(rr.get_center().x, rr.position.y + 16), "Last Stand", 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+	text(self, Vector2(rr.get_center().x, rr.position.y + 16), label, 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+	if value != "":
+		text(self, Vector2(rr.get_center().x, rr.end.y + 20), value, 7, P["value"], HORIZONTAL_ALIGNMENT_CENTER, -1.0)
 	if sel:
 		var ax: float = 7.0 if look == "iron" else 20.0
 		_pixel_arrow(Vector2(rr.position.x - ax, rr.get_center().y), 1, P["accent"])
@@ -1790,7 +1795,7 @@ func _draw_menu() -> void:
 			draw_rect(r, Color(ACCENT, 0.8), false, 1.0)
 		var size: int = 7 if scr == "controls" else 9
 		var ty: float = r.position.y + r.size.y - 4.0
-		if scr == "title" and String(it["id"]) == "continue":
+		if scr == "title" and String(it["id"]) in ["continue", "stand_continue"]:
 			# 0.19: the save info gets its own line under the label instead of overlapping it
 			text(self, Vector2(r.position.x + 6, r.position.y + 12), String(it["label"]), size, TXT if sel else DIM)
 			text(self, Vector2(r.position.x + 6, r.position.y + 23), String(it["value"]), 7, GOLD if sel else Color(DIM, 0.9))

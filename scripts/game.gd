@@ -2164,6 +2164,15 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	match screen:
 		"title":
+			if Balance.STAND_ONLY and not Balance.STAND_MAPS.is_empty():   # 0.41: Last Stand-only build (jan)
+				var so: Dictionary = SaveGame.peek(1)
+				if not so.is_empty():
+					var son: String = String(Balance.character(String(so.get("character", ""))).get("name", ""))
+					items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [son, "Endless" if bool(so.get("endless", false)) else "chapter", int(so.get("wave_index", 0)) + 1, int(so.get("gold", 0))]})
+				items.append({"id": "stand_new", "label": "New stand" if not so.is_empty() else "Last Stand", "value": "press again: the saved stand is lost" if confirm_id == "stand_new" and not so.is_empty() else ""})
+				items.append({"id": "settings", "label": "Settings", "value": ""})
+				items.append({"id": "quit", "label": "Quit", "value": ""})
+				return items
 			var sv: Dictionary = SaveGame.peek()
 			if not sv.is_empty():
 				var cname: String = String(Balance.character(String(sv.get("character", ""))).get("name", ""))

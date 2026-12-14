@@ -4,9 +4,10 @@
 
 [resource]
 script = ExtResource("1_maps1")
-notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go). 0.39: mode = stand marks a Last Stand map (its own title button and map select, not in the Normal list)."
+notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go). 0.39: mode = stand marks a Last Stand map (its own title button and map select, not in the Normal list). 0.41: stand_only = true makes the title menu offer only Last Stand (jan: a Last Stand-only build); Normal stays in the code and comes back with false."
 data = {
 "default": "alpha",
+"stand_only": true,
 "maps": [{
 "arena": "res://data/arena.tres",
 "desc": "Red Canyon Oasis. Fifteen waves. Elites from wave 6. Something big on wave 15. Then Endless.",

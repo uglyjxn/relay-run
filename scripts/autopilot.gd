@@ -111,6 +111,9 @@ func _ready() -> void:
 	# they run with it off. --test=paths36 checks the multiplier itself.
 	if mode == "test" and param != "paths36":
 		Balance.ECONOMY["tower_damage_mult"] = 1.0
+	# 0.41: the build is Last Stand-only (maps.tres stand_only); the Normal suites still test the Normal title menu.
+	if mode == "test" and param not in ["titleshots", "standonly"]:
+		Balance.STAND_ONLY = false
 	if mode == "autopilot":
 		layout = (LAYOUTS[param] as Array).duplicate(true)
 		plan = PLANS.get(param, PLANS["A"])
@@ -207,6 +210,7 @@ func _run_async(name: String) -> void:
 		"runners32": await _test_runners32()
 		"charshots": await _test_charshots()
 		"titleshots": await _test_titleshots()
+		"standonly": await _test_standonly()
 		"polish": await _test_polish()
 		"augments4": await _test_augments4()
 		"cds": await _test_cds()
@@ -4606,6 +4610,29 @@ func _test_runners32() -> void:
 
 ## Screenshots of each runner mid-wave (needs a window: xvfb-run ... --test=charshots --shots=DIR).
 ## 0.24: the title (Hunter logo, sprite row) and the runner select with the style-B art.
+# 0.41 (jan): this build offers only Last Stand on the title; Normal's code stays but has no way in.
+func _test_standonly() -> void:
+	check(Balance.STAND_ONLY, "0.41: maps.tres sets stand_only")
+	game.menu_stack.clear()
+	game.state = Game.State.TITLE
+	game.open_menu("title")
+	var ids: Array = game.menu_items().map(func(x: Dictionary) -> String: return String(x["id"]))
+	check(not ("new" in ids or "continue" in ids or "stand" in ids), "0.41: no Normal run on the title (%s)" % [ids])
+	check("stand_new" in ids and "settings" in ids and "quit" in ids, "0.41: title = Last Stand, Settings, Quit (%s)" % [ids])
+	check(("stand_continue" in ids) == SaveGame.exists(1), "0.41: Continue shows only with a stand save")
+	var n: int = ids.size()
+	for i in n:
+		for j in range(i + 1, n):
+			check(not game.hud.menu_item_rect(i, n).intersects(game.hud.menu_item_rect(j, n)), "0.41: title buttons %d and %d do not overlap" % [i, j])
+	game.menu_index = ids.find("stand_new")
+	game.menu_activate("stand_new", 0)
+	if game.menu_screen() == "title":
+		game.menu_activate("stand_new", 0)   # a saved stand asks for a second press
+	check(game.menu_screen() == "maps" and game.map_mode == "stand", "0.41: Last Stand opens the Last Stand map select")
+	game.menu_stack.clear()
+	game.open_menu("title")
+
+
 func _test_titleshots() -> void:
 	game.menu_stack.clear()
 	game.state = Game.State.TITLE
@@ -4614,7 +4641,7 @@ func _test_titleshots() -> void:
 	await _shot("title")
 	var tits: Array[Dictionary] = game.menu_items()
 	for k in tits.size():
-		if String(tits[k]["id"]) == "stand":
+		if String(tits[k]["id"]) in ["stand", "stand_new"]:
 			check(game.hud.stand_button_look() == "seal" or "--ls-button" in " ".join(OS.get_cmdline_user_args()), "0.40: the Last Stand title button uses the Blood Seal art")
 			game.menu_index = k   # the Last Stand button selected
 			await _wait(0.3)

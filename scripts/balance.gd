@@ -18,6 +18,7 @@ const TABLES := {
 # ---------------------------------------------------------------- maps (data/maps.tres)
 var MAPS: Array = []               # [{id, name, desc, arena, waves}] in title-screen order (Normal maps only)
 var STAND_MAPS: Array = []         # 0.39: Last Stand maps (mode "stand" in maps.tres), their own map select
+var STAND_ONLY: bool = false       # 0.41 (jan): the build offers only Last Stand; maps.tres -> stand_only
 var MAP_ID: String = ""            # the map whose arena and waves are loaded
 var MODE: String = ""              # 0.39: "" = Normal, "stand" = Last Stand (from the loaded map)
 var STAND: Dictionary = {}         # 0.39 Last Stand numbers (the arena table's "stand" dict)
@@ -98,6 +99,7 @@ func _init() -> void:
 	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
 	if m != null:
 		_ALL_MAPS = m.data.get("maps", [])
+		STAND_ONLY = bool(m.data.get("stand_only", false))
 		for mp: Dictionary in _ALL_MAPS:
 			if String(mp.get("mode", "")) == "stand":
 				STAND_MAPS.append(mp)

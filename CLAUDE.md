@@ -118,6 +118,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   wax keep seal, red band and chains, from `tools/ui_art/make_stand_button.py --install` (`art/ui/stand_btn/`, never hand-edit);
   the title layout leaves extra room around it (`Hud.menu_item_rect`, `Hud.stand_button_look`).
 - A new Last Stand card needs `mode: "stand"` (Normal drafts skip those, Last Stand drafts only use those).
+- 0.41 (jan 2026-12-14): the build is Last Stand-only: `maps.tres` -> `stand_only` (`Balance.STAND_ONLY`) makes the title
+  offer only Continue (stand save) / Last Stand / Settings / Quit. Normal's code stays and its suites still run (autopilot
+  turns the flag off for `--test=` suites except `titleshots` / `standonly`). Set `stand_only` false to bring Normal back.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 
