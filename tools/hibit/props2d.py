@@ -1242,3 +1242,160 @@ def campfire(seed=1):
     c.part(fl, ramp('#ff8a2a', 7), 3.6 + (np.abs(xx - fx) < 2) * 1.4 + (yy > fy - 4) * 1.0, X.SOUTH[0], emit=1.0)
     c.px([(fx, fy - 3), (fx - 1, fy - 2), (fx + 1, fy - 2)], '#fff4c0', emit=1.0)
     return c, (fx, fy)
+
+
+# ---------------------------------------------------------------- round 5b (jan: Ashen Court "more ruins and detail")
+def rubble(seed=1, n=9, w=30):
+    """loose pile of broken stone blocks and chips"""
+    rng = np.random.default_rng(seed)
+    c = Canvas(w + 12, 26)
+    fx, fy = c.W // 2, 22
+    st = ramp('#6e6a70', 7)
+    pts = sorted([(fx + rng.uniform(-w / 2, w / 2), fy - rng.uniform(0, 6)) for _ in range(n)], key=lambda p: p[1])
+    for (x, y) in pts:
+        bw, bh = rng.uniform(2.5, 5.0), rng.uniform(2.0, 3.4)
+        if rng.random() < 0.5:        # cut block: lit top, front face
+            c.part(c.m('rect', x - bw, y - bh, x + bw, y), st, 3.0 + rng.uniform(-0.4, 0.4), X.SOUTH[0], sep=True)
+            c.part(c.m('rect', x - bw, y - bh - 2, x + bw, y - bh), st, 4.6, X.UP[0])
+        else:
+            nn, lam = sphere(c.W, c.H, x - 1, y - 1, bw + 1, bh + 0.5)
+            c.part(c.m('ellipse', x, y - 1, bw, bh), st, lam_tone(lam, 1.2, 5.0), nn, sep=True)
+    for _ in range(6):
+        x, y = fx + rng.uniform(-w / 2 - 4, w / 2 + 4), fy + rng.uniform(-1, 2)
+        c.px([(int(x), int(y))], '#8a8690')
+    return c, (fx, fy)
+
+
+def fallen_pillar(seed=1, n=3, flip=False):
+    """a toppled column lying in drums on the ground, end faces showing the flutes"""
+    rng = np.random.default_rng(seed)
+    c = Canvas(28 + n * 16, 26)
+    fx, fy = c.W // 2, 21
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    st = ramp('#7a7680', 7)
+    x = 6.0
+    for i in range(n):
+        L = rng.uniform(11, 15)
+        y0 = fy - 5 - (i % 2) * 0.6
+        body = c.m('rect', x, y0 - 5, x + L, y0 + 5)
+        fl = ((yy - int(y0)) % 3 == 0)
+        c.part(body, st, 3.0 + (yy < y0 - 1) * 1.0 + (yy < y0 - 3) * 0.6 - fl * 0.7, X.SOUTH[0], sep=True)
+        nn, lam = sphere(c.W, c.H, x + L - 1, y0 - 1, 4, 6)
+        c.part(c.m('ellipse', x + L, y0, 2.6, 5.4), st, lam_tone(lam, 1.4, 5.2), X.EAST[0] if not flip else X.WEST[0], sep=True)
+        c.part(body & (noise(c.H, c.W, 3, seed + i, 2) > 0.72), ramp('#3e5634', 7), 3.0, X.UP[0])
+        x += L + rng.uniform(1.5, 4.0)
+    c.part(c.m('ellipse', x + 5, fy - 2, 3, 2), st, 3.8, X.SOUTH[0], sep=True)
+    return c, (fx, fy)
+
+
+def ruined_arch(seed=1, w=52, h=58):
+    """a lone gateway: two stone piers, one side of the arch still standing, the keystone gone, ivy and a hanging chain"""
+    rng = np.random.default_rng(seed)
+    c = Canvas(w + 20, h + 14)
+    fx, fy = c.W // 2, c.H - 4
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    st = ramp('#6e6a70', 7)
+    pw = 11
+    lx, rx = fx - w // 2, fx + w // 2 - pw
+    piers = c.m('rect', lx, fy - h + 14, lx + pw, fy) | c.m('rect', rx, fy - h + 26, rx + pw, fy)
+    # arch ring (left half + a stub on the right)
+    ring_o = c.m('ellipse', fx, fy - h + 26, w / 2, 22)
+    ring_i = c.m('ellipse', fx, fy - h + 26, w / 2 - pw, 22 - 8)
+    ring = ring_o & ~ring_i & (yy < fy - h + 26) & ((xx < fx - 2) | ((xx > rx - 2) & (yy > fy - h + 12)))
+    mask = piers | ring
+    stone_courses(c, mask, st, X.SOUTH[0], seed=seed, row=6, wmin=5, wmax=9, base=3.0, moss=ramp('#3e5634', 7))
+    c.part(ndi.binary_dilation(mask & ~np.roll(mask, 1, 0), [[0], [1], [1]]) & mask, st, 4.5, X.UP[0])
+    c.part(c.m('rect', lx - 2, fy - 5, lx + pw + 2, fy) | c.m('rect', rx - 2, fy - 5, rx + pw + 2, fy), st,
+           3.4 + (yy == fy - 5) * 1.0, X.SOUTH[0])
+    # ivy down the left pier
+    iv = (xx >= lx - 1) & (xx < lx + 6) & (yy > fy - h + 6) & (yy < fy - 10) & (noise(c.H, c.W, 3, seed + 3, 2) > 0.5)
+    c.part(iv, ramp('#3e5634', 7), 3.0 + (noise(c.H, c.W, 1, seed + 4, 1) > 0.6) * 1.2, X.SOUTH[0])
+    # hanging chain + lantern from the arch stub
+    cx_ = fx - 8
+    top = int(np.nonzero(ring[:, cx_])[0].max()) + 1 if ring[:, cx_].any() else fy - h + 20
+    for y in range(top, top + 10, 2):
+        c.px([(cx_, y)], '#6a6e7a')
+    c.part(c.m('rect', cx_ - 2, top + 10, cx_ + 2, top + 15), ramp('#ffb050', 7), 4.0, X.SOUTH[0], emit=1.0)
+    c.px([(cx_ - 2, top + 9), (cx_ + 2, top + 9), (cx_ - 2, top + 15), (cx_ + 2, top + 15)], '#2a2632')
+    for _ in range(5):
+        x_, y_ = fx + rng.uniform(-6, 12), fy - rng.uniform(0, 3)
+        c.part(c.m('ellipse', x_, y_, 2.6, 1.8), st, 3.8, X.SOUTH[0], sep=True)
+    return c, (fx, fy)
+
+
+def chapel_ruin(seed=1, lit=True):
+    """roofless chapel front: a broken gable with a round window (empty tracery), a doorway glowing with candles
+    inside, side walls stepping down, rubble"""
+    rng = np.random.default_rng(seed)
+    c = Canvas(96, 92)
+    fx, fy = 48, 88
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    st = ramp('#706a72', 7)
+    # side walls stepping down behind the front
+    for s in (-1, 1):
+        sw = c.m('poly', [(fx + 26 * s, fy - 6), (fx + 26 * s, fy - 40), (fx + 44 * s, fy - 22), (fx + 44 * s, fy - 6)])
+        stone_courses(c, sw, st, (X.EAST if s > 0 else X.WEST)[0], seed=seed + 5 + s, row=5, wmin=5, wmax=10,
+                      base=2.4 if s > 0 else 3.2, moss=ramp('#3e5634', 7))
+    gable = c.m('poly', [(fx - 28, fy), (fx - 28, fy - 46), (fx - 6, fy - 74), (fx + 2, fy - 66), (fx + 10, fy - 70),
+                         (fx + 28, fy - 46), (fx + 28, fy)])
+    stone_courses(c, gable, st, X.SOUTH[0], seed=seed, row=6, wmin=6, wmax=11, base=3.1, moss=ramp('#3e5634', 7))
+    c.part(ndi.binary_dilation(gable & ~np.roll(gable, 1, 0), [[0], [1], [1]]) & gable, st, 4.6, X.UP[0])
+    # round window: dark hole, stone ring, cross tracery half broken
+    wy = fy - 50
+    hole = c.m('ellipse', fx, wy, 9, 9)
+    c.part(ndi.binary_dilation(hole, np.ones((5, 5), bool)) & ~hole, st, 4.2, X.SOUTH[0])
+    c.part(hole, ramp('#2a2236', 7), 1.0, X.SOUTH[0])
+    c.part(hole & ((np.abs(xx - fx) < 1) | ((np.abs(yy - wy) < 1) & (xx < fx))), st, 3.6, X.SOUTH[0])
+    # doorway with candle glow
+    door = c.m('rect', fx - 8, fy - 26, fx + 8, fy) | c.m('ellipse', fx, fy - 26, 8, 8)
+    c.part(ndi.binary_dilation(door, np.ones((5, 5), bool)) & ~door & gable, st, 4.0, X.SOUTH[0])
+    c.part(door, ramp('#e08a3a', 7), 2.0 + (yy > fy - 12) * 1.6 + (np.abs(xx - fx) < 4) * 0.8, X.SOUTH[0],
+           emit=0.9 if lit else 0.0)
+    for (x_, h_) in ((fx - 5, 5), (fx - 1, 8), (fx + 3, 6), (fx + 6, 4)):
+        c.part(c.m('rect', x_, fy - 1 - h_, x_ + 1, fy - 1), ramp('#e0d4b8', 7), 4.0, X.SOUTH[0])
+        c.px([(x_, fy - 2 - h_)], '#fff0b0', emit=1.0)
+    # steps + rubble
+    c.part(c.m('rect', fx - 12, fy - 3, fx + 12, fy + 1), st, 3.6 + (yy == fy - 3) * 1.0, X.SOUTH[0])
+    for _ in range(10):
+        x_, y_ = fx + rng.choice([-1, 1]) * rng.uniform(14, 42), fy - rng.uniform(-1, 4)
+        r_ = rng.uniform(1.6, 3.4)
+        n, lam = sphere(c.W, c.H, x_ - 1, y_ - 1, r_ + 1, r_)
+        c.part(c.m('ellipse', x_, y_, r_, r_ * 0.8), st, lam_tone(lam, 1.2, 5.0), n, sep=True)
+    return c, (fx, fy)
+
+
+def bones(seed=1):
+    """a skull and a few scattered bones in the grass"""
+    rng = np.random.default_rng(seed)
+    c = Canvas(26, 14)
+    fx, fy = 13, 10
+    bn = ramp('#d8ccb0', 7)
+    n, lam = sphere(c.W, c.H, fx - 5, fy - 4, 3.5, 3)
+    c.part(c.m('ellipse', fx - 4, fy - 3, 3.2, 2.8), bn, lam_tone(lam, 1.4, 5.2), n)
+    c.px([(fx - 5, fy - 3), (fx - 3, fy - 3)], '#2a2430')
+    for _ in range(3):
+        x0, y0 = fx + rng.uniform(-2, 8), fy - rng.uniform(-1, 3)
+        x1, y1 = x0 + rng.uniform(3, 6), y0 + rng.uniform(-2, 2)
+        c.part(c.m('line', [(x0, y0), (x1, y1)], 1), bn, 3.8, X.UP[0], sep=True)
+        c.px([(int(x0), int(y0)), (int(x1), int(y1))], '#f0e8d0')
+    return c, (fx, fy)
+
+
+def iron_fence(seed=1, n=6):
+    """a run of rusted iron railings with spear tips, one bent and one missing"""
+    rng = np.random.default_rng(seed)
+    c = Canvas(n * 6 + 10, 32)
+    fx, fy = c.W // 2, 28
+    ir = ramp('#4a4856', 7)
+    x0 = 5
+    c.part(c.m('rect', x0, fy - 20, x0 + n * 6, fy - 19) | c.m('rect', x0, fy - 6, x0 + n * 6, fy - 5), ir, 3.4, X.SOUTH[0])
+    gone = int(rng.integers(1, n - 1))
+    for i in range(n + 1):
+        if i == gone:
+            continue
+        x = x0 + i * 6
+        lean = 2 if i == gone + 1 else 0
+        c.part(c.m('line', [(x, fy), (x + lean, fy - 22)], 1), ir, 3.6, X.SOUTH[0])
+        c.part(c.m('poly', [(x - 1 + lean, fy - 22), (x + lean, fy - 25), (x + 1 + lean, fy - 22)]), ir, 4.6, X.UP[0])
+    c.part(c.m('rect', x0, fy - 6, x0 + n * 6, fy) & (noise(c.H, c.W, 2, seed, 1) > 0.6), ramp('#7a3a2a', 7), 3.0, X.SOUTH[0])
+    return c, (fx, fy)

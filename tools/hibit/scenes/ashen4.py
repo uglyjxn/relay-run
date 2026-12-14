@@ -21,22 +21,30 @@ def P2(fn, ex=None, **kw):
 
 
 GROUND2 = dict(size=(W, H), seed=21,
-    mats={'grass': '#3c3d38', 'dirt': '#7a6c5e', 'plaza': '#6e6a74'},
-    kinds={'grass': 'grass', 'dirt': 'dirt', 'plaza': 'rings'}, height={'grass': 1.0},
+    mats={'grass': '#3c3d38', 'dirt': '#7a6c5e', 'plaza': '#6e6a74', 'flags': '#45443f'},
+    kinds={'grass': 'grass', 'dirt': 'dirt', 'plaza': 'rings', 'flags': 'flags'}, height={'grass': 1.0},
     layers=[dict(mat='grass', shape=('rect', 0, 0, W, H), ragged=False),
-            dict(mat='dirt', shape=('path', [(CX, CY), (CX + 8, 120), (CX - 6, -20)], 40), warp=6),
+            # old courtyard paving, half buried, round the ruins
+            dict(mat='flags', shape=('ellipse', (130, 180), (64, 20)), warp=8),
+            dict(mat='flags', shape=('ellipse', (690, 160), (56, 18)), warp=8),
+                        dict(mat='dirt', shape=('path', [(CX, CY), (CX + 8, 120), (CX - 6, -20)], 40), warp=6),
             dict(mat='dirt', shape=('path', [(CX, CY), (CX - 10, 400), (CX + 4, H + 20)], 40), warp=6),
             dict(mat='dirt', shape=('path', [(CX, CY), (200, CY + 12), (-20, CY + 2)], 40), warp=6),
             dict(mat='dirt', shape=('path', [(CX, CY), (660, CY - 8), (W + 20, CY - 4)], 40), warp=6),
             dict(mat='dirt', shape=('ellipse', (CX, CY), (130, 76)), warp=10),
             dict(mat='plaza', shape=('ellipse', (CX, CY), (96, 56)), warp=0, ragged=False)],
-    calm=(CX, CY), calm_r=(200, 120), plaza=(CX, CY, 96 / 56), tufts=0.022, flowers=0.0)
+    calm=(CX, CY), calm_r=(200, 120), plaza=(CX, CY, 96 / 56), flag_row=7, tufts=0.022, flowers=0.0)
 
 KDY = Q.KEEP_TALL_DECK
 KINDS = {
     'wall0': P2(Q.ruin_wall, seed=1), 'wall1': P2(Q.ruin_wall, seed=4, w=54, h=28, arch=False),
     'pillar0': P2(Q.pillar, seed=1), 'pillar1': P2(Q.pillar, seed=2, broken=False, h=46),
-    'statue': P2(Q.statue), 'tent': P2(Q.tent), 'campfire': P2(Q.campfire, dict(light=dict(color='#ff8a3a', energy=1.4, radius=110, dy=-8))),
+    'statue': P2(Q.statue), 'chapel': P2(Q.chapel_ruin, dict(light=dict(color='#ffa050', energy=1.1, radius=90, dy=-14))),
+    'arch': P2(Q.ruined_arch, dict(light=dict(color='#ffb050', energy=0.9, radius=70, dy=-40, dx=-8)), w=78, h=62),
+    'rubble0': P2(Q.rubble, seed=1), 'rubble1': P2(Q.rubble, seed=5, n=6, w=20), 'rubble2': P2(Q.rubble, seed=9, n=12, w=40),
+    'fallen0': P2(Q.fallen_pillar, seed=2), 'fallen1': P2(Q.fallen_pillar, seed=6, n=2),
+    'bones0': P2(Q.bones, seed=1), 'bones1': P2(Q.bones, seed=4),
+    'ifence0': P2(Q.iron_fence, seed=1, n=7), 'ifence1': P2(Q.iron_fence, seed=3, n=5), 'tent': P2(Q.tent), 'campfire': P2(Q.campfire, dict(light=dict(color='#ff8a3a', energy=1.4, radius=110, dy=-8))),
     'house0': P2(Q.old_house, seed=11, lean=0.04, lit=LIT, ivy=True),
     'house1': P2(Q.old_house, seed=12, tall=True, roof=2, lean=-0.05, lit=LIT),
     'house2': P2(Q.old_house, seed=13, roof=1, wall='stone', lit=LIT),
@@ -69,17 +77,25 @@ KINDS = {
 }
 KX, KY = CX + 4, CY + 8
 ITEMS = [
-    # NW: broken wall + pillars; NE: the hooded statue shrine; SW: a small camp; SE: graves + dead trees
-    ('wall0', 120, 150), ('pillar0', 225, 120), ('pillar1', 250, 170), ('dead1', 40, 230),
-    ('statue', 690, 150), ('pillar0', 620, 110), ('pillar1', 770, 170), ('wall1', 790, 95), ('bush0', 600, 175),
+    # NW: roofless chapel on old paving, broken wall, pillars, rubble
+    ('chapel', 130, 172), ('wall0', 262, 112), ('pillar0', 225, 150), ('pillar1', 36, 150), ('rubble2', 205, 190),
+    ('fallen0', 70, 205), ('rubble1', 250, 210), ('bones0', 175, 222), ('dead1', 30, 250),
+    # N: a lone gateway over the north road
+    ('arch', 433, 72), ('rubble1', 380, 74), ('rubble0', 492, 70), ('wall1', 320, 64),
+    # NE: hooded statue shrine among pillars
+    ('statue', 690, 150), ('pillar0', 625, 118), ('pillar1', 760, 150), ('pillar0', 800, 112), ('wall1', 790, 72),
+    ('fallen1', 640, 196), ('rubble0', 730, 186), ('bones1', 600, 205), ('dead1', 560, 66),
+    # SW: a small camp
     ('tent', 150, 430), ('campfire', 215, 448), ('barrel', 100, 455), ('crate', 85, 445), ('lamp', 260, 400),
-    ('dead0', 690, 430), ('graves', 760, 440), ('graves2', 640, 470), ('dead1', 830, 470),
-    ('dead0', 20, 330), ('dead1', 560, 70), ('wall1', 320, 70), ('banner', 520, 205), ('banner', 330, 205),
-    ('lamp', 600, 360), ('pillar0', 840, 300),
+    ('rubble1', 40, 395), ('bones0', 290, 455),
+    # SE: graveyard behind iron railings, dead trees
+    ('dead0', 690, 430), ('ifence0', 735, 412), ('graves', 760, 440), ('graves2', 640, 470), ('ifence1', 830, 412),
+    ('dead1', 830, 470), ('fallen0', 610, 410), ('rubble0', 560, 445),
+    ('dead0', 20, 330), ('banner', 520, 205), ('banner', 330, 205), ('lamp', 600, 360), ('pillar0', 840, 300),
     ('keep', KX, KY),
     ('runner', KX, KY - KDY + 5, dict(z=80, shadow=False)),
     ('ballista', 300, 262), ('bell', 556, 340), ('mortar', 556, 252), ('coil', 300, 345),
-    ('grunt', 230, 300), ('grunt2', 252, 314), ('grunt', 210, 322), ('heavy', 436, 95), ('breaker', 120, 330), ('hunter', 712, 288),
+    ('grunt', 230, 300), ('grunt2', 252, 314), ('grunt', 210, 322), ('heavy', 438, 150), ('breaker', 120, 330), ('hunter', 712, 288),
     ('mender', 420, 430), ('harrier', 646, 128, dict(shadow=False)),
 ]
 ENV = dict(
