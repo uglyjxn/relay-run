@@ -25,6 +25,11 @@ def load(path):
 def _render(args):
     path, key, look, out = args
     mod = load(path)
+    if mod.KINDS[key][0] == 'pix':                 # round 3: hand-pixel prop (final size, no 3D render)
+        import pix
+        _, fn, kw = mod.KINDS[key][:3]
+        c, foot = fn(**kw)
+        return key, pix.save(out, key, c, foot)
     fn, mats, sc, yaw, S, ex = mod.KINDS[key]
     Z = getattr(mod, 'ZOOM', 1.0) * ex.get('zoom', 1.0)
     S = int(S * Z) + 2
@@ -71,10 +76,15 @@ def zoom_spec(spec, Z):
 def build(path, out, look='east', workers=4):
     mod = load(path)
     Z = getattr(mod, 'ZOOM', 1.0)
-    if Z != 1.0:
+    if Z != 1.0 and not hasattr(mod, 'GROUND2'):
         mod.GROUND = zoom_spec(mod.GROUND, Z)
     os.makedirs(f'{out}/spr', exist_ok=True)
-    g = G.paint(mod.GROUND, look)
+    if hasattr(mod, 'GROUND2'):
+        import ground2
+        g = ground2.paint(mod.GROUND2)
+        mod.GROUND = mod.GROUND2
+    else:
+        g = G.paint(mod.GROUND, look)
     if hasattr(mod, 'ground_post'):
         mod.ground_post(g)
     if 'rgba' in g:
