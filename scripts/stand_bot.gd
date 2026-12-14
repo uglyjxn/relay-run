@@ -25,6 +25,8 @@ var done: bool = false
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var async_started: bool = false
 var _last_half: int = -1
+var shot_wait: int = 0   # frames to hold still while a screenshot is taken
+var shot_pending: String = ""   # screenshot to take once the hold ends (lets reroll flips and pops settle)
 
 const LENS_ORDER: Array[String] = ["damage", "rate", "damage", "radius", "crit", "rate", "damage", "radius"]
 const KIND_PREF: Array[String] = ["ballista", "coil", "mortar", "prism", "spore", "cds", "winch", "bell"]
@@ -107,27 +109,44 @@ func _play(delta: float) -> void:
 			int(game.stats["kills"]), game.run_time])
 		_log("  " + chapter_log[chapter_log.size() - 1])
 	prev_state = game.state
+	var st0: Stand = game.stand
+	if shot_wait > 0:
+		shot_wait -= 1
+		return
+	if shot_pending != "":
+		_shot(shot_pending)
+		shot_pending = ""
+		shot_wait = 6
+		return
+	if st0.phase == "push":
+		return
+	if st0.phase == "shop" or st0.phase == "place":
+		if endless_target > 0 and game.wave_index - st0.chapters() >= endless_target:
+			_end("ENDLESS TARGET")
+			return
+		if st0.phase == "shop":
+			if shot_dir != "":
+				for mark: int in [1, 5, 9]:
+					if st0.level == mark and not shots_taken.has("shop_l%d" % mark) and shot_pending == "":
+						shot_pending = "shop_l%d" % mark   # the shop as it opens, before the bot buys
+						shot_wait = 45
+						return
+			_shop()
+			st0.to_place()
+			return
+		_arrange()
+		if shot_dir != "":
+			for mark2: int in [5, 9]:
+				if st0.level == mark2 and not shots_taken.has("place_l%d" % mark2) and shot_pending == "":
+					shot_pending = "place_l%d" % mark2
+					shot_wait = 45
+					return
+		st0.fight()
+		return
 	match game.state:
 		Game.State.AUGMENT, Game.State.DRAFT:
-			if shot_dir != "" and not shots_taken.has("draft"):
-				_shot("draft")
-				return
-			var pick: int = _pick_card()
-			_log("  draft %s -> %s" % [str(game.augment_options), game.augment_options[pick]])
-			game.pick_augment(pick)
+			game.pick_augment(_pick_card())
 		Game.State.BUILD:
-			if endless_target > 0 and game.wave_index - game.stand.chapters() >= endless_target:
-				_end("ENDLESS TARGET")
-				return
-			_shop()
-			if shot_dir != "":
-				game.selected_tower = null
-				if game.wave_index == 0 and not shots_taken.has("shop1"):
-					_shot("shop1")
-					return
-				if game.wave_index == 1 and not shots_taken.has("shop2"):
-					_shot("shop2")
-					return
 			game.start_wave()
 		Game.State.WAVE:
 			_aim(delta)
@@ -168,9 +187,9 @@ func _end(what: String) -> void:
 	_log("=== %s: %s at minute %.1f (chapter %d), keep %d, kills %d (elites %d), specials %d, gold earned %d, run %.0fs" % [
 		game.character, what, game.stand.minute(), game.wave_index + 1, int(game.core_hp), int(game.stats["kills"]),
 		int(game.stats["elites"]), int(game.stats["specials"]), int(game.stats["gold_earned"]), game.run_time])
-	_log("    lens levels %s, augments %s" % [str(game.stand.lv), str(game.aug.owned)])
+	_log("    level %d, lens levels %s, augments %s" % [game.stand.level, str(game.stand.lv), str(game.aug.owned)])
 	for tw: Tower in game.towers:
-		_log("    %s %s hp %d/%d fired %d specials, dealt %d" % [tw.kind, str(tw.levels), int(tw.hp), int(tw.hp_max), tw.specials_fired, int(tw.total_damage)])
+		_log("    %s L%d %s hp %d/%d fired %d specials, dealt %d" % [tw.kind, tw.mlv, str(tw.levels), int(tw.hp), int(tw.hp_max), tw.specials_fired, int(tw.total_damage)])
 	for row: Dictionary in game.damage_rows():
 		_log("    dmg %-18s %9d  %5.1f%%" % [row["name"], int(row["damage"]), 100.0 * float(row["share"])])
 	var src: Dictionary = game.stats.get("core_damage_by_source", {})
@@ -235,77 +254,101 @@ func _foes_near(p: Vector2, r: float) -> int:
 	return n
 
 
-## Spend everything: rebuild, repair, new towers in a ring round the keep, then lens levels / upgrades in turn.
+## 0.40 shop: rebuild, repair, towers that merge or fill the six slots, a card or two, the free reroll, then lens levels.
 func _shop() -> void:
 	var st: Stand = game.stand
+	var sh: StandShop = st.shop
 	for w: Tower in st.wrecks.duplicate():
 		if st.rebuild_cost(w) <= game.gold:
 			st.try_rebuild(w)
 	for _r in 5:
 		if game.core_hp < game.core_max() * 0.75 and st.repair_cost() <= game.gold:
 			st.try_repair()
-	# new towers while there is room (prefer the runner's own, then the list)
-	var want: int = mini(st.max_towers(), 2 + 2 * game.wave_index)
-	for _guard in 6:
-		if st.tower_total() >= want:
-			break
-		var kind: String = ""
-		var order: Array[String] = []
-		if game.runner_tower() in ["ballista", "mortar", "coil", "prism", "spore"]:
-			order.append(game.runner_tower())   # the runner's own tower first when it deals damage
-		order.append_array(KIND_PREF)
-		if game.towers.size() >= 2:
-			order.erase("bell")   # one support tower is plenty
-			order.append("bell")
-		for k: String in order:
-			if k != "" and st.offered(k) and not game.kind_full(k) and game.tower_cost(k) <= game.gold:
-				kind = k
-				break
-		if kind == "" or game.gold - game.tower_cost(kind) < 0:
-			break
-		if not _place(kind):
-			break
-	# the rest: lens level and tower upgrades in turn, cheapest affordable first
-	for _guard in 60:
+	for pass_i in 2:
 		var bought: bool = false
-		var stat: String = LENS_ORDER[lens_cycle % LENS_ORDER.size()]
-		var up: Array = _best_upgrade()
-		var lc: int = st.level_cost(stat)
-		var lens_turn: bool = lens_cycle % 3 != 2 or up.is_empty()   # two lens levels per tower upgrade
-		if lens_turn and lc <= game.gold:
-			if st.buy_level(stat):
-				lens_cycle += 1
+		# towers: complete merges first, then kinds you already have, then fill the field
+		for _g in 3:
+			var best: int = -1
+			var best_s: float = 0.0
+			for i in sh.towers_offer.size():
+				var o: Dictionary = sh.towers_offer[i]
+				if bool(o["sold"]) or int(o["price"]) > game.gold:
+					continue
+				var kind: String = String(o["kind"])
+				var have: int = sh.copies(kind, int(o["lv"]))
+				var owned: int = _owned_towers()
+				var sc: float = 0.0
+				if have >= 2:
+					sc = 10.0
+				elif have == 1 and sh.bench.size() < 3:
+					sc = 5.0
+				elif owned < st.max_towers():
+					sc = 3.0 - KIND_PREF.find(kind) * 0.2
+				if kind == "bell" and have == 0 and owned >= 2:
+					sc -= 2.0
+				if int(o["lv"]) >= 2:
+					sc += 3.0
+				if sc > best_s:
+					best_s = sc
+					best = i
+			if best < 0:
+				break
+			if sh.buy_tower(best):
 				bought = true
-		elif not up.is_empty() and int(up[2]) <= game.gold:
-			if game.try_upgrade(up[0], int(up[1])):
-				st.refresh_tower_hp(up[0])
-				lens_cycle += 1
-				bought = true
-		elif lc <= game.gold and st.buy_level(stat):
-			lens_cycle += 1
-			bought = true
-		if not bought:
-			break
-	_log("  shop ch %d: towers %s, lens %s, gold left %d" % [game.wave_index + 1, str(game.towers.map(func(x: Tower) -> String: return "%s%s" % [x.kind, str(x.levels)])), str(st.lv), game.gold])
-
-
-func _best_upgrade() -> Array:
-	var best: Array = []
-	var best_c: int = 1 << 30
-	for tw: Tower in game.towers:
-		var main: int = maxi(0, game.max_path(tw))
-		for p: int in [main, (main + 1) % tw.levels.size()]:
-			if game.upgrade_block_reason(tw, p) != "":
+		# a card when there is gold to spare (lens cards first)
+		for i in sh.augs_offer.size():
+			var a: Dictionary = sh.augs_offer[i]
+			if bool(a["sold"]) or int(a["price"]) > game.gold - 30:
 				continue
-			var c: int = game.upgrade_cost(tw, p)
-			if c < best_c:
-				best_c = c
-				best = [tw, p, c]
+			var tag: String = String(Balance.AUGMENTS[String(a["id"])].get("tag", ""))
+			if tag == "lens" or tag == "rampart" or rng.randf() < 0.5:
+				sh.buy_aug(i)
+		if pass_i == 0 and sh.reroll_cost() == 0:
+			sh.reroll()   # the free reroll
+		elif not bought:
 			break
-	return best
+	# the rest: lens levels
+	for _guard in 30:
+		var stat: String = LENS_ORDER[lens_cycle % LENS_ORDER.size()]
+		if st.level_cost(stat) > game.gold or not st.buy_level(stat):
+			break
+		lens_cycle += 1
+	_log("  shop L%d ch %d: field %s, bench %s, lens %s, gold left %d" % [st.level, game.wave_index + 1,
+		str(game.towers.map(func(x: Tower) -> String: return "%s%d" % [x.kind, x.mlv])),
+		str(sh.bench.map(func(b: Dictionary) -> String: return "%s%d" % [b["kind"], b["lv"]])), str(st.lv), game.gold])
 
 
-func _place(kind: String) -> bool:
+func _owned_towers() -> int:
+	return game.stand.tower_total() + game.stand.shop.bench.size()
+
+
+## Placement: fill the six slots with the highest levels; swap a weaker field tower for a stronger bench one.
+func _arrange() -> void:
+	var st: Stand = game.stand
+	var sh: StandShop = st.shop
+	for _g in 12:
+		if sh.bench.is_empty():
+			break
+		var bi: int = 0
+		for i in sh.bench.size():
+			if int(sh.bench[i]["lv"]) > int(sh.bench[bi]["lv"]):
+				bi = i
+		if st.tower_total() >= st.max_towers():
+			var weakest: Tower = null
+			for tw: Tower in game.towers:
+				if weakest == null or tw.mlv < weakest.mlv:
+					weakest = tw
+			if weakest == null or weakest.mlv >= int(sh.bench[bi]["lv"]):
+				break
+			var spot: Vector2 = weakest.position
+			sh.unplace(weakest)
+			sh.place_from_bench(bi, spot)
+			continue
+		if not _place_bench(bi):
+			break
+
+
+func _place_bench(bi: int) -> bool:
 	var n: int = game.towers.size() + game.stand.wrecks.size()
 	for ring: float in [78.0, 96.0, 62.0, 116.0]:
 		for k in 16:
@@ -315,7 +358,7 @@ func _place(kind: String) -> bool:
 				continue
 			if game.placement_block(p) != "":
 				continue
-			if game.place_tower_at(kind, p):
+			if game.stand.shop.place_from_bench(bi, p):
 				return true
 	return false
 
@@ -334,56 +377,99 @@ func _tests() -> void:
 		if k > 1.3 or k < 0.7:
 			ends_ok = false
 	check(ends_ok, "every lane ends on the bastion's foot")
-	# the start draft offers only Last Stand cards
-	var only_ls: bool = not game.augment_options.is_empty()
-	for id: String in game.augment_options:
-		if not id.begins_with("ls_"):
+	# 0.40: the run opens in the shop (no draft): 3 towers (the runner's own first) and 3 Last Stand cards
+	var sh: StandShop = st.shop
+	check(game.state == Game.State.BUILD and st.phase == "shop", "the run starts in the shop (state %d, phase %s)" % [game.state, st.phase])
+	check(sh.towers_offer.size() == 3 and String(sh.towers_offer[0]["kind"]) == game.runner_tower(), "the first shop sells 3 towers, the runner's own first")
+	var only_ls: bool = sh.augs_offer.size() == 3
+	for o: Dictionary in sh.augs_offer:
+		if not String(o["id"]).begins_with("ls_"):
 			only_ls = false
-	check(only_ls, "start draft offers only Last Stand cards %s" % str(game.augment_options))
-	game.pick_augment(0)
-	await _wait(0.1)
-	check(game.state == Game.State.BUILD, "after the draft: the shop")
-	check(st.offers.size() == 3 and st.offers.has(game.runner_tower()), "shop sells 3 kinds incl. the runner's own %s" % str(st.offers))
+	check(only_ls, "the shop offers 3 Last Stand cards")
 	var q1: Array[Dictionary] = st.chapter_queue(0)
 	st._chapters.clear()
 	var q2: Array[Dictionary] = st.chapter_queue(0)
 	check(q1.size() > 30 and q1.size() == q2.size() and str(q1) == str(q2), "chapter 1 queue is seeded (%d foes)" % q1.size())
 	var chief: bool = false
-	var max_t: float = 0.0
 	for e: Dictionary in q1:
 		chief = chief or bool(e.get("chief", false))
-		max_t = maxf(max_t, float(e["t"]))
 	check(chief, "chapter 1 ends with a boss group")
-	# shop rules
+	# buying, rerolls, freeze
 	game.gold = 5000
-	var not_sold: String = ""
-	for k: String in Balance.TOWER_ORDER:
-		if not st.offered(k):
-			not_sold = k
-			break
-	check(not game.place_tower_at(not_sold, Vector2(250, 180)), "a kind the shop doesn't sell is refused (%s)" % not_sold)
-	var placed: int = 0
-	for i in 8:
-		var ang: float = TAU * i / 8.0
-		if game.place_tower_at(st.offers[i % 3], Balance.CORE_POS + Vector2(cos(ang) * 110.0, sin(ang) * 70.0)):
+	var g0: int = game.gold
+	check(sh.buy_tower(0) and sh.bench.size() == 1 and bool(sh.towers_offer[0]["sold"]) and game.gold == g0 - int(sh.towers_offer[0]["price"]), "buying a tower puts it on the bench")
+	check(not sh.buy_tower(0), "a sold offer can't be bought again")
+	g0 = game.gold
+	check(sh.reroll_cost() == 0 and sh.reroll() and game.gold == g0, "the first reroll in a shop is free")
+	var rc1: int = sh.reroll_cost()
+	check(rc1 > 0 and sh.reroll() and game.gold == g0 - rc1 and sh.reroll_cost() > rc1, "then rerolls cost gold and ramp (%d, then %d)" % [rc1, sh.reroll_cost()])
+	var a0: String = String(sh.augs_offer[0]["id"])
+	check(sh.buy_aug(0) and game.aug.has(a0), "buying a card gives it at once (%s)" % a0)
+	var before: String = str(sh.towers_offer.map(func(o: Dictionary) -> String: return String(o["kind"])))
+	check(sh.toggle_freeze() and sh.frozen, "freeze the shop")
+	sh.open()
+	check(str(sh.towers_offer.map(func(o: Dictionary) -> String: return String(o["kind"]))) == before and sh.reroll_cost() == 0, "a frozen shop opens with the same towers (and a free reroll)")
+	check(not sh.toggle_freeze() and sh.freeze_wait == int(StandShop.num("freeze_every", 3)), "freeze then waits %d shops" % sh.freeze_wait)
+	for _i in sh.freeze_wait:
+		sh.open()
+	check(sh.freeze_ready(), "freeze is ready again after %d shops" % int(StandShop.num("freeze_every", 3)))
+	# merging: 3 alike on the bench -> level 2; with a copy on the field the field tower levels up in place
+	sh.bench.clear()
+	for _i in 2:
+		sh.bench.append({"kind": "ballista", "lv": 1, "paid": 60})
+	sh.towers_offer[0] = {"kind": "ballista", "lv": 1, "price": 60, "sold": false}
+	check(sh.buy_tower(0) and sh.bench.size() == 1 and int(sh.bench[0]["lv"]) == 2 and int(sh.bench[0]["paid"]) == 180, "3 Ballistas on the bench merge into a level 2 (%s)" % str(sh.bench))
+	sh.bench.clear()
+	var spot: Vector2 = Balance.CORE_POS + Vector2(110, 0)
+	sh.bench.append({"kind": "mortar", "lv": 1, "paid": 60})
+	check(sh.place_from_bench(0, spot) and game.towers.size() == 1 and game.towers[0].mlv == 1, "a bench tower placed on the field")
+	sh.bench.append({"kind": "mortar", "lv": 1, "paid": 60})
+	sh.bench.append({"kind": "mortar", "lv": 1, "paid": 60})
+	sh.merge_all()
+	var mt: Tower = game.towers[0]
+	check(sh.bench.is_empty() and mt.mlv == 2 and mt.position.is_equal_approx(spot) and mt.lvl(0) == 1 and mt.lvl(2) == 1, "the field Mortar becomes Cluster Shells in place (levels %s)" % str(mt.levels))
+	check(mt.hp_max > st.tower_hp_max(Tower.new()) * 0.0 and is_equal_approx(mt.hp, mt.hp_max), "a merged tower is at full health (%d)" % int(mt.hp))
+	for _i in 2:
+		sh.bench.append({"kind": "mortar", "lv": 2, "paid": 180})
+	sh.merge_all()
+	check(mt.mlv == 3 and mt.lvl(0) == 3 and mt.look_key().contains("mortar_0_2"), "3 level 2s make Hellfire (L3, look %s)" % mt.look_key())
+	var dm2: float = game.basic_damage_mult(mt)
+	check(dm2 >= float((Stand.sect("merge")["dmg"] as Array)[2]) * 0.99, "a level 3 hits harder (x%.2f)" % dm2)
+	# the field cap, selling
+	for i in 7:
+		sh.bench.append({"kind": Balance.TOWER_ORDER[i % 8], "lv": 1, "paid": 60})
+	var placed: int = 1
+	for i in 7:
+		var ang: float = TAU * (i + 1) / 8.0
+		if sh.place_from_bench(0, Balance.CORE_POS + Vector2(cos(ang) * 120.0, sin(ang) * 80.0)):
 			placed += 1
-	check(placed == st.max_towers() and game.towers.size() == st.max_towers(), "at most %d towers (placed %d)" % [st.max_towers(), placed])
+	check(placed == st.max_towers() and game.towers.size() == st.max_towers(), "at most %d towers on the field (placed %d)" % [st.max_towers(), placed])
+	g0 = game.gold
+	var bp: int = int(sh.bench[0]["paid"])
+	sh.sell_bench(0)
+	check(game.gold == g0 + bp, "selling from the bench refunds in full")
+	var sold_t: Tower = game.towers[game.towers.size() - 1]
+	g0 = game.gold
+	sh.sell_field(sold_t)
+	check(game.gold == g0 + int(round(sold_t.invested * 0.5)) and not game.towers.has(sold_t), "selling from the field refunds half")
+	sh.unplace(game.towers[game.towers.size() - 1])
+	check(game.towers.size() == st.max_towers() - 2 and sh.bench.size() >= 1, "a field tower dragged back goes to the bench")
 	var tw: Tower = game.towers[0]
 	check(tw.hp > 0.0 and is_equal_approx(tw.hp, tw.hp_max), "towers start at full health (%d)" % int(tw.hp))
-	# lens levels
+	# lens levels (bought in the shop)
 	var d0: float = st.damage()
-	var g0: int = game.gold
+	g0 = game.gold
 	var c0: int = st.level_cost("damage")
 	check(st.buy_level("damage") and st.damage() > d0 and game.gold == g0 - c0, "lens damage level costs %dg and raises the damage (%.1f -> %.1f)" % [c0, d0, st.damage()])
 	var r0: float = st.radius()
 	st.buy_level("radius")
 	check(st.radius() > r0, "lens radius level (%.0f -> %.0f)" % [r0, st.radius()])
-	# the clicks in the shop panel
-	var rr: Rect2 = st.shop_rects()["lv:rate"]
-	var rate0: int = int(st.lv["rate"])
-	check(st.shop_click(rr.get_center()) and int(st.lv["rate"]) == rate0 + 1, "clicking the Tick rate button buys a level")
+	st.to_place()
+	check(st.phase == "place", "leaving the shop opens the placement view")
+	st.fight()
+	await _wait(0.1)
+	check(game.state == Game.State.WAVE and st.phase == "", "Fight starts the chapter")
 	# a chapter: the lens ticks, hits are credited to the Lens row
-	game.start_wave()
 	game.spawn_queue.clear()
 	var foe: Enemy = game._spawn("heavy", 5)
 	foe.position = Vector2(140, 90)
@@ -419,9 +505,10 @@ func _tests() -> void:
 	check(ready != null and int(game.stats["specials"]) > sp0, "the lens centre entering a ready zone fires the special")
 	# towers take damage and become wrecks
 	var victim: Tower = game.towers[game.towers.size() - 1]
+	var total0: int = st.tower_total()
 	st.damage_tower(victim, victim.hp + 1.0, null)
 	check(victim.wrecked and st.wrecks.has(victim) and not game.towers.has(victim), "a tower at 0 health becomes a wreck")
-	check(st.tower_total() == st.max_towers(), "a wreck still takes a tower slot")
+	check(st.tower_total() == total0, "a wreck still takes a tower slot")
 	# a foe walking past a tower stops to hit it
 	var tg: Tower = game.towers[0]
 	var hitter: Enemy = game._spawn("grunt", 0)
@@ -429,7 +516,35 @@ func _tests() -> void:
 	var thp: float = tg.hp
 	await _wait(2.0)
 	check(tg.hp < thp or hitter.siege == tg, "a ground foe next to a tower attacks it (hp %d -> %d)" % [int(thp), int(tg.hp)])
-	# the boss and the rout
+	# 0.40: a full level bar throws every foe off screen, stops the clock and opens the shop
+	var walker: Enemy = game._spawn("grunt", 12)
+	walker.place_on_lane(12, 200.0)
+	var victim_xp: Enemy = game._spawn("grunt", 30)
+	var lv0: int = st.level
+	st.xp = st.xp_need() - 0.5
+	game._kill(victim_xp, false, false, null)
+	check(st.level == lv0 + 1 and st.phase == "push", "a kill that fills the bar levels up (%d -> %d)" % [lv0, st.level])
+	var wt: float = game.wave_time
+	for _k in 300:
+		if st.phase != "push":
+			break
+		await get_tree().process_frame
+	check(st.phase == "shop", "after the push the shop opens (phase %s, t %.2f, paused %s)" % [st.phase, st.push_t, str(game.paused)])
+	check(walker.position.distance_to(Balance.CORE_POS) > 200.0 and not walker.dead, "foes were thrown back to the edge (%.0f from the keep)" % walker.position.distance_to(Balance.CORE_POS))
+	await _wait(0.5)
+	check(is_equal_approx(game.wave_time, wt), "the chapter clock stands still in the shop")
+	# rebuild a wreck for half its cost (in the shop)
+	var g1: int = game.gold
+	var rc: int = st.rebuild_cost(victim)
+	check(rc == int(round(victim.invested * 0.5)) or game.has_upgrade("ls_rebuild"), "rebuild costs half the invested gold (%d of %d)" % [rc, victim.invested])
+	check(st.try_rebuild(victim) and game.towers.has(victim) and game.gold == g1 - rc, "the wreck is rebuilt with its level")
+	st.fight()
+	for _k in 120:
+		if game.wave_time > wt:
+			break
+		await get_tree().process_frame
+	check(st.phase == "" and game.wave_time > wt, "Fight: the clock runs again")
+	# the boss and the rout: the next chapter starts on its own
 	game.spawn_queue.clear()
 	var boss: Enemy = game._spawn("heavy", 20)
 	boss.chief = true
@@ -437,24 +552,33 @@ func _tests() -> void:
 	await _wait(0.1)
 	game._kill(boss, false, false, null)
 	await _wait(0.2)
-	check(st.routed, "killing the chapter boss routs the rest")
-	await _wait(3.0)
-	check(game.state == Game.State.DRAFT, "after the rout: a draft (state %d)" % game.state)
-	if game.state == Game.State.DRAFT:
-		game.pick_augment(0)
-		await _wait(0.1)
-	check(game.state == Game.State.BUILD and game.wave_index == 1, "then the shop of chapter 2")
-	# rebuild a wreck for half its cost
-	var g1: int = game.gold
-	var rc: int = st.rebuild_cost(victim)
-	check(rc == int(round(victim.invested * 0.5)) or game.has_upgrade("ls_rebuild"), "rebuild costs half the invested gold (%d of %d)" % [rc, victim.invested])
-	check(st.try_rebuild(victim) and game.towers.has(victim) and game.gold == g1 - rc, "the wreck is rebuilt with its upgrades")
+	if st.phase != "":
+		await _wait(1.0)
+		st.fight()
+	check(st.routed or game.wave_index == 1, "killing the chapter boss routs the rest")
+	for _k in 20:
+		if game.wave_index >= 1:
+			break
+		await _wait(0.5)
+		if st.phase != "":
+			st.fight()
+	check(game.wave_index == 1 and (game.state == Game.State.WAVE or st.phase != ""), "then chapter 2 begins (state %d, phase %s)" % [game.state, st.phase])
 	# save and continue
 	var snap: Dictionary = SaveGame.snapshot(game)
 	check(snap.has("stand") and int((snap["stand"] as Dictionary).get("lv", {}).get("damage", 0)) == int(st.lv["damage"]), "the run save holds the Last Stand state")
+	var lvl_saved: int = st.level
+	var bench_n: int = sh.bench.size()
+	var ml_saved: int = mt.mlv
 	st.lv["damage"] = 0
+	st.level = 1
+	sh.bench.clear()
 	SaveGame.apply(game, snap)
-	check(int(st.lv["damage"]) == 1, "loading the save restores the lens levels")
+	check(int(st.lv["damage"]) == 1 and st.level == lvl_saved and sh.bench.size() == bench_n, "loading the save restores lens levels, level and bench")
+	var ml_ok: bool = false
+	for t9: Tower in game.towers:
+		if t9.kind == "mortar" and t9.mlv == ml_saved:
+			ml_ok = true
+	check(ml_ok, "merged levels survive a save")
 	check(SaveGame.path(1) != SaveGame.path(0), "Last Stand saves to its own slot")
 	finish()
 
@@ -475,3 +599,4 @@ func _menu_shots() -> void:
 	await _wait(0.5)
 	await _shot("menu_stand_runner")
 	finish()
+

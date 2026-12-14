@@ -32,6 +32,7 @@ var ready_pop: float = 0.0
 var rest_t: float = 0.0           # 0.15 Rest Stop: time stood still in this zone
 var rested: bool = false          # 0.15 Rest Stop: used this wave
 var pop_t: float = 0.0            # 0.15: bought or upgraded: the sprite bounces
+var mlv: int = 0                  # 0.40 Last Stand: merged level 1-3 (0 = Normal mode); its upgrade tiers come from the merge recipe
 const POP_TIME := 0.35
 var specials_fired: int = 0
 var wave_specials: int = 0

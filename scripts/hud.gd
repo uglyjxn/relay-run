@@ -359,9 +359,19 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 	match game.menu_screen():
 		"title":
 			# 0.35: pixel buttons under the logo. With a save, "Continue run" is taller (save info under the label)
+			var y: float = 128.0 + i * 27
 			if SaveGame.exists():
-				return Rect2(232, 120, 176, 32) if i == 0 else Rect2(232, 130 + i * 27, 176, 23)
-			return Rect2(232, 128 + i * 27, 176, 23)
+				if i == 0:
+					return Rect2(232, 120, 176, 32)
+				y = 130.0 + i * 27
+			if stand_button_look() != "":
+				# the decorated Last Stand button needs air for its crenels above and chains / banner below
+				var si: int = 2 if SaveGame.exists() else 1
+				if i == si:
+					y += 6.0
+				elif i > si:
+					y += 16.0
+			return Rect2(232, y, 176, 23)
 		"pause":
 			return Rect2(36, 104 + i * 19, 236, 16)
 		"settings":
@@ -419,6 +429,14 @@ func _draw_body() -> void:
 			_draw_top_bar()
 			_draw_end()
 			return
+	if game.stand_on() and game.stand.phase == "shop":
+		# 0.40 Last Stand: the full-screen Iron Vault shop covers everything
+		game.stand.shop.draw_shop(self)
+		_draw_banner()
+		if not game.menu_stack.is_empty():
+			_draw_pause_backdrop()
+			_draw_menu()
+		return
 	if game.player.ko_t > 0.0 and game.state == Game.State.WAVE:
 		# 0.15: knocked out: the world goes grey-blue (the runner lies where they fell, see Player)
 		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.32, 0.34, 0.42, 0.28))
@@ -432,8 +450,11 @@ func _draw_body() -> void:
 			_draw_wave_progress()
 	_draw_speed_button()
 	_draw_boss_bar()
-	if game.state == Game.State.BUILD:
-		_draw_build_bar()
+	if game.stand_on() and game.stand.phase == "place":
+		game.stand.shop.draw_place(self)   # 0.40 Last Stand: the field with the bench
+	elif game.state == Game.State.BUILD:
+		if not game.stand_on():
+			_draw_build_bar()
 	else:
 		_draw_wave_bar()
 	_draw_banner()
@@ -776,16 +797,9 @@ func _draw_build_bar() -> void:
 		var info: Rect2 = Rect2(550, by + 2, 86, 21)
 		_panel(info)
 		var tax: int = roundi(game.tower_tax(game.selected_kind) * 100.0)
-		if game.stand_on():
-			text(self, info.position + Vector2(5, 9), "Towers %d/%d" % [game.stand.tower_total(), game.stand.max_towers()], 7, TXT)
-			text(self, info.position + Vector2(5, 18), "shop sells %d kinds" % game.stand.offers.size(), 7, DIM)
-		else:
-			text(self, info.position + Vector2(5, 9), "Towers %d" % game.towers.size(), 7, TXT)
-			text(self, info.position + Vector2(5, 18), "next +%d%% price" % tax, 7, DIM)
-	if game.stand_on():
-		game.stand.draw_shop(self)   # 0.39 Last Stand: lens levels, keep repair, the shop's towers
-	else:
-		_draw_wave_preview()
+		text(self, info.position + Vector2(5, 9), "Towers %d" % game.towers.size(), 7, TXT)
+		text(self, info.position + Vector2(5, 18), "next +%d%% price" % tax, 7, DIM)
+	_draw_wave_preview()
 	# 0.16: the label over the placement preview (or over the tower under the mouse)
 	if game.hover_on and game.state == Game.State.BUILD and focus_free():
 		var ht: Tower = game.hover_tower if game.drag_tower == null else null
@@ -1341,6 +1355,8 @@ func _draw_title() -> void:
 		if sel:
 			rr.position.y -= 1.0
 			draw_rect(Rect2(r.position + Vector2(2, r.size.y - 1), Vector2(r.size.x - 4, 2)), Color(0, 0, 0, 0.45))
+		if String(it["id"]) == "stand" and _draw_stand_button(rr, sel):
+			continue
 		UiKit.nine(self, "button_sel" if sel else "button", rr)
 		var col: Color = P["btn_sel"] if sel else P["btn"]
 		if String(it["id"]) == "continue":
@@ -1355,6 +1371,49 @@ func _draw_title() -> void:
 			_pixel_arrow(Vector2(rr.end.x + 6, rr.get_center().y), -1, P["accent"])
 	UiKit.hint(self, Vector2(320, 346), ["[Up]", "[Down]", "choose", "  ", "[Enter]", "[A]", "confirm"] as Array[String])
 	text(self, Vector2(634, 354), "alpha " + String(ProjectSettings.get_setting("application/config/version", "")), 7, Color(P["dim"], 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+## Last Stand title button (jan picked look C "Blood Seal", 2026-12-13): pixel art from tools/ui_art/make_stand_button.py
+## in art/ui/stand_btn/. `-- --ls-button=<look>` shows another look (only "seal" ships), `--ls-button=none` the plain button.
+var _ls_look: String = "?"
+var _ls_tex: Dictionary = {}
+const LS_BUTTON_TEXT: Dictionary = {
+	"iron": [Color("e8c8b0"), Color("fff2b8")], "gate": [Color("d8ccd8"), Color("ffe0b0")], "seal": [],
+}
+
+
+func stand_button_look() -> String:
+	if _ls_look == "?":
+		_ls_look = "seal"
+		for a: String in OS.get_cmdline_user_args():
+			if a.begins_with("--ls-button="):
+				_ls_look = a.get_slice("=", 1)
+		if _ls_look == "none" or not ResourceLoader.exists("res://art/ui/stand_btn/%s_idle_0.png" % _ls_look):
+			_ls_look = ""
+	return _ls_look
+
+
+func _draw_stand_button(rr: Rect2, sel: bool) -> bool:
+	var look: String = stand_button_look()
+	if look == "":
+		return false
+	var key: String = "%s_%s_%d" % [look, "sel" if sel else "idle", int(anim * 6.0) % 4]
+	if not _ls_tex.has(key):
+		var p: String = "res://art/ui/stand_btn/%s.png" % key
+		_ls_tex[key] = load(p) as Texture2D if ResourceLoader.exists(p) else null
+	var tx: Texture2D = _ls_tex[key]
+	if tx == null:
+		return false
+	draw_texture(tx, (rr.position - Vector2(14, 14)).round())
+	var P: Dictionary = UiKit.pal()
+	var cols: Array = LS_BUTTON_TEXT.get(look, [])
+	var col: Color = (cols[1] if sel else cols[0]) if cols.size() == 2 else (P["btn_sel"] if sel else P["btn"])
+	text(self, Vector2(rr.get_center().x, rr.position.y + 16), "Last Stand", 10, col, HORIZONTAL_ALIGNMENT_CENTER, -1.0)
+	if sel:
+		var ax: float = 7.0 if look == "iron" else 20.0
+		_pixel_arrow(Vector2(rr.position.x - ax, rr.get_center().y), 1, P["accent"])
+		_pixel_arrow(Vector2(rr.end.x + ax - 1.0, rr.get_center().y), -1, P["accent"])
+	return true
 
 
 ## Small pixel arrow (5 px tall) pointing towards dir (+1 right, -1 left), with a 1 px bob.

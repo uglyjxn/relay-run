@@ -4612,6 +4612,14 @@ func _test_titleshots() -> void:
 	game.open_menu("title")
 	await _wait(0.3)
 	await _shot("title")
+	var tits: Array[Dictionary] = game.menu_items()
+	for k in tits.size():
+		if String(tits[k]["id"]) == "stand":
+			check(game.hud.stand_button_look() == "seal" or "--ls-button" in " ".join(OS.get_cmdline_user_args()), "0.40: the Last Stand title button uses the Blood Seal art")
+			game.menu_index = k   # the Last Stand button selected
+			await _wait(0.3)
+			await _shot("title_stand")
+			game.menu_index = 0
 	game.open_map_select()
 	await _wait(0.4)
 	await _shot("maps")
