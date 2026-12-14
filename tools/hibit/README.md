@@ -7,7 +7,7 @@ original (no copied characters, maps or logos from other games).
 
 ## What you need
 
-- Python 3.10+ with `numpy`, `scipy` and `pillow` (`pip install numpy scipy pillow`).
+- Python 3.10+ with `numpy`, `scipy` and `pillow` (on jan's PC: `py -m pip install numpy scipy pillow`; use `py` for every command).
 - The folders `tools/art_b/` and `tools/mapmaker/` next to this one (they are in the game repo;
   `build_scene.py` adds them to the import path by itself).
 - Godot 4.4 or newer for the lit view (the same `godot` you use for the game).
@@ -16,8 +16,8 @@ original (no copied characters, maps or logos from other games).
 
 ```powershell
 # 1. Build a scene: ground, every sprite (albedo + normal map + glow mask) and scene.json
-python build_scene.py scenes\hamlet4.py out\hamlet hades
-python build_scene.py scenes\ashen4.py  out\ashen  hades
+py build_scene.py scenes\hamlet4.py out\hamlet hades
+py build_scene.py scenes\ashen4.py  out\ashen  hades
 
 # 2. Light it in Godot. The scene path must be absolute.
 #    --mode=dusk or --mode=night. Without --write-movie a window opens.
@@ -27,7 +27,7 @@ godot --path godot -- --scene=$PWD\out\hamlet --mode=night
 godot --path godot --write-movie $PWD\out\hamlet_night\f.png --fixed-fps 20 --quit-after 40 -- --scene=$PWD\out\hamlet --mode=night
 
 # 3. Sheet of every runner, tower and foe (today's art vs the new designs)
-python sheet3.py out\sheet
+py sheet3.py out\sheet
 ```
 
 On Linux without a screen put `xvfb-run -a` in front of `godot` and add `--rendering-driver opengl3`.
@@ -44,6 +44,7 @@ On Linux without a screen put `xvfb-run -a` in front of `godot` and add `--rende
 | `build_scene.py` | Reads a scene file and builds everything into an output folder for the Godot viewer. |
 | `scenes/*.py` | Scene files. `hamlet4.py` = Hearthwick (tower in the centre, 4 roads), `ashen4.py` = Ashen Court. Older rounds: `hamlet3.py`, `ashen.py`, `hamlet.py`, `skyhold.py`. |
 | `sheet3.py` | Contact sheet of all models. |
+| `anim_r3.py` | Smooth animation: sorts each model's parts into a rig (legs, arms, head, cape, body), `walk_pose(name, phase)` (8 frames, head and cape lag behind) and `attack_pose(name, t)` (eased keyframes with wind-up, hold, strike and follow-through). Add a unit with an entry in `RIGS` and `ATTACKS`. |
 | `godot/` | The viewer: normal-mapped lighting, dusk / night, lamp and window lights, shadows, fog, embers. |
 
 ## Making a new scene

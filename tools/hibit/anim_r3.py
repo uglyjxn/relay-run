@@ -1,0 +1,200 @@
+"""Smooth walk + attack animation for the round 3+ models (models_r3). jan 2026-12-14: "the walk and attack
+animations, make them smooth".
+
+Every primitive of a model is sorted into a rig group by per-model rules (first match wins, then a position
+fallback): legL, legR, armL, armR, head, cape, body. A pose is a dict of joint values; groups move rigidly, so the
+SDF stays exact and paint stays attached. Frames are posed with eased keyframes (attack) or continuous phase
+curves with secondary motion (walk: head and cape lag behind the body bob).
+
+Pose keys (degrees / model units):
+  legL, legR   swing (+ = forward), liftL, liftR (foot lift)
+  armL, armR   fwd (+ = raise forward), armLz, armRz (raise sideways, + = out)
+  lean (+ = forward, about the feet), twist (+ = turn to the unit's left), roll (side sway), dy (body up)
+  nod (+ = head down), hide (list of prim predicates hidden in this frame, e.g. a fired bolt)
+"""
+import copy
+import numpy as np
+from sdf import rot_x, rot_y, rot_z, deg
+
+V = np.array
+
+
+def centre(pr):
+    c = np.asarray(pr.c, float)
+    if pr.kind == 'cap':
+        mid = (np.asarray(pr.p['a'], float) + np.asarray(pr.p['b'], float)) / 2
+        return c + pr.R @ mid
+    return c
+
+
+# ------------------------------------------------------------------ rigs (model units, feet at y 0, +z = front)
+def _rig(hip, legx, sh, neck, arm_x, arm_y, head_y, rules=(), walk=None, cape=('cape', 'capein')):
+    return dict(hip=hip, legx=legx, sh=sh, neck=neck, arm_x=arm_x, arm_y=arm_y, head_y=head_y, rules=list(rules),
+                walk=dict(dict(A=24, B=20, bob=1.0, roll=1.5, lift=1.4, lean=4), **(walk or {})), cape=cape)
+
+
+RIGS = {
+    'chuddy': _rig(11.0, 3.4, (6.6, 19.0, 0.4), (0, 21.5, 0.5), 7.0, (10.0, 20.0), 22.6,
+                   rules=[('body', lambda c, m: m in ('strap', 'shaft', 'tip', 'fletch') and abs(c[0]) < 5),
+                          ('body', lambda c, m: m == 'hood' and c[1] < 23)]),
+
+    'grunt': _rig(9.5, 3.5, (7.0, 17.0, 1.0), (0, 19.0, 2.0), 7.5, (4.0, 18.5), 19.0,
+                  rules=[('armR', lambda c, m: m in ('wood', 'spike')), ('body', lambda c, m: m in ('rope', 'cloth'))],
+                  walk=dict(A=22, B=16, bob=1.2, roll=3.0, lean=8)),
+    'heavy': _rig(10.0, 6.4, (10.6, 20.0, 2.0), (0, 20.5, 6.0), 9.5, (0.0, 21.0), 99.0,
+                  rules=[('head', lambda c, m: m in ('hide', 'horn', 'eye', 'mouth') and c[1] > 20.5 and c[2] > 5.5),
+                         ('body', lambda c, m: m in ('spike', 'rock', 'iron') and c[1] > 15 and abs(c[0]) < 9)],
+                  walk=dict(A=16, B=22, bob=1.4, roll=2.5, lean=3)),
+    'breaker': _rig(14.0, 6.2, (12.6, 28.0, 0.0), (0, 31.0, 3.0), 13.2, (11.0, 29.0), 32.5,
+                    rules=[('armR', lambda c, m: m in ('handle', 'rock', 'band') and c[0] > 5 and c[1] > 22),
+                           ('body', lambda c, m: m in ('helm', 'spike', 'chain', 'wrap', 'bone', 'handle', 'rivet', 'void')
+                            and not (m == 'helm' and c[1] > 36)),
+                           ('armL', lambda c, m: m == 'band' and c[0] < -13 and c[1] < 14)],
+                    walk=dict(A=15, B=10, bob=2.0, roll=3.5, lift=2.0, lean=3)),
+}
+
+
+RIGS['chuddy']['flash'] = [((-10.0, 17.2, 11.0), 1.6, 'eye'), ((-10.0, 17.4, 13.6), 0.9, 'eyehi')]
+RIGS['chuddy']['rules'].insert(0, ('armL', lambda c, m: m in ('eye', 'eyehi') and c[0] < -8))
+
+
+def group_of(pr, rig):
+    c = centre(pr); m = pr.mat
+    for g, f in rig['rules']:
+        if f(c, m):
+            return g
+    if m in rig['cape']:
+        return 'cape'
+    x, y, z = c
+    if abs(x) > rig['arm_x'] and rig['arm_y'][0] <= y <= rig['arm_y'][1]:
+        return 'armR' if x > 0 else 'armL'
+    if y > rig['head_y']:
+        return 'head'
+    if y < rig['hip'] and abs(x) > 1.2:
+        return 'legR' if x > 0 else 'legL'
+    return 'body'
+
+
+def _move(pr, Rg, pivot, t=(0, 0, 0)):
+    pivot = np.asarray(pivot, float)
+    pr.c = Rg @ (np.asarray(pr.c, float) - pivot) + pivot + np.asarray(t, float)
+    pr.R = Rg @ pr.R
+
+
+def pose(model, name, P):
+    rig = RIGS[name]
+    m = copy.deepcopy(model)
+    if P.get('flash', 0) > 0.3 and 'flash' in rig:      # muzzle flash / impact spark, rides with its group
+        for (c, r, mat) in rig['flash']:
+            m.add('sph', mat, c=c, r=r * min(1.0, P['flash']))
+    hide = P.get('hide', ())
+    keep = []
+    sh = V(rig['sh'], float)
+    # body transform (applied to everything above the hips): bob, lean about the feet, twist, roll
+    Rb = rot_y(deg(P.get('twist', 0))) @ rot_x(deg(P.get('lean', 0))) @ rot_z(deg(P.get('roll', 0)))
+    tb = V([0, P.get('dy', 0), 0], float)
+    for pr in m.prims:
+        c = centre(pr)
+        if any(h(c, pr.mat) for h in hide):
+            continue
+        g = group_of(pr, rig)
+        if g in ('legL', 'legR'):
+            s = -1 if g == 'legL' else 1
+            k = 'L' if s < 0 else 'R'
+            _move(pr, rot_x(-deg(P.get('leg' + k, 0))), (s * rig['legx'], rig['hip'], 0), (0, P.get('lift' + k, 0), 0))
+            keep.append(pr); continue
+        if g in ('armL', 'armR'):
+            s = -1 if g == 'armL' else 1
+            k = 'L' if s < 0 else 'R'
+            piv = V([s * sh[0], sh[1], sh[2]])
+            _move(pr, rot_z(-deg(P.get('arm' + k + 'z', 0) * s)) @ rot_x(-deg(P.get('arm' + k, 0))), piv)
+        elif g == 'head':
+            _move(pr, rot_x(deg(P.get('nod', 0))) @ rot_y(deg(P.get('look', 0))), rig['neck'], (0, P.get('hdy', 0), 0))
+        elif g == 'cape':
+            _move(pr, rot_x(-deg(P.get('cape', 0))), (0, rig['sh'][1] + 1.0, -2.0))
+        _move(pr, Rb, (0, 0, 0), tb)
+        keep.append(pr)
+    m.prims = keep
+    return m
+
+
+# ------------------------------------------------------------------ walk: continuous phase, secondary lag
+def walk_pose(name, phase):
+    w = RIGS[name]['walk']
+    ph = 2 * np.pi * phase
+    s = np.sin(ph)
+    lag = 2 * np.pi * (phase - 0.09)
+    P = dict(legL=-w['A'] * s, legR=w['A'] * s, armL=w['B'] * s, armR=-w['B'] * s,
+             dy=w['bob'] * (np.abs(np.cos(ph)) - 0.6),                     # high when the legs pass, low at full stride
+             roll=w['roll'] * np.sin(ph), lean=w['lean'],
+             nod=1.5 * np.cos(2 * lag), hdy=-0.4 * w['bob'] * (np.abs(np.cos(lag)) - 0.6),
+             cape=-6 - 5 * np.abs(np.cos(lag)))
+    # lift the foot of the leg that is moving forward (its swing velocity > 0)
+    P['liftL'] = w['lift'] * max(0.0, -np.cos(ph)) ** 1.2
+    P['liftR'] = w['lift'] * max(0.0, np.cos(ph)) ** 1.2
+    return P
+
+
+# ------------------------------------------------------------------ attacks: eased keyframes
+def _ease(t):
+    return t * t * (3 - 2 * t)
+
+
+def keyed(keys, t):
+    """keys: list of (time 0..1, pose dict, ease) -> pose at t. Missing keys count as 0. ease 'in' / 'out' / 'io'."""
+    for (t0, p0, _), (t1, p1, e) in zip(keys, keys[1:]):
+        if t0 <= t <= t1:
+            u = (t - t0) / max(t1 - t0, 1e-6)
+            u = {'in': u ** 2.2, 'out': 1 - (1 - u) ** 2.2, 'io': _ease(u), 'lin': u}[e]
+            out = {}
+            for k in set(p0) | set(p1):
+                if k == 'hide':
+                    continue
+                out[k] = p0.get(k, 0.0) * (1 - u) + p1.get(k, 0.0) * u
+            out['hide'] = p1.get('hide', ()) if u > 0.5 else p0.get('hide', ())
+            return out
+    return dict(keys[-1][1])
+
+
+_LOADED = lambda c, m: m in ('shaft', 'tip', 'fletch') and c[0] < -7      # the bolt on Chuddy's arm-ballista
+_ST = (lambda c, m: False,)
+
+ATTACKS = {
+    # Chuddy: raise the arm-ballista, settle, snap (recoil + bolt gone), reload, lower
+    'chuddy': [(0.00, dict(), 'io'),
+               (0.25, dict(armL=62, armLz=30, twist=-32, lean=-2, nod=-3, look=10, legL=8, legR=-8, cape=-4), 'out'),
+               (0.40, dict(armL=64, armLz=32, twist=-34, lean=-3, nod=-4, look=12, legL=8, legR=-8, cape=-5), 'io'),
+               (0.45, dict(armL=80, armLz=36, twist=-26, lean=-9, nod=-6, look=10, legL=8, legR=-8, cape=-16, dy=0.5, flash=1.0, hide=(_LOADED,)), 'out'),
+               (0.55, dict(armL=70, armLz=34, twist=-30, lean=-6, nod=-5, look=10, legL=8, legR=-8, cape=-10, flash=0.5, hide=(_LOADED,)), 'io'),
+               (0.68, dict(armL=64, armLz=32, twist=-32, lean=-3, nod=-3, look=10, legL=8, legR=-8, cape=-6, hide=(_LOADED,)), 'io'),
+               (0.85, dict(armL=24, armLz=10, armR=24, twist=-10, legL=3, legR=-3, cape=-4), 'io'),
+               (1.00, dict(), 'io')],
+    # Grunt: lift the nail club high behind the head, hold, slam down in front, bounce, recover
+    'grunt': [(0.00, dict(lean=6), 'io'),
+              (0.30, dict(armR=165, armRz=6, armL=-20, lean=-10, twist=12, dy=0.8, nod=-8, legL=10, legR=-6), 'out'),
+              (0.40, dict(armR=172, armRz=6, armL=-24, lean=-12, twist=14, dy=1.0, nod=-10, legL=10, legR=-6), 'io'),
+              (0.50, dict(armR=40, armRz=0, armL=20, lean=18, twist=-10, dy=-1.4, nod=10, legL=12, legR=-8), 'in'),
+              (0.60, dict(armR=30, armL=16, lean=20, twist=-8, dy=-1.8, nod=12, legL=12, legR=-8), 'out'),
+              (0.80, dict(armR=14, armL=6, lean=10, dy=-0.6, nod=4, legL=5, legR=-3), 'io'),
+              (1.00, dict(lean=6), 'io')],
+    # Heavy: rear up on the back legs with both fists high, then a double-fist ground slam
+    'heavy': [(0.00, dict(), 'io'),
+              (0.35, dict(lean=-22, armL=95, armR=95, armLz=10, armRz=10, dy=2.0, nod=-12, legL=-8, legR=-8), 'out'),
+              (0.45, dict(lean=-25, armL=105, armR=105, armLz=12, armRz=12, dy=2.4, nod=-14, legL=-9, legR=-9), 'io'),
+              (0.54, dict(lean=12, armL=-8, armR=-8, dy=-1.6, nod=10, legL=4, legR=4), 'in'),
+              (0.66, dict(lean=14, armL=-12, armR=-12, dy=-2.0, nod=12, legL=4, legR=4), 'out'),
+              (0.84, dict(lean=4, armL=-3, armR=-3, dy=-0.4, nod=3), 'io'),
+              (1.00, dict(), 'io')],
+    # Breaker: hoist the maul back off the shoulder, hold, swing it over and down in front, heavy follow-through
+    'breaker': [(0.00, dict(), 'io'),
+                (0.32, dict(armR=-30, armRz=10, armL=50, armLz=6, lean=-12, twist=22, dy=1.2, nod=-8, legL=8, legR=-6), 'out'),
+                (0.44, dict(armR=-36, armRz=12, armL=55, armLz=6, lean=-14, twist=26, dy=1.4, nod=-10, legL=8, legR=-6), 'io'),
+                (0.54, dict(armR=118, armRz=-4, armL=70, lean=18, twist=-14, dy=-2.4, nod=12, legL=12, legR=-8), 'in'),
+                (0.66, dict(armR=128, armRz=-4, armL=66, lean=20, twist=-16, dy=-3.0, nod=14, legL=12, legR=-8), 'out'),
+                (0.86, dict(armR=40, armL=24, lean=6, twist=-4, dy=-0.8, nod=4, legL=4, legR=-2), 'io'),
+                (1.00, dict(), 'io')],
+}
+
+
+def attack_pose(name, t):
+    return keyed(ATTACKS[name], t)
