@@ -665,13 +665,33 @@ def heavy_f():
     m.add('tor', 'iron', c=(0, 21.0, 4.6), R=rot_x(deg(-30)), r=1.2).p['R'] = 5.6
     for i in range(3):
         m.add('tor', 'iron', c=(3.0 + i * 1.6, 17.6 - i * 2.2, 9.6), R=rot_y(deg(90 * i)), r=0.5).p['R'] = 1.2
+    # round 5 (jan: bigger AND more detailed): iron bracers with rivets, chain round the right arm, scar stripes,
+    # more stone plates down the spine, a spiked collar, toe nails
+    for s in (-1, 1):
+        m.add('cyl', 'iron', c=(12.4 * s, 8.0, 5.4), R=rot_z(deg(-8 * s)), h=2.0, r=4.0, rr=0.5)
+        for a in np.linspace(-1.2, 1.2, 5):
+            m.add('sph', 'rivet', c=(12.4 * s + np.sin(a) * 4.0, 8.0, 5.4 + np.cos(a) * 4.0), r=0.45)
+        for t in (-1, 0, 1):
+            m.add('ell', 'horn', c=(6.6 * s + t * 1.6, 0.8, 4.4), r=(0.7, 0.5, 0.8))
+    for i in range(4):
+        m.add('tor', 'chain', c=(11.6, 14.0 - i * 1.6, 4.0 + i * 0.4), R=rot_y(deg(60 * i)) @ rot_x(deg(80)), r=0.45).p['R'] = 1.1
+    def scars(lp, ln):
+        out = none_arr(len(lp))
+        out[(np.abs(lp[:, 1] - 0.6 * lp[:, 0] - 2.0) < 0.5) & (lp[:, 2] > 3) & (lp[:, 0] > 1) & (lp[:, 0] < 6)] = 'scar'
+        out[(np.abs(lp[:, 1] - 0.6 * lp[:, 0] + 0.6) < 0.5) & (lp[:, 2] > 3) & (lp[:, 0] > 2) & (lp[:, 0] < 7)] = 'scar'
+        return out
+    m.add('ell', 'belly', c=(0, 13.6, 5.1), r=(7.5, 5.9, 3.9), k=0.4, paint=scars)
+    for (x, y, z, r) in ((0, 18.0, -11.0, 2.6), (-3.6, 15.0, -11.2, 2.2), (3.4, 15.4, -11.0, 2.0)):
+        m.add('box', 'rock', c=(x, y, z), R=rot_x(deg(55)), b=(r, r * 0.55, r * 0.8), r=0.7)
+    for a in np.linspace(-1.0, 1.0, 6):
+        m.add('cap', 'spike', a=(np.sin(a) * 5.6, 21.0 + np.cos(a) * 0.5, 4.6 + np.cos(a) * 1.6), b=(np.sin(a) * 7.4, 22.4, 6.0 + np.cos(a) * 2.6), ra=0.5, rb=0.1)
     _brute_head(m, (0, 22.4, 7.6), 4.6, tusks=False, ears=False, mat='hide')
     for s in (-1, 1):
         m.add('cap', 'horn', a=(3.4 * s, 25.0, 7.0), b=(7.8 * s, 28.6, 5.4), ra=1.3, rb=0.3)
     return m
 
 
-HEAVY_F = F(hide=dict(base='#5a6a8c'), belly=dict(base='#8e98b0'), rock=dict(base='#7a7468'), horn=dict(base='#e0d4b8'), nail=dict(base='#3a3446'))
+HEAVY_F = F(rivet=dict(base='#a0a4ae', spec=True), chain=dict(base='#6a6e7a', spec=True), scar=dict(base='#c8b4b0'), hide=dict(base='#5a6a8c'), belly=dict(base='#8e98b0'), rock=dict(base='#7a7468'), horn=dict(base='#e0d4b8'), nail=dict(base='#3a3446'))
 
 
 def mender_f():
@@ -862,6 +882,25 @@ def breaker_f():
     m.add('cap', 'handle', a=(14.0, 24.0, 8.4), b=(9.0, 40.0, -6.0), ra=1.0)
     m.add('box', 'rock', c=(8.4, 42.0, -7.8), R=rot_x(deg(-40)), b=(5.4, 4.0, 4.0), r=1.4)
     m.add('box', 'band', c=(8.4, 42.0, -7.8), R=rot_x(deg(-40)), b=(5.6, 4.2, 1.0), r=0.4)
+    # round 5 (jan: really big, with detail to match): skull belt, tattered loincloth, chains across the chest,
+    # knuckle plates, a trophy pole on the back with a torn banner and skulls, rivets on the belly plate
+    for i, a in enumerate(np.linspace(-1.1, 1.1, 5)):
+        sk = (np.sin(a) * 10.4, 15.2, np.cos(a) * 8.6 + 0.6)
+        m.add('sph', 'bone', c=sk, r=1.3, k=0)
+        m.add('sph', 'void', c=(sk[0] - 0.45, sk[1] + 0.1, sk[2] + 1.0), r=0.35, k=0)
+        m.add('sph', 'void', c=(sk[0] + 0.45, sk[1] + 0.1, sk[2] + 1.0), r=0.35, k=0)
+    for x in (-4.0, 0.0, 4.0):
+        m.add('box', 'wrap', c=(x, 10.4, 8.0), R=rot_z(deg(x * 2)), b=(1.8, 4.0, 0.4), r=0.3)
+    for s in (-1, 1):
+        m.add('cap', 'chain', a=(-11.0 * s, 31.0, 4.0), b=(9.0 * s, 17.0, 9.2), ra=0.55)
+    for x in (-1.6, 0.0, 1.6):
+        m.add('sph', 'rivet', c=(x * 2.0, 18.0, 9.6), r=0.5)
+    m.add('box', 'band', c=(-15.4, 12.0, 6.6), b=(2.6, 1.0, 1.6), r=0.4)
+    m.add('cap', 'handle', a=(-6.0, 22.0, -9.0), b=(-8.0, 56.0, -11.0), ra=0.8)
+    m.add('box', 'wrap', c=(-11.0, 50.0, -11.0), R=rot_z(deg(-4)), b=(3.0, 5.0, 0.3), r=0.2)
+    m.add('cap', 'handle', a=(-8.0, 55.0, -11.0), b=(-14.0, 55.0, -11.0), ra=0.4)
+    for y in (46.0, 41.0):
+        m.add('sph', 'bone', c=(-7.8, y, -10.0), r=1.6)
     # head + horned great helm
     m.add('ell', 'skin', c=(0, 36.4, 4.6), r=(6.6, 5.8, 6.0), k=2.0)
     for s in (-1, 1):
@@ -874,10 +913,10 @@ def breaker_f():
     return m
 
 
-BREAKER_F = F(skin=dict(base='#4b3f66'), helm=dict(base='#3a3c4a', spec=True, spread=1.2), rust=dict(base='#7a2a2a'),
+BREAKER_F = F(bone=dict(base='#d8ccb0'), wrap=dict(base='#4a2230'), rivet=dict(base='#9a9eaa', spec=True), skin=dict(base='#4b3f66'), helm=dict(base='#3a3c4a', spec=True, spread=1.2), rust=dict(base='#7a2a2a'),
               band=dict(base='#2a2c36', spec=True), horn=dict(base='#b8ac98'), tusk=dict(base='#d8ccb0'), rock=dict(base='#353845', spec=True),
               handle=dict(base='#3a2a26'), chain=dict(base='#6a6e7a', spec=True), spike=dict(base='#8a8f9c', spec=True),
               eye=dict(ramp=glow('#4a0a0a', '#d0201a', '#ff4a2a', '#ff9a6a'), emit=True))
 
-FOES = {'grunt': (grunt_f, GRUNT_F), 'heavy': (heavy_f, HEAVY_F), 'mender': (mender_f, MENDER_F), 'hunter': (hunter_f, HUNTER_F),
-        'sapper': (sapper_f, SAPPER_F), 'harrier': (harrier_f, HARRIER_F), 'darter': (darter_f, DARTER_F), 'breaker': (breaker_f, BREAKER_F, 1.0)}
+FOES = {'grunt': (grunt_f, GRUNT_F), 'heavy': (heavy_f, HEAVY_F, 2.0), 'mender': (mender_f, MENDER_F), 'hunter': (hunter_f, HUNTER_F),
+        'sapper': (sapper_f, SAPPER_F), 'harrier': (harrier_f, HARRIER_F), 'darter': (darter_f, DARTER_F), 'breaker': (breaker_f, BREAKER_F, 3.0)}

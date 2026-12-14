@@ -10,7 +10,7 @@ import models_hb as MH
 import models_r3 as R
 
 W, H = 854, 480
-CX, CY = 427, 262
+CX, CY = 427, 296
 ZOOM = 1.0
 UZ = 1.35                     # unit / tower scale (same closer camera as round 2)
 LIT = True
@@ -28,9 +28,9 @@ GROUND2 = dict(size=(W, H), seed=11,
             dict(mat='dirt', shape=('path', [(CX, CY), (CX - 10, 400), (CX + 4, H + 20)], 40), warp=6),
             dict(mat='dirt', shape=('path', [(CX, CY), (200, CY + 12), (-20, CY + 2)], 40), warp=6),
             dict(mat='dirt', shape=('path', [(CX, CY), (660, CY - 8), (W + 20, CY - 4)], 40), warp=6),
-            dict(mat='dirt', shape=('ellipse', (CX, CY + 30), (130, 76)), warp=10),
-            dict(mat='plaza', shape=('ellipse', (CX, CY + 34), (96, 56)), warp=0, ragged=False)],
-    calm=(CX, CY + 10), calm_r=(200, 120), plaza=(CX, CY + 34, 96 / 56), tufts=0.03, flowers=0.002)
+            dict(mat='dirt', shape=('ellipse', (CX, CY), (130, 76)), warp=10),
+            dict(mat='plaza', shape=('ellipse', (CX, CY), (96, 56)), warp=0, ragged=False)],
+    calm=(CX, CY), calm_r=(200, 120), plaza=(CX, CY, 96 / 56), tufts=0.03, flowers=0.002)
 
 KDY = Q.KEEP_TALL_DECK
 KINDS = {
@@ -56,14 +56,15 @@ KINDS = {
     'coil': (R.coil_t, R.COIL_T, 0.85, 0, 90, dict(zoom=UZ)),
     'grunt': (R.grunt_f, R.GRUNT_F, 0.725, 90, 80, dict(zoom=UZ)),
     'grunt2': (R.grunt_f, R.GRUNT_F, 0.725, 60, 80, dict(zoom=UZ)),
-    'heavy': (R.heavy_f, R.HEAVY_F, 0.725, 0, 90, dict(zoom=UZ)),
+    'heavy': (R.heavy_f, R.HEAVY_F, 0.725 * 2, 0, 180, dict(zoom=UZ)),
+    'breaker': (R.breaker_f, R.BREAKER_F, 0.725 * 3, 20, 330, dict(zoom=UZ)),
     'hunter': (R.hunter_f, R.HUNTER_F, 0.725, -90, 80, dict(zoom=UZ)),
     'mender': (R.mender_f, R.MENDER_F, 0.725, 180, 80, dict(zoom=UZ)),
     'sapper': (R.sapper_f, R.SAPPER_F, 0.725, -120, 80, dict(zoom=UZ)),
     'harrier': (R.harrier_f, R.HARRIER_F, 0.725, -60, 110, dict(anchor=(0.5, 0.9), zoom=UZ)),
     'darter': (R.darter_f, R.DARTER_F, 0.725, 150, 80, dict(anchor=(0.5, 0.9), zoom=UZ)),
 }
-KX, KY = CX, CY + 60
+KX, KY = CX + 4, CY + 8
 ITEMS = [
     # four quiet corners, open ground in between, the 4 roads stay clear
     ('house0', 105, 140), ('pumpkins', 150, 150), ('barrel', 62, 148), ('tree1', 225, 92), ('bush0', 175, 175),
@@ -72,11 +73,10 @@ ITEMS = [
     ('dead0', 690, 430), ('graves', 760, 440), ('graves2', 640, 470), ('dead1', 830, 470),
     ('tree1', 10, 270), ('tree0', 560, 70, dict(flip=True)), ('bush0', 330, 105), ('signpost', 470, 452), ('fence', 40, 300),
     ('lamp', 290, 215), ('lamp', 600, 220),
-    ('brazier', 370, 236), ('brazier', 488, 236), ('brazier', 340, 330), ('brazier', 518, 330),
-        ('keep', KX, KY),
+            ('keep', KX, KY),
     ('runner', KX, KY - KDY + 5, dict(z=80, shadow=False)),
-    ('ballista', 300, 280), ('bell', 560, 345), ('mortar', 565, 262), ('coil', 300, 350),
-    ('grunt', 130, 268), ('grunt2', 158, 284), ('grunt', 108, 290), ('heavy', 436, 80), ('hunter', 712, 252),
+    ('ballista', 300, 262), ('bell', 556, 340), ('mortar', 556, 252), ('coil', 300, 345),
+    ('grunt', 130, 300), ('grunt2', 158, 314), ('grunt', 108, 322), ('heavy', 436, 95), ('breaker', 760, 300, dict(z=40)), ('hunter', 650, 292),
     ('mender', 420, 430), ('harrier', 646, 128, dict(shadow=False)),
 ]
 ENV = dict(

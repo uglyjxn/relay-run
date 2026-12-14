@@ -26,6 +26,10 @@ SIZE = {'runners': 150, 'towers': 160, 'foes': 210}
 def job(a):
     grp, i, new, yaw = a
     S = SIZE[grp]
+    if grp == 'foes' and new:
+        S = int(S * {6: 1.0}.get(i, 1.0))
+        v0 = list(NEW[grp].values())[i]
+        S = int(S * max(1.0, (v0[2] if len(v0) > 2 else 1.0) * 0.75))
     if not new:
         fn, mats, sc = OLD[grp][i]
         b = render(fn(), S, S, yaw=deg(yaw), anchor=(0.5, 0.85), scale=sc * 1.35)

@@ -1128,3 +1128,117 @@ def keep_tall(seed=1, lit=True):
 
 
 KEEP_TALL_DECK = 4 + 80 + 2 + 10 - 2     # foot -> top deck centre (see keep_tall)
+
+
+# ---------------------------------------------------------------- Ashen Court (round 5)
+def ruin_wall(seed=1, w=70, h=34, arch=True):
+    """broken stone wall seen from the front: ragged broken top, an arched window, rubble at the foot, moss"""
+    rng = np.random.default_rng(seed)
+    W, H = w + 16, h + 20
+    c = Canvas(W, H)
+    fx, fy = W // 2, H - 4
+    x0 = fx - w // 2
+    yy, xx = np.mgrid[0:H, 0:W]
+    prof = h * (0.55 + 0.45 * noise(1, W, 9, seed, 2)[0])          # broken top line
+    prof[: x0 + 6] = np.maximum(prof[: x0 + 6], h * 0.9)
+    top_y = fy - prof[None, :]
+    wall = (yy >= top_y) & (xx >= x0) & (xx < x0 + w) & (yy < fy)
+    st = ramp('#6e6a70', 7)
+    stone_courses(c, wall, st, X.SOUTH[0], seed=seed, row=5, wmin=6, wmax=12, base=3.0, moss=ramp('#3e5634', 7))
+    topline = wall & ~np.roll(wall, 1, 0)
+    c.part(ndi.binary_dilation(topline, [[0], [1], [1]]) & wall, st, 4.4, X.UP[0])        # lit broken top
+    if arch:
+        ax = x0 + int(w * 0.6)
+        am = (c.m('rect', ax - 6, fy - 24, ax + 6, fy - 10) | c.m('ellipse', ax, fy - 24, 6, 6)) & wall
+        c.part(ndi.binary_dilation(am, np.ones((5, 5), bool)) & ~am & wall, st, 4.0, X.SOUTH[0])
+        c.a[am] = False
+    for _ in range(9):
+        rx_, ry_ = x0 + rng.uniform(-6, w + 6), fy - rng.uniform(-1, 3)
+        r_ = rng.uniform(1.5, 3.5)
+        n, lam = sphere(W, H, rx_ - 1, ry_ - 1, r_ + 1, r_)
+        c.part(c.m('ellipse', rx_, ry_, r_, r_ * 0.8), st, lam_tone(lam, 1.2, 5.0), n, sep=True)
+    return c, (fx, fy)
+
+
+def pillar(seed=1, h=40, broken=True):
+    rng = np.random.default_rng(seed)
+    c = Canvas(26, h + 16)
+    fx, fy = 13, h + 12
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    st = ramp('#7a7680', 7)
+    c.part(c.m('rect', fx - 8, fy - 5, fx + 8, fy), st, 3.2 + (yy == fy - 5) * 1.2 + (xx < fx - 4) * 0.6, X.SOUTH[0])
+    top = fy - h + (int(rng.integers(4, 12)) if broken else 0)
+    n, lam = cyl_v(c.W, c.H, fx - 1, 6)
+    shaft = c.m('rect', fx - 5, top, fx + 6, fy - 5)
+    flute = ((xx - fx) % 3 == 0)
+    c.part(shaft, st, lam_tone(lam, 1.0, 5.0) - flute * 0.8, n)
+    if broken:
+        jag = c.m('poly', [(fx - 5, top), (fx - 2, top - 4), (fx + 1, top - 1), (fx + 4, top - 5), (fx + 6, top)])
+        c.part(jag, st, 4.6, X.UP[0])
+        for k in range(3):
+            c.part(c.m('ellipse', fx + 9 + k * 2, fy - 1, 2.5, 1.8), st, 3.6, X.SOUTH[0], sep=True)
+    else:
+        c.part(c.m('rect', fx - 8, top - 4, fx + 8, top), st, 4.2 + (yy == top - 4), X.SOUTH[0])
+    c.part(shaft & (noise(c.H, c.W, 4, seed, 2) > 0.7), ramp('#3e5634', 7), 3.0, n)
+    return c, (fx, fy)
+
+
+def statue(seed=1):
+    """hooded stone figure with folded wings on a plinth, a candle shrine at its feet"""
+    c = Canvas(40, 70)
+    fx, fy = 20, 66
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    st = ramp('#86828a', 7)
+    c.part(c.m('rect', fx - 11, fy - 10, fx + 11, fy), st, 3.0 + (yy == fy - 10) * 1.4 + (xx < fx - 6) * 0.6, X.SOUTH[0])
+    for s in (-1, 1):
+        wing = c.m('poly', [(fx + 3 * s, fy - 44), (fx + 15 * s, fy - 52), (fx + 13 * s, fy - 30), (fx + 5 * s, fy - 18)])
+        c.part(wing, st, 2.6 + (s < 0) * 1.2 + ((yy - fy) % 4 == 0) * -0.8, X.SOUTH[0])
+    n, lam = cyl_v(c.W, c.H, fx - 1, 7)
+    robe = c.m('poly', [(fx - 8, fy - 10), (fx - 5, fy - 40), (fx + 5, fy - 40), (fx + 8, fy - 10)])
+    c.part(robe, st, lam_tone(lam, 1.0, 4.8) + (np.sin((xx - fx) * 1.4) > 0.6) * -0.8, n)
+    hn, hl = sphere(c.W, c.H, fx - 1, fy - 45, 6, 6)
+    hood = c.m('ellipse', fx, fy - 44, 6, 7) | c.m('poly', [(fx - 3, fy - 50), (fx, fy - 56), (fx + 3, fy - 50)])
+    c.part(hood, st, lam_tone(hl, 1.0, 5.0), hn)
+    c.part(c.m('ellipse', fx, fy - 43, 3.5, 4), ramp('#2a2430', 7), 1.0, X.SOUTH[0])
+    c.part(c.m('ellipse', fx, fy - 26, 4, 3), st, 4.4, X.SOUTH[0])                  # folded hands
+    c.part(c.m('rect', fx - 9, fy - 9, fx + 9, fy) & (noise(c.H, c.W, 3, seed, 1) > 0.65), ramp('#3e5634', 7), 3.0, X.SOUTH[0])
+    for (cx_, h_) in ((fx - 8, 4), (fx - 5, 6), (fx + 6, 5)):
+        c.part(c.m('rect', cx_, fy + 2 - h_, cx_ + 2, fy + 2), ramp('#e0d4b8', 7), 4.0, X.SOUTH[0])
+        c.px([(cx_, fy + 1 - h_)], '#ffd070', emit=1.0); c.px([(cx_, fy - h_)], '#fff0b0', emit=1.0)
+    return c, (fx, fy)
+
+
+def tent(seed=1, cloth='#7a5a48', lit=True):
+    c = Canvas(54, 40)
+    fx, fy = 27, 36
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    cr = ramp(cloth, 7)
+    body = c.m('poly', [(fx - 24, fy), (fx, fy - 30), (fx + 24, fy)])
+    c.part(body, cr, 3.0 + (xx < fx) * 1.0 + ((xx - fx + 30) % 6 == 0) * -0.7, X.SOUTH[0])
+    door = c.m('poly', [(fx - 7, fy), (fx, fy - 17), (fx + 7, fy)])
+    c.part(door, ramp('#e89040', 7), 3.6 + (yy > fy - 6) * 1.2, X.SOUTH[0], emit=1.0 if lit else 0.2)
+    for s in (-1, 1):
+        flap = c.m('poly', [(fx, fy - 17), (fx + 9 * s, fy), (fx + 5 * s, fy)]) & ~door
+        c.part(flap, cr, 4.4, X.SOUTH[0], sep=True)
+    c.part(c.m('line', [(fx, fy - 30), (fx, fy - 35)], 1), ramp('#5a4434', 7), 3.0, X.SOUTH[0])
+    c.part(c.m('rect', fx, fy - 35, fx + 6, fy - 32), ramp('#6a2030', 7), 3.4, X.SOUTH[0])
+    for s in (-1, 1):
+        c.part(c.m('line', [(fx + 24 * s, fy), (fx + 28 * s, fy - 2)], 1), ramp('#b09060', 7), 3.0, X.SOUTH[0])
+    return c, (fx, fy)
+
+
+def campfire(seed=1):
+    c = Canvas(28, 26)
+    fx, fy = 14, 22
+    yy, xx = np.mgrid[0:c.H, 0:c.W]
+    st = ramp('#6e6a70', 7)
+    for a in np.linspace(0, 2 * np.pi, 9, endpoint=False):
+        sx, sy = fx + np.cos(a) * 10, fy + np.sin(a) * 4
+        n, lam = sphere(c.W, c.H, sx - 1, sy - 1, 3, 2.4)
+        c.part(c.m('ellipse', sx, sy, 2.6, 2), st, lam_tone(lam, 1.0, 4.8), n, sep=np.sin(a) > 0)
+    wd = ramp('#6a4a34', 7)
+    c.part(c.m('line', [(fx - 7, fy + 1), (fx + 6, fy - 3)], 2) | c.m('line', [(fx - 6, fy - 3), (fx + 7, fy + 1)], 2), wd, 3.0, X.SOUTH[0])
+    fl = c.m('poly', [(fx - 5, fy), (fx - 3, fy - 8), (fx - 1, fy - 5), (fx, fy - 13), (fx + 2, fy - 6), (fx + 4, fy - 9), (fx + 5, fy)])
+    c.part(fl, ramp('#ff8a2a', 7), 3.6 + (np.abs(xx - fx) < 2) * 1.4 + (yy > fy - 4) * 1.0, X.SOUTH[0], emit=1.0)
+    c.px([(fx, fy - 3), (fx - 1, fy - 2), (fx + 1, fy - 2)], '#fff4c0', emit=1.0)
+    return c, (fx, fy)
