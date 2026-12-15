@@ -583,7 +583,107 @@ func _tests() -> void:
 			ml_ok = true
 	check(ml_ok, "merged levels survive a save")
 	check(SaveGame.path(1) != SaveGame.path(0), "Last Stand saves to its own slot")
+	if st.path != null:
+		await _path_tests(st)
 	finish()
+
+
+## 0.42 pathfinding maps (Emberbrook): foes go round water, walls block them, a sealed keep makes them bash a wall.
+func _path_tests(st: Stand) -> void:
+	var pf: StandPath = st.path
+	var w: StandWalls = st.walls
+	var sh: StandShop = st.shop
+	if st.phase != "":
+		st.fight()
+	game.spawn_queue.clear()
+	for e0: Enemy in game.enemies.duplicate():
+		if not e0.dead:
+			game._kill(e0, false, false, null)
+	for tw: Tower in game.towers.duplicate():
+		sh.unplace(tw)
+	w.reset()
+	if pf.dirty:
+		pf.rebuild(w.cost_of)
+	var reach: bool = true
+	for lane: Array in Balance.LANES:
+		if pf.dist_at(lane[0] as Vector2) >= StandPath.INF_D * 0.5:
+			reach = false
+	check(reach, "pathfinding: every spawn point has a way to the keep")
+	check(Balance.WALK_MASK != null and not pf.walkable(Vector2(80, 264)) and pf.walkable(Vector2(150, 160)), "the river is not walkable, the bridge is")
+	# a foe from the west crosses the river by the bridge, never through water
+	var west: int = Balance.stand_lane_at(PI)
+	var e: Enemy = game._spawn("grunt", west)
+	e.max_hp = 1.0e6
+	e.hp = e.max_hp
+	var wet: int = 0
+	var landed: bool = false   # the spawn point may sit in the edge trees; count from the first open step
+	for _k in 60 * 40:
+		await get_tree().process_frame
+		if pf.walkable(e.position):
+			landed = true
+		elif landed:
+			wet += 1
+		if e.at_core or e.dead:
+			break
+	check(e.at_core and wet == 0, "a west foe walks round the water to the keep (at keep %s, frames on water %d)" % [e.at_core, wet])
+	game._kill(e, false, false, null)
+	# building: 15 gold a segment, 12 a shop, refunds
+	game.gold = 1000
+	w.on_shop_open()
+	var c0: Vector2i = Vector2i(-6, 0)
+	var g0: int = game.gold
+	check(w.can_build(Vector2i(0, 0)) == "keep", "no wall on the keep")
+	check(w.build(c0) and game.gold == g0 - w.price() and w.posts.has(c0), "a wall segment costs %d gold" % w.price())
+	var n: int = 1
+	for y in range(-8, 9):
+		for x in range(-16, -5):
+			if w.left() <= 0:
+				break
+			if w.build(Vector2i(x, y)):
+				n += 1
+	check(w.left() == 0 and not w.build(Vector2i(8, 6)), "at most %d segments a shop (%d built)" % [int(StandWalls.cfg().get("per_shop", 12)), n])
+	var g1: int = game.gold
+	check(w.remove(c0) and game.gold == g1 + w.price() and w.left() == 1, "taking down a segment from this shop refunds it in full")
+	check(game.placement_block(w.world(w.posts.keys()[0] as Vector2i)) == "on a wall", "towers can't go on a wall")
+	# save and load keeps the walls
+	var snap: Dictionary = SaveGame.snapshot(game)
+	var count: int = w.posts.size()
+	w.posts.clear()
+	SaveGame.apply(game, snap)
+	check(st.walls.posts.size() == count, "walls survive a save (%d)" % st.walls.posts.size())
+	w = st.walls
+	pf = st.path
+	# seal the keep: a ring of segments; a foe then bashes through
+	w.reset()
+	for x in range(-4, 5):
+		for y in [-3, 3]:
+			w.posts[Vector2i(x, y)] = {"hp": 60.0, "max": 60.0, "new": false}
+	for y2 in range(-2, 3):
+		for x2 in [-4, 4]:
+			w.posts[Vector2i(x2, y2)] = {"hp": 60.0, "max": 60.0, "new": false}
+	w._changed()
+	pf.rebuild(w.cost_of)
+	var box: Rect2 = Rect2(w.world(Vector2i(-4, -3)), w.world(Vector2i(4, 3)) - w.world(Vector2i(-4, -3)))
+	var e2: Enemy = game._spawn("grunt", Balance.stand_lane_at(0.0))
+	e2.max_hp = 1.0e6
+	e2.hp = e2.max_hp
+	var inside_early: bool = false
+	var hurt: bool = false
+	for _k2 in 60 * 60:
+		await get_tree().process_frame
+		var full: int = 0
+		for p: Vector2i in w.posts:
+			if float(w.posts[p]["hp"]) >= 60.0:
+				full += 1
+		hurt = full < 28 or w.posts.size() < 28
+		if not hurt and box.grow(-4.0).has_point(e2.position):
+			inside_early = true
+		if e2.at_core:
+			break
+	check(hurt and not inside_early, "a sealed keep: the foe bashes a wall instead of walking through (walls hit %s)" % hurt)
+	check(e2.at_core and w.posts.size() < 28, "and breaks through to the keep (%d of 28 left)" % w.posts.size())
+	game._kill(e2, false, false, null)
+	w.reset()
 
 
 ## The Last Stand menus (under a display, --shots=DIR): its title page, its map select, the runner select.

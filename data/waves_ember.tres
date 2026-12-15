@@ -1,0 +1,327 @@
+[gd_resource type="Resource" script_class="BalanceTable" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/balance_table.gd" id="1_waves_stand"]
+
+[resource]
+script = ExtResource("1_waves_stand")
+notes = "0.39 Last Stand: no wave list. stand = the spawner: hp_ramp / budget = [minute, value] (foe health multiplier and threat bought per second; past the last point they grow by hp_growth / budget_growth a minute), costs = threat per foe, formations (shape pack / wedge / line / pincer / scatter, from = first minute, weight, members with from / t / grows), encircle = the ring from every side before each boss, bosses = the chapter bosses (members marked chief end the chapter when all are down), endless_bosses loop in Endless. Elites: chance (minute - elite_from) x elite_per_min, at most elite_max, crowns a formation leader."
+data = {
+"hp_scale": 0.6,
+"count_mult": 1.0,
+"gap_mult": 1.0,
+"waves": [],
+"stand": {
+"hp_ramp": [[0, 1.0], [2, 1.5], [4, 2.25], [6, 3.25], [8, 4.55], [10, 6.1], [12, 7.9]],
+"hp_growth": 1.15,
+"budget": [[0, 2.0], [4, 3.95], [8, 5.35], [12, 7.0]],
+"budget_growth": 1.08,
+"start_bank": 4.0,
+"first_spawn": 1.5,
+"quiet_before_boss": 6.0,
+"overtime_every": 3.0,
+"elite_from": 3.0,
+"elite_per_min": 0.05,
+"elite_max": 0.45,
+"costs": {
+"grunt": 1.0,
+"heavy": 4.0,
+"mender": 2.5,
+"hunter": 1.5,
+"sapper": 2.5,
+"broodsack": 3.5,
+"mite": 0.3,
+"bulwark": 3.5,
+"kilnback": 5.0,
+"standardbearer": 3.0,
+"threadkeeper": 2.5,
+"darter": 0.7,
+"harrier": 1.1,
+"glimmer": 1.4,
+"tollwing": 1.4,
+"breaker": 30.0
+},
+"formations": [{
+"id": "pack",
+"shape": "pack",
+"from": 0.0,
+"weight": 4.0,
+"members": [{
+"type": "grunt",
+"count": 3
+}]
+}, {
+"id": "wedge",
+"shape": "wedge",
+"from": 0.8,
+"weight": 3.0,
+"members": [{
+"type": "heavy",
+"count": 1,
+"from": 3.0,
+"grows": false
+}, {
+"type": "grunt",
+"count": 5
+}]
+}, {
+"id": "line",
+"shape": "line",
+"from": 1.5,
+"weight": 2.0,
+"members": [{
+"type": "grunt",
+"count": 5
+}]
+}, {
+"id": "pincer",
+"shape": "pincer",
+"from": 2.0,
+"weight": 2.0,
+"members": [{
+"type": "grunt",
+"count": 6
+}, {
+"type": "mender",
+"count": 1,
+"from": 5.0,
+"grows": false
+}]
+}, {
+"id": "swarm",
+"shape": "pack",
+"from": 1.5,
+"weight": 2.0,
+"gap": 0.2,
+"members": [{
+"type": "darter",
+"count": 5
+}, {
+"type": "harrier",
+"count": 2,
+"from": 2.5
+}, {
+"type": "glimmer",
+"count": 2,
+"from": 4.0
+}, {
+"type": "broodsack",
+"count": 1,
+"from": 5.0,
+"grows": false
+}]
+}, {
+"id": "siege",
+"shape": "pack",
+"from": 2.5,
+"weight": 1.6,
+"members": [{
+"type": "sapper",
+"count": 2
+}, {
+"type": "heavy",
+"count": 1,
+"grows": false
+}]
+}, {
+"id": "hunters",
+"shape": "scatter",
+"from": 2.0,
+"weight": 1.4,
+"members": [{
+"type": "hunter",
+"count": 3
+}]
+}, {
+"id": "shieldwall",
+"shape": "line",
+"from": 4.0,
+"weight": 1.5,
+"members": [{
+"type": "bulwark",
+"count": 3,
+"grows": false
+}, {
+"type": "mender",
+"count": 2,
+"t": 1.2,
+"grows": false
+}]
+}, {
+"id": "tollers",
+"shape": "scatter",
+"from": 3.0,
+"weight": 1.0,
+"members": [{
+"type": "tollwing",
+"count": 3
+}]
+}, {
+"id": "rally",
+"shape": "wedge",
+"from": 5.0,
+"weight": 1.4,
+"members": [{
+"type": "standardbearer",
+"count": 1,
+"grows": false
+}, {
+"type": "grunt",
+"count": 6
+}]
+}, {
+"id": "weavers",
+"shape": "pack",
+"from": 5.0,
+"weight": 1.2,
+"members": [{
+"type": "threadkeeper",
+"count": 2,
+"grows": false
+}, {
+"type": "grunt",
+"count": 4
+}]
+}, {
+"id": "kiln",
+"shape": "pack",
+"from": 6.0,
+"weight": 1.2,
+"members": [{
+"type": "kilnback",
+"count": 1,
+"grows": false
+}, {
+"type": "grunt",
+"count": 3
+}]
+}, {
+"id": "brood",
+"shape": "pincer",
+"from": 6.5,
+"weight": 1.0,
+"members": [{
+"type": "broodsack",
+"count": 2,
+"grows": false
+}, {
+"type": "heavy",
+"count": 1,
+"grows": false
+}]
+}, {
+"id": "ambush",
+"shape": "pack",
+"from": 9.0,
+"weight": 1.5,
+"ambush": true,
+"members": [{
+"type": "grunt",
+"count": 6
+}, {
+"type": "heavy",
+"count": 1,
+"grows": false
+}]
+}],
+"encircle": {
+"before_boss": 24.0,
+"dirs": 8,
+"count": 2,
+"per_chapter": 0.5,
+"type": "grunt",
+"heavy_from": 1,
+"heavy_every": 2
+},
+"bosses": [{
+"chapter": "Chapter 1: The Gathering",
+"name": "The Crowned Pack",
+"threat": "At 3:30 a crowned pack comes from every side. Kill them all to open the shop.",
+"members": [{
+"type": "heavy",
+"count": 1,
+"elite": true,
+"spread": true,
+"gap": 0.0,
+"hp_mult": 0.45
+}, {
+"type": "grunt",
+"count": 4,
+"elite": true,
+"spread": true,
+"gap": 0.0,
+"t": 1.0,
+"hp_mult": 0.35
+}]
+}, {
+"chapter": "Chapter 2: The Breaker",
+"name": "The Breaker",
+"threat": "At 3:30 The Breaker walks in with an escort. It jams towers it slams.",
+"members": [{
+"type": "breaker",
+"count": 1,
+"hp_mult": 0.35
+}, {
+"type": "grunt",
+"count": 6,
+"chief": false,
+"t": 0.6,
+"gap": 0.35
+}]
+}, {
+"chapter": "Chapter 3: The Last Stand",
+"name": "The Crowned Breaker",
+"threat": "At 3:30 The Breaker returns behind a crowned shieldwall.",
+"members": [{
+"type": "breaker",
+"count": 1,
+"hp_mult": 0.45
+}, {
+"type": "bulwark",
+"count": 2,
+"elite": true,
+"t": 0.4,
+"gap": 0.5
+}, {
+"type": "mender",
+"count": 2,
+"chief": false,
+"t": 1.2
+}]
+}],
+"endless_bosses": [{
+"chapter": "Endless",
+"name": "The Crowned Pack",
+"threat": "A crowned pack from every side.",
+"members": [{
+"type": "heavy",
+"count": 3,
+"elite": true,
+"spread": true,
+"gap": 0.0
+}, {
+"type": "kilnback",
+"count": 2,
+"elite": true,
+"spread": true,
+"gap": 0.0,
+"t": 1.0
+}]
+}, {
+"chapter": "Endless",
+"name": "The Breaker",
+"threat": "The Breaker and a shieldwall.",
+"members": [{
+"type": "breaker",
+"count": 1,
+"hp_mult": 0.6
+}, {
+"type": "bulwark",
+"count": 3,
+"elite": true,
+"t": 0.4,
+"gap": 0.5
+}]
+}]
+},
+"endless": {}
+}

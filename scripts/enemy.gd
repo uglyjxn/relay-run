@@ -359,6 +359,11 @@ func place_on_lane(li: int, dist: float) -> void:
 func pull_back(dist: float) -> void:
 	if not on_lane() or path.is_empty():
 		return
+	if Balance.MODE == "stand" and game.stand.path != null and not is_flying():
+		position = game.stand.path.back_from(position, dist)   # 0.42: back up the flow field, never into water
+		at_core = false
+		game.enemy_relocated()
+		return
 	if role == "sapper" and plant_state != 0 and plant_state != 4:
 		# knocked back mid-errand: back on the lane; it keeps its keg if it had not planted yet
 		place_on_lane(lane, back_progress - dist)
@@ -472,6 +477,9 @@ func _update_lane(delta: float, speed: float) -> void:
 
 ## Move `step` along the lane, corner by corner. Sets at_core at the lane's end.
 func _advance(step: float, speed: float) -> void:
+	if Balance.MODE == "stand" and game.stand.path != null and not is_flying():
+		game.stand.path_advance(self, step, speed)   # 0.42: walk the flow field (water, bridges, walls)
+		return
 	while step > 0.0 and path_i < path.size():
 		var target: Vector2 = path[path_i]
 		var to: Vector2 = target - position

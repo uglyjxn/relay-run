@@ -59,6 +59,8 @@ RIGS['chuddy']['rules'].insert(0, ('armL', lambda c, m: m in ('eye', 'eyehi') an
 
 
 def group_of(pr, rig):
+    if getattr(pr, 'tag', None):          # 0.42: parts tagged when the model was built (ember_anim feet)
+        return pr.tag
     c = centre(pr); m = pr.mat
     for g, f in rig['rules']:
         if f(c, m):
@@ -132,7 +134,13 @@ def walk_pose(name, phase):
     # lift the foot of the leg that is moving forward (its swing velocity > 0)
     P['liftL'] = w['lift'] * max(0.0, -np.cos(ph)) ** 1.2
     P['liftR'] = w['lift'] * max(0.0, np.cos(ph)) ** 1.2
+    if name in WALK_EXTRA:                 # 0.42: hops, glides, flaps (ember_anim)
+        for k, v in WALK_EXTRA[name](phase % 1.0).items():
+            P[k] = P.get(k, 0.0) + v
     return P
+
+
+WALK_EXTRA = {}
 
 
 # ------------------------------------------------------------------ attacks: eased keyframes

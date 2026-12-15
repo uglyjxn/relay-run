@@ -19,6 +19,7 @@ from hibit import shade_hb, render_ss
 import models_r3 as R
 import models_r3b as RB
 import anim_r3 as A
+import ember_anim as EA
 
 UZ = 1.35                 # the mock-up camera (round 2+)
 USC = 0.725 * UZ          # unit model scale, art px per model unit
@@ -28,7 +29,7 @@ DIRS = {'s': 0, 'se': 45, 'e': 90, 'ne': 135, 'n': 180}
 FDIRS = {'s': 0, 'se': 45, 'n': 180}
 RDIRS = {'s': 0, 'sse': 22.5, 'se': 45, 'ese': 67.5, 'e': 90, 'ene': 112.5, 'ne': 135, 'nne': 157.5, 'n': 180}
 NW, NA = 8, 6             # walk frames, attack frames
-FLY = ('harrier', 'darter', 'glimmer', 'tollwing')
+FLY = ('harrier', 'darter', 'glimmer', 'tollwing') + EA.FLY
 
 # game foe key: (rig name, model fn, mats, size k, canvas, base kwargs)
 FOES = {}
@@ -37,6 +38,12 @@ for _k, _v in R.FOES.items():
 for _k, (_fn, _m) in RB.FOES_B.items():
     if _k != 'keg':
         FOES[_k] = (_k, _fn, _m, 1.0, 110 if _k in FLY else 96, {})
+# 0.42 Emberbrook foes (ChatGPT's models): rig name = ChatGPT code, bosses at x2 (jan: Breaker size)
+EMBER = {}
+for _k, (_code, _sk, _S) in EA.FOES.items():
+    _m = EA.make(_code)
+    FOES[_k] = (_code, _m, EA.mats_of(_m()), _sk, _S, {})
+    EMBER[_code] = _k
 # alternate looks: game key -> (foe, extra kwargs, kind) ; kind 'loop' = full walk + attack, 'tell' = 2 held poses
 ALTS = {'kilnback_open': ('kilnback', dict(cracked=True), 'loop'), 'tollwing_loaded': ('tollwing', dict(loaded=True), 'loop'),
         'kilnback_tell': ('kilnback', dict(cracked=True), 'tell'), 'standardbearer_tell': ('standardbearer', dict(rally=True), 'tell'),
@@ -46,7 +53,8 @@ RUNNER_KEYS = {'chuddy': 'player', 'kestrel': 'kestrel', 'lamplighter': 'lamplig
 
 
 def _anchor(name):
-    return (0.5, 0.9) if name in FLY else (0.5, 0.82)
+    name = EMBER.get(name, name)
+    return (0.5, 0.9) if name in FLY else ((0.5, 0.79) if name in ('bellbelow', 'abbess') else (0.5, 0.82))
 
 
 def unit_model(name, fn, base, kind, t):
@@ -81,7 +89,8 @@ def _job(a):
     if kind == 'unit':
         m = unit_model(spec['name'], spec['fn'], spec['kw'], spec['pose'], spec['t'])
         S = spec['S']
-        b = render_ss(m, S, S, yaw=deg(spec['yaw']), anchor=spec['anchor'], scale=spec['sc'], ss=spec.get('ss', 3))
+        b = render_ss(m, S, S, yaw=deg(spec['yaw']), anchor=spec['anchor'], scale=spec['sc'], ss=spec.get('ss', 3),
+                      priority=spec.get('prio'))
     else:
         m = spec['fn'](**spec['kw'])
         S = spec['S']
@@ -105,13 +114,14 @@ def plan_units(only):
         for r, (dn, yaw) in enumerate(dirs.items()):
             for c, (pose, t) in enumerate(cols):
                 jobs.append((gkey, r, c, dict(kind='unit', name=name, fn=fn, kw=base, mats=mats, pose=pose, t=t, S=S, yaw=yaw,
-                                               anchor=anc, sc=USC * k, ss=3 if k < 2 else (2 if k < 3 else 1))))
+                                               anchor=anc, sc=USC * k, ss=3 if k < 2 else (2 if k < 3 else 1),
+                                               prio=EA.E.LIGHT if name in EMBER else None)))
     loop = [('walk', i / NW) for i in range(NW)] + [('atk', (i + 0.5) / NA) for i in range(NA)]
     for key, (name, fn, mats, k, S, base) in FOES.items():
         gk = key + '_dk'
         if not want(gk):
             continue
-        add_unit(gk, name, fn, mats, k, S, base, FDIRS if name in FLY else DIRS, loop)
+        add_unit(gk, name, fn, mats, k, S, base, FDIRS if EMBER.get(name, name) in FLY else DIRS, loop)
         plan[gk].update(frames=NW, atk=NA)
     for key, (name, extra, kind) in ALTS.items():
         gk = key + '_dk'

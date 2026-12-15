@@ -58,6 +58,8 @@ var phase: String = ""                   # "" fighting / "push" foes thrown back
 var push_t: float = 0.0
 var push_from: Dictionary = {}           # foe uid -> [start position, lane]
 var shop: StandShop
+var path: StandPath = null               # 0.42: flow field on maps with stand.pathfind
+var walls: StandWalls
 
 
 func _init() -> void:
@@ -75,6 +77,9 @@ func setup(g: Game) -> void:
 	atmos.z_index = 5
 	g.world.add_child(atmos)
 	shop = StandShop.new(self)
+	walls = StandWalls.new(self)
+	walls.game = g
+	g.world.add_child(walls)
 	refresh_visible()
 
 
@@ -88,6 +93,7 @@ func refresh_visible() -> void:
 	if keep != null:
 		keep.visible = on()
 		atmos.visible = on()
+		walls.visible = on()
 	Ornate.style = "iron" if on() else "gilded"
 	if game != null and game.kit != null:
 		game.kit.visible = not on()   # the runner's Normal kit (chalk, route arrow) has no part in this mode
@@ -124,7 +130,53 @@ func start_run() -> void:
 	phase = ""
 	push_from.clear()
 	shop.reset()
+	make_path()
+	walls.reset()
 	make_turret()
+
+
+## 0.42: the flow field for this map (null on maps without stand.pathfind: radial lanes as before).
+func make_path() -> void:
+	path = StandPath.new(sect("pathfind")) if Balance.STAND.has("pathfind") and on() else null
+	if walls != null:
+		walls._changed()
+
+
+## 0.42: one step of a ground foe along the flow field (Enemy._advance on pathfinding maps).
+func path_advance(e: Enemy, step: float, speed: float) -> void:
+	if path.dirty:
+		Prof.begin(&"stand path")
+		path.rebuild(walls.cost_of)
+		Prof.end(&"stand path")
+	var s: Array = path.steer(e.position)
+	if bool(s[2]):
+		e.at_core = true
+		e.vel = Vector2.ZERO
+		if e.reserve:
+			game.reserve_leaked = true
+		game.charge_leak(e)
+		return
+	var target: Vector2 = s[0]
+	var to: Vector2 = target - e.position
+	var l: float = to.length()
+	if int(s[1]) >= 0:
+		# a wall in the way and no cheaper way round: bash it
+		e.vel = to.normalized() * 1.5
+		if e.attack_anim <= 0.0:
+			e.attack_anim = 0.5
+		walls.hit(int(s[1]), e, step / maxf(1.0, speed))
+		return
+	if l < 0.01:
+		return
+	if not path.walkable(e.position + to / l * minf(step, l)) and path.walkable(e.position):
+		# the smooth line would clip a bank: take the plain next cell instead
+		to = path.next_centre(e.position) - e.position
+		l = to.length()
+		if l < 0.01:
+			return
+	e.vel = to / l * speed
+	e.position += to / l * minf(step, l)
+	e.progress = maxf(0.0, path.far - path.dist_at(e.position))
 
 
 func deck_lift() -> float:
@@ -493,6 +545,7 @@ func level_up() -> void:
 ## While the shop is open the chapter stands still (no clock, no spawns). Called instead of the wave update.
 func update_intermission(dt: float) -> void:
 	shop.update(dt)
+	walls.update(dt)
 	if phase == "push":
 		push_t += dt
 		var dur: float = float(sect("levels").get("push_time", 0.75))
@@ -530,6 +583,7 @@ func open_shop() -> void:
 	phase = "shop"
 	game.bolts_clear()   # bolts / shells in flight would hang in the air while the shop is open
 	shop.open()
+	walls.on_shop_open()
 	shop.drag_from = -1
 	shop.drag_tower = null
 	Sfx.play("card_deal")
@@ -603,6 +657,7 @@ func merge_mult(t: Tower, what: String) -> float:
 
 # ================================================================ per frame
 func update(dt: float) -> void:
+	walls.update(dt)
 	_update_cursor(dt)
 	_update_ticks(dt)
 	_update_turret(dt)
@@ -1051,6 +1106,9 @@ func foe_update(e: Enemy, dt: float, speed: float) -> bool:
 			_siege(e, dt, speed, f)
 			return true
 	if e.rejoin:
+		if path != null:
+			e.rejoin = false   # the flow field works from anywhere
+			return false
 		_rejoin(e, dt, speed)
 		return true
 	if e.at_core:
@@ -1126,6 +1184,13 @@ func _hunter(e: Enemy, dt: float, speed: float, f: Dictionary) -> bool:
 				e.siege = t
 	if e.siege != null:
 		_siege(e, dt, speed, f)
+		return true
+	if path != null:
+		if e.at_core:
+			e.vel = Vector2.ZERO
+			e._attack_core(dt)
+		else:
+			path_advance(e, speed * dt, speed)
 		return true
 	var to: Vector2 = Balance.CORE_POS - e.position
 	var k: float = 1.0 / sqrt(pow(to.normalized().x / num("bastion_rx", 30.0), 2.0) + pow(to.normalized().y / num("bastion_ry", 16.0), 2.0))
@@ -1342,7 +1407,8 @@ func snapshot() -> Dictionary:
 	var w: Array = []
 	for t: Tower in wrecks:
 		w.append({"kind": t.kind, "x": t.position.x, "y": t.position.y, "levels": Array(t.levels), "inv": t.invested, "fp": t.first_path, "oc": t.overcharge, "tm": t.target_mode, "ml": t.mlv})
-	return {"lv": lv.duplicate(), "wrecks": w, "repairs": repairs, "copium": copium_used, "xp": xp, "level": level, "shop": shop.snapshot()}
+	return {"lv": lv.duplicate(), "wrecks": w, "repairs": repairs, "copium": copium_used, "xp": xp, "level": level, "shop": shop.snapshot(),
+		"walls": walls.snapshot()}
 
 
 func apply(d: Dictionary) -> void:
@@ -1376,6 +1442,8 @@ func apply(d: Dictionary) -> void:
 			t3.mlv = 1   # 0.39 saves: towers count as level 1 (their upgrade tiers stay)
 		refresh_tower_hp(t3, true)
 	phase = ""
+	make_path()
+	walls.apply(d.get("walls", {}))
 	make_turret()
 
 

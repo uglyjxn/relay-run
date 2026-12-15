@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cnbavw245uoao"
+path="res://.godot/imported/ember_walk.png-b31817db81aece6f092f12ac5c2ec032.image"
+
+[deps]
+
+source_file="res://art/floors/ember_walk.png"
+dest_files=["res://.godot/imported/ember_walk.png-b31817db81aece6f092f12ac5c2ec032.image"]
+
+[params]
+

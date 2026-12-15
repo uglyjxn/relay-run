@@ -424,6 +424,8 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		for w: Tower in stand.wrecks:
 			if w.position.distance_to(p) < Balance.TOWER_SPACING:
 				return "rubble (right-click: clear)"
+		if StandWalls.on() and stand.walls.blocks_tower(p):
+			return "on a wall"
 	return ""
 
 
