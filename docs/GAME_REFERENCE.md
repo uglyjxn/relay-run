@@ -177,7 +177,27 @@ tower this run (your runner's own tower counts from the start; selling does not 
 two towers need both (`needs` / `needs_any` in augments.tres).
 The pause menu lists what each one you own does. Runner damage (cyan numbers) stays small on purpose.
 
-## Last Stand (0.39, reworked in 0.40)
+## Last Stand (0.39, reworked in 0.40 and 0.43)
+
+**Waves (0.43, replaces the clock, chapters and levels below):** 10 waves of 45 s (foes stop spawning 6 s before the end,
+stragglers flee 15 s after). Each wave rolls its foes and sides; difficulty climbs by 1.7 old-minutes per wave, spawn
+budget x2. Bosses: wave 5 The Breaker with an escort, wave 10 The Breaker behind a crowned shieldwall (ring of foes on
+boss waves only). Keep 250 HP, full before each wave. Keep at 0 = wave lost (foes vanish, keep refills); otherwise a
+trophy. After wave 10 the run ends: N / 10 trophies, 10 = victory. Gold: kill gold x0.2, wave payout 40 + 8 x wave
+(+ boss gold), x0.5 on a lost wave. The shop opens after every wave; the run starts in it. Reroll 5, +2 per roll after
+15 in one shop. Freeze one card (free, any time). Wrecks repaired for free. Towers gain +20% damage per 4 old minutes.
+
+**Tower fun (0.43):** attack interval x0.6 Ballista, x0.65 Bell, x0.62 Mortar / Winch, x0.7 Coil, x0.64 C.D.S., x0.67
+Spore; shot damage x0.78 Ballista, x0.8 Mortar, x0.85 Coil. Every 4th Ballista / Mortar / Coil / Bell attack x2.5.
+Knock-back per hit: Ballista 4, Mortar 10, Bell 8 px, Coil stuns 0.15 s every 3rd zap; elites / heavies half, bosses and
+flyers none. x1.6 damage to a foe attacking that tower. Special cooldowns x0.7. Level-3 specials add an ultimate
+(Ballista ring of 24 bolts, Bell 1.5 s stun on all, Mortar 12 shells toward the lens, Coil 20-jump chain, C.D.S. ring of 8
+traps, Prism 8-way sweep, Spore 4 seeds, Winch grounds all flyers and pulls the 5 strongest back 60 px). Ranks at 25 /
+75 / 200 kills: +10% damage and attack speed each. Traits on level-2/3 shop towers: Swift +30% speed, Stout +60% health,
+Far-sighted +25% range, Keen 15% crit x2.5, Thorned 40% back to biters, Restless special cooldown -25%, Hungry kills heal
+5%, Heavy double knock-back, Twin 2nd shot at 50% (not Prism / Winch / C.D.S.), Lucky +1 gold per kill.
+Fixes: lens centre re-arms C.D.S. traps; Winch tether x2.5 + drag; Bell pulse 10 damage + toll (+50% from other towers
+for 2 s); Spore x1.5 and +50% on the front foe; Mortar stomps foes within 40.
 
 Hollow Hill, 12 minutes in 3 chapters of 4:00. Bosses at 3:30: **The Crowned Pack** (a crowned Heavy and four crowned
 Grunts from every side), **The Breaker** with an escort, **The Breaker** behind a crowned shieldwall. 24 s before each

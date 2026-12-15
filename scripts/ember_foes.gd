@@ -37,7 +37,7 @@ static func f(e: Enemy, key: String, fallback: float) -> float:
 
 
 func _chapter_k() -> float:
-	return 1.0 + 0.35 * float(game.wave_index)
+	return 1.0 + 0.35 * game.stand.chapter_k()
 
 
 # ================================================================ per frame (true = the foe's move is handled)

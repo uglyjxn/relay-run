@@ -85,7 +85,9 @@ func open() -> void:
 	wall_drag = 0
 	shops += 1
 	rerolls = 0
-	if frozen and not (towers_offer.is_empty() and augs_offer.is_empty()):
+	if one_freeze():
+		roll_all()   # 0.43: the frozen card (if any) stays, the rest rolls
+	elif frozen and not (towers_offer.is_empty() and augs_offer.is_empty()):
 		frozen = false
 		freeze_wait = int(num("freeze_every", 3))
 		_refill_sold()
@@ -109,14 +111,28 @@ func _rng(salt: String) -> RandomNumberGenerator:
 
 
 func roll_all() -> void:
+	# 0.43: a frozen card keeps its slot through rolls and shops
+	var keep_t: Array[Dictionary] = []
+	for o: Dictionary in towers_offer:
+		keep_t.append(o if bool(o.get("frz", false)) and not bool(o["sold"]) else {})
+	var keep_a: Array[Dictionary] = []
+	for o2: Dictionary in augs_offer:
+		keep_a.append(o2 if bool(o2.get("frz", false)) and not bool(o2["sold"]) else {})
 	towers_offer.clear()
 	augs_offer.clear()
 	var r: RandomNumberGenerator = _rng("all")
 	var first: bool = shops <= 1 and stand.level <= 1
 	for i in int(num("towers", 3)):
-		towers_offer.append(_roll_tower(r, first and i == 0))
+		var o3: Dictionary = _roll_tower(r, first and i == 0)
+		towers_offer.append(keep_t[i] if i < keep_t.size() and not keep_t[i].is_empty() else o3)
 	var taken: Array[String] = []
+	for k: Dictionary in keep_a:
+		if not k.is_empty():
+			taken.append(String(k["id"]))
 	for i in int(num("augments", 3)):
+		if i < keep_a.size() and not keep_a[i].is_empty():
+			augs_offer.append(keep_a[i])
+			continue
 		var a: Dictionary = _roll_aug(r, taken)
 		if not a.is_empty():
 			taken.append(String(a["id"]))
@@ -150,7 +166,8 @@ func _roll_tower(r: RandomNumberGenerator, runner_own: bool) -> Dictionary:
 		var ch: float = minf(num("l2_max", 0.4), num("l2_chance", 0.12) + num("l2_per_level", 0.03) * (lvl_now - int(num("l2_from", 6))))
 		if r.randf() < ch:
 			lv = 2
-	return {"kind": kind, "lv": lv, "price": tower_price(lv), "sold": false}
+	var tr: String = TowerFun.roll_trait(kind, r) if lv >= 2 and game.tf_on else ""   # 0.43: L2/L3 offers carry a trait
+	return {"kind": kind, "lv": lv, "price": tower_price(lv), "sold": false, "tr": tr}
 
 
 func tower_price(lv: int) -> int:
@@ -220,6 +237,12 @@ func aug_price(id: String) -> int:
 
 
 func reroll_cost() -> int:
+	var flat: Dictionary = shop_sect("reroll_flat") if shop_sect("reroll_flat") is Dictionary else {}
+	if not flat.is_empty():
+		# 0.43 (jan: "like Oaken Tower"): a small flat price, rising only after many rerolls in one shop
+		var c: int = int(flat.get("cost", 5))
+		var after: int = int(flat.get("after", 15))
+		return c + (maxi(0, rerolls - after + 1) * int(flat.get("step", 2)))
 	var tab: Array = shop_sect("reroll") if shop_sect("reroll") is Array else [0, 10, 20]
 	if rerolls < tab.size():
 		return int(tab[rerolls])
@@ -231,13 +254,37 @@ func reroll() -> bool:
 	if c > 0 and not game.spend(c, "shop:reroll"):
 		return false
 	rerolls += 1
-	frozen = false
+	if not one_freeze():
+		frozen = false
 	roll_all()
 	Sfx.play("reroll")
 	flash["reroll"] = 0.35
 	for i in 6:
 		flash["card%d" % i] = 0.28
 	return true
+
+
+## 0.43: one card at a time can be frozen, any time, for free (it stays until bought or thawed).
+func one_freeze() -> bool:
+	return shop_sect("freeze_one") == true
+
+
+func toggle_card_freeze(right: bool, i: int) -> void:
+	var arr: Array[Dictionary] = augs_offer if right else towers_offer
+	if i < 0 or i >= arr.size() or bool(arr[i]["sold"]):
+		return
+	var on: bool = not bool(arr[i].get("frz", false))
+	for o: Dictionary in towers_offer:
+		o["frz"] = false
+	for o2: Dictionary in augs_offer:
+		o2["frz"] = false
+	arr[i]["frz"] = on
+	Sfx.play("pick" if on else "ui_click", 1.3)
+	flash["freeze"] = 0.4
+
+
+func lock_rect(r: Rect2) -> Rect2:
+	return Rect2(r.end.x - 15, r.position.y + 3, 12, 12)
 
 
 func freeze_ready() -> bool:
@@ -262,7 +309,8 @@ func buy_tower(i: int) -> bool:
 	if not game.spend(int(o["price"]), "shop:t%d" % i):
 		return false
 	o["sold"] = true
-	bench.append({"kind": String(o["kind"]), "lv": int(o["lv"]), "paid": int(o["price"])})
+	o["frz"] = false
+	bench.append({"kind": String(o["kind"]), "lv": int(o["lv"]), "paid": int(o["price"]), "tr": String(o.get("tr", "")), "vk": 0})
 	game._note_built(String(o["kind"]), false)
 	Sfx.play("place", 1.2)
 	flash["bench"] = 0.4
@@ -277,6 +325,7 @@ func buy_aug(i: int) -> bool:
 	if not game.spend(int(o["price"]), "shop:a%d" % i):
 		return false
 	o["sold"] = true
+	o["frz"] = false
 	var id: String = String(o["id"])
 	game.aug.add(id)
 	stand.on_pick(id)
@@ -319,6 +368,8 @@ func merge_all() -> void:
 
 func _merge(kind: String, lv: int) -> void:
 	var paid: int = 0
+	var kills: int = 0   # 0.43 veteran kills add up
+	var trait_best: String = ""   # 0.43 the best trait of the three stays
 	var target: Tower = null
 	var left: int = 3
 	var field: Array[Tower] = []
@@ -330,6 +381,8 @@ func _merge(kind: String, lv: int) -> void:
 		if left <= 0:
 			break
 		paid += tw2.invested
+		kills += tw2.tf_kills
+		trait_best = TowerFun.best_trait(trait_best, tw2.trait_id)
 		left -= 1
 		if target == null:
 			target = tw2
@@ -339,19 +392,23 @@ func _merge(kind: String, lv: int) -> void:
 	while i >= 0 and left > 0:
 		if String(bench[i]["kind"]) == kind and int(bench[i]["lv"]) == lv:
 			paid += int(bench[i]["paid"])
+			kills += int(bench[i].get("vk", 0))
+			trait_best = TowerFun.best_trait(trait_best, String(bench[i].get("tr", "")))
 			bench.remove_at(i)
 			left -= 1
 		i -= 1
 	if target != null:
 		apply_level(target, lv + 1)
 		target.invested = paid
+		target.tf_kills = kills
+		target.trait_id = trait_best
 		stand.refresh_tower_hp(target, true)
 		target.pop_t = Tower.POP_TIME
 		game.fx.spark(target.position + Vector2(0, -12), Color("fff0a0"), 20, 90.0)
 		game.fx.ring(target.position, 6.0, 40.0, 0.5, GOLD, 2.0)
 		game.fx.text(target.position + Vector2(0, -34), merge_name(kind, lv + 1).to_upper(), GOLD, 9, 1.4)
 	else:
-		bench.append({"kind": kind, "lv": lv + 1, "paid": paid})
+		bench.append({"kind": kind, "lv": lv + 1, "paid": paid, "tr": trait_best, "vk": kills})
 		flash["merge"] = 0.9
 	flash["merge_kind"] = 1.0
 	Sfx.play("set_bonus" if lv + 1 >= 3 else "upgrade", 1.1)
@@ -424,6 +481,8 @@ func place_from_bench(i: int, p: Vector2) -> bool:
 	var tw: Tower = game._create_tower(String(b["kind"]), p)
 	apply_level(tw, int(b["lv"]))
 	tw.invested = int(b["paid"])
+	tw.trait_id = String(b.get("tr", ""))
+	tw.tf_kills = int(b.get("vk", 0))
 	stand.refresh_tower_hp(tw, true)
 	tw.pop_t = Tower.POP_TIME
 	game.fx.dust_ring(tw.position + Vector2(0, 5), 10.0, 8)
@@ -434,7 +493,7 @@ func place_from_bench(i: int, p: Vector2) -> bool:
 func unplace(tw: Tower) -> void:
 	if not game.towers.has(tw) or tw.turret:
 		return
-	bench.append({"kind": tw.kind, "lv": maxi(1, tw.mlv), "paid": tw.invested})
+	bench.append({"kind": tw.kind, "lv": maxi(1, tw.mlv), "paid": tw.invested, "tr": tw.trait_id, "vk": tw.tf_kills})
 	_remove_tower(tw)
 	Sfx.play("remove", 1.2)
 
@@ -546,7 +605,14 @@ func _shop_input(ev: InputEvent, mp: Vector2) -> void:
 		reroll()
 		return
 	if ev.is_action_pressed("freeze"):
-		toggle_freeze()
+		if one_freeze():
+			for i in 3:
+				if card_rect(false, i).has_point(mp):
+					toggle_card_freeze(false, i)
+				elif card_rect(true, i).has_point(mp):
+					toggle_card_freeze(true, i)
+		else:
+			toggle_freeze()
 		return
 	for i in 6:
 		if ev.is_action_pressed("slot_%d" % (i + 1)):
@@ -564,9 +630,23 @@ func _shop_input(ev: InputEvent, mp: Vector2) -> void:
 			var bi: int = bench_at(mp)
 			if bi >= 0:
 				sell_bench(bi)
+			elif one_freeze():
+				for i in 3:
+					if card_rect(false, i).has_point(mp):
+						toggle_card_freeze(false, i)
+					elif card_rect(true, i).has_point(mp):
+						toggle_card_freeze(true, i)
 			return
 		if mb.button_index != MOUSE_BUTTON_LEFT:
 			return
+		if one_freeze():
+			for i in 3:
+				if lock_rect(card_rect(false, i)).has_point(mp):
+					toggle_card_freeze(false, i)
+					return
+				if lock_rect(card_rect(true, i)).has_point(mp):
+					toggle_card_freeze(true, i)
+					return
 		for i in 3:
 			if card_rect(false, i).has_point(mp):
 				buy_tower(i)
@@ -576,11 +656,11 @@ func _shop_input(ev: InputEvent, mp: Vector2) -> void:
 				return
 		if btn_rect("reroll").has_point(mp):
 			reroll()
-		elif btn_rect("freeze").has_point(mp):
+		elif btn_rect("freeze").has_point(mp) and not one_freeze():
 			toggle_freeze()
 		elif btn_rect("leave").has_point(mp):
 			stand.to_place()
-		elif btn_rect("mend").has_point(mp):
+		elif btn_rect("mend").has_point(mp) and not stand.waves_mode():
 			stand.try_repair()
 		else:
 			for st: String in Stand.STATS:
@@ -929,6 +1009,11 @@ func _draw_header(h: Hud) -> void:
 
 
 func _level_block(h: CanvasItem, p: Vector2) -> void:
+	if stand.waves_mode():
+		# 0.43: the wave just fought and a trophy row (gold = won, dark = lost, outline = to come)
+		txt(h, p + Vector2(0, 9), "WAVE %d/%d" % [mini(game.wave_index + 1, stand.chapters()), stand.chapters()], 12, GOLD)
+		stand.draw_trophies(h, p + Vector2(4, 16), 1.0)
+		return
 	icon(h, "xp", p + Vector2(4, 4), 2.0)
 	txt(h, p + Vector2(14, 9), "LEVEL %d" % stand.level, 12, GOLD)
 	var xr: Rect2 = Rect2(p.x, p.y + 13, 150, 5)
@@ -981,9 +1066,15 @@ func _tower_card(h: Hud, r: Rect2, o: Dictionary, i: int, hot: bool) -> void:
 		elif s == have:
 			h.draw_rect(sr.grow(-1), Color(GOLD, 0.25 + 0.25 * sin(t * 6.0)))
 		h.draw_rect(sr, Color("5e565c"), false, 1.0)
-	if lv < 3:
+	var tr: String = String(o.get("tr", ""))
+	if tr != "":
+		# 0.43: an L2/L3 offer's trait: its gem + name (the effect shows while hovered)
+		trait_gem(h, r.position + Vector2(96, 28), tr)
+		txt(h, r.position + Vector2(103, 31), TowerFun.trait_name(tr) if not hot else TowerFun.trait_text(tr), 7, TowerFun.trait_color(tr))
+	elif lv < 3:
 		txt(h, r.position + Vector2(92, 31), "> " + merge_name(kind, lv + 1), 7, GOLD if completes else DIM)
 	price(h, Rect2(r.end.x - 52, r.position.y + 12, 44, 18), int(o["price"]), "shop:t%d" % i)
+	_lock(h, r, o, hot)
 	txt(h, r.position + Vector2(r.size.x - 56, r.size.y - 4), str(i + 1), 7, Color(DIM, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
@@ -1015,6 +1106,29 @@ func _aug_card(h: Hud, r: Rect2, o: Dictionary, i: int, hot: bool) -> void:
 	wrap_text(h, r.position + Vector2(44, 25), String(a.get("desc", "")), r.size.x - 104, 7, DIM, 8.5, 2)
 	price(h, Rect2(r.end.x - 52, r.position.y + 12, 44, 18), int(o["price"]), "shop:a%d" % i)
 	txt(h, r.position + Vector2(r.size.x - 56, r.size.y - 4), str(i + 4), 7, Color(DIM, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
+	_lock(h, r, o, hot)
+
+
+## 0.43: the little padlock on a card (click: freeze this card); a frozen card gets a frost rim.
+func _lock(h: Hud, r: Rect2, o: Dictionary, hot: bool) -> void:
+	if not one_freeze():
+		return
+	var on: bool = bool(o.get("frz", false))
+	if on:
+		h.draw_rect(r.grow(1), Color(ICE, 0.75 + 0.2 * sin(t * 4.0)), false, 1.0)
+		h.draw_rect(r.grow(-3), Color(ICE, 0.08))
+	if on or hot:
+		var lr: Rect2 = lock_rect(r)
+		var lh: bool = lr.has_point(h.get_local_mouse_position())
+		icon(h, "lock" if on else "lock_open", lr.get_center(), 1.0, ICE if on or lh else Color(1, 1, 1, 0.55))
+
+
+## 0.43: a trait gem (a small diamond in the trait's colour).
+static func trait_gem(ci: CanvasItem, c: Vector2, tr: String) -> void:
+	var col: Color = TowerFun.trait_color(tr)
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -4), c + Vector2(4, 0), c + Vector2(0, 4), c + Vector2(-4, 0)]), Color(0, 0, 0, 0.85))
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -3), c + Vector2(3, 0), c + Vector2(0, 3), c + Vector2(-3, 0)]), col)
+	ci.draw_rect(Rect2(c + Vector2(-1, -2), Vector2(1, 1)), Color(1, 1, 1, 0.8))
 
 
 static var _icons: Dictionary = {}
@@ -1076,7 +1190,10 @@ func _draw_buttons(h: Hud, mp: Vector2) -> void:
 	h.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	txt(h, r.position + Vector2(26, 15), "Reroll", 9, TXT)
 	price(h, Rect2(r.end.x - 50, r.position.y + 3, 44, 16), reroll_cost(), "shop:reroll", true)
-	# freeze: a padlock; three lamps = the charge (lit = ready)
+	# freeze: a padlock; three lamps = the charge (lit = ready). 0.43: per-card locks instead
+	if one_freeze():
+		_draw_leave(h, mp)
+		return
 	var fhot: bool = btn_rect("freeze").has_point(mp)
 	var f: Rect2 = _btn(h, btn_rect("freeze"), "button", fhot)
 	if frozen:
@@ -1098,6 +1215,10 @@ func _draw_buttons(h: Hud, mp: Vector2) -> void:
 		for i in 3:
 			h.draw_rect(card_rect(false, i).grow(1), Color(ICE, 0.5), false, 1.0)
 			h.draw_rect(card_rect(true, i).grow(1), Color(ICE, 0.5), false, 1.0)
+	_draw_leave(h, mp)
+
+
+func _draw_leave(h: Hud, mp: Vector2) -> void:
 	# leave -> the field
 	var lhot: bool = btn_rect("leave").has_point(mp)
 	var l: Rect2 = _btn(h, btn_rect("leave"), "button_red", lhot)
@@ -1117,6 +1238,8 @@ func _draw_lens_row(h: Hud, mp: Vector2) -> void:
 		pips_n(h, r.position + Vector2(24, 19), int(stand.lv[st]))
 		txt(h, r.position + Vector2(6, 30), stand._stat_now(st), 7, stand.color().lightened(0.4))
 		price(h, Rect2(r.end.x - 42, r.position.y + 18, 38, 13), cost, "lens:" + st)
+	if stand.waves_mode():
+		return   # 0.43: the keep is whole again every wave
 	var mr: Rect2 = btn_rect("mend")
 	var full: bool = game.core_hp >= game.core_max() - 0.5
 	var m: Rect2 = _btn(h, mr, "button", mr.has_point(mp) and not full)
@@ -1165,6 +1288,10 @@ func _draw_bench(h: Hud, mp: Vector2) -> void:
 		var s: float = 1.35 if in_shop else 1.1
 		tower_draw(h, Vector2(sr.get_center().x, sr.end.y - 9), String(b["kind"]), int(b["lv"]), s)
 		pips(h, Vector2(sr.get_center().x, sr.end.y - 4), int(b["lv"]))
+		if String(b.get("tr", "")) != "":
+			trait_gem(h, sr.position + Vector2(sr.size.x - 7, 7), String(b["tr"]))
+			if hot and in_shop:
+				txt(h, Vector2(sr.get_center().x, sr.position.y - 3), TowerFun.trait_name(String(b["tr"])) + ": " + TowerFun.trait_text(String(b["tr"])), 7, TowerFun.trait_color(String(b["tr"])), HORIZONTAL_ALIGNMENT_CENTER, 0.0)
 		if merging and i == bench.size() - 1:
 			h.draw_rect(sr.grow(2), Color(GOLD, float(flash["merge"])), false, 2.0)
 		if hot and in_shop:
@@ -1270,12 +1397,13 @@ func apply(d: Dictionary) -> void:
 	towers_offer.clear()
 	for o: Variant in d.get("towers", []):
 		var od: Dictionary = o
-		towers_offer.append({"kind": String(od["kind"]), "lv": int(od["lv"]), "price": int(od["price"]), "sold": bool(od["sold"])})
+		towers_offer.append({"kind": String(od["kind"]), "lv": int(od["lv"]), "price": int(od["price"]), "sold": bool(od["sold"]),
+			"tr": String(od.get("tr", "")), "frz": bool(od.get("frz", false))})
 	augs_offer.clear()
 	for o2: Variant in d.get("augs", []):
 		var ad: Dictionary = o2
 		if Balance.AUGMENTS.has(String(ad["id"])):
-			augs_offer.append({"id": String(ad["id"]), "price": int(ad["price"]), "sold": bool(ad["sold"])})
+			augs_offer.append({"id": String(ad["id"]), "price": int(ad["price"]), "sold": bool(ad["sold"]), "frz": bool(ad.get("frz", false))})
 	rerolls = int(d.get("rerolls", 0))
 	frozen = bool(d.get("frozen", false))
 	freeze_wait = int(d.get("freeze_wait", 0))
@@ -1283,4 +1411,4 @@ func apply(d: Dictionary) -> void:
 	bench.clear()
 	for b: Variant in d.get("bench", []):
 		var bd: Dictionary = b
-		bench.append({"kind": String(bd["kind"]), "lv": int(bd["lv"]), "paid": int(bd["paid"])})
+		bench.append({"kind": String(bd["kind"]), "lv": int(bd["lv"]), "paid": int(bd["paid"]), "tr": String(bd.get("tr", "")), "vk": int(bd.get("vk", 0))})

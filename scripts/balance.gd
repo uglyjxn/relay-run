@@ -67,6 +67,7 @@ var TOWERS: Dictionary = {}
 var ECONOMY: Dictionary = {}
 var MOTION: Dictionary = {}   # 0.16 tower motion (looks only)
 var TARGETING: Dictionary = {}   # 0.37 per-tower target modes (First / Strongest / Grouped)
+var TOWER_FUN: Dictionary = {}   # 0.43 Last Stand tower fun (towers.tres -> last_stand, scripts/tower_fun.gd)
 
 # ---------------------------------------------------------------- enemies & waves
 var ENEMIES: Dictionary = {}
@@ -112,6 +113,7 @@ func _init() -> void:
 	ECONOMY = t["economy"]
 	MOTION = t.get("motion", {})
 	TARGETING = t.get("targeting", {})
+	TOWER_FUN = t.get("last_stand", {})
 	var e: Dictionary = _table("enemies")
 	ENEMIES = e["enemies"]
 	ELITE = e["elite"]

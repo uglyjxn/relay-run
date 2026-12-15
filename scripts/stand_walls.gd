@@ -172,7 +172,7 @@ func build(p: Vector2i) -> bool:
 	if can_build(p) != "" or left() <= 0 or game.gold < price():
 		return false
 	game.gold -= price()
-	var mx: float = num("hp", 160.0) * (1.0 + num("per_chapter", 0.35) * float(game.wave_index))
+	var mx: float = num("hp", 160.0) * (1.0 + num("per_chapter", 0.35) * game.stand.chapter_k())
 	posts[p] = {"hp": mx, "max": mx, "new": true}
 	built += 1
 	Sfx.play("place", 1.5)

@@ -53,7 +53,10 @@ var keep: KeepArt
 var atmos: Atmos
 # 0.40 (jan): levels from kills, the full-screen shop on every level-up, merging (scripts/stand_shop.gd)
 var xp: float = 0.0
-var level: int = 1
+var level: int = 1                       # 0.43 waves mode: the wave number (shop odds and the runner's shot scale with it)
+var trophies: int = 0                    # 0.43: waves won this run
+var results: Array[int] = []             # 0.43: per wave fought, 1 won / 0 lost
+var wave_lost: bool = false              # 0.43: the keep fell in this wave
 var phase: String = ""                   # "" fighting / "push" foes thrown back / "shop" / "place"
 var push_t: float = 0.0
 var push_from: Dictionary = {}           # foe uid -> [start position, lane]
@@ -132,6 +135,9 @@ func start_run() -> void:
 	light_lines.clear()
 	xp = 0.0
 	level = 1
+	trophies = 0
+	results.clear()
+	wave_lost = false
 	phase = ""
 	push_from.clear()
 	shop.reset()
@@ -247,21 +253,46 @@ func build_block(_kind: String) -> String:
 
 
 # ================================================================ chapters (the wave machinery runs one chapter per "wave")
+## 0.43 (jan): 10 short random waves, a trophy per won wave, a shop after every wave (won or lost), no levels.
+func waves_mode() -> bool:
+	return not sect("waves").is_empty()
+
+
+func wv(key: String, fallback: float = 0.0) -> float:
+	return float(sect("waves").get(key, fallback))
+
+
+func is_boss_wave(i: int = -1) -> bool:
+	return not boss_def(game.wave_index if i < 0 else i).is_empty()
+
+
 func chapters() -> int:
 	return int(num("chapters", 3))
 
 
 func chapter_time() -> float:
-	return num("chapter_time", 240.0)
+	return wv("time", 45.0) if waves_mode() else num("chapter_time", 240.0)
 
 
 func boss_at() -> float:
-	return num("boss_at", 210.0)
+	return wv("boss_at", 30.0) if waves_mode() else num("boss_at", 210.0)
 
 
-## The minute of the run (chapter starts + chapter clock).
+## The minute of the run (chapter starts + chapter clock). 0.43 waves mode: the difficulty minute of wave i
+## (minute_per_wave), so 10 short waves climb the same ramp as the old 12-minute run.
 func minute(t: float = -1.0) -> float:
-	return (game.wave_index * chapter_time() + (game.wave_time if t < 0.0 else t)) / 60.0
+	return minute_at(game.wave_index, game.wave_time if t < 0.0 else t)
+
+
+## 0.43: how far along the run is in old chapters (4 difficulty minutes each); scales tower / wall / foe-rule health.
+func chapter_k() -> float:
+	return minute_at(game.wave_index, 0.0) / 4.0 if waves_mode() else float(game.wave_index)
+
+
+func minute_at(i: int, t: float) -> float:
+	if waves_mode():
+		return (float(i) + minf(t, chapter_time()) / maxf(1.0, chapter_time())) * wv("minute_per_wave", 1.2)
+	return (i * chapter_time() + t) / 60.0
 
 
 static func _ramp(table: Array, m: float, growth: float) -> float:
@@ -291,6 +322,12 @@ func boss_def(ch: int) -> Dictionary:
 	var bs: Array = Balance.STAND_WAVES.get("bosses", [])
 	if bs.is_empty():
 		return {}
+	if waves_mode():
+		var k: int = (sect("waves").get("boss_waves", []) as Array).find(ch)
+		if k < 0:
+			return {}
+		var pick: Array = sect("waves").get("boss_pick", [])
+		return bs[clampi(int(pick[k]) if k < pick.size() else k, 0, bs.size() - 1)]
 	if ch < bs.size():
 		return bs[ch]
 	var loop: Array = Balance.STAND_WAVES.get("endless_bosses", bs)
@@ -301,6 +338,8 @@ func boss_def(ch: int) -> Dictionary:
 func chapter_def(i: int) -> Dictionary:
 	var b: Dictionary = boss_def(i)
 	var name: String = String(b.get("chapter", "Chapter %d" % (i + 1)))
+	if waves_mode():
+		name = "Wave %d" % (i + 1)
 	if i >= chapters():
 		name = "Endless %d" % (i - chapters() + 1)
 	return {"name": name, "threat": String(b.get("threat", "")), "groups": [], "hp_mult": 1.0, "boss_name": String(b.get("name", ""))}
@@ -323,11 +362,14 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 	var bank: float = wnum("start_bank", 4.0)
 	var t: float = wnum("first_spawn", 1.5)
 	var end_t: float = boss_at() - wnum("quiet_before_boss", 6.0)
+	var boss_wave: bool = not waves_mode() or is_boss_wave(i)
+	if not boss_wave:
+		end_t = chapter_time() - wv("quiet_end", 6.0)   # 0.43: a plain wave spawns almost to its end
 	var next_cost: float = -1.0
 	var next_form: Dictionary = {}
 	while t < end_t:
-		var m: float = (i * chapter_time() + t) / 60.0
-		bank += budget_at(m)
+		var m: float = minute_at(i, t)
+		bank += budget_at(m) * (wv("budget_mult", 1.0) if waves_mode() else 1.0)
 		if next_form.is_empty():
 			next_form = _pick_form(forms, m)
 			next_cost = _form_cost(next_form, m)
@@ -338,15 +380,16 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 		t += 1.0
 	# the closing ring: foes from every side just before the boss
 	var ring: Dictionary = Balance.STAND_WAVES.get("encircle", {})
-	if not ring.is_empty():
+	var ci: int = i if not waves_mode() else int(minute_at(i, 0.0) / 4.0)   # 0.43: the old chapter this wave matches
+	if not ring.is_empty() and boss_wave:
 		var rt: float = boss_at() - float(ring.get("before_boss", 24.0))
 		var dirs: int = int(ring.get("dirs", 8))
 		var base: int = _rng.randi_range(0, n - 1)
 		for d in dirs:
 			var li: int = (base + d * n / dirs) % n
-			for k in int(ring.get("count", 2)) + int(float(ring.get("per_chapter", 1.0)) * i):
+			for k in int(ring.get("count", 2)) + int(float(ring.get("per_chapter", 1.0)) * ci):
 				out.append({"t": rt + k * 0.5 + d * 0.15, "type": String(ring.get("type", "grunt")), "lane": li, "elite": false})
-			if i >= int(ring.get("heavy_from", 1)) and d % maxi(1, int(ring.get("heavy_every", 1))) == 0:
+			if ci >= int(ring.get("heavy_from", 1)) and d % maxi(1, int(ring.get("heavy_every", 1))) == 0:
 				out.append({"t": rt + 2.0 + d * 0.15, "type": String(ring.get("heavy_type", "heavy")), "lane": li, "elite": false})
 	# the boss group: the chapter ends when all of its chiefs are down
 	var b: Dictionary = boss_def(i)
@@ -464,6 +507,10 @@ func spawn_entry(q: Dictionary) -> Enemy:
 
 func on_chapter_start() -> void:
 	shop.free_removed()
+	if waves_mode():
+		level = game.wave_index + 1
+		wave_lost = false
+		game.core_hp = game.core_max()   # 0.43: the keep is whole again every wave
 	chiefs_spawned = false
 	routed = false
 	filler_t = 0.0
@@ -488,6 +535,16 @@ func on_chapter_start() -> void:
 
 ## Boss gold paid when a chapter is won (the wave bonus in this mode).
 func chapter_bonus() -> int:
+	if waves_mode():
+		# 0.43: a flat wave payout (bigger after a win), plus the boss purse on boss waves
+		var g2: float = wv("gold_base", 40.0) + wv("gold_per_wave", 8.0) * game.wave_index
+		if is_boss_wave():
+			var bg: Array = Balance.STAND.get("boss_gold", [150])
+			var k: int = (sect("waves").get("boss_waves", []) as Array).find(game.wave_index)
+			g2 += float(bg[clampi(k, 0, bg.size() - 1)]) * game.aug.set_value("hoard", "boss_mult", 1.0) * aug_v("ls_bounty_board", "boss_mult", 1.0)
+		if wave_lost:
+			g2 *= wv("loss_mult", 0.5)
+		return int(round(g2))
 	var bonus: Array = Balance.STAND.get("boss_gold", [150])
 	var g: float = float(bonus[mini(game.wave_index, bonus.size() - 1)])
 	g *= game.aug.set_value("hoard", "boss_mult", 1.0) * aug_v("ls_bounty_board", "boss_mult", 1.0)
@@ -498,6 +555,16 @@ func chapter_bonus() -> int:
 func on_chapter_cleared() -> void:
 	for t: Tower in game.towers:
 		refresh_tower_hp(t, true)
+	if waves_mode():
+		results.append(0 if wave_lost else 1)
+		if not wave_lost:
+			trophies += 1
+			game.banner("TROPHY %d/%d" % [trophies, chapters()], 2.2)
+			game.fx.spark(deck_pos() + Vector2(0, -20), Color("ffd84a"), 24, 120.0)
+			Sfx.play("victory", 1.4, 0.2)
+		else:
+			game.banner("WAVE LOST", 2.2)
+		return
 	# the keep mends a little on its own (the rest is bought in the shop)
 	var mend: float = minf(game.core_max() - game.core_hp, game.core_max() * num("keep_mend", 0.0))
 	if mend > 0.5:
@@ -518,8 +585,8 @@ func xp_need(at: int = -1) -> float:
 
 ## A kill: XP = the foe's threat cost (elites x elite_mult, boss chiefs + chief_xp). A full bar = a level-up.
 func gain_xp(e: Enemy) -> void:
-	if not on() or game.state != Game.State.WAVE:
-		return
+	if not on() or game.state != Game.State.WAVE or waves_mode():
+		return   # 0.43: no levels in waves mode
 	var L: Dictionary = sect("levels")
 	var g: float = cost_of(e.kind) * (float(L.get("elite_mult", 3.0)) if e.elite else 1.0)
 	if e.chief:
@@ -588,6 +655,8 @@ func _reset_foe(e: Enemy, li: int) -> void:
 
 
 func open_shop() -> void:
+	if waves_mode():
+		repair_wrecks()
 	phase = "shop"
 	game.bolts_clear()   # bolts / shells in flight would hang in the air while the shop is open
 	shop.open()
@@ -637,6 +706,9 @@ func fight() -> void:
 ## A chapter was won (and it was not the last): straight into the next one, or the shop if a level is due.
 func after_chapter() -> void:
 	game.state = Game.State.BUILD
+	if waves_mode():
+		open_shop()   # 0.43: a shop after every wave
+		return
 	if xp >= xp_need():
 		level_up()
 		phase = "shop"
@@ -673,6 +745,7 @@ func update(dt: float) -> void:
 	_update_passives(dt)
 	_update_trails(dt)
 	_update_boss(dt)
+	_update_stragglers()
 	for e: Enemy in game.enemies:
 		if e.dead:
 			continue
@@ -818,8 +891,9 @@ func _update_ticks(dt: float) -> void:
 	if has("ls_twin_lens"):
 		hits += _tick_at(_twin, r * aug_v("ls_twin_lens", "radius_mult", 0.6), d * aug_v("ls_twin_lens", "dmg_mult", 0.6), false)
 	last_hits = hits
+	var pitch: float = game.tf.lens_tick(hits)   # 0.43: ticks that keep hitting climb in pitch
 	if hits > 0:
-		Sfx.play("thump", 1.5 + minf(hits, 10) * 0.05, 0.03)
+		Sfx.play("thump", (1.5 + minf(hits, 10) * 0.05) * pitch, 0.03)
 
 
 var _twin: Vector2 = Vector2(320, 120)   # Twin Lens: a smaller lens that trails the cursor
@@ -861,6 +935,11 @@ func _tick_at(at: Vector2, r: float, d: float, main: bool) -> int:
 			game.fx.damage(e.uid + 900000, e.position + Vector2(0, -12), amt, Color("ffe14a"), 12, 0.8)
 			game.fx.spark(e.body(), Color("ffe680"), 6, 90.0)
 		e.flash_t = maxf(e.flash_t, 0.07)
+		if main:
+			if was_alive and e.dead:
+				game.tf.lens_kill(e)   # 0.43 kill pop
+			else:
+				game.tf.lens_hit(e, at)   # 0.43 squash + sparks away from the centre
 		if was_alive and e.dead and game.character == "bracken" and turret != null:
 			game._spore_seed(turret, e.position)
 		var dc: float = e.body().distance_to(at)
@@ -884,6 +963,7 @@ func _tick_at(at: Vector2, r: float, d: float, main: bool) -> int:
 		_arc_out(at, r, d * (rn("arc_mult", 0.8) if game.character == "kestrel" else aug_v("ls_arc_lens", "mult", 0.5)), arcs, arc_src)
 	if main and n > 0:
 		game.fx.ring(at, r * 0.92, r + 3.0, 0.14, Color(color().lightened(0.4), 0.55), 1.0)
+		game.fx.ring(at, r + 4.0, r * 0.7, 0.12, Color(color().lightened(0.6), 0.35 + 0.4 * game.tf.combo_glow()), 1.5)   # 0.43: snaps inward
 	return n
 
 
@@ -1077,6 +1157,21 @@ func _update_boss(dt: float) -> void:
 				game.spawn_queue.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return float(a["t"]) < float(c["t"]))
 
 
+## 0.43: a plain wave can't drag on: past its time + overtime_cap the last foes flee (the wave is held).
+func _update_stragglers() -> void:
+	if not waves_mode() or is_boss_wave() or routed or not game.spawn_queue.is_empty():
+		return
+	if game.wave_time < chapter_time() + wv("overtime_cap", 15.0):
+		return
+	routed = true
+	game.pending_summons.clear()
+	for e: Enemy in game.enemies:
+		if not e.dead:
+			game.fx.smoke(e.position, 2, Color(0.2, 0.18, 0.22, 0.6), 6.0, 10.0, 4.0, 0.8)
+			e.dead = true
+	game.banner("THE REST FLEE", 1.8)
+
+
 func _chief_queued() -> bool:
 	for q: Dictionary in game.spawn_queue:
 		if bool(q.get("chief", false)):
@@ -1216,8 +1311,9 @@ func _hunter(e: Enemy, dt: float, speed: float, f: Dictionary) -> bool:
 func tower_hp_max(t: Tower) -> float:
 	var th: Dictionary = sect("tower_hp")
 	var h: float = float(th.get("base", 240.0)) * float(th.get(t.kind, 1.0)) * merge_mult(t, "hp")
-	h *= 1.0 + float(th.get("per_chapter", 0.0)) * game.wave_index   # towers harden with the run, like the foes
+	h *= 1.0 + float(th.get("per_chapter", 0.0)) * chapter_k()   # towers harden with the run, like the foes
 	h *= game.aug.set_value("rampart", "tower_hp_mult", 1.0) * aug_v("ls_stone_skin", "hp_mult", 1.0)
+	h *= TowerFun.trait_v(t, "stout", "hp", 1.0)   # 0.43 Stout
 	return h
 
 
@@ -1237,6 +1333,7 @@ func damage_tower(t: Tower, amount: float, from: Enemy) -> void:
 		return
 	t.hp -= amount
 	t.hurt_t = 0.15
+	game.tf.on_tower_hit(t, amount, from)   # 0.43 Thorned
 	if has("ls_thornwall") and from != null and not from.dead:
 		from.core_reflect += amount * aug_v("ls_thornwall", "mult", 0.5)
 		from.core_reflect_t += 0.0
@@ -1296,6 +1393,56 @@ func try_rebuild(t: Tower) -> bool:
 	game.fx.text(t.position + Vector2(0, -26), "REBUILT", Color("8cf06b"), 8, 1.0)
 	Sfx.play("upgrade")
 	return true
+
+
+## 0.43: between waves every wreck stands again, whole and free.
+func repair_wrecks() -> void:
+	for w: Tower in wrecks.duplicate():
+		wrecks.erase(w)
+		w.wrecked = false
+		game.towers.append(w)
+		refresh_tower_hp(w, true)
+		w.pop_t = Tower.POP_TIME
+		w.queue_redraw()
+
+
+## 0.43: the keep fell: the wave is lost. Foes leave (no gold), the wave counts as fought, the shop opens.
+func lose_wave() -> void:
+	wave_lost = true
+	game.spawn_queue.clear()
+	game.pending_summons.clear()
+	game.timers.clear()
+	for e: Enemy in game.enemies:
+		if not e.dead:
+			game.fx.smoke(e.position, 2, Color(0.2, 0.18, 0.22, 0.6), 6.0, 10.0, 4.0, 0.8)
+			e.dead = true
+	game.fx.ring(Balance.CORE_POS, 20.0, 340.0, 0.8, Color(0.9, 0.2, 0.1, 0.8), 5.0, 0.62)
+	game.add_shake(8.0)
+	Sfx.play("defeat", 1.2, 0.2)
+	game.core_hp = 1.0
+	game._cleanup()
+	game._wave_cleared()
+
+
+## 0.43: the trophy row (one cup per wave).
+func draw_trophies(h: CanvasItem, p: Vector2, s: float) -> void:
+	for i in chapters():
+		var c: Vector2 = p + Vector2(i * 12.0 * s, 0)
+		var col: Color = Color("3a3238")
+		if i < results.size():
+			col = Color("ffd84a") if results[i] == 1 else Color("5a2a26")
+		var boss: bool = is_boss_wave(i)
+		h.draw_rect(Rect2(c + Vector2(-3, -3) * s, Vector2(6, 4) * s), Color(0, 0, 0, 0.8))
+		h.draw_rect(Rect2(c + Vector2(-2.5, -2.5) * s, Vector2(5, 3) * s), col)
+		h.draw_rect(Rect2(c + Vector2(-0.5, 0) * s, Vector2(1, 2) * s), col)
+		h.draw_rect(Rect2(c + Vector2(-2, 2) * s, Vector2(4, 1) * s), col)
+		if boss:
+			h.draw_rect(Rect2(c + Vector2(-0.5, -5) * s, Vector2(1, 1) * s), Color("ff5a3a"))
+		if i == results.size() - 1 and phase == "shop" and game.banner_t > 0.0:
+			var g: float = 0.5 + 0.5 * sin(game.banner_t * 12.0)
+			h.draw_rect(Rect2(c + Vector2(-4.5, -4.5) * s, Vector2(9, 8) * s), Color(1, 0.85, 0.3, g), false, 1.0)
+		if i == game.wave_index and game.state == Game.State.WAVE:
+			h.draw_rect(Rect2(c + Vector2(-4, -4) * s, Vector2(8, 8) * s), Color(1, 1, 1, 0.5), false, 1.0)
 
 
 ## Right click on a wreck in the shop: clear the rubble (frees the slot; Scavenger pays a little back).
@@ -1419,6 +1566,7 @@ func snapshot() -> Dictionary:
 	for t: Tower in wrecks:
 		w.append({"kind": t.kind, "x": t.position.x, "y": t.position.y, "levels": Array(t.levels), "inv": t.invested, "fp": t.first_path, "oc": t.overcharge, "tm": t.target_mode, "ml": t.mlv})
 	return {"lv": lv.duplicate(), "wrecks": w, "repairs": repairs, "copium": copium_used, "xp": xp, "level": level, "shop": shop.snapshot(),
+		"trophies": trophies, "results": Array(results), "lost": wave_lost,
 		"walls": walls.snapshot()}
 
 
@@ -1428,6 +1576,11 @@ func apply(d: Dictionary) -> void:
 		lv[s] = int(l.get(s, 0))
 	xp = float(d.get("xp", 0.0))
 	level = int(d.get("level", 1))
+	trophies = int(d.get("trophies", 0))
+	results.clear()
+	for rv: Variant in d.get("results", []):
+		results.append(int(rv))
+	wave_lost = bool(d.get("lost", false))
 	shop.apply(d.get("shop", {}))
 	repairs = int(d.get("repairs", 0))
 	copium_used = bool(d.get("copium", false))
@@ -1481,6 +1634,9 @@ func _draw() -> void:
 	draw_circle(cur, r, Color(c, 0.10 + 0.08 * k))
 	draw_circle(cur, r * (0.55 + 0.1 * k), Color(c.lightened(0.3), 0.05 + 0.05 * k))
 	draw_arc(cur, r, 0.0, TAU, 56, Color(c.lightened(0.2), 0.75 + 0.25 * k), 1.5 + k)
+	var cg: float = game.tf.combo_glow()   # 0.43: the rim brightens with the hit combo
+	if cg > 0.0:
+		draw_arc(cur, r + 1.5, 0.0, TAU, 56, Color(c.lightened(0.6), 0.25 + 0.5 * cg), 1.0 + 1.5 * cg)
 	# the pulse ring runs out from the centre on every tick
 	var pr: float = r * clampf(pulse_t / 0.18, 0.0, 1.0)
 	if pulse_t < 0.18:
@@ -1510,6 +1666,8 @@ func top_label() -> String:
 	var clock: String = "%d:%02d" % [int(t) / 60, int(t) % 60]
 	if game.wave_index >= chapters():
 		return "ENDLESS %d  %s" % [ch - chapters(), clock]
+	if waves_mode():
+		return clock   # 0.43: the wave count sits next to the trophy row under the bar
 	return "CH %d/%d  %s" % [mini(ch, chapters()), chapters(), clock]
 
 
@@ -1520,18 +1678,17 @@ func lens_chip() -> String:
 
 ## The chapter clock under the top bar: the boss mark, then overtime in red.
 func draw_clock(h: Hud) -> void:
-	# 0.40: the level bar under the clock (a gem with the level, purple fill)
-	var xr: Rect2 = Rect2(14, 28, 180, 4)
-	h.draw_rect(xr.grow(1), Color(0, 0, 0, 0.7))
-	var xk: float = clampf(xp / maxf(1.0, xp_need()), 0.0, 1.0)
-	h.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xk, xr.size.y)), Color("8c6aff"))
-	h.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xk, 1)), Color("d8ccff"))
-	StandShop.icon(h, "xp", Vector2(8, 30))
-	Hud.text(h, Vector2(198, 34), str(level), 8, Color("d8ccff"))
+	if waves_mode():
+		draw_trophies(h, Vector2(14, 31), 1.0)
+		Hud.text(h, Vector2(140, 34), "WAVE %d/%d" % [mini(game.wave_index + 1, chapters()), chapters()], 8, Color("f0d8cc"))
+	else:
+		_draw_level_bar(h)
 	var r: Rect2 = Rect2(0, 23, 640, 3)
 	var k: float = clampf(game.wave_time / chapter_time(), 0.0, 1.0)
 	h.draw_rect(r, Color(0, 0, 0, 0.6))
 	h.draw_rect(Rect2(r.position, Vector2(r.size.x * k, r.size.y)), Color("b0261e").lerp(Color("ff7a4a"), 0.3))
+	if waves_mode() and not is_boss_wave():
+		return
 	var bx: float = 640.0 * boss_at() / chapter_time()
 	h.draw_rect(Rect2(bx - 1, 23, 2, 5), Color("f0d8cc"))
 	# a small skull over the boss mark
@@ -1540,6 +1697,17 @@ func draw_clock(h: Hud) -> void:
 	h.draw_rect(Rect2(bx + 1, 32, 1, 1), Color.BLACK)
 	if game.wave_time > chapter_time() and not routed:
 		Hud.text(h, Vector2(634, 36), "OVERTIME", 7, Color("ff7a6a", 0.6 + 0.4 * sin(h.anim * 6.0)), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+func _draw_level_bar(h: Hud) -> void:
+	# 0.40: the level bar under the clock (a gem with the level, purple fill)
+	var xr: Rect2 = Rect2(14, 28, 180, 4)
+	h.draw_rect(xr.grow(1), Color(0, 0, 0, 0.7))
+	var xk: float = clampf(xp / maxf(1.0, xp_need()), 0.0, 1.0)
+	h.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xk, xr.size.y)), Color("8c6aff"))
+	h.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xk, 1)), Color("d8ccff"))
+	StandShop.icon(h, "xp", Vector2(8, 30))
+	Hud.text(h, Vector2(198, 34), str(level), 8, Color("d8ccff"))
 
 
 func _stat_now(st: String) -> String:

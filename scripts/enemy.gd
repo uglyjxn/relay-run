@@ -117,6 +117,9 @@ var rejoin: bool = false     # walking back onto its lane after a tower fell
 var scan_t: float = 0.0      # time to the next look for towers in the way
 var chief: bool = false      # part of the chapter's boss group (the chapter ends when all chiefs are down)
 var ls: Dictionary = {}      # 0.42 Emberbrook foe rule state (EmberFoes), reset in setup
+var tf_stag_t: float = 0.0   # 0.43 Last Stand: time until the next stagger may push it
+var toll_t: float = 0.0      # 0.43 Last Stand: tolled by a Bell pulse (other towers' basic hits x1.5)
+var tf_squash: float = 0.0   # 0.43: lens-hit squash (looks only)
 
 static var _next_uid: int = 1
 
@@ -124,6 +127,9 @@ static var _next_uid: int = 1
 func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false, crown_id: String = "") -> void:
 	game = g
 	ls = {}
+	tf_stag_t = 0.0
+	toll_t = 0.0
+	tf_squash = 0.0
 	reached_core = false
 	core_reflect = 0.0
 	core_reflect_t = 0.0
@@ -383,6 +389,9 @@ func update(delta: float) -> void:
 	fire_cd = maxf(0.0, fire_cd - delta)
 	mark_t = maxf(0.0, mark_t - delta)
 	spot_t = maxf(0.0, spot_t - delta)
+	tf_stag_t = maxf(0.0, tf_stag_t - delta)
+	toll_t = maxf(0.0, toll_t - delta)
+	tf_squash = maxf(0.0, tf_squash - delta)
 	bump_t = maxf(0.0, bump_t - delta)
 	attack_anim = maxf(0.0, attack_anim - delta)
 	armor_break_t = maxf(0.0, armor_break_t - delta)
@@ -991,10 +1000,15 @@ func _draw_body() -> void:
 		off += Vector2(0, 1.5)   # crouched over the keg
 		if fmod(plant_t * 10.0, 2.0) > 1.0:
 			draw_rect(Rect2(Vector2(randf_range(-4, 4), -h * 0.5 - 2.0), Vector2(2, 2)), Color("ffd070"))
+	if tf_squash > 0.0:
+		var sqk: float = tf_squash / 0.12 * 0.16   # 0.43 Last Stand: a lens hit squashes the foe on its feet
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0 + sqk, 1.0 - sqk))
 	if hd:
 		Art.draw_at_foot(self, fkey, off + Vector2(0, lift) + feet, flashing, hd_flip, mod, scale_k)
 	else:
 		Art.draw_sprite(self, fkey, off + Vector2(0, bob * 2.0 - 3.0), flashing, flip, mod, Art.WORLD * scale_k)
+	if tf_squash > 0.0:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if reserve:
 		# 0.30 Cinder Switchyard: the reserve packet carries a small orange pennant
 		var py: float = -h * 0.5 - 6.0 - lift + bob * 2.0 - (7.0 if elite else 0.0)

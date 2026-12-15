@@ -1142,6 +1142,8 @@ func _draw_wave_bar() -> void:
 func _draw_banner() -> void:
 	if game.banner_t <= 0.0:
 		return
+	if game.stand_on() and game.stand.phase == "shop" and game.stand.waves_mode():
+		return   # 0.43: the shop's trophy row pulses instead (the banner covered the cards)
 	var a: float = clampf(game.banner_t, 0.0, 1.0)
 	if _ornate():
 		# 0.15: the ribbon sweeps in from the left and settles with a small overshoot
@@ -1499,7 +1501,7 @@ func _draw_character_select() -> void:
 		# 0.39 Last Stand: the runner's shot from the keep and its lens passive replace the Normal kit
 		var rd: Dictionary = Stand.sect("runners").get(cid_d, {})
 		var tn: String = String(Balance.TOWERS[String(d["tower"])]["name"])
-		lines = ["On the keep: Shoots like a %s from the top of the keep, a little stronger every chapter." % tn,
+		lines = ["On the keep: Shoots like a %s from the top of the keep, a little stronger every wave." % tn,
 			"Lens: %s" % String(rd.get("text", "")),
 			"Lens colour: The circle and its hits glow in %s's colour." % String(d["name"])]
 	var ncol: int = maxi(1, lines.size())
@@ -1832,7 +1834,11 @@ func _draw_end() -> void:
 	var drop: float = (1.0 - (1.0 - pow(1.0 - clampf(t / 0.35, 0.0, 1.0), 3.0))) * -60.0
 	var head_col: Color = Color("8cf06b") if won else Color("ff5a5a")
 	Ornate.ribbon(self, Vector2(320, 44 + drop), 260, 34, head_col)
-	Ornate.shadow_text(self, Vector2(320, 56 + drop), "VICTORY" if won else "DEFEAT", 32, head_col, HORIZONTAL_ALIGNMENT_CENTER)
+	var head: String = "VICTORY" if won else "DEFEAT"
+	if game.stand_on() and game.stand.waves_mode() and not won and game.stand.results.size() >= game.normal_waves():
+		head = "%d / %d" % [game.stand.trophies, game.normal_waves()]   # 0.43: a finished run shows its score
+		head_col = Color("ffd84a")
+	Ornate.shadow_text(self, Vector2(320, 56 + drop), head, 32, head_col, HORIZONTAL_ALIGNMENT_CENTER)
 	var sub: String
 	if won:
 		sub = "The core held through all %d waves of %s." % [game.normal_waves(), Balance.map_name()]
@@ -1841,6 +1847,12 @@ func _draw_end() -> void:
 		sub = "The core fell in Endless wave %d. Highest wave cleared: %d (%d past Normal)." % [game.wave_index + 1, game.wave_index, past]
 	else:
 		sub = "The core has fallen in wave %d of %d." % [game.wave_index + 1, game.normal_waves()]
+	if game.stand_on() and game.stand.waves_mode():
+		# 0.43: the run ends after wave 10; the score is the trophy count
+		sub = "%d of %d trophies on %s." % [game.stand.trophies, game.normal_waves(), Balance.map_name()]
+		if won:
+			sub = "All %d waves held on %s. Every trophy is yours." % [game.normal_waves(), Balance.map_name()]
+		game.stand.draw_trophies(self, Vector2(320 - 6.0 * 1.6 * (game.normal_waves() - 1), 74 + drop), 1.6)
 	text(self, Vector2(320, 84), sub, 9, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	var left: Rect2 = Rect2(24, 94, 300, 198)
 	_panel(left, EDGE, 2)

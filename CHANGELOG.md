@@ -2,6 +2,32 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand waves and tower fun (0.43)
+
+jan (2026-12-15): Last Stand towers "don't feel strong, they shoot slow and the enemies always reach the tower", and
+"the foes reach the main tower way too easy". He picked 19 of 28 ideas on the pick page
+(https://claude.ai/artifact/RhaLBTaCef1rMH4w7zabCf: A1-A3, B1-B2, C1-C4, D1-D2, E1-E5, F1-F3) and asked for a wave rework.
+From now on only Last Stand matters unless he says otherwise. jan tests the feel himself; bots only check that it runs.
+
+- **Waves instead of levels** (`stand.waves` in the 4 arena tables): 10 waves of 45 s, random foes from random sides,
+  budget x2.0, difficulty `minute_per_wave` 1.7 of the old ramp per wave, bosses on waves 5 and 10 (Breaker groups).
+  A won wave = a trophy; a lost wave (keep at 0) ends the wave, the keep refills and the run goes on. The score is
+  trophies / 10, 10/10 = victory, no Endless. Keep 250 HP, refilled before every wave. Stragglers flee 15 s after the wave
+  time. XP and levels are off. Gold: kills (x0.2) + 40 + 8 per wave (+ boss gold), half on a lost wave.
+- **Shop after every wave:** reroll 5 g flat, +2 per roll after 15 rerolls (jan: "like Oaken Tower"), reset per shop.
+  Freeze ONE card at any time for free (right-click, its lock or F); it stays in the next shop. Wrecks are repaired for
+  free. Mend and the whole-shop freeze are gone in this mode.
+- **Tower fun** (`scripts/tower_fun.gd`, numbers `towers.tres` -> `last_stand`): faster attacks per kind, per-wave damage
+  growth (+20% per wave-equivalent), every 4th shot heavy (x2.5, ring, shake), hits shove foes back (bosses and flyers
+  immune), x1.6 damage to foes biting that tower, specials 30% shorter cooldown with hit-stop / flash / shake and a charge
+  tick, level-3 specials add an ultimate, veteran ranks at 25 / 75 / 200 kills (+10% dmg and rate each, chevrons),
+  random traits on L2/L3 shop towers (Twin, Swift, Keen, Restless, Heavy, Far-sighted, Thorned, Stout, Hungry, Lucky;
+  merges keep the best one).
+- **Weak tower fixes:** the lens centre re-arms C.D.S. traps and throws land in front; the Winch picks the strongest
+  ground foe, tethers harder and drags it back; the Bell pulse deals damage and marks foes to take +50% from others;
+  the Spore Still ticks harder and favours the front; the Mortar stomps foes on top of it.
+- **Lens feel:** hits squash foes and spray sparks, kills hit-stop, a tick combo raises the pitch and makes the rim glow.
+
 ## Emberbrook, pathfinding and walls (0.42)
 
 jan (2026-12-15) had ChatGPT make a second hi-bit map (Emberbrook), 15 foes for it, 33 Last Stand card icons and a

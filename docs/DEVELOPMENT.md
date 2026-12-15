@@ -277,6 +277,20 @@ The bot (`scripts/stand_bot.gd`, left out of the export) moves the lens at a cap
 field, cards, a free reroll, then lens levels) and arranges the field (best towers out). With `--shots=DIR` it saves
 shop_l1/5/9 and place_l5/9. Run several in parallel; a full 12-minute run takes ~4 minutes headless.
 
+### Waves mode and tower fun (0.43)
+
+- `stand.waves` in an arena table switches Last Stand to waves mode (`Stand.waves_mode()`): `level` is the wave number,
+  `chapters()` = waves.count, `chapter_time()` / `boss_at()` from waves, `minute_at(i, t)` maps a wave to the old
+  difficulty clock (`minute_per_wave`), `chapter_k()` replaces the chapter index for per-chapter scaling (tower hp, walls,
+  Emberbrook rules). `lose_wave()` ends a wave when the keep falls (Game calls it instead of the defeat); `results` /
+  `trophies` are saved. Without the section the 0.40 level / XP flow still works.
+- Shop (`StandShop`): `shop.reroll_flat`, `shop.freeze_one` (per-card `frz`), tower offers carry a trait `tr`; bench and
+  field towers carry `tr` and veteran kills `vk` (saved, merged).
+- `scripts/tower_fun.gd` (`Game.tf`, only when `Game.tf_on`) holds all tower-fun hooks: rate / damage / cooldown mults,
+  `hit_mult` + `after_hit` in `Game.damage_enemy`, heavy shots around `tower_basic_attack`, `on_special` (impact +
+  ultimates), ranks, traits (`Tower.trait_id`: `trait` is a reserved word), tower fixes, lens feel. Numbers in
+  `towers.tres` -> `last_stand`. New pooled fields on Enemy (`tf_stag_t`, `toll_t`, `tf_squash`) reset in `setup()`.
+
 ### Emberbrook: pathfinding, walls and its own foes (0.42)
 
 - **Pathfinding** (`scripts/stand_path.gd`, class `StandPath`): only maps whose arena `stand` dict has `pathfind`

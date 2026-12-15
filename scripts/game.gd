@@ -49,6 +49,10 @@ var kit: Kit                        # 0.13: the runner's character kit
 var a34: Aug34                      # 0.34: augments for the newer towers (scripts/aug34.gd)
 var p36: Paths36                    # 0.36: the third upgrade path of every tower (scripts/paths36.gd)
 var stand: Stand                    # 0.39: Last Stand, the tower-survival mode (scripts/stand.gd)
+var tf: TowerFun                    # 0.43: Last Stand tower fun (scripts/tower_fun.gd)
+var tf_on: bool:
+	get:
+		return Balance.MODE == "stand"
 var character: String = ""          # 0.13: id in data/characters.tres ("" = no kit, older tests)
 var augment_options: Array[String] = []
 var traps: Array[Dictionary] = []    # 0.17 C.D.S. cage traps on the lane
@@ -220,6 +224,8 @@ func _ready() -> void:
 	p36 = Paths36.new()
 	a34.game = self
 	p36.game = self
+	tf = TowerFun.new()
+	tf.game = self
 	player = Player.new()
 	player.setup(self)
 	world.add_child(player)
@@ -1457,7 +1463,7 @@ func _wave_cleared() -> void:
 		stand.on_chapter_cleared()
 	player.hp = player.max_hp
 	if wave_index >= normal_waves() and not endless:
-		_end(true)
+		_end(stand.trophies >= normal_waves() if stand_on() and stand.waves_mode() else true)   # 0.43: 10/10 trophies = victory
 		return
 	if endless:
 		wave_def()   # roll the next Endless wave now, so the draft save holds it
@@ -1482,7 +1488,7 @@ func _end(won: bool) -> void:
 	end_t = 0.0
 	Sfx.play("victory" if won else "defeat")
 	add_shake(6.0)
-	if won and not endless:
+	if won and not endless and not (stand_on() and stand.waves_mode()):   # 0.43 waves mode: no Endless
 		# 0.19: a Normal victory offers Endless; the save keeps the offer until "End Run"
 		victory_offer = true
 		SaveGame.write(SaveGame.snapshot(self))
@@ -2596,6 +2602,9 @@ func _update_wave(dt: float, defer_ambient: bool = false) -> void:
 		_copium()
 	if core_hp <= 0.0 and stand_on():
 		stand.save_keep()
+	if core_hp <= 0.0 and stand_on() and stand.waves_mode():
+		stand.lose_wave()   # 0.43: a fallen keep loses the wave, not the run
+		return
 	if core_hp <= 0.0:
 		core_hp = 0.0
 		_end(false)
@@ -2989,6 +2998,8 @@ func special_cooldown_mult(t: Tower) -> float:
 			if o != t and o.position.distance_to(t.position) <= Balance.TIGHT_CIRCUIT_DIST:
 				m *= aug.v("tight_circuit", "cd_mult")
 				break
+	if stand_on():
+		m *= tf.cd_mult(t)   # 0.43: specials come sooner, Restless
 	return m
 
 
@@ -3013,6 +3024,8 @@ func attack_interval_mult(t: Tower) -> float:
 		m *= stand.turret_rate_mult()   # 0.39 Last Stand: the runner's shot
 	elif stand_on() and has_upgrade("ls_watchfire") and t.position.distance_to(Balance.CORE_POS) <= stand.aug_v("ls_watchfire", "reach", 90.0):
 		m /= stand.aug_v("ls_watchfire", "rate_mult", 1.2)
+	if stand_on() and not t.turret:
+		m *= tf.rate_mult(t)   # 0.43: faster fire, ranks, Swift
 	return m * p36.rate_mult(t)
 
 
@@ -3032,6 +3045,8 @@ func basic_damage_mult(t: Tower) -> float:
 		m *= stand.aug_v("ls_iron_will", "mult", 1.4)
 	if stand_on():
 		m *= stand.merge_mult(t, "dmg")   # 0.40: merged towers hit harder
+		if not t.turret:
+			m *= tf.shot_mult(t)   # 0.43: smaller faster shots, heavy shot, ranks, Twin
 	return m * p36.basic_mult(t)
 
 
@@ -3116,6 +3131,8 @@ func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) ->
 	outside_time = 0.0
 
 	_fire_special(t, power)
+	if stand_on():
+		tf.on_special(t, power)   # 0.43: impact + L3 ultimate
 	if twin != null:
 		# 0.17 Twin Towers: the partner fires too (its own cooldown starts as usual)
 		_twinning = true
@@ -3663,6 +3680,8 @@ func tower_basic_attack(t: Tower) -> bool:
 					if e.role == "phaser" and has_upgrade("afterglow"):
 						e.glow_t = aug.v("afterglow", "time")
 					p36.bell_pulse(t, e)   # 0.36 Knell
+					if stand_on() and not t.turret:
+						tf.bell_pulse(t, e)   # 0.43: pulses hurt and toll
 					any = true
 			if any:
 				fx.ring(t.position, 6.0, bell_radius(t), 0.5, Color("f4d24a", 0.7), 1.0)
@@ -3671,6 +3690,8 @@ func tower_basic_attack(t: Tower) -> bool:
 				Sfx.play("pulse", 1.0, 0.2)
 			return any
 		"mortar":
+			if stand_on() and not t.turret and tf.mortar_stomp(t):
+				return true   # 0.43: a foe at its feet gets a short shell
 			var best: Enemy = mortar_target(t)
 			t.last_pick = best
 			if best == null:
@@ -3750,6 +3771,10 @@ func track_target(t: Tower) -> Enemy:
 func ballista_target(t: Tower, r: float) -> Enemy:
 	if t.turret and stand.turret_pick(t, r) != null:
 		return stand.turret_pick(t, r)   # 0.39: Chuddy's bolts go where the lens is
+	if stand_on():
+		var bt: Enemy = tf.biter(t, r)   # 0.43 point blank
+		if bt != null:
+			return bt
 	var e: Enemy = p36.painted_target(t, r)
 	if e == null and t.lvl(1) >= 1:
 		e = _nearest_enemy(t.position, r, false, true) if t.target_mode == "first" else mode_target(t, r, 0.0, true, true)
@@ -3818,6 +3843,10 @@ func first_score(e: Enemy) -> float:
 ## (0 = Balance.TARGETING.group_radius); skip: a foe to leave out; free_line: Kite Winch (no foe another line holds).
 func mode_target(t: Tower, r: float, min_r: float = 0.0, flyers: bool = true, flyers_only: bool = false, group_r: float = 0.0, skip: Enemy = null, free_line: bool = false) -> Enemy:
 	var mode: String = t.target_mode
+	if stand_on() and skip == null and not flyers_only and not free_line and t.kind != "prism":
+		var bt: Enemy = tf.biter(t, r, min_r)   # 0.43 point blank: a tower turns on the foe biting it
+		if bt != null and (flyers or not bt.is_flying()):
+			return bt
 	if group_r <= 0.0:
 		group_r = float(Balance.TARGETING.get("group_radius", 28.0))
 	var best: Enemy = null
@@ -3950,6 +3979,8 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		fx.text(e.position + Vector2(0, -20), "x%s" % str(snappedf(pm, 0.1)).trim_suffix(".0"), Color("ffd27a"), 7, 0.5)
 	if source == "tower" and has_upgrade("kite_fight") and e.tether_by != null and is_instance_valid(e.tether_by):
 		dmg *= aug.v("kite_fight", "mult")
+	if stand_on() and source == "tower" and tw != null and is_instance_valid(tw):
+		dmg *= tf.hit_mult(e, tw, special)   # 0.43: clock, point blank, toll, Keen
 	if stand_on() and e.def.has("ls_rule"):
 		dmg = stand.ember.on_hit(e, dmg, special, source, tw, flags)   # 0.42 Emberbrook foe rules
 		if dmg <= 0.0:
@@ -4017,6 +4048,8 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		_kill(e, special, was_marked, tw)
 	else:
 		e.check_shell()   # 0.28 Kilnback (a killing blow skips the crack)
+		if stand_on() and source == "tower" and not (flags & DMG_QUIET):
+			tf.after_hit(e, tw, special or (flags & DMG_FROM_SPECIAL) != 0)   # 0.43 stagger
 	return dmg
 
 
@@ -4143,6 +4176,7 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		if e.def.has("ls_rule"):
 			stand.ember.on_death(e)
 		stand.gain_xp(e)   # 0.40 Last Stand: every kill fills the level bar
+		tf.on_kill(e, tw)   # 0.43 veteran ranks, Hungry, Lucky
 	var g: float = enemy_gold_value(e) * aug.set_value("salvage", "kill_gold_mult", 1.0)
 	if e.elite and has_upgrade("bounty_board"):
 		g *= aug.v("bounty_board", "mult")
@@ -4555,6 +4589,8 @@ func range_mult(t: Tower) -> float:
 	if t.kind == "winch" and has_upgrade("long_line"):
 		m *= aug.v("long_line", "range_mult")
 	m *= a34.prism_range_mult(t)
+	if stand_on():
+		m *= TowerFun.trait_v(t, "far", "range", 1.0)   # 0.43 Far-sighted
 	return m
 
 
@@ -4745,11 +4781,14 @@ func _cds_throw(t: Tower) -> bool:
 	var best: Vector2 = Vector2.INF
 	var best_c: Array = []
 	var bd: float = INF
+	var front: bool = stand_on() and not t.turret
 	for c: Array in _lane_points_in_range(t):
 		var q: Vector2 = c[0]
 		var dd: float = q.distance_to(t.position)
 		if dd >= bd:
 			continue
+		if front and not tf.cds_front(t, q):
+			continue   # 0.43: traps land on the foes' way to the tower
 		var free: bool = true
 		for tr2: Dictionary in traps:
 			if int(tr2["hits"]) > 0 and (tr2["pos"] as Vector2).distance_to(q) < gap:
@@ -4907,7 +4946,7 @@ func _update_cds(dt: float) -> void:
 			tr["spent_t"] = float(tr["spent_t"]) + dt
 			# the runner stamps a spent trap back into shape
 			var rr: float = float(tw.def["rearm_radius"]) * (aug.v("long_reach", "radius_mult") if has_upgrade("long_reach") else 1.0)
-			if p.is_active() and p.position.distance_to(pos) <= rr + p.radius:
+			if (p.is_active() and p.position.distance_to(pos) <= rr + p.radius) or (stand_on() and tf.lens_over(pos, rr)):
 				tr["hits"] = cds_trap_hits(tw)
 				(tr["uids"] as Array).clear()
 				tr["pop"] = 0.25
@@ -5159,7 +5198,8 @@ func spore_life(t: Tower) -> float:
 
 
 func spore_dps(t: Tower) -> float:
-	return float(t.def["cloud_dps"]) * basic_damage_mult(t) * (t.tv(0, 3, "dps_mult") if t.lvl(0) >= 3 else 1.0)
+	return float(t.def["cloud_dps"]) * basic_damage_mult(t) * (t.tv(0, 3, "dps_mult") if t.lvl(0) >= 3 else 1.0) \
+		* (tf.spore_mult() if stand_on() and not t.turret else 1.0)   # 0.43: clouds hit harder
 
 
 func spore_clouds(t: Tower) -> Array[Dictionary]:
@@ -5217,6 +5257,8 @@ func _spore_attack(t: Tower) -> bool:
 				if c["kind"] == "spore" and c["tw"] == t and (c["pos"] as Vector2).distance_to(e.position) < float(c["r"]):
 					n *= 0.25
 					break
+			if stand_on() and not t.turret:
+				n *= tf.spore_front(t, e)   # 0.43: clouds go in front of the Still
 			if n > best_n:
 				best_n = n
 				best = e
@@ -5245,6 +5287,8 @@ func _spore_touch(e: Enemy, g: Dictionary) -> void:
 		var flags: int = DMG_PIERCE_ARMOR | DMG_QUIET if bool(g.get("acid", false)) else DMG_QUIET
 		var fm: float = aug.v("hay_fever", "mult") if e.is_flying() else 1.0
 		damage_enemy(e, float(g["v"]) * 0.5 * fm, false, e.position, "tower", tw, flags, String(g.get("credit", "")))
+		if stand_on():
+			fx.puff(e.body(), Color(0.72, 0.85, 0.42, 0.7))   # 0.43: each spore tick pops
 
 
 ## Rot Bloom: a foe that dies in a cloud seeds a new one (seeded on the next frame, outside the ground loop).
@@ -5387,6 +5431,8 @@ func _winch_attack(t: Tower) -> bool:
 		return true
 	# flyers first (the Winch grounds them), then anyone; 0.37: in the tower's target mode (was the nearest)
 	var pick: Enemy = mode_target(t, r, 0.0, true, true, 0.0, null, true)
+	if pick == null and stand_on() and not t.turret:
+		pick = tf.winch_pick(t, r)   # 0.43: no flyer: hook the strongest ground foe
 	if pick == null:
 		pick = mode_target(t, r, 0.0, true, false, 0.0, null, true)
 	if pick == null:
@@ -5410,6 +5456,8 @@ func _update_winch(dt: float) -> void:
 		if tick:
 			t.tether_tick = 0.5
 		var dps: float = float(t.def["tether_dps"]) * basic_damage_mult(t) * (t.tv(0, 2, "tether_mult") if t.lvl(0) >= 2 else 1.0) * a34.tether_mult()
+		if stand_on() and not t.turret:
+			dps *= tf.winch_mult()   # 0.43
 		for i in range(t.tethers.size() - 1, -1, -1):
 			var e: Enemy = t.tethers[i]
 			t.tether_left[i] -= dt
@@ -5428,6 +5476,8 @@ func _update_winch(dt: float) -> void:
 			e.slow_t = maxf(e.slow_t, 0.2)
 			if tick:
 				damage_enemy(e, dps * 0.5, false, e.body(), "tower", t, DMG_QUIET)
+			if stand_on() and not t.turret:
+				tf.winch_drag(t, e, dt)   # 0.43: drags a hooked ground foe back
 		a34.cut_lines(t)   # 0.34 Cutting Line
 
 

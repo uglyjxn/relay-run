@@ -126,6 +126,10 @@ Persistent rules for anyone (human or Claude) working in this folder.
   walls do (`scripts/stand_walls.gd`, 15 g, 12 a shop). The 15 foes keep ChatGPT's look (jan: no dark pass); their
   Last Stand rules are in `scripts/ember_foes.gd` (doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX). Bosses are
   rendered at x2 (Breaker size). Wall art is a placeholder: jan is having it reworked, keep the art data-driven.
+- 0.43 (jan 2026-12-15, https://claude.ai/artifact/RhaLBTaCef1rMH4w7zabCf): Last Stand is 10 waves with trophies (`stand.waves`),
+  shop after every wave, flat rerolls, freeze one card, free wreck repair, no levels / Endless. Tower feel lives in
+  `scripts/tower_fun.gd` (`towers.tres` -> `last_stand`), active only in Last Stand. jan: still no combos or neighbour
+  links between towers; traits only on L2/L3 shop towers; jan judges fun himself, bots only check that runs work.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 
