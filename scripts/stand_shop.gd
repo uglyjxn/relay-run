@@ -696,11 +696,11 @@ func _place_input(ev: InputEvent, mp: Vector2) -> void:
 		if bi >= 0:
 			sell_bench(bi)
 			return
-		var w: Tower = stand.wreck_at(mp)
+		var w: Tower = stand.wreck_at(game.h2w(mp))
 		if w != null:
 			stand.clear_wreck(w)
 			return
-		var tw: Tower = _tower_at(mp)
+		var tw: Tower = _tower_at(game.h2w(mp))
 		if tw != null:
 			if sell_armed == tw and sell_armed_t > 0.0:
 				sell_field(tw)
@@ -727,11 +727,11 @@ func _place_input(ev: InputEvent, mp: Vector2) -> void:
 			drag_from = bi2
 			Sfx.play("ui_click", 1.2)
 			return
-		var w2: Tower = stand.wreck_at(mp)
+		var w2: Tower = stand.wreck_at(game.h2w(mp))
 		if w2 != null:
 			stand.try_rebuild(w2)
 			return
-		var tw2: Tower = _tower_at(mp)
+		var tw2: Tower = _tower_at(game.h2w(mp))
 		if tw2 != null:
 			drag_tower = tw2
 			Sfx.play("ui_click", 1.2)
@@ -739,13 +739,13 @@ func _place_input(ev: InputEvent, mp: Vector2) -> void:
 	# released
 	if drag_from >= 0:
 		if not bench_rect().has_point(mp):
-			place_from_bench(drag_from, mp)
+			place_from_bench(drag_from, game.h2w(mp))
 		drag_from = -1
 	elif drag_tower != null:
 		if bench_rect().has_point(mp):
 			unplace(drag_tower)
 		elif mp.distance_to(press_pos) > 3.0:
-			move_tower(drag_tower, mp)
+			move_tower(drag_tower, game.h2w(mp))
 		drag_tower = null
 
 
@@ -766,7 +766,7 @@ func _wall_input(ev: InputEvent, mp: Vector2) -> bool:
 		return true
 	if not wall_mode:
 		return false
-	var c: Vector2i = w.cell_at(mp)
+	var c: Vector2i = w.cell_at(game.h2w(mp))
 	if ev is InputEventMouseMotion:
 		drag_pos = mp
 		wall_ghost = c
@@ -1330,13 +1330,14 @@ func draw_place(h: Hud) -> void:
 	for i in mini(n, 16):
 		var a: float = TAU * i / maxf(1.0, minf(n, 16)) + 0.2
 		var d: Vector2 = Vector2(cos(a), sin(a))
-		var p: Vector2 = Balance.CORE_POS + Vector2(d.x * 330.0, d.y * 200.0)
+		var p: Vector2 = game.w2h(Balance.CORE_POS) + Vector2(d.x * 330.0, d.y * 200.0)
 		p.x = clampf(p.x, 8.0, 632.0)
 		p.y = clampf(p.y, 40.0, 292.0)
 		var k: float = 0.5 + 0.5 * sin(t * 4.0 + i)
 		var side: Vector2 = Vector2(d.y, -d.x)
 		h.draw_colored_polygon(PackedVector2Array([p - d * 6, p + side * 5, p - side * 5]), Color(RED, 0.45 + 0.4 * k))
-	# merged towers on the field show their level
+	# merged towers on the field show their level (world space: drawn under the camera mapping, 0.44)
+	game.world_xform(h)
 	for tw: Tower in game.towers:
 		if not tw.turret and tw.mlv >= 1:
 			pips(h, tw.position + Vector2(0, 10), tw.mlv)
@@ -1348,6 +1349,7 @@ func draw_place(h: Hud) -> void:
 		h.draw_arc(w.position + Vector2(0, -4), 14.0, 0, TAU, 24, Color(GOLD, 0.35 + 0.2 * sin(t * 4.0)), 1.0)
 		icon(h, "hammer", w.position + Vector2(-8, -24))
 		txt(h, w.position + Vector2(2, -19), str(rc), 7, GOLD if rc <= game.gold else Color("ff7a6a"))
+	h.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_bench(h, mp)
 	# the dragged tower
 	if drag_from >= 0 and drag_from < bench.size():
@@ -1371,20 +1373,27 @@ func _draw_wall_button(h: Hud, mp: Vector2) -> void:
 	_keycap(h, Vector2(r.end.x - 16, r.position.y + 5), "W")
 	if wall_mode:
 		# the wall grid round the keep: faint where a segment may go
+		game.world_xform(h)
 		for y in range(-9, 10):
 			for x in range(-17, 18):
 				var c: Vector2i = Vector2i(x, y)
 				if w.can_build(c) == "":
 					var at: Vector2 = w.world(c)
 					h.draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(1.0, 0.88, 0.62, 0.35))
+		h.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _ghost(h: Hud, p: Vector2, kind: String, lv: int, ignore: Tower) -> void:
 	var on_bench: bool = bench_rect().has_point(p)
-	var ok: bool = on_bench or (game.placement_block(p, ignore) == "" and (ignore != null or field_count() < stand.max_towers()))
-	if not on_bench:
-		h.draw_arc(p, game.zone_radius(), 0, TAU, 40, Color(0.6, 1.0, 0.6, 0.45) if ok else Color(1.0, 0.4, 0.35, 0.6), 1.0)
-	tower_draw(h, p + Vector2(0, 8), kind, lv, 1.0, Color(1, 1, 1, 0.75) if ok else Color(1, 0.5, 0.45, 0.7))
+	var wp: Vector2 = game.h2w(p)   # 0.44: the field is zoomed out; the ghost is drawn at field scale
+	var ok: bool = on_bench or (game.placement_block(wp, ignore) == "" and (ignore != null or field_count() < stand.max_towers()))
+	if on_bench:
+		tower_draw(h, p + Vector2(0, 8), kind, lv, 1.0, Color(1, 1, 1, 0.75))
+		return
+	game.world_xform(h)
+	h.draw_arc(wp, game.zone_radius(), 0, TAU, 40, Color(0.6, 1.0, 0.6, 0.45) if ok else Color(1.0, 0.4, 0.35, 0.6), 1.0)
+	tower_draw(h, wp + Vector2(0, 8), kind, lv, 1.0, Color(1, 1, 1, 0.75) if ok else Color(1, 0.5, 0.45, 0.7))
+	h.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 # ================================================================ save

@@ -117,6 +117,7 @@ var rejoin: bool = false     # walking back onto its lane after a tower fell
 var scan_t: float = 0.0      # time to the next look for towers in the way
 var chief: bool = false      # part of the chapter's boss group (the chapter ends when all chiefs are down)
 var ls: Dictionary = {}      # 0.42 Emberbrook foe rule state (EmberFoes), reset in setup
+var path_off: float = 0.0   # 0.44 Last Stand: this foe's side of the road, -1..1 (loose pathing)
 var tf_stag_t: float = 0.0   # 0.43 Last Stand: time until the next stagger may push it
 var toll_t: float = 0.0      # 0.43 Last Stand: tolled by a Bell pulse (other towers' basic hits x1.5)
 var tf_squash: float = 0.0   # 0.43: lens-hit squash (looks only)
@@ -128,6 +129,7 @@ func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bo
 	game = g
 	ls = {}
 	tf_stag_t = 0.0
+	path_off = 0.0
 	toll_t = 0.0
 	tf_squash = 0.0
 	reached_core = false
@@ -757,8 +759,8 @@ func _update_swooper(delta: float, speed: float) -> void:
 			if at_core and position.distance_to(path[path.size() - 1]) > 4.0:
 				at_core = false   # knocked off the lane's end: fly back to it first
 				path_i = path.size() - 1
-		position.x = clampf(position.x, -20.0, Balance.ARENA.x + 20.0)
-		position.y = clampf(position.y, 0.0, Balance.ARENA.y + 10.0)
+		position.x = clampf(position.x, Balance.VIEW.position.x - 20.0, Balance.VIEW.end.x + 20.0)
+		position.y = clampf(position.y, Balance.VIEW.position.y, Balance.VIEW.end.y + 10.0)
 		return
 	# the runner comes close to the lane: wind up a swoop through them
 	if p.is_active() and lunge_cd <= 0.0 and dist < float(def["orbit"]) + 22.0:
@@ -834,8 +836,8 @@ func _hunter_push() -> void:
 	for t: Tower in game.towers:
 		_push_out(t.position, Balance.TOWER_RADIUS + radius)
 	_push_out(Balance.CORE_POS, Balance.CORE_RADIUS + radius)
-	position.x = clampf(position.x, -20.0, Balance.ARENA.x + 20.0)
-	position.y = clampf(position.y, 0.0, Balance.ARENA.y + 10.0)
+	position.x = clampf(position.x, Balance.VIEW.position.x - 20.0, Balance.VIEW.end.x + 20.0)
+	position.y = clampf(position.y, Balance.VIEW.position.y, Balance.VIEW.end.y + 10.0)
 
 
 func _chaser_contact(p: Player) -> void:

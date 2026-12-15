@@ -5,6 +5,11 @@ extends Control
 
 var game: Game
 var anim: float = 0.0
+# 0.44 (jan: smooth in-game transitions): a quick fade (from dark) and slide whenever the in-game screen changes
+const TRANS_TIME: float = 0.25
+var _scr_key: String = "title"
+var _scr_prev: String = "title"
+var _scr_t: float = 9.0
 var card_focus: int = 0
 var _last_gold: int = -1
 var gold_pulse: float = 0.0        # 0.7: the purse flashes when coins come in
@@ -130,6 +135,7 @@ func _process(delta: float) -> void:
 		add_child(_fly_layer)
 	_fly_layer.queue_redraw()
 	anim += delta
+	_update_transition(delta)
 	gold_pulse = maxf(0.0, gold_pulse - delta * 3.0)
 	gold_gain_t = maxf(0.0, gold_gain_t - delta)
 	deny_t = maxf(0.0, deny_t - delta)
@@ -178,7 +184,7 @@ func shown_gold() -> int:
 func coin_fly(at: Vector2, value: int) -> void:
 	if value <= 0:
 		return
-	flyers.append({"from": at, "t": 0.0, "value": value, "delay": randf_range(0.0, 0.08)})
+	flyers.append({"from": game.w2h(at), "t": 0.0, "value": value, "delay": randf_range(0.0, 0.08)})
 
 
 ## The wave bonus counts into the purse over about a second.
@@ -410,7 +416,51 @@ func _ornate() -> bool:
 func _draw() -> void:
 	Prof.begin(&"draw hud")
 	_draw_body()
+	_draw_transition()
 	Prof.end(&"draw hud")
+
+
+## 0.44: which in-game screen is up ("title" = the menus, which keep their own flow).
+func _screen_key() -> String:
+	if game == null or game.state == Game.State.TITLE:
+		return "title"
+	if game.state == Game.State.VICTORY or game.state == Game.State.DEFEAT:
+		return "end"
+	if not game.menu_stack.is_empty():
+		return "pause"
+	if game.state == Game.State.DRAFT or game.state == Game.State.AUGMENT:
+		return "draft"
+	if game.stand_on() and game.stand.phase == "shop":
+		return "shop"
+	if game.stand_on() and game.stand.phase == "place":
+		return "place"
+	return "field"
+
+
+func _update_transition(delta: float) -> void:
+	var key: String = _screen_key()
+	if key != _scr_key:
+		_scr_prev = _scr_key
+		_scr_key = key
+		_scr_t = 0.0 if key != "title" and _scr_prev != "title" else 9.0
+	_scr_t += delta
+	var k: float = clampf(_scr_t / TRANS_TIME, 0.0, 1.0)
+	var e: float = 1.0 - pow(1.0 - k, 3.0)
+	# panels slide up into place; going back to the field only fades (the bars must not jump)
+	var slide: float = 0.0 if _scr_key == "field" or _scr_prev == "pause" or _scr_prev == "draft" else 10.0
+	position = Vector2(0.0, (1.0 - e) * slide)
+	if k < 1.0:
+		queue_redraw()
+
+
+func _draw_transition() -> void:
+	if _scr_t >= TRANS_TIME or _scr_key == "title":
+		return
+	var k: float = clampf(_scr_t / TRANS_TIME, 0.0, 1.0)
+	var e: float = 1.0 - pow(1.0 - k, 3.0)
+	# big screen changes come up from dark; a pause or draft panel only dims a little
+	var depth: float = 0.35 if _scr_key == "pause" or _scr_key == "draft" or _scr_prev == "pause" or _scr_prev == "draft" else 0.85
+	draw_rect(Rect2(-20, -30, 680, 420), Color(0.02, 0.015, 0.025, depth * (1.0 - e)))
 
 
 func _draw_body() -> void:
@@ -685,8 +735,8 @@ func _draw_low_core() -> void:
 	var beat: float = clampf((game.heartbeat_t - 0.75) / 0.4, 0.0, 1.0)
 	var base: float = 0.10 + 0.25 * (1.0 - share / LOW_CORE)
 	var a: float = base * (0.55 + 0.45 * beat)
-	var W: float = Balance.ARENA.x
-	var H: float = Balance.ARENA.y
+	var W: float = 640.0   # HUD space (the world may be zoomed out, 0.44)
+	var H: float = 360.0
 	for i in 7:
 		var t: float = 3.0
 		var o: float = i * t
@@ -707,9 +757,9 @@ func _draw_warnings() -> void:
 		var a: float = 1.0 if t < 1.6 else 1.0 - (t - 1.6) / 0.6
 		if fmod(t * 4.0, 1.0) > 0.7 and t < 1.2:
 			a *= 0.35
-		var src: Vector2 = w["pos"]
+		var src: Vector2 = game.w2h(w["pos"])
 		var p: Vector2 = src.clamp(box.position, box.end)
-		var inward: Vector2 = (Balance.CORE_POS - p).normalized() if p.distance_to(src) < 1.0 else (p - src).normalized()
+		var inward: Vector2 = (game.w2h(Balance.CORE_POS) - p).normalized() if p.distance_to(src) < 1.0 else (p - src).normalized()
 		var col: Color = GOLD if bool(w["elite"]) else Color("c8b8ff")
 		var tip: Vector2 = p + inward * 9.0
 		var side: Vector2 = inward.orthogonal() * 6.0
@@ -808,7 +858,7 @@ func _draw_build_bar() -> void:
 	# 0.16: the label over the placement preview (or over the tower under the mouse)
 	if game.hover_on and game.state == Game.State.BUILD and focus_free():
 		var ht: Tower = game.hover_tower if game.drag_tower == null else null
-		var p: Vector2 = ht.position if ht != null else game.hover_pos
+		var p: Vector2 = game.w2h(ht.position if ht != null else game.hover_pos)
 		var tags: Array[String] = []
 		var col: Color = Color.WHITE
 		if ht == null and game.hover_block != "":
@@ -1142,7 +1192,7 @@ func _draw_wave_bar() -> void:
 func _draw_banner() -> void:
 	if game.banner_t <= 0.0:
 		return
-	if game.stand_on() and game.stand.phase == "shop" and game.stand.waves_mode():
+	if game.stand_on() and (game.stand.phase == "shop" or game.stand.phase == "place") and game.stand.waves_mode():
 		return   # 0.43: the shop's trophy row pulses instead (the banner covered the cards)
 	var a: float = clampf(game.banner_t, 0.0, 1.0)
 	if _ornate():

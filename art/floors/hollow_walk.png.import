@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://chs2debip6f6q"
+path="res://.godot/imported/hollow_walk.png-6000f3cd230ab6a7d9bab6a9ca418554.image"
+
+[deps]
+
+source_file="res://art/floors/hollow_walk.png"
+dest_files=["res://.godot/imported/hollow_walk.png-6000f3cd230ab6a7d9bab6a9ca418554.image"]
+
+[params]
+

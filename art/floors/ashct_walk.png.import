@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dfhgkvk1f2l5t"
+path="res://.godot/imported/ashct_walk.png-fccbf57363f30d973e803a9b31754a3f.image"
+
+[deps]
+
+source_file="res://art/floors/ashct_walk.png"
+dest_files=["res://.godot/imported/ashct_walk.png-fccbf57363f30d973e803a9b31754a3f.image"]
+
+[params]
+

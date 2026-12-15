@@ -59,6 +59,10 @@ var BUILD_MASK: Image = null
 ## 0.27 cliff moves: where the runner climbs / hops (art/floors/<floor>_cliff.png from the map maker, 2 world units
 ## per texel): r = on a cliff face, g = height above the foot of the face (0..1), b = face height in world units / 64.
 var CLIFF_MASK: Image = null
+var VIEW: Rect2 = Rect2(0, 0, 640, 360)   # 0.44: the world rect the camera shows (Last Stand maps zoom out: arena "view")
+var VIEW_ZOOM: float = 1.0                 # 0.44: camera zoom = 640 / VIEW width
+var FLOOR_RECT: Rect2 = Rect2(0, 0, 640, 360)   # 0.44: where the floor art (and every map mask) lies in the world
+var ROAD_MASK: Image = null                # 0.44 Last Stand pathfinding: roads foes prefer (<floor>_road.png)
 var WALK_MASK: Image = null   # 0.42 Last Stand pathfinding: where ground foes can walk (<floor>_walk.png)
 
 # ---------------------------------------------------------------- towers (data/towers.tres)
@@ -193,6 +197,16 @@ func select_map(id: String) -> void:
 	var info: Dictionary = map_info(id)
 	var a: Dictionary = _load(String(info.get("arena", TABLES["arena"])))
 	ARENA = a["arena"]
+	VIEW = Rect2(Vector2.ZERO, ARENA)
+	FLOOR_RECT = VIEW
+	if a.has("view"):
+		var vv: Array = a["view"]
+		VIEW = Rect2(float(vv[0]), float(vv[1]), float(vv[2]), float(vv[3]))
+		FLOOR_RECT = VIEW
+		if a.has("floor_rect"):
+			var fv: Array = a["floor_rect"]
+			FLOOR_RECT = Rect2(float(fv[0]), float(fv[1]), float(fv[2]), float(fv[3]))
+	VIEW_ZOOM = ARENA.x / VIEW.size.x
 	PLAY_TOP = float(a["play_top"])
 	PLAY_BOTTOM = float(a["play_bottom"])
 	CORE_POS = a["core_pos"]
@@ -229,6 +243,9 @@ func select_map(id: String) -> void:
 	WALK_MASK = null
 	if (a.get("stand", {}) as Dictionary).has("pathfind") and FLOOR != "":
 		WALK_MASK = load("res://art/floors/%s_walk.png" % FLOOR) as Image
+	ROAD_MASK = null
+	if (a.get("stand", {}) as Dictionary).has("pathfind") and FLOOR != "" and ResourceLoader.exists("res://art/floors/%s_road.png" % FLOOR):
+		ROAD_MASK = load("res://art/floors/%s_road.png" % FLOOR) as Image
 	CLIFF_MASK = null
 	if bool(a.get("cliff_mask", false)) and FLOOR != "":
 		CLIFF_MASK = load("res://art/floors/%s_cliff.png" % FLOOR) as Image
@@ -257,8 +274,10 @@ func stand_lanes() -> Array:
 			continue
 		var d: Vector2 = Vector2.from_angle(TAU * i / n)
 		# where the ray leaves the screen rectangle (+ margin)
-		var tx: float = INF if absf(d.x) < 0.0001 else ((ARENA.x + margin - c.x) / d.x if d.x > 0.0 else (-margin - c.x) / d.x)
-		var ty: float = INF if absf(d.y) < 0.0001 else ((ARENA.y + margin - c.y) / d.y if d.y > 0.0 else (-margin - c.y) / d.y)
+		var v0: Vector2 = VIEW.position   # 0.44: rays leave the camera's view, not the old 640 x 360 screen
+		var v1: Vector2 = VIEW.end
+		var tx: float = INF if absf(d.x) < 0.0001 else ((v1.x + margin - c.x) / d.x if d.x > 0.0 else (v0.x - margin - c.x) / d.x)
+		var ty: float = INF if absf(d.y) < 0.0001 else ((v1.y + margin - c.y) / d.y if d.y > 0.0 else (v0.y - margin - c.y) / d.y)
 		var start: Vector2 = c + d * minf(tx, ty)
 		var k: float = 1.0 / sqrt(pow(d.x / rx, 2.0) + pow(d.y / ry, 2.0))
 		out.append([start, c + d * k])
@@ -291,9 +310,10 @@ func stand(key: String, fallback: Variant = 0.0) -> Variant:
 func build_ground(p: Vector2) -> bool:
 	if BUILD_MASK == null:
 		return true
-	var k: Vector2 = Vector2(BUILD_MASK.get_width(), BUILD_MASK.get_height()) / ARENA
-	var x: int = clampi(int(p.x * k.x), 0, BUILD_MASK.get_width() - 1)
-	var y: int = clampi(int(p.y * k.y), 0, BUILD_MASK.get_height() - 1)
+	var k: Vector2 = Vector2(BUILD_MASK.get_width(), BUILD_MASK.get_height()) / FLOOR_RECT.size
+	var q: Vector2 = p - FLOOR_RECT.position
+	var x: int = clampi(int(q.x * k.x), 0, BUILD_MASK.get_width() - 1)
+	var y: int = clampi(int(q.y * k.y), 0, BUILD_MASK.get_height() - 1)
 	return BUILD_MASK.get_pixel(x, y).r > 0.5
 
 
@@ -302,9 +322,9 @@ func build_ground(p: Vector2) -> bool:
 func cliff_at(p: Vector2) -> Vector2:
 	if CLIFF_MASK == null:
 		return Vector2(-1.0, 0.0)
-	var k: Vector2 = Vector2(CLIFF_MASK.get_width(), CLIFF_MASK.get_height()) / ARENA
-	var x: int = int(floor(p.x * k.x))
-	var y: int = int(floor(p.y * k.y))
+	var k: Vector2 = Vector2(CLIFF_MASK.get_width(), CLIFF_MASK.get_height()) / FLOOR_RECT.size
+	var x: int = int(floor((p.x - FLOOR_RECT.position.x) * k.x))
+	var y: int = int(floor((p.y - FLOOR_RECT.position.y) * k.y))
 	if x < 0 or y < 0 or x >= CLIFF_MASK.get_width() or y >= CLIFF_MASK.get_height():
 		return Vector2(-1.0, 0.0)
 	var c: Color = CLIFF_MASK.get_pixel(x, y)
@@ -312,7 +332,7 @@ func cliff_at(p: Vector2) -> Vector2:
 		return Vector2(-1.0, 0.0)
 	var fall: float = maxf(1.0, c.b * 255.0 / 4.0)
 	# the mask stores the height at the cell centre: add the rest inside the cell so it changes smoothly
-	return Vector2(clampf(c.g + ((float(y) + 0.5) / k.y - p.y) / fall, 0.0, 1.0), fall)
+	return Vector2(clampf(c.g + ((float(y) + 0.5) / k.y + FLOOR_RECT.position.y - p.y) / fall, 0.0, 1.0), fall)
 
 
 func _table(id: String) -> Dictionary:

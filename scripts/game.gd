@@ -187,6 +187,27 @@ var bot_classic_movement: bool = false
 var _cam: Camera2D
 
 
+## 0.44: world <-> HUD (640 x 360 screen) coordinates under the camera zoom. Identity on maps without a "view".
+func w2h(p: Vector2) -> Vector2:
+	return (p - Balance.VIEW.position) * Balance.VIEW_ZOOM
+
+
+func h2w(q: Vector2) -> Vector2:
+	return q / Balance.VIEW_ZOOM + Balance.VIEW.position
+
+
+## 0.44: draw world-space things on a HUD canvas (placement view): set the camera mapping as the draw transform.
+func world_xform(ci: CanvasItem) -> void:
+	ci.draw_set_transform(-Balance.VIEW.position * Balance.VIEW_ZOOM, 0.0, Vector2.ONE * Balance.VIEW_ZOOM)
+
+
+## 0.44: the world rect towers may stand in (inside the view, below the top bar, above the bottom bar).
+func play_rect() -> Rect2:
+	var a: Vector2 = h2w(Vector2(0.0, Balance.PLAY_TOP))
+	var b: Vector2 = h2w(Vector2(640.0, Hud.BUILD_BAR_Y))
+	return Rect2(a, b - a)
+
+
 func _ready() -> void:
 	rng.randomize()
 	# map: --map=<id> for tests and bots (else the default map), the title selector's pick otherwise
@@ -403,7 +424,8 @@ func tower_at_spot(i: int) -> Tower:
 
 ## 0.16 free placement: why a tower cannot stand at p ("" = it can). `ignore` is the tower being moved.
 func placement_block(p: Vector2, ignore: Tower = null) -> String:
-	if p.x < 14.0 or p.x > Balance.ARENA.x - 14.0 or p.y < Balance.PLAY_TOP + 10.0 or p.y > Hud.BUILD_BAR_Y - 14.0:
+	var pr: Rect2 = play_rect()   # 0.44: the camera's view (same as before on maps without a "view")
+	if p.x < pr.position.x + 14.0 or p.x > pr.end.x - 14.0 or p.y < pr.position.y + 10.0 or p.y > pr.end.y - 14.0:
 		return "too close to the edge"
 	if p.distance_to(Balance.CORE_POS) < Balance.CORE_CLEAR:
 		return "too close to the core"
@@ -1835,7 +1857,8 @@ func _update_hover(dt: float) -> void:
 	var mp: Vector2 = get_global_mouse_position()
 	hover_by_mouse = mouse_idle < 2.5 or drag_tower != null
 	hover_pos = mp.round() if hover_by_mouse else runner_build_pos()
-	hover_on = hover_pos.y < Hud.BUILD_BAR_Y and hover_pos.y > 0.0 and hover_pos.x >= 0.0 and hover_pos.x <= Balance.ARENA.x
+	var vr: Rect2 = play_rect()
+	hover_on = hover_pos.y < vr.end.y and hover_pos.y > Balance.VIEW.position.y and hover_pos.x >= vr.position.x and hover_pos.x <= vr.end.x
 	hover_tower = tower_at(hover_pos) if hover_by_mouse else null
 	if drag_tower != null:
 		hover_block = "" if tower_at(hover_pos) not in [null, drag_tower] else placement_block(hover_pos, drag_tower)
@@ -1949,7 +1972,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 			# 0.36: in the build phase the controller's right-stick click buys path 3 (it is also the speed button)
 			if stand_on() and stand.phase != "":
-				if stand.phase != "push":
+				if stand.phase != "push" and stand.phase != "cleared":
 					stand.shop.input(event)   # 0.40 Last Stand: the shop and the placement view take all input
 				return
 			if event.is_action_pressed("speed") and not (event is InputEventJoypadButton and state == State.BUILD and focus_tower() != null):
@@ -2462,6 +2485,8 @@ func _process(delta: float) -> void:
 	if sell_armed_t <= 0.0:
 		sell_armed = null
 	shake = maxf(0.0, shake - dt * 20.0)
+	_cam.zoom = Vector2.ONE * Balance.VIEW_ZOOM   # 0.44: Last Stand maps show more of the world (arena "view")
+	_cam.position = Balance.VIEW.position
 	if shake > 0.0 and Settings.screen_shake:
 		_cam.offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
 	else:
@@ -2805,7 +2830,8 @@ func tripline_spot(e: Enemy, side: float) -> Array:
 	var a: Vector2 = e.position + out * (Balance.LANE_CLEAR * 0.5)
 	var b: Vector2 = a + out * float(e.def["line_length"])
 	for q: Vector2 in [a, b, (a + b) * 0.5]:
-		if q.x < 12.0 or q.y < 12.0 or q.x > Balance.ARENA.x - 12.0 or q.y > Hud.BUILD_BAR_Y - 8.0:
+		var tr: Rect2 = play_rect()
+		if q.x < tr.position.x + 12.0 or q.y < tr.position.y + 12.0 or q.x > tr.end.x - 12.0 or q.y > tr.end.y - 8.0:
 			return []
 		if q.distance_to(Balance.CORE_POS) < Balance.CORE_RADIUS + 26.0:
 			return []

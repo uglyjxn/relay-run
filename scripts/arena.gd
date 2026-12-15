@@ -57,7 +57,7 @@ func load_floor() -> void:
 		if not light_add():
 			lanterns_tex = _tex("%s_lanterns" % Balance.FLOOR)
 		if floor_tex != null:
-			floor_k = Balance.ARENA.x / float(floor_tex.get_width())
+			floor_k = Balance.FLOOR_RECT.size.x / float(floor_tex.get_width())
 	else:
 		ground_tex = bake_ground(Balance.AMBIENCE.get("ground", {}))
 	if game != null and game.ambience != null:
@@ -86,7 +86,7 @@ func _draw_lights() -> void:
 	_light_drawn = a
 	if a <= 0.01:
 		return
-	_light_node.draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, a))
+	_light_node.draw_texture_rect(lamps_tex, Rect2(Balance.FLOOR_RECT.position, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, a))
 
 
 func _tex(key: String) -> Texture2D:
@@ -177,14 +177,14 @@ func _draw_body() -> void:
 
 
 func _draw_art_floor() -> void:
-	draw_texture_rect(floor_tex, Rect2(Vector2.ZERO, floor_tex.get_size() * floor_k), false, tint)
+	draw_texture_rect(floor_tex, Rect2(Balance.FLOOR_RECT.position, floor_tex.get_size() * floor_k), false, tint)
 	if light_add():
 		return   # the light layer is drawn additively by _light_node
 	if lamps > 0.01 and lamps_tex != null:
 		var flicker: float = 0.96 + 0.04 * sin(anim * 7.0) * sin(anim * 2.3)
-		draw_texture_rect(lamps_tex, Rect2(Vector2.ZERO, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, lamps * flicker))
+		draw_texture_rect(lamps_tex, Rect2(Balance.FLOOR_RECT.position, lamps_tex.get_size() * floor_k), false, Color(1, 1, 1, lamps * flicker))
 	if lanterns > 0.01 and lanterns_tex != null:
-		draw_texture_rect(lanterns_tex, Rect2(Vector2.ZERO, lanterns_tex.get_size() * floor_k), false, Color(1, 1, 1, lanterns))
+		draw_texture_rect(lanterns_tex, Rect2(Balance.FLOOR_RECT.position, lanterns_tex.get_size() * floor_k), false, Color(1, 1, 1, lanterns))
 
 
 ## Maps without floor art (Switchback, for now): one plain colour, no background.
@@ -192,7 +192,7 @@ func _draw_tile_floor() -> void:
 	if ground_tex != null:
 		draw_texture_rect(ground_tex, Rect2(Vector2.ZERO, ground_tex.get_size() * Art.HD_TEXEL), false)
 	else:
-		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color("2e262c"))
+		draw_rect(Balance.VIEW, Color("2e262c"))
 
 
 ## 0.18: plain ground with a little life, baked once per map at the HD texel size: soft lighter and

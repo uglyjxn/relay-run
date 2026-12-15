@@ -64,7 +64,7 @@ func _bug(kind: String) -> Dictionary:
 ## A place on open ground: off the lane, the core and towers, away from `avoid`.
 func _open_spot(avoid: Vector2, lane_pad: float = 18.0) -> Vector2:
 	for i in 60:
-		var p: Vector2 = Vector2(rng.randf_range(20, Balance.ARENA.x - 20), rng.randf_range(Balance.PLAY_TOP + 16, Hud.BUILD_BAR_Y - 20))
+		var p: Vector2 = Vector2(rng.randf_range(Balance.VIEW.position.x + 20, Balance.VIEW.end.x - 20), rng.randf_range(Balance.VIEW.position.y + Balance.PLAY_TOP + 16, Balance.VIEW.end.y - (360.0 - Hud.BUILD_BAR_Y) - 20))
 		if lane_pad > 0.0 and Game.distance_to_lanes(p) < lane_pad:
 			continue
 		if p.distance_to(Balance.CORE_POS) < 40.0 or p.distance_to(avoid) < 70.0:
@@ -172,7 +172,7 @@ func _update_pigeons(dt: float) -> void:
 				p["z"] = float(p["z"]) + dt * 34.0
 				p["timer"] = float(p["timer"]) + dt
 				var pos: Vector2 = p["pos"]
-				if float(p["timer"]) > 2.5 or pos.x < -20 or pos.x > Balance.ARENA.x + 20 or pos.y - float(p["z"]) < -20:
+				if float(p["timer"]) > 2.5 or pos.x < Balance.VIEW.position.x - 20 or pos.x > Balance.VIEW.end.x + 20 or pos.y - float(p["z"]) < Balance.VIEW.position.y - 20:
 					p["state"] = 2
 					p["timer"] = rng.randf_range(float(ret[0]), float(ret[1]))
 			2:
@@ -208,7 +208,7 @@ func _update_leaves(dt: float) -> void:
 	if _leaf_t <= 0.0 and leaves.size() < int(cfg("leaf_max", 6)):
 		_leaf_t = rng.randf_range(float(every[0]), float(every[1]))
 		var y0: float = rng.randf_range(Balance.PLAY_TOP + 10, Hud.BUILD_BAR_Y - 10)
-		var x0: float = -6.0 if wind.x >= 0.0 else Balance.ARENA.x + 6.0
+		var x0: float = Balance.VIEW.position.x - 6.0 if wind.x >= 0.0 else Balance.VIEW.end.x + 6.0
 		leaves.append({"pos": Vector2(x0, y0), "spin": rng.randf() * TAU, "rate": rng.randf_range(3, 7) * (1.0 if rng.randf() < 0.5 else -1.0),
 				"col": Color(LEAF_COLS[rng.randi() % LEAF_COLS.size()]), "ph": rng.randf() * TAU, "sp": rng.randf_range(0.8, 1.3)})
 	for i in range(leaves.size() - 1, -1, -1):
@@ -217,7 +217,7 @@ func _update_leaves(dt: float) -> void:
 		l["pos"] = Vector2(l["pos"]) + v * dt
 		l["spin"] = float(l["spin"]) + float(l["rate"]) * dt * gust
 		var p: Vector2 = l["pos"]
-		if p.x < -12 or p.x > Balance.ARENA.x + 12 or p.y < -12 or p.y > Balance.ARENA.y + 12:
+		if not Balance.VIEW.grow(12.0).has_point(p):
 			leaves.remove_at(i)
 
 
@@ -241,7 +241,7 @@ func _update_bugs(dt: float) -> void:
 		var speed: float = 16.0 if kind == "butterfly" else 6.0
 		if pos.distance_to(goal) < 3.0:
 			b["goal"] = (pos + Vector2(rng.randf_range(-60, 60), rng.randf_range(-40, 40))).clamp(
-					Vector2(10, Balance.PLAY_TOP + 10), Vector2(Balance.ARENA.x - 10, Hud.BUILD_BAR_Y - 10))
+					Balance.VIEW.position + Vector2(10, Balance.PLAY_TOP + 10), Balance.VIEW.end - Vector2(10, 360.0 - Hud.BUILD_BAR_Y + 10))
 		var wob: Vector2 = Vector2(0, sin(float(b["phase"]) * (9.0 if kind == "butterfly" else 2.0)) * (10.0 if kind == "butterfly" else 3.0))
 		b["pos"] = pos + ((goal - pos).normalized() * speed + wob) * dt
 

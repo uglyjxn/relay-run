@@ -2,6 +2,29 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand: zoom out, packs, roads, transitions (0.44)
+
+jan's playtest of 0.43 (2026-12-15): it felt cramped with many foes, too hard "in a way where it's hard to have fun",
+the HP growth was too drastic, and he wanted foes in groups, new foe types per wave, road pathing without rigid lines,
+and smooth in-game transitions. His answers: +25% view, fixed zoom, the maps drawn bigger; every in-game screen with a
+quick fade and slide; packs of 4-10 from one or two sides; HP about x2.5 over the run; one or two new foe types per
+wave in a fixed order; roads strongly preferred, loose spread; all four maps. (Sound and a ChatGPT UI-asset tool are
+separate threads.)
+
+- **Zoom:** arena tables `view` (world rect the camera shows, -80,-45 800x450 = zoom 0.8) and `floor_rect` (where the
+  floor art and every mask lie). `Balance.VIEW / VIEW_ZOOM / FLOOR_RECT`, `Game.w2h / h2w / world_xform / play_rect`.
+  Spawns leave the view's edges. Floors are 1068 x 600 art px (1 px = 0.75 world, the units' pixel size):
+  `tools/hibit/scenes/stand_pad.py` pads Hearthwick / Ashen Court / Emberbrook (roads run on, the border gets the
+  map's own props); Hollow Hill = `tools/mapmaker/maps/hollow_hill_ls.py` (`MM_ARENA=801,450`), boxed down to the
+  same pixel size. The hibit viewer has `--full`; `make_floor.py` / `make_walk.py` take any size (`OFF`, `VIEW`, `CORE`).
+- **Waves:** `stand.packs` in the wave tables (`Stand._pack_queue`): per-wave pack sizes, breaks, two-side chance,
+  crowns, `unlock` order, HP list (1.4 .. 3.5), boss HP x1.6. Total foe HP over a run is about a fifth of 0.43's.
+  `--stand=queues` prints every wave's queue and HP mass.
+- **Pathing:** every Last Stand map pathfinds. `<floor>_road.png` makes off-road steps cost `offroad` (2.6);
+  `loose` (9 world units) gives each foe its own side of the road (`Enemy.path_off`) plus a slow sway.
+- **Transitions:** `Hud._screen_key` / `_update_transition`: 0.25 s fade from dark (0.35 for pause / draft) and a
+  10 px slide for panels. A cleared wave holds 1.3 s on the field (`phase "cleared"`) so the trophy banner shows.
+
 ## Last Stand waves and tower fun (0.43)
 
 jan (2026-12-15): Last Stand towers "don't feel strong, they shoot slow and the enemies always reach the tower", and

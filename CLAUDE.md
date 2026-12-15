@@ -130,6 +130,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
   shop after every wave, flat rerolls, freeze one card, free wreck repair, no levels / Endless. Tower feel lives in
   `scripts/tower_fun.gd` (`towers.tres` -> `last_stand`), active only in Last Stand. jan: still no combos or neighbour
   links between towers; traits only on L2/L3 shop towers; jan judges fun himself, bots only check that runs work.
+- 0.44 (jan 2026-12-15 playtest): Last Stand zooms out (arena `view` + `floor_rect`, `Game.w2h/h2w`; world things drawn
+  on the HUD must go through them), floors are padded to 1068 x 600 art px at the units' pixel size (`stand_pad.py`,
+  `hollow_hill_ls.py`; keep map and unit pixel size the same), waves are packs with per-wave foe unlocks
+  (`stand.packs`), all LS maps pathfind with a road preference (`<floor>_road.png`, `offroad`, `loose`), in-game
+  screens fade and slide (`Hud._update_transition`). jan found 0.43 too hard: bots read far easier than he plays.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

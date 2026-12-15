@@ -55,9 +55,9 @@ func update(delta: float) -> void:
 	position += vel * delta
 	if not chalked and harpoon_pull <= 0.0 and game.kit.chalk_crossed(before, position):
 		game.kit.split_bolt(self)
-	if life <= 0.0 or not Rect2(Vector2(-30, -30), Balance.ARENA + Vector2(60, 60)).has_point(position):
+	if life <= 0.0 or not Balance.VIEW.grow(30.0).has_point(position):
 		dead = true
-		if life <= 0.0 and not special and harpoon_pull <= 0.0 and Rect2(Vector2.ZERO, Balance.ARENA).has_point(position):
+		if life <= 0.0 and not special and harpoon_pull <= 0.0 and Balance.VIEW.has_point(position):
 			# 0.16: a miss sticks in the ground for a moment
 			game.fx.stuck_bolt(position, rotation, float(Balance.MOTION.get("stuck_bolt_time", 0.9)))
 			game.fx.dust(position, 2, 1.0, Color(0.78, 0.75, 0.67, 0.5), 1.5)

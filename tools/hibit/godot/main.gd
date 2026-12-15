@@ -13,6 +13,7 @@ var flick_base: Array[float] = []
 var t := 0.0
 var world := Vector2(854, 480)
 var view0 := Vector2.ZERO
+var vsz := Vector2(854, 480)   # 0.44: --full renders the whole (padded) world at 1x
 var clouds: Array[Sprite2D] = []
 
 func _ready() -> void:
@@ -23,13 +24,18 @@ func _ready() -> void:
 	env = js["env"][mode]
 	var gimg := Image.load_from_file(dir + "/ground.png")
 	world = Vector2(gimg.get_width(), gimg.get_height())
-	view0 = (world - Vector2(854, 480)) * 0.5
+	for a in OS.get_cmdline_user_args():
+		if a == "--full":
+			vsz = world
+			get_window().content_scale_size = Vector2i(world)
+			get_window().size = Vector2i(world)
+	view0 = (world - vsz) * 0.5
 	var cam := Camera2D.new(); cam.position = world * 0.5; add_child(cam); cam.make_current()
 	var lamps_on: bool = env.get("lamps", mode == "night")
 	var cm := CanvasModulate.new(); cm.color = Color(env["ambient"]); add_child(cm)
 	# ground
 	if env.has("sky"):
-		var sr := ColorRect.new(); sr.size = Vector2(854, 480); sr.position = view0; sr.z_index = -4096
+		var sr := ColorRect.new(); sr.size = vsz; sr.position = view0; sr.z_index = -4096
 		var sm := ShaderMaterial.new(); sm.shader = load("res://sky.gdshader")
 		var sc: Array = env["sky"]
 		sm.set_shader_parameter("c0", Color(sc[0])); sm.set_shader_parameter("c1", Color(sc[1])); sm.set_shader_parameter("c2", Color(sc[2]))
@@ -102,7 +108,7 @@ func _ready() -> void:
 	if env.get("fog", mode == "night"): _overlay("res://fog.gdshader", 3955)
 	_motes(Color(env["motes"]))
 	var layer := CanvasLayer.new(); layer.layer = 10; add_child(layer)
-	var gr := ColorRect.new(); gr.size = Vector2(854, 480); var gm := ShaderMaterial.new(); gm.shader = load("res://grade.gdshader")
+	var gr := ColorRect.new(); gr.size = vsz; var gm := ShaderMaterial.new(); gm.shader = load("res://grade.gdshader")
 	if mode == "night":
 		gm.set_shader_parameter("lift", Vector3(0.02, 0.03, 0.08)); gm.set_shader_parameter("gain", Vector3(0.95, 1.0, 1.1)); gm.set_shader_parameter("vignette", 0.5)
 	if env.has("grade_lift"):
@@ -155,13 +161,13 @@ func _light(p: Vector2, c: Color, e: float, r: float, h: float, fl: bool) -> voi
 		flick.append(l); flick_base.append(e)
 
 func _overlay(sh: String, z: int) -> void:
-	var r := ColorRect.new(); r.size = Vector2(854, 480); r.position = view0; r.z_index = z
+	var r := ColorRect.new(); r.size = vsz; r.position = view0; r.z_index = z
 	var m := ShaderMaterial.new(); m.shader = load(sh); r.material = m
 	add_child(r)
 
 func _motes(c: Color) -> void:
 	var p := CPUParticles2D.new(); p.position = world * 0.5; p.z_index = 3970
-	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE; p.emission_rect_extents = Vector2(440, 250)
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE; p.emission_rect_extents = vsz * 0.52
 	p.amount = 70; p.lifetime = 6.0; p.preprocess = 6.0; p.gravity = Vector2(0, -2); p.initial_velocity_min = 2; p.initial_velocity_max = 6
 	p.direction = Vector2(1, -0.3); p.spread = 60; p.color = c
 	var cr := Gradient.new(); cr.set_color(0, Color(1, 1, 1, 0)); cr.set_color(1, Color(1, 1, 1, 0)); cr.add_point(0.3, Color(1, 1, 1, 0.9)); cr.add_point(0.7, Color(1, 1, 1, 0.9))

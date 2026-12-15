@@ -22,6 +22,8 @@ data = {
 "wind": Vector2(18, 4)
 },
 "arena": Vector2(640, 360),
+"view": [-80.0, -45.0, 800.0, 450.0],
+"floor_rect": [-80.25, -45.0, 801.0, 450.0],
 "build_spots": [],
 "core_hp": 250.0,
 "core_pos": Vector2(320, 182),
@@ -117,6 +119,13 @@ data = {
 "build_mask": true,
 "cliff_mask": true,
 "stand": {
+"lane_ok": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+"pathfind": {
+"cell": 6.0,
+"pad": 24.0,
+"offroad": 2.6,
+"loose": 9.0
+},
 "waves": {
 "notes": "0.43 (jan 2026-12-15): 10 short random waves; a trophy per wave the keep survives, a lost wave still opens the shop; the run ends after wave 10 (10/10 = victory). minute_per_wave = how far each wave climbs the old hp_ramp / budget minutes; boss_waves (0-based) use bosses[boss_pick]; gold = gold_base + gold_per_wave x wave (+ boss_gold on boss waves), x loss_mult after a lost wave.",
 "count": 10,
