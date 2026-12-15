@@ -245,6 +245,8 @@ func update(delta: float) -> void:
 		if shot:
 			attack_timer = interval
 			fired()
+			if Sfx.has_sound("shot_" + kind):   # 0.44: Last Stand bank only
+				Sfx.play("shot_" + kind, 1.0, 0.05)
 		else:
 			attack_timer = 0.15
 	queue_redraw()
