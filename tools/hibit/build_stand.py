@@ -114,7 +114,7 @@ def plan_units(only):
         for r, (dn, yaw) in enumerate(dirs.items()):
             for c, (pose, t) in enumerate(cols):
                 jobs.append((gkey, r, c, dict(kind='unit', name=name, fn=fn, kw=base, mats=mats, pose=pose, t=t, S=S, yaw=yaw,
-                                               anchor=anc, sc=USC * k, ss=3 if k < 2 else (2 if k < 3 else 1),
+                                               anchor=anc, sc=USC * k, ss=3 if k < 2 else (1 if name in EMBER else (2 if k < 3 else 1)),
                                                prio=EA.E.LIGHT if name in EMBER else None)))
     loop = [('walk', i / NW) for i in range(NW)] + [('atk', (i + 0.5) / NA) for i in range(NA)]
     for key, (name, fn, mats, k, S, base) in FOES.items():

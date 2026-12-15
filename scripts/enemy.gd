@@ -116,12 +116,14 @@ var siege: Tower = null      # the tower it is going for / hitting
 var rejoin: bool = false     # walking back onto its lane after a tower fell
 var scan_t: float = 0.0      # time to the next look for towers in the way
 var chief: bool = false      # part of the chapter's boss group (the chapter ends when all chiefs are down)
+var ls: Dictionary = {}      # 0.42 Emberbrook foe rule state (EmberFoes), reset in setup
 
 static var _next_uid: int = 1
 
 
 func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false, crown_id: String = "") -> void:
 	game = g
+	ls = {}
 	reached_core = false
 	core_reflect = 0.0
 	core_reflect_t = 0.0
@@ -258,7 +260,7 @@ func body() -> Vector2:
 
 
 func is_boss() -> bool:
-	return role == "boss"
+	return role == "boss" or bool(def.get("big", false))   # 0.42: the Emberbrook bosses walk like lane foes
 
 
 func on_lane() -> bool:
@@ -292,7 +294,7 @@ func is_marked() -> bool:
 
 ## 0.28 Kilnback: the open state replaces its base numbers (before elites, crowns and modifiers).
 func base_stat(key: String) -> float:
-	if shell_state == 2 and def.has("open_" + key):
+	if (shell_state == 2 or bool(ls.get("open", false))) and def.has("open_" + key):
 		return float(def["open_" + key])
 	return float(def[key])
 

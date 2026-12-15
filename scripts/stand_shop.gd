@@ -1003,7 +1003,9 @@ func _aug_card(h: Hud, r: Rect2, o: Dictionary, i: int, hot: bool) -> void:
 	h.draw_circle(c, 14.0, Color(0, 0, 0, 0.5))
 	h.draw_arc(c, 14.0, 0, TAU, 28, Color(rc, 0.75), 1.0)
 	var set_icon: String = "set_" + String(a.get("tag", ""))
-	if vt(set_icon) != null:
+	if card_icon(h, id, c):
+		pass   # 0.42: the card's own icon (ChatGPT's Last Stand set)
+	elif vt(set_icon) != null:
 		icon(h, set_icon, c, 1.5)
 	else:
 		icon(h, "gem_" + rid, c, 2.0)
@@ -1013,6 +1015,27 @@ func _aug_card(h: Hud, r: Rect2, o: Dictionary, i: int, hot: bool) -> void:
 	wrap_text(h, r.position + Vector2(44, 25), String(a.get("desc", "")), r.size.x - 104, 7, DIM, 8.5, 2)
 	price(h, Rect2(r.end.x - 52, r.position.y + 12, 44, 18), int(o["price"]), "shop:a%d" % i)
 	txt(h, r.position + Vector2(r.size.x - 56, r.size.y - 4), str(i + 4), 7, Color(DIM, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+static var _icons: Dictionary = {}
+static var _icon_tex: Texture2D = null
+
+
+## 0.42: a Last Stand card's own 24 px icon from art/ui/ls_icons (false when it has none: the set icon is used).
+static func card_icon(ci: CanvasItem, id: String, c: Vector2) -> bool:
+	if _icons.is_empty():
+		var f: FileAccess = FileAccess.open("res://art/ui/ls_icons/icons.json", FileAccess.READ)
+		if f == null:
+			_icons = {"": []}
+			return false
+		_icons = (JSON.parse_string(f.get_as_text()) as Dictionary).get("icons", {"": []})
+		_icon_tex = load("res://art/ui/ls_icons/atlas.png") as Texture2D
+	if not _icons.has(id) or _icon_tex == null:
+		return false
+	var cr: Array = _icons[id]
+	ci.draw_texture_rect_region(_icon_tex, Rect2((c - Vector2(12, 12)).round(), Vector2(24, 24)),
+		Rect2(float(cr[0]) * 24.0, float(cr[1]) * 24.0, 24.0, 24.0))
+	return true
 
 
 func _sold(h: Hud, r: Rect2) -> void:

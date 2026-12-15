@@ -60,6 +60,7 @@ var push_from: Dictionary = {}           # foe uid -> [start position, lane]
 var shop: StandShop
 var path: StandPath = null               # 0.42: flow field on maps with stand.pathfind
 var walls: StandWalls
+var ember: EmberFoes                     # 0.42 Emberbrook foe rules
 
 
 func _init() -> void:
@@ -80,6 +81,9 @@ func setup(g: Game) -> void:
 	walls = StandWalls.new(self)
 	walls.game = g
 	g.world.add_child(walls)
+	ember = EmberFoes.new(self)
+	ember.game = g
+	g.world.add_child(ember)
 	refresh_visible()
 
 
@@ -94,6 +98,7 @@ func refresh_visible() -> void:
 		keep.visible = on()
 		atmos.visible = on()
 		walls.visible = on()
+		ember.visible = on()
 	Ornate.style = "iron" if on() else "gilded"
 	if game != null and game.kit != null:
 		game.kit.visible = not on()   # the runner's Normal kit (chalk, route arrow) has no part in this mode
@@ -132,6 +137,7 @@ func start_run() -> void:
 	shop.reset()
 	make_path()
 	walls.reset()
+	ember.reset()
 	make_turret()
 
 
@@ -159,6 +165,8 @@ func path_advance(e: Enemy, step: float, speed: float) -> void:
 	var target: Vector2 = s[0]
 	var to: Vector2 = target - e.position
 	var l: float = to.length()
+	if int(s[1]) >= 0 and ember.hop_wall(e, target):
+		return   # a Bell Hare in mid-hop clears the wall
 	if int(s[1]) >= 0:
 		# a wall in the way and no cheaper way round: bash it
 		e.vel = to.normalized() * 1.5
@@ -339,7 +347,7 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 			for k in int(ring.get("count", 2)) + int(float(ring.get("per_chapter", 1.0)) * i):
 				out.append({"t": rt + k * 0.5 + d * 0.15, "type": String(ring.get("type", "grunt")), "lane": li, "elite": false})
 			if i >= int(ring.get("heavy_from", 1)) and d % maxi(1, int(ring.get("heavy_every", 1))) == 0:
-				out.append({"t": rt + 2.0 + d * 0.15, "type": "heavy", "lane": li, "elite": false})
+				out.append({"t": rt + 2.0 + d * 0.15, "type": String(ring.get("heavy_type", "heavy")), "lane": li, "elite": false})
 	# the boss group: the chapter ends when all of its chiefs are down
 	var b: Dictionary = boss_def(i)
 	var bl: int = _rng.randi_range(0, n - 1)
@@ -658,6 +666,7 @@ func merge_mult(t: Tower, what: String) -> float:
 # ================================================================ per frame
 func update(dt: float) -> void:
 	walls.update(dt)
+	ember.tick(dt)
 	_update_cursor(dt)
 	_update_ticks(dt)
 	_update_turret(dt)
@@ -1093,6 +1102,8 @@ func _rout() -> void:
 # ================================================================ foes vs towers
 ## Ground foes go for the towers in their way (or near them) before the keep. True when it moved the foe.
 func foe_update(e: Enemy, dt: float, speed: float) -> bool:
+	if e.def.has("ls_rule") and ember.update(e, dt, speed):
+		return true
 	if e.is_flying() or e.role in ["diver", "swooper", "phaser", "toll", "sapper"]:
 		return false
 	var f: Dictionary = sect("foe")
@@ -1126,7 +1137,7 @@ func foe_update(e: Enemy, dt: float, speed: float) -> bool:
 
 
 func _tower_in_way(e: Enemy, f: Dictionary) -> Tower:
-	var aggro: float = float(f.get("aggro", 56.0)) * (float(f.get("heavy_aggro_mult", 1.4)) if e.kind == "heavy" or e.kind == "kilnback" else 1.0)
+	var aggro: float = float(f.get("aggro", 56.0)) * (float(f.get("heavy_aggro_mult", 1.4)) if e.kind == "heavy" or e.kind == "kilnback" or e.kind == "ox" else 1.0)
 	var lane_w: float = float(f.get("block_dist", 14.0)) + e.radius
 	var to_core: Vector2 = Balance.CORE_POS - e.position
 	var dist_core: float = to_core.length()

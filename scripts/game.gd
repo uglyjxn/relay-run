@@ -2966,6 +2966,8 @@ func _on_zone_enter(t: Tower) -> void:
 		t.denied_flash = 0.4   # 0.30 Tidemill: under water, no special until the shelf drains
 		Sfx.play("denied", 1.0, 0.2)
 		return
+	if stand_on() and t.is_ready() and stand.ember.zone_block(t):
+		return   # 0.42: an Abbess seal, or a Pastepot's glue (a second pass fires it)
 	if t.is_ready() or kit.zone_override(t):
 		# 0.15: stepping in should feel like a hit: a burst ring in the tower's colour
 		fx.ring(t.position, zone_radius() * 0.5, zone_radius() + 8.0, 0.35, Color(t.color(), 0.9), 3.0)
@@ -3005,6 +3007,8 @@ func attack_interval_mult(t: Tower) -> float:
 		m *= aug.v("full_roster", "rate_mult")
 	if t.overcharge > 0:
 		m /= overcharge_mult(t, "rate")
+	if stand_on():
+		m *= stand.ember.rate_mult(t)   # 0.42 Tea Sentinel steam
 	if t.turret:
 		m *= stand.turret_rate_mult()   # 0.39 Last Stand: the runner's shot
 	elif stand_on() and has_upgrade("ls_watchfire") and t.position.distance_to(Balance.CORE_POS) <= stand.aug_v("ls_watchfire", "reach", 90.0):
@@ -3946,6 +3950,10 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		fx.text(e.position + Vector2(0, -20), "x%s" % str(snappedf(pm, 0.1)).trim_suffix(".0"), Color("ffd27a"), 7, 0.5)
 	if source == "tower" and has_upgrade("kite_fight") and e.tether_by != null and is_instance_valid(e.tether_by):
 		dmg *= aug.v("kite_fight", "mult")
+	if stand_on() and e.def.has("ls_rule"):
+		dmg = stand.ember.on_hit(e, dmg, special, source, tw, flags)   # 0.42 Emberbrook foe rules
+		if dmg <= 0.0:
+			return 0.0
 	var armor: float = 0.0 if (flags & DMG_PIERCE_ARMOR) or (source == "tower" and p36.pierces(tw)) else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
@@ -4132,6 +4140,8 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 	_spore_on_kill(e)
 	stats["kills"] = int(stats["kills"]) + 1
 	if stand_on():
+		if e.def.has("ls_rule"):
+			stand.ember.on_death(e)
 		stand.gain_xp(e)   # 0.40 Last Stand: every kill fills the level bar
 	var g: float = enemy_gold_value(e) * aug.set_value("salvage", "kill_gold_mult", 1.0)
 	if e.elite and has_upgrade("bounty_board"):
@@ -4194,7 +4204,7 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		hitstop(juice("hitstop_boss") * 2.0)
 		fx.ring(e.position, 6.0, 90.0, 0.9, Color("ff9a5a"), 3.0)
 		fx.spark(e.position, Color("ffb070"), 40, 160.0)
-		banner("THE BREAKER FALLS!", 3.0)
+		banner("THE BREAKER FALLS!" if e.role == "boss" else "%s FALLS!" % String(e.def.get("name", "THE BOSS")).to_upper(), 3.0)
 		Sfx.play("boss_kill")
 	# Bell Toll tier 2 (Resonance): a marked foe passes its mark on
 	if was_marked:
