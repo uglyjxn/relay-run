@@ -289,8 +289,9 @@ func _load_hd2() -> void:
 		hd2[key] = m
 		var w: int = int(m["w"])
 		var h: int = int(m["h"])
+		var tx: float = float(m.get("texel", HD2_TEXEL))   # 0.41: the hi-bit Last Stand atlases are 0.75 world per texel
 		var cell := func(r: int, c: int, name: String) -> void:
-			_hd2_cell(name, atlas, white, Rect2i(c * w, r * h, w, h), img)
+			_hd2_cell(name, atlas, white, Rect2i(c * w, r * h, w, h), img, tx)
 		match String(m["kind"]):
 			"unit":
 				var dirs: Array = m["dirs"]
@@ -301,6 +302,8 @@ func _load_hd2() -> void:
 						cell.call(r, f, "%s>%s@%d" % [key, dirs[r], f])
 					for f in nd:
 						cell.call(r, nf + f, "%s_dash>%s@%d" % [key, dirs[r], f])
+					for f in int(m.get("atk", 0)):   # 0.41: attack frames after the walk (+ dash) columns
+						cell.call(r, nf + nd + f, "%s_atk>%s@%d" % [key, dirs[r], f])
 				var se: int = maxi(0, dirs.find("se"))
 				cell.call(se, 0, key)
 				for f in nf:
@@ -326,7 +329,7 @@ func _load_hd2() -> void:
 				cell.call(0, 0, key)
 
 
-func _hd2_cell(name: String, atlas: Texture2D, white: Texture2D, r: Rect2i, img: Image) -> void:
+func _hd2_cell(name: String, atlas: Texture2D, white: Texture2D, r: Rect2i, img: Image, texel: float = HD2_TEXEL) -> void:
 	var a := AtlasTexture.new()
 	a.atlas = atlas
 	a.region = Rect2(r)
@@ -337,7 +340,7 @@ func _hd2_cell(name: String, atlas: Texture2D, white: Texture2D, r: Rect2i, img:
 	wa.filter_clip = true
 	tex[name] = a
 	flash[name] = wa
-	tex_scale[name] = HD2_TEXEL
+	tex_scale[name] = texel
 	if name.begins_with("coil") and not name.contains("#"):
 		src_img[name] = img.get_region(r)
 
@@ -371,8 +374,20 @@ func dir_frame(kind: String, t: float, v: Vector2) -> Array:
 	var fd: Array = facing_dir(kind, v)
 	if String(fd[0]) == "":
 		return [frame(kind, t), fd[1]]
-	var n: int = int((hd2[kind] as Dictionary)["frames"])
+	var m: Dictionary = hd2[kind]
+	var n: int = int(m["frames"])
+	t *= float(m.get("fps_k", 1.0))   # 0.41: 8-frame hi-bit walks play at the same stride speed as the old 4 frames
 	return ["%s>%s@%d" % [kind, fd[0], posmod(int(floor(t)), n)], fd[1]]
+
+
+## 0.41: the attack frame of `kind` at progress k (0..1) seen from facing `v`: [key, flip], or [] without attack frames.
+func atk_frame(kind: String, k: float, v: Vector2) -> Array:
+	var m: Dictionary = hd2.get(kind, {})
+	var na: int = int(m.get("atk", 0))
+	if na == 0:
+		return []
+	var fd: Array = facing_dir(kind, v)
+	return ["%s_atk>%s@%d" % [kind, fd[0], clampi(int(k * na), 0, na - 1)], fd[1]]
 
 
 ## 0.24 towers: the cell of a look for an aim angle (radians, screen, 0 = right) and reload row.
@@ -407,7 +422,7 @@ func hd2_point(look: String, what: String, idx: int = 0) -> Vector2:
 	if p.size() > 0 and p[0] is Array:
 		p = p[posmod(idx, p.size())]
 	var f: Array = m["foot"]
-	return (Vector2(float(p[0]), float(p[1])) - Vector2(float(f[0]), float(f[1]))) * HD2_TEXEL
+	return (Vector2(float(p[0]), float(p[1])) - Vector2(float(f[0]), float(f[1]))) * float(m.get("texel", HD2_TEXEL))
 
 
 ## 0.24: the atlas key a registered cell belongs to ("grunt>se@2" -> "grunt", "ballista_0_1#0_5" -> "ballista_0_1").
@@ -422,7 +437,7 @@ func hd2_foot(key: String) -> Vector2:
 		var t: Texture2D = tex[key]
 		return Vector2(t.get_size().x * 0.5, t.get_size().y) * float(tex_scale.get(key, 1.0))
 	var f: Array = m["foot"]
-	return Vector2(float(f[0]), float(f[1])) * HD2_TEXEL
+	return Vector2(float(f[0]), float(f[1])) * float(m.get("texel", HD2_TEXEL))
 
 
 ## 0.24: draw a sprite with its model origin (feet / tower base centre) at `foot`, scaled by `s` about it.
@@ -458,11 +473,16 @@ const WORLD := 1.0
 
 
 func height(key: String) -> float:
+	if not tex.has(key):
+		return 0.0  # hd2-only foes (0.42 Emberbrook) have no legacy sprite
 	return (tex[key] as Texture2D).get_size().y * WORLD * float(tex_scale.get(key, 1.0))
 
 
 ## Draw a sprite centred on pos (feet slightly below centre reads better top-down).
 func draw_sprite(ci: CanvasItem, key: String, pos: Vector2, flashing := false, flip := false, mod := Color.WHITE, scale: float = 1.0) -> void:
+	if not tex.has(key):
+		_draw_hd2_icon(ci, key, pos, flashing, flip, mod, scale)
+		return
 	var t: Texture2D = flash[key] if flashing else tex[key]
 	var ts: float = float(tex_scale.get(key, 1.0))
 	var size := t.get_size() * scale * ts
@@ -474,6 +494,23 @@ func draw_sprite(ci: CanvasItem, key: String, pos: Vector2, flashing := false, f
 		r.size.x = -r.size.x   # Godot mirrors in place when the width is negative
 	ci.draw_texture_rect(t, r, false, mod)
 
+
+
+## 0.42: foes that only exist as hd2 atlases (Emberbrook) have no legacy sprite: HUD icons and
+## corpses use the south-facing still, capped at 28 units tall so the x2 bosses fit an icon slot.
+func _draw_hd2_icon(ci: CanvasItem, key: String, pos: Vector2, flashing: bool, flip: bool, mod: Color, scale: float) -> void:
+	var k: String = key
+	if not tex.has(k):
+		var base: String = key + "_dk" if hd2.has(key + "_dk") else key
+		if not hd2.has(base):
+			return
+		k = String(dir_frame(base, 0.0, Vector2(0, 1))[0])
+		if not tex.has(k):
+			return
+		var hgt: float = (tex[k] as Texture2D).get_size().y * float(tex_scale.get(k, 1.0))
+		if hgt * scale > 28.0:
+			scale = 28.0 / hgt
+	draw_sprite(ci, k, pos, flashing, flip, mod, scale)
 
 
 # ================================================================ 0.16 tower motion

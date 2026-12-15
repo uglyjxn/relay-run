@@ -4,9 +4,10 @@
 
 [resource]
 script = ExtResource("1_maps1")
-notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go). 0.39: mode = stand marks a Last Stand map (its own title button and map select, not in the Normal list)."
+notes = "The maps on the title screen's map selector, in order. Each map names its arena table (lane, core, build spots, floor) and its wave table. towers, enemies and augments are shared by every map. desc is the line shown under the selector. 0.32: tier = difficulty band shown on the map-select card (Beginner, Intermediate, Advanced, Expert). 0.28: Slate Quarry, Frostgate Pass and Ashen Cloister (ChatGPT map concepts, jan's go). 0.39: mode = stand marks a Last Stand map (its own title button and map select, not in the Normal list). 0.41: stand_only = true makes the title menu offer only Last Stand (jan: a Last Stand-only build); Normal stays in the code and comes back with false."
 data = {
 "default": "alpha",
+"stand_only": true,
 "maps": [{
 "arena": "res://data/arena.tres",
 "desc": "Red Canyon Oasis. Fifteen waves. Elites from wave 6. Something big on wave 15. Then Endless.",
@@ -63,6 +64,30 @@ data = {
 "tier": "Expert",
 "name": "Waystone Divide",
 "waves": "res://data/waves_waystone.tres"
+}, {
+"arena": "res://data/arena_hearth.tres",
+"desc": "Hearthwick, a hamlet at dusk where four roads meet. Foes come down the roads and over the fields. Hold the keep with the lens for twelve minutes and three bosses. Then Endless.",
+"id": "hearth",
+"mode": "stand",
+"tier": "Intermediate",
+"name": "Hearthwick",
+"waves": "res://data/waves_stand.tres"
+}, {
+"arena": "res://data/arena_ashct.tres",
+"desc": "Ashen Court, the ruins of a burnt chapel yard. Foes come in from every side past the ruins. Hold the keep for twelve minutes and three bosses. Then Endless.",
+"id": "ashct",
+"mode": "stand",
+"tier": "Advanced",
+"name": "Ashen Court",
+"waves": "res://data/waves_stand.tres"
+}, {
+"arena": "res://data/arena_ember.tres",
+"desc": "Emberbrook, an autumn hamlet on a river. Its own folk come for the keep: they walk round the water and over the bridge, and you can wall them in. Hold for twelve minutes and three bosses. Then Endless.",
+"id": "ember",
+"mode": "stand",
+"tier": "Intermediate",
+"name": "Emberbrook",
+"waves": "res://data/waves_ember.tres"
 }, {
 "arena": "res://data/arena_stand.tres",
 "desc": "Hollow Hill, a barrow hill at dusk. No roads: foes come from every side and break your towers first. Hold the Black Keep with the lens for twelve minutes and three bosses. Then Endless.",

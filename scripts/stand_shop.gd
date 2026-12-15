@@ -27,6 +27,10 @@ var sell_armed_t: float = 0.0
 var t: float = 0.0
 var flash: Dictionary = {}                 # ui id -> time left (bought / merged pops)
 var removed: Array[Tower] = []             # towers taken off the field this chapter (freed at the next chapter)
+var wall_mode: bool = false                # 0.42: the placement view builds walls (W)
+var wall_ghost: Vector2i = Vector2i(-999, -999)
+var wall_drag: int = 0                     # 1 = building, 2 = taking down
+var wall_last: Vector2i = Vector2i(-999, -999)
 
 const VAULT_MARGINS: Dictionary = {"panel": 8, "card": 8, "card_hot": 8, "slot": 4, "button": 4, "button_red": 4, "button_hot": 4}
 const TXT: Color = Color("f0dcc8")
@@ -77,6 +81,8 @@ func reset() -> void:
 # ================================================================ the shop's offers
 ## A new shop opens (level-up, run start, Endless): frozen offers stay, sold slots refill.
 func open() -> void:
+	wall_mode = false
+	wall_drag = 0
 	shops += 1
 	rerolls = 0
 	if frozen and not (towers_offer.is_empty() and augs_offer.is_empty()):
@@ -488,6 +494,8 @@ func btn_rect(id: String) -> Rect2:
 			return Rect2(8, 7, 92, 22)
 		"fight":
 			return Rect2(540, 7, 92, 22)
+		"walls":
+			return Rect2(420, 7, 110, 22)
 	if id.begins_with("lv:"):
 		var i: int = Stand.STATS.find(id.substr(3))
 		return Rect2(64 + i * 110, 228, 104, 34)
@@ -592,6 +600,8 @@ func _place_input(ev: InputEvent, mp: Vector2) -> void:
 	if ev.is_action_pressed("reroll") or ev.is_action_pressed("contract"):
 		stand.back_to_shop()
 		return
+	if StandWalls.on() and _wall_input(ev, mp):
+		return
 	if ev is InputEventMouseMotion:
 		drag_pos = mp
 		return
@@ -657,6 +667,70 @@ func _place_input(ev: InputEvent, mp: Vector2) -> void:
 		elif mp.distance_to(press_pos) > 3.0:
 			move_tower(drag_tower, mp)
 		drag_tower = null
+
+
+## 0.42 walls: W (or the wall button) switches the placement view to walls; drag to build a line, right-drag to take
+## segments down (this shop's segments refund in full). Returns true when the event was used.
+func _wall_input(ev: InputEvent, mp: Vector2) -> bool:
+	var w: StandWalls = stand.walls
+	if ev is InputEventKey and (ev as InputEventKey).pressed and not (ev as InputEventKey).echo and (ev as InputEventKey).keycode == KEY_W:
+		wall_mode = not wall_mode
+		wall_drag = 0
+		Sfx.play("ui_click", 1.1)
+		return true
+	if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT \
+			and btn_rect("walls").has_point(mp):
+		wall_mode = not wall_mode
+		wall_drag = 0
+		Sfx.play("ui_click", 1.1)
+		return true
+	if not wall_mode:
+		return false
+	var c: Vector2i = w.cell_at(mp)
+	if ev is InputEventMouseMotion:
+		drag_pos = mp
+		wall_ghost = c
+		if wall_drag != 0:
+			_wall_stroke(wall_last, c)
+			wall_last = c
+		return true
+	if not ev is InputEventMouseButton:
+		return false
+	var mb: InputEventMouseButton = ev
+	if mp.y < 36.0 or bench_rect().has_point(mp):
+		return false   # the top band and the bench keep their buttons
+	if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
+		if mb.pressed:
+			wall_drag = 1 if mb.button_index == MOUSE_BUTTON_LEFT else 2
+			wall_last = c
+			_wall_paint(c)
+		else:
+			wall_drag = 0
+		return true
+	return false
+
+
+func _wall_paint(c: Vector2i) -> void:
+	var w: StandWalls = stand.walls
+	if wall_drag == 1:
+		if not w.build(c) and w.can_build(c) == "" and (w.left() <= 0 or game.gold < w.price()):
+			Sfx.play("denied")
+	elif wall_drag == 2:
+		w.remove(c)
+
+
+## Fill every cell between two drag points (a staircase, so fast drags leave no holes).
+func _wall_stroke(a: Vector2i, b: Vector2i) -> void:
+	var p: Vector2i = a
+	var n: int = 0
+	while p != b and n < 64:
+		var d: Vector2i = b - p
+		if absi(d.x) >= absi(d.y):
+			p.x += signi(d.x)
+		else:
+			p.y += signi(d.y)
+		_wall_paint(p)
+		n += 1
 
 
 func _tower_at(p: Vector2) -> Tower:
@@ -929,7 +1003,9 @@ func _aug_card(h: Hud, r: Rect2, o: Dictionary, i: int, hot: bool) -> void:
 	h.draw_circle(c, 14.0, Color(0, 0, 0, 0.5))
 	h.draw_arc(c, 14.0, 0, TAU, 28, Color(rc, 0.75), 1.0)
 	var set_icon: String = "set_" + String(a.get("tag", ""))
-	if vt(set_icon) != null:
+	if card_icon(h, id, c):
+		pass   # 0.42: the card's own icon (ChatGPT's Last Stand set)
+	elif vt(set_icon) != null:
 		icon(h, set_icon, c, 1.5)
 	else:
 		icon(h, "gem_" + rid, c, 2.0)
@@ -939,6 +1015,27 @@ func _aug_card(h: Hud, r: Rect2, o: Dictionary, i: int, hot: bool) -> void:
 	wrap_text(h, r.position + Vector2(44, 25), String(a.get("desc", "")), r.size.x - 104, 7, DIM, 8.5, 2)
 	price(h, Rect2(r.end.x - 52, r.position.y + 12, 44, 18), int(o["price"]), "shop:a%d" % i)
 	txt(h, r.position + Vector2(r.size.x - 56, r.size.y - 4), str(i + 4), 7, Color(DIM, 0.6), HORIZONTAL_ALIGNMENT_RIGHT)
+
+
+static var _icons: Dictionary = {}
+static var _icon_tex: Texture2D = null
+
+
+## 0.42: a Last Stand card's own 24 px icon from art/ui/ls_icons (false when it has none: the set icon is used).
+static func card_icon(ci: CanvasItem, id: String, c: Vector2) -> bool:
+	if _icons.is_empty():
+		var f: FileAccess = FileAccess.open("res://art/ui/ls_icons/icons.json", FileAccess.READ)
+		if f == null:
+			_icons = {"": []}
+			return false
+		_icons = (JSON.parse_string(f.get_as_text()) as Dictionary).get("icons", {"": []})
+		_icon_tex = load("res://art/ui/ls_icons/atlas.png") as Texture2D
+	if not _icons.has(id) or _icon_tex == null:
+		return false
+	var cr: Array = _icons[id]
+	ci.draw_texture_rect_region(_icon_tex, Rect2((c - Vector2(12, 12)).round(), Vector2(24, 24)),
+		Rect2(float(cr[0]) * 24.0, float(cr[1]) * 24.0, 24.0, 24.0))
+	return true
 
 
 func _sold(h: Hud, r: Rect2) -> void:
@@ -1096,6 +1193,8 @@ func draw_place(h: Hud) -> void:
 	icon(h, "fight", fr.position + Vector2(13, 11))
 	txt(h, fr.position + Vector2(26, 15), "Fight", 9, Color("fff0e0"))
 	_keycap(h, Vector2(fr.end.x - Hud.text_width("Space", 7) - 10, fr.position.y + 5), "Space")
+	if StandWalls.on():
+		_draw_wall_button(h, mp)
 	# foes wait beyond the edges (red chevrons)
 	var n: int = 0
 	for e: Enemy in game.enemies:
@@ -1129,6 +1228,28 @@ func draw_place(h: Hud) -> void:
 		_ghost(h, mp, String(b["kind"]), int(b["lv"]), null)
 	elif drag_tower != null and mp.distance_to(press_pos) > 3.0:
 		_ghost(h, mp, drag_tower.kind, drag_tower.mlv, drag_tower)
+
+
+## 0.42: the wall button: a segment, how many are left this shop and the price. Lit while wall mode is on.
+func _draw_wall_button(h: Hud, mp: Vector2) -> void:
+	var w: StandWalls = stand.walls
+	var r: Rect2 = _btn(h, btn_rect("walls"), "button_red" if wall_mode else "button", btn_rect("walls").has_point(mp))
+	var key: String = w._look() + "_base_post_intact"
+	var t: Texture2D = w._art(key)
+	if t != null:
+		h.draw_texture_rect(t, Rect2(r.position + Vector2(6, 3), Vector2(t.get_width(), t.get_height()) * 0.9), false)
+	txt(h, r.position + Vector2(20, 15), "x%d" % maxi(0, w.left()), 9, TXT if w.left() > 0 else Color("ff7a6a"))
+	icon(h, "coin", r.position + Vector2(52, 11), 2.0)
+	txt(h, r.position + Vector2(62, 15), str(w.price()), 9, GOLD if game.gold >= w.price() else Color("ff7a6a"))
+	_keycap(h, Vector2(r.end.x - 16, r.position.y + 5), "W")
+	if wall_mode:
+		# the wall grid round the keep: faint where a segment may go
+		for y in range(-9, 10):
+			for x in range(-17, 18):
+				var c: Vector2i = Vector2i(x, y)
+				if w.can_build(c) == "":
+					var at: Vector2 = w.world(c)
+					h.draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(1.0, 0.88, 0.62, 0.35))
 
 
 func _ghost(h: Hud, p: Vector2, kind: String, lv: int, ignore: Tower) -> void:

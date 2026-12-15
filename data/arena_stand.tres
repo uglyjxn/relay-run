@@ -121,7 +121,7 @@ data = {
 "spawn_margin": 14.0,
 "bastion_rx": 30.0,
 "bastion_ry": 15.0,
-"deck_lift": 37.6,
+"deck_lift": 66.75,
 "chapter_time": 240.0,
 "chapters": 3,
 "boss_at": 210.0,

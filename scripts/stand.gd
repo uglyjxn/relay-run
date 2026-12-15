@@ -58,6 +58,9 @@ var phase: String = ""                   # "" fighting / "push" foes thrown back
 var push_t: float = 0.0
 var push_from: Dictionary = {}           # foe uid -> [start position, lane]
 var shop: StandShop
+var path: StandPath = null               # 0.42: flow field on maps with stand.pathfind
+var walls: StandWalls
+var ember: EmberFoes                     # 0.42 Emberbrook foe rules
 
 
 func _init() -> void:
@@ -75,6 +78,12 @@ func setup(g: Game) -> void:
 	atmos.z_index = 5
 	g.world.add_child(atmos)
 	shop = StandShop.new(self)
+	walls = StandWalls.new(self)
+	walls.game = g
+	g.world.add_child(walls)
+	ember = EmberFoes.new(self)
+	ember.game = g
+	g.world.add_child(ember)
 	refresh_visible()
 
 
@@ -88,6 +97,8 @@ func refresh_visible() -> void:
 	if keep != null:
 		keep.visible = on()
 		atmos.visible = on()
+		walls.visible = on()
+		ember.visible = on()
 	Ornate.style = "iron" if on() else "gilded"
 	if game != null and game.kit != null:
 		game.kit.visible = not on()   # the runner's Normal kit (chalk, route arrow) has no part in this mode
@@ -124,7 +135,56 @@ func start_run() -> void:
 	phase = ""
 	push_from.clear()
 	shop.reset()
+	make_path()
+	walls.reset()
+	ember.reset()
 	make_turret()
+
+
+## 0.42: the flow field for this map (null on maps without stand.pathfind: radial lanes as before).
+func make_path() -> void:
+	path = StandPath.new(sect("pathfind")) if Balance.STAND.has("pathfind") and on() else null
+	if walls != null:
+		walls._changed()
+
+
+## 0.42: one step of a ground foe along the flow field (Enemy._advance on pathfinding maps).
+func path_advance(e: Enemy, step: float, speed: float) -> void:
+	if path.dirty:
+		Prof.begin(&"stand path")
+		path.rebuild(walls.cost_of)
+		Prof.end(&"stand path")
+	var s: Array = path.steer(e.position)
+	if bool(s[2]):
+		e.at_core = true
+		e.vel = Vector2.ZERO
+		if e.reserve:
+			game.reserve_leaked = true
+		game.charge_leak(e)
+		return
+	var target: Vector2 = s[0]
+	var to: Vector2 = target - e.position
+	var l: float = to.length()
+	if int(s[1]) >= 0 and ember.hop_wall(e, target):
+		return   # a Bell Hare in mid-hop clears the wall
+	if int(s[1]) >= 0:
+		# a wall in the way and no cheaper way round: bash it
+		e.vel = to.normalized() * 1.5
+		if e.attack_anim <= 0.0:
+			e.attack_anim = 0.5
+		walls.hit(int(s[1]), e, step / maxf(1.0, speed))
+		return
+	if l < 0.01:
+		return
+	if not path.walkable(e.position + to / l * minf(step, l)) and path.walkable(e.position):
+		# the smooth line would clip a bank: take the plain next cell instead
+		to = path.next_centre(e.position) - e.position
+		l = to.length()
+		if l < 0.01:
+			return
+	e.vel = to / l * speed
+	e.position += to / l * minf(step, l)
+	e.progress = maxf(0.0, path.far - path.dist_at(e.position))
 
 
 func deck_lift() -> float:
@@ -287,7 +347,7 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 			for k in int(ring.get("count", 2)) + int(float(ring.get("per_chapter", 1.0)) * i):
 				out.append({"t": rt + k * 0.5 + d * 0.15, "type": String(ring.get("type", "grunt")), "lane": li, "elite": false})
 			if i >= int(ring.get("heavy_from", 1)) and d % maxi(1, int(ring.get("heavy_every", 1))) == 0:
-				out.append({"t": rt + 2.0 + d * 0.15, "type": "heavy", "lane": li, "elite": false})
+				out.append({"t": rt + 2.0 + d * 0.15, "type": String(ring.get("heavy_type", "heavy")), "lane": li, "elite": false})
 	# the boss group: the chapter ends when all of its chiefs are down
 	var b: Dictionary = boss_def(i)
 	var bl: int = _rng.randi_range(0, n - 1)
@@ -385,8 +445,7 @@ func _emit_form(out: Array[Dictionary], f: Dictionary, t: float, m: float, li: i
 
 ## The lane opposite the lens (Ambush).
 func lane_opposite_cursor() -> int:
-	var a: float = (Balance.CORE_POS - cur).angle()
-	return posmod(roundi(a / TAU * Balance.LANES.size()), Balance.LANES.size())
+	return Balance.stand_lane_at((Balance.CORE_POS - cur).angle())
 
 
 func spawn_entry(q: Dictionary) -> Enemy:
@@ -480,8 +539,7 @@ func level_up() -> void:
 	for e: Enemy in game.enemies:
 		if e.dead:
 			continue
-		var n: int = Balance.LANES.size()
-		var li: int = posmod(roundi((e.position - Balance.CORE_POS).angle() / TAU * n), n)
+		var li: int = Balance.stand_lane_at((e.position - Balance.CORE_POS).angle())
 		push_from[e.uid] = [e.position, li]
 	game.fx.ring(Balance.CORE_POS, 20.0, 340.0, 0.7, Color(1.0, 0.55, 0.3, 0.9), 6.0, 0.62)
 	game.fx.ring(Balance.CORE_POS, 10.0, 300.0, 0.6, Color(0.9, 0.2, 0.1, 0.6), 3.0, 0.62)
@@ -495,6 +553,7 @@ func level_up() -> void:
 ## While the shop is open the chapter stands still (no clock, no spawns). Called instead of the wave update.
 func update_intermission(dt: float) -> void:
 	shop.update(dt)
+	walls.update(dt)
 	if phase == "push":
 		push_t += dt
 		var dur: float = float(sect("levels").get("push_time", 0.75))
@@ -532,6 +591,7 @@ func open_shop() -> void:
 	phase = "shop"
 	game.bolts_clear()   # bolts / shells in flight would hang in the air while the shop is open
 	shop.open()
+	walls.on_shop_open()
 	shop.drag_from = -1
 	shop.drag_tower = null
 	Sfx.play("card_deal")
@@ -605,6 +665,8 @@ func merge_mult(t: Tower, what: String) -> float:
 
 # ================================================================ per frame
 func update(dt: float) -> void:
+	walls.update(dt)
+	ember.tick(dt)
 	_update_cursor(dt)
 	_update_ticks(dt)
 	_update_turret(dt)
@@ -1040,6 +1102,8 @@ func _rout() -> void:
 # ================================================================ foes vs towers
 ## Ground foes go for the towers in their way (or near them) before the keep. True when it moved the foe.
 func foe_update(e: Enemy, dt: float, speed: float) -> bool:
+	if e.def.has("ls_rule") and ember.update(e, dt, speed):
+		return true
 	if e.is_flying() or e.role in ["diver", "swooper", "phaser", "toll", "sapper"]:
 		return false
 	var f: Dictionary = sect("foe")
@@ -1053,6 +1117,9 @@ func foe_update(e: Enemy, dt: float, speed: float) -> bool:
 			_siege(e, dt, speed, f)
 			return true
 	if e.rejoin:
+		if path != null:
+			e.rejoin = false   # the flow field works from anywhere
+			return false
 		_rejoin(e, dt, speed)
 		return true
 	if e.at_core:
@@ -1070,7 +1137,7 @@ func foe_update(e: Enemy, dt: float, speed: float) -> bool:
 
 
 func _tower_in_way(e: Enemy, f: Dictionary) -> Tower:
-	var aggro: float = float(f.get("aggro", 56.0)) * (float(f.get("heavy_aggro_mult", 1.4)) if e.kind == "heavy" or e.kind == "kilnback" else 1.0)
+	var aggro: float = float(f.get("aggro", 56.0)) * (float(f.get("heavy_aggro_mult", 1.4)) if e.kind == "heavy" or e.kind == "kilnback" or e.kind == "ox" else 1.0)
 	var lane_w: float = float(f.get("block_dist", 14.0)) + e.radius
 	var to_core: Vector2 = Balance.CORE_POS - e.position
 	var dist_core: float = to_core.length()
@@ -1107,9 +1174,7 @@ func _siege(e: Enemy, dt: float, speed: float, f: Dictionary) -> void:
 
 
 func _rejoin(e: Enemy, dt: float, speed: float) -> void:
-	var n: int = Balance.LANES.size()
-	var a: float = (e.position - Balance.CORE_POS).angle()
-	var li: int = posmod(roundi(a / TAU * n), n)
+	var li: int = Balance.stand_lane_at((e.position - Balance.CORE_POS).angle())
 	var lane: Array = Balance.LANES[li]
 	var start: Vector2 = lane[0]
 	var end_p: Vector2 = lane[1]
@@ -1130,6 +1195,13 @@ func _hunter(e: Enemy, dt: float, speed: float, f: Dictionary) -> bool:
 				e.siege = t
 	if e.siege != null:
 		_siege(e, dt, speed, f)
+		return true
+	if path != null:
+		if e.at_core:
+			e.vel = Vector2.ZERO
+			e._attack_core(dt)
+		else:
+			path_advance(e, speed * dt, speed)
 		return true
 	var to: Vector2 = Balance.CORE_POS - e.position
 	var k: float = 1.0 / sqrt(pow(to.normalized().x / num("bastion_rx", 30.0), 2.0) + pow(to.normalized().y / num("bastion_ry", 16.0), 2.0))
@@ -1346,7 +1418,8 @@ func snapshot() -> Dictionary:
 	var w: Array = []
 	for t: Tower in wrecks:
 		w.append({"kind": t.kind, "x": t.position.x, "y": t.position.y, "levels": Array(t.levels), "inv": t.invested, "fp": t.first_path, "oc": t.overcharge, "tm": t.target_mode, "ml": t.mlv})
-	return {"lv": lv.duplicate(), "wrecks": w, "repairs": repairs, "copium": copium_used, "xp": xp, "level": level, "shop": shop.snapshot()}
+	return {"lv": lv.duplicate(), "wrecks": w, "repairs": repairs, "copium": copium_used, "xp": xp, "level": level, "shop": shop.snapshot(),
+		"walls": walls.snapshot()}
 
 
 func apply(d: Dictionary) -> void:
@@ -1380,6 +1453,8 @@ func apply(d: Dictionary) -> void:
 			t3.mlv = 1   # 0.39 saves: towers count as level 1 (their upgrade tiers stay)
 		refresh_tower_hp(t3, true)
 	phase = ""
+	make_path()
+	walls.apply(d.get("walls", {}))
 	make_turret()
 
 

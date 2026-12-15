@@ -2,6 +2,46 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Emberbrook, pathfinding and walls (0.42)
+
+jan (2026-12-15) had ChatGPT make a second hi-bit map (Emberbrook), 15 foes for it, 33 Last Stand card icons and a
+placeholder wall set (Claude-Handoff), and asked to add it all to Last Stand: bosses at Breaker size, my lane-fixed
+version of the map as it is, ChatGPT's foe models as they are, and new Last Stand rules for every foe
+(rules doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX, approved as written). His brainstorm: foes that find a
+path over the terrain (not through water, over bridges), towers that "block" only by being attacked, and walls.
+
+- **Map:** `tools/hibit/scenes/emberbrook_ls.py` (keep on the game's keep spot, 14 lane-blocking trees cut), baked by
+  `scenes/ember_floor.py` + `stand/make_floor.py` + `stand/make_walk.py` into `art/floors/ember_*` and `ember_walk.png`.
+- **Pathfinding** (`scripts/stand_path.gd`, maps with `stand.pathfind`): ground foes follow a flow field from the keep over
+  the walk mask (6-unit cells, no corner cutting, smooth look-ahead). Radial lanes only pick the spawn points
+  (`lane_ok` = edge points with a way in). Pull-backs go back up the field. Towers still are not obstacles.
+- **Walls** (`scripts/stand_walls.gd`, `stand.walls`): segments on an 18-unit grid round the keep, joined to their 4
+  neighbours (ChatGPT's Vesper slate set, `art/walls/`, swappable by `look`). 15 gold each, 12 a shop, this shop's
+  refund in full, older ones half by health. W or the wall button in the placement view; drag to build, right-drag to
+  take down. A wall cell costs its health to cross, so a sealed keep makes foes bash the weakest wall
+  (cracked at 50%, broken at 15%, rubble at 0). Saved with the run.
+- **Foes** (`tools/hibit/ember_anim.py` rigs + `build_stand.py`; rules `scripts/ember_foes.gd`, `ls_rule` in enemies.tres):
+  Burrling, Chestnut Pilgrim, Bell Hare, Hollow Stag, Tea Sentinel, Granary Ox, Rain Caller, Gourd Monk, Pastepot,
+  Needlewing, Cloud Carp, Mirror Adept, Walking Shrine; bosses The Bell Below (chapter 2) and Abbess of the Veil
+  (chapter 3) at x2 model size. Chapter 1 ends with a crowned Granary Ox. Wave table `data/waves_ember.tres`.
+- **Card icons:** `art/ui/ls_icons/` (33 icons, one per Last Stand card), drawn by `StandShop.card_icon`.
+
+## Last Stand only, with the hi-bit art (0.41)
+
+jan (2026-12-14) approved the Eastward-style "hi-bit" art with a Hades tone (page https://claude.ai/artifact/99oS8RYiTjRo6rLMWfhyrR:
+new designs, smooth walk + attack animations, the 8 redesigned foes, Hearthwick and Ashen Court) and asked to put it
+into Last Stand first, as a build that offers only Last Stand.
+
+- **Title:** `maps.tres` -> `stand_only` (Balance.STAND_ONLY): Continue (stand save) / Last Stand / Settings / Quit.
+  Normal's code is untouched and its suites still run (`--test=standonly` checks the menu).
+- **Art** (`tools/hibit/build_stand.py`, `stand_towers.py`, then `tools/art_b/install_game.py`): foes `<key>_dk` with 8-frame
+  walks and 6 attack frames (`Enemy` plays them on `attack_anim`), runners `<runner>_ls` (9 views, a still pose and the
+  attack when the keep shot fires), towers L1 / L2 / L3 (`_dk`, `_0_1_dk`, `_0_2_dk`: crenels, house banners, gold, one part
+  per merge name), the tall keep. Atlases carry `texel` 0.75 (Art reads it per key), `fps_k` and `atk`.
+- **Maps:** Hearthwick and Ashen Court, baked from the mock-up scenes (`tools/hibit/scenes/stand_floor.py`, Godot viewer,
+  `tools/hibit/stand/make_floor.py`). Props are in the floor, so `stand.lane_ok` keeps only the radial lanes that pass
+  no big prop (`Balance.stand_lane_at` finds a lane by angle). Hollow Hill stays as the third map.
+
 ## Last Stand rework: levels, the Iron Vault and merging (0.40)
 
 jan asked (2026-12-13) for a new Last Stand flow: every kill counts toward a level, a level-up opens a full-screen shop

@@ -265,6 +265,7 @@ tower.gd / hud.gd all check that, so Normal runs never touch it.
 - **Checks:**
 
 ```
+godot --fixed-fps 60 -- --test=standonly                             # 0.41: Last Stand-only title (maps.tres stand_only)
 godot --headless --fixed-fps 60 -- --stand=test                       # lanes, queue, shop, reroll, freeze, merges, bench, levels, push, lens, zones, wrecks, rout, save
 godot --headless --fixed-fps 60 -- --stand=bot --seed=N [--char=id] [--skill=0..1] [--endless=N]
 xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 -- --stand=shots --shots=DIR      # in-game pictures
@@ -275,6 +276,24 @@ The bot (`scripts/stand_bot.gd`, left out of the export) moves the lens at a cap
 (`--skill` scales both), sweeps through READY zones with foes near them, buys in each shop (merges first, then filling the
 field, cards, a free reroll, then lens levels) and arranges the field (best towers out). With `--shots=DIR` it saves
 shop_l1/5/9 and place_l5/9. Run several in parallel; a full 12-minute run takes ~4 minutes headless.
+
+### Emberbrook: pathfinding, walls and its own foes (0.42)
+
+- **Pathfinding** (`scripts/stand_path.gd`, class `StandPath`): only maps whose arena `stand` dict has `pathfind`
+  (cell, pad). `Balance.WALK_MASK` = `art/floors/<floor>_walk.png` (white = walkable; made by
+  `tools/hibit/stand/make_walk.py` from the scene's water mask + big prop footprints, which also writes `lane_ok`).
+  `Enemy._advance` hands ground foes to `Stand.path_advance`; flyers keep their radial lanes. The field is rebuilt
+  (Dijkstra, ~8k cells) when walls change; `Prof` section "stand path".
+- **Walls** (`scripts/stand_walls.gd`, class `StandWalls`, numbers `stand.walls`): posts on a grid round the keep,
+  `can_build` (edge, keep ellipse, walk mask, towers / wrecks), `build` / `remove` / `on_shop_open`, `hit` / `damage`,
+  `snapshot` / `apply`. Placement view input in `StandShop._wall_input` (W / button, drag, right-drag).
+  Art from `art/walls/manifest.json` (ChatGPT's placeholder; a reworked set drops in with the same keys).
+- **Emberbrook foes:** `ls_rule` in `enemies.tres` -> `scripts/ember_foes.gd` (`update` from `Stand.foe_update`,
+  `on_hit` from `Game.damage_enemy`, `on_death` from `Game._kill`, `zone_block` from `Game._on_zone_enter`,
+  `rate_mult` from `Game.attack_interval_mult`). Per-foe state in `Enemy.ls` (reset in `setup`). `big: true` makes
+  `Enemy.is_boss()` true for the two Emberbrook bosses (they walk like lane foes). Art: `tools/hibit/ember_anim.py`
+  (rigs, tagged feet, hops / glides / flaps, attacks) through `build_stand.py OUT <key>_dk,...`.
+- Tests: `--stand=test --map=ember` adds the river, bridge, wall cost / cap / refund / save and sealed-keep checks.
 
 ## Combat performance
 
