@@ -2,6 +2,30 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Emberbrook, pathfinding and walls (0.42)
+
+jan (2026-12-15) had ChatGPT make a second hi-bit map (Emberbrook), 15 foes for it, 33 Last Stand card icons and a
+placeholder wall set (Claude-Handoff), and asked to add it all to Last Stand: bosses at Breaker size, my lane-fixed
+version of the map as it is, ChatGPT's foe models as they are, and new Last Stand rules for every foe
+(rules doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX, approved as written). His brainstorm: foes that find a
+path over the terrain (not through water, over bridges), towers that "block" only by being attacked, and walls.
+
+- **Map:** `tools/hibit/scenes/emberbrook_ls.py` (keep on the game's keep spot, 14 lane-blocking trees cut), baked by
+  `scenes/ember_floor.py` + `stand/make_floor.py` + `stand/make_walk.py` into `art/floors/ember_*` and `ember_walk.png`.
+- **Pathfinding** (`scripts/stand_path.gd`, maps with `stand.pathfind`): ground foes follow a flow field from the keep over
+  the walk mask (6-unit cells, no corner cutting, smooth look-ahead). Radial lanes only pick the spawn points
+  (`lane_ok` = edge points with a way in). Pull-backs go back up the field. Towers still are not obstacles.
+- **Walls** (`scripts/stand_walls.gd`, `stand.walls`): segments on an 18-unit grid round the keep, joined to their 4
+  neighbours (ChatGPT's Vesper slate set, `art/walls/`, swappable by `look`). 15 gold each, 12 a shop, this shop's
+  refund in full, older ones half by health. W or the wall button in the placement view; drag to build, right-drag to
+  take down. A wall cell costs its health to cross, so a sealed keep makes foes bash the weakest wall
+  (cracked at 50%, broken at 15%, rubble at 0). Saved with the run.
+- **Foes** (`tools/hibit/ember_anim.py` rigs + `build_stand.py`; rules `scripts/ember_foes.gd`, `ls_rule` in enemies.tres):
+  Burrling, Chestnut Pilgrim, Bell Hare, Hollow Stag, Tea Sentinel, Granary Ox, Rain Caller, Gourd Monk, Pastepot,
+  Needlewing, Cloud Carp, Mirror Adept, Walking Shrine; bosses The Bell Below (chapter 2) and Abbess of the Veil
+  (chapter 3) at x2 model size. Chapter 1 ends with a crowned Granary Ox. Wave table `data/waves_ember.tres`.
+- **Card icons:** `art/ui/ls_icons/` (33 icons, one per Last Stand card), drawn by `StandShop.card_icon`.
+
 ## Last Stand only, with the hi-bit art (0.41)
 
 jan (2026-12-14) approved the Eastward-style "hi-bit" art with a Hades tone (page https://claude.ai/artifact/99oS8RYiTjRo6rLMWfhyrR:

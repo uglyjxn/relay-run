@@ -473,11 +473,16 @@ const WORLD := 1.0
 
 
 func height(key: String) -> float:
+	if not tex.has(key):
+		return 0.0  # hd2-only foes (0.42 Emberbrook) have no legacy sprite
 	return (tex[key] as Texture2D).get_size().y * WORLD * float(tex_scale.get(key, 1.0))
 
 
 ## Draw a sprite centred on pos (feet slightly below centre reads better top-down).
 func draw_sprite(ci: CanvasItem, key: String, pos: Vector2, flashing := false, flip := false, mod := Color.WHITE, scale: float = 1.0) -> void:
+	if not tex.has(key):
+		_draw_hd2_icon(ci, key, pos, flashing, flip, mod, scale)
+		return
 	var t: Texture2D = flash[key] if flashing else tex[key]
 	var ts: float = float(tex_scale.get(key, 1.0))
 	var size := t.get_size() * scale * ts
@@ -489,6 +494,23 @@ func draw_sprite(ci: CanvasItem, key: String, pos: Vector2, flashing := false, f
 		r.size.x = -r.size.x   # Godot mirrors in place when the width is negative
 	ci.draw_texture_rect(t, r, false, mod)
 
+
+
+## 0.42: foes that only exist as hd2 atlases (Emberbrook) have no legacy sprite: HUD icons and
+## corpses use the south-facing still, capped at 28 units tall so the x2 bosses fit an icon slot.
+func _draw_hd2_icon(ci: CanvasItem, key: String, pos: Vector2, flashing: bool, flip: bool, mod: Color, scale: float) -> void:
+	var k: String = key
+	if not tex.has(k):
+		var base: String = key + "_dk" if hd2.has(key + "_dk") else key
+		if not hd2.has(base):
+			return
+		k = String(dir_frame(base, 0.0, Vector2(0, 1))[0])
+		if not tex.has(k):
+			return
+		var hgt: float = (tex[k] as Texture2D).get_size().y * float(tex_scale.get(k, 1.0))
+		if hgt * scale > 28.0:
+			scale = 28.0 / hgt
+	draw_sprite(ci, k, pos, flashing, flip, mod, scale)
 
 
 # ================================================================ 0.16 tower motion

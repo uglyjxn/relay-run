@@ -277,6 +277,24 @@ The bot (`scripts/stand_bot.gd`, left out of the export) moves the lens at a cap
 field, cards, a free reroll, then lens levels) and arranges the field (best towers out). With `--shots=DIR` it saves
 shop_l1/5/9 and place_l5/9. Run several in parallel; a full 12-minute run takes ~4 minutes headless.
 
+### Emberbrook: pathfinding, walls and its own foes (0.42)
+
+- **Pathfinding** (`scripts/stand_path.gd`, class `StandPath`): only maps whose arena `stand` dict has `pathfind`
+  (cell, pad). `Balance.WALK_MASK` = `art/floors/<floor>_walk.png` (white = walkable; made by
+  `tools/hibit/stand/make_walk.py` from the scene's water mask + big prop footprints, which also writes `lane_ok`).
+  `Enemy._advance` hands ground foes to `Stand.path_advance`; flyers keep their radial lanes. The field is rebuilt
+  (Dijkstra, ~8k cells) when walls change; `Prof` section "stand path".
+- **Walls** (`scripts/stand_walls.gd`, class `StandWalls`, numbers `stand.walls`): posts on a grid round the keep,
+  `can_build` (edge, keep ellipse, walk mask, towers / wrecks), `build` / `remove` / `on_shop_open`, `hit` / `damage`,
+  `snapshot` / `apply`. Placement view input in `StandShop._wall_input` (W / button, drag, right-drag).
+  Art from `art/walls/manifest.json` (ChatGPT's placeholder; a reworked set drops in with the same keys).
+- **Emberbrook foes:** `ls_rule` in `enemies.tres` -> `scripts/ember_foes.gd` (`update` from `Stand.foe_update`,
+  `on_hit` from `Game.damage_enemy`, `on_death` from `Game._kill`, `zone_block` from `Game._on_zone_enter`,
+  `rate_mult` from `Game.attack_interval_mult`). Per-foe state in `Enemy.ls` (reset in `setup`). `big: true` makes
+  `Enemy.is_boss()` true for the two Emberbrook bosses (they walk like lane foes). Art: `tools/hibit/ember_anim.py`
+  (rigs, tagged feet, hops / glides / flaps, attacks) through `build_stand.py OUT <key>_dk,...`.
+- Tests: `--stand=test --map=ember` adds the river, bridge, wall cost / cap / refund / save and sealed-keep checks.
+
 ## Combat performance
 
 - 0.23: F9 / F10 and the Benchmark (see the 0.23 notes in CHANGELOG.md). Code times a system with
