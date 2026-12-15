@@ -46,7 +46,7 @@ func _ready() -> void:
 			endless_target = int(a.split("=")[1])
 		if a.begins_with("--skill="):
 			skill = clampf(float(a.split("=")[1]), 0.0, 1.0)
-	Sfx.muted = true
+	Sfx.muted = not OS.get_cmdline_user_args().has("--sound")   # 0.44b: --sound runs every sound hook
 	_log("mode=%s map=%s runner=%s seed=%d skill=%.2f" % [mode, Balance.MAP_ID, game.character, game.rng.seed, skill])
 
 

@@ -2,6 +2,24 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand sound rework (0.44b)
+
+jan (2026-12-15, after playtesting 0.43): "rework all sounds, they don't fit the vibe, no low quality audio cues, it needs
+to feel satisfying". His answers: combat and UI only (music stays), grounded and physical, CC0 recordings cut and layered
+with readability first and nothing harsh, crunchy kills with variation, parchment and leather UI, smart mixing. He marked
+all 58 sounds on the sound board as good (https://claude.ai/artifact/NDE37u3bHKZPwons7v85fY).
+
+- **New Last Stand sound bank** (`audio/sfx_ls/`, 112 WAVs) from 13 CC0 packs (Kenney, rubberduck, qubodup, artisticdude,
+  jaggedstone, ogrebane, starninjas; `tools/audio/cc0/SOURCES.md`), built by `tools/audio/cc0/build_ls.py`. Plays only in
+  Last Stand; Normal keeps its sounds.
+- **Every tower has its own attack voice**: Ballista latch and string, Bell struck bell, Mortar thump, Coil snap, Prism glass
+  tick, Spore Still wet puff, Kite Winch chain, C.D.S. cage clank (the last four were silent).
+- Kills: six crunchy variants (meaty pop, crunch, small bass hit), heavier elites and bosses. Soft round lens ticks that
+  still climb in pitch. New tower-hit and tower-down sounds, a stone-and-iron keep hit.
+- Shop and menus: parchment, cards and leather, short and dry.
+- **Smart mixing**: stacked copies get quieter, per-sound voice caps, big cues (specials, boss, wave start / clear, keep hit,
+  tower down) duck everything else for a moment, limiter on the SFX bus.
+
 ## Last Stand: zoom out, packs, roads, transitions (0.44)
 
 jan's playtest of 0.43 (2026-12-15): it felt cramped with many foes, too hard "in a way where it's hard to have fun",

@@ -33,6 +33,25 @@ All sound and music is original and made procedurally by the scripts in `tools/a
   succession climb in pitch. Every menu button clicks.
 - Mix trims per sound are in `scripts/sfx.gd` (`TRIM`).
 
+### Last Stand sound bank (0.44b)
+
+jan (2026-12-15): the old sounds "don't fit the vibe", wanted grounded and physical (wood, iron, stone, flesh), CC0
+recordings cut and layered, readable and never harsh, crunchy kills with variation, parchment and leather UI, smart mixing,
+music kept. Sound board he approved in full: https://claude.ai/artifact/NDE37u3bHKZPwons7v85fY
+
+- `audio/sfx_ls/` (58 sounds, 112 WAVs) is built by `python3 tools/audio/cc0/build_ls.py SRC audio/sfx_ls [names]` from the
+  13 CC0 packs listed in `tools/audio/cc0/SOURCES.md` (kept in `piss1\_sound_src\`, which has a `.gdignore`). Recipes layer
+  2-4 recordings plus own synth layers (sub thumps, crackle, blast noise); every sound is darkened, tail-shortened and
+  levelled to a K-weighted loudness tier (`TIER`), peaks limited. Levels are baked in: no `TRIM` for this bank.
+- While `Balance.MODE == "stand"`, `Sfx` plays a name from this bank when it has it, otherwise the old one. Normal is unchanged.
+  Names only in this bank (`Sfx.LS_ONLY`): `shot_<kind>` (every tower's attack, played by `Tower`; the old shoot / pulse /
+  lob / zap calls step aside when the bank has the tower's shot), `lens_tick`, `tower_hit`, `tower_wreck`.
+- Smart mixing (both modes): a copy of the same sound inside 120 ms plays 2.5 dB quieter per copy (down to -9), each
+  name has a voice cap (`MAX_SAME`, the oldest copy is cut), `BIG` cues play on "SFX" and duck the "SFXSmall" bus by
+  5 dB (0.18 s hold, 0.35 s release), a hard limiter (-1 dB) sits on "SFX". 32 voices.
+- `python3 tools/audio/cc0/wave_mix.py audio/sfx_ls OUT.wav [--old]` renders a 30 s busy wave with these rules
+  (`--old` with `audio/sfx` for the 0.43 sounds). `--stand=bot --sound` runs a bot with sound on (every hook fires).
+
 ## Map maker (0.26)
 
 A dev tool for Claude (and anyone with Python 3 + numpy + Pillow + scipy, and Godot for the lit render). A map is a
@@ -156,7 +175,7 @@ godot --headless --fixed-fps 60 -- --test=daynight   # floor layers load, step e
 godot --headless --fixed-fps 60 -- --test=qol        # 0.7 fixes: bottom planters clear of the bar, sell/restart/new-run confirmation,
                                                      #   draft saved on wave clear + continue, Esc in draft, rebinding conflicts, speed setting
 godot --fixed-fps 60 -- --test=uishots --shots=DIR   # needs a window: screenshots of every HUD state for a UI check
-godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders
+godot --headless --fixed-fps 60 -- --test=audio      # sounds and loops load, buses, coin pitch chain, music follows the run, sliders, LS bank + smart mixing
 godot --headless --fixed-fps 60 -- --test=foes28     # 0.28: Kilnback shell / sprint, Standardbearer rally + break, Threadkeeper lines (trip, dash cut, owner dies), Tollwing loot
 godot --headless --fixed-fps 60 -- --test=newfoes    # Broodsack -> Mites, Sapper keg (jams / stamped), Glimmer fade + runner hold
 godot --headless --fixed-fps 60 -- --test=characters # 0.13: eight runners (0.32), every kit part of the first four, save keeps the runner, select screen
