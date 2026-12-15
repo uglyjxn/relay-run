@@ -121,6 +121,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - 0.41 (jan 2026-12-14): the build is Last Stand-only: `maps.tres` -> `stand_only` (`Balance.STAND_ONLY`) makes the title
   offer only Continue (stand save) / Last Stand / Settings / Quit. Normal's code stays and its suites still run (autopilot
   turns the flag off for `--test=` suites except `titleshots` / `standonly`). Set `stand_only` false to bring Normal back.
+- 0.42 (jan 2026-12-15): Emberbrook (ChatGPT's map, foes, card icons; my lane-fixed layout jan kept "as is"). Foes there
+  pathfind (`scripts/stand_path.gd`): no water, bridges ok; towers never block a path (foes attack them instead);
+  walls do (`scripts/stand_walls.gd`, 15 g, 12 a shop). The 15 foes keep ChatGPT's look (jan: no dark pass); their
+  Last Stand rules are in `scripts/ember_foes.gd` (doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX). Bosses are
+  rendered at x2 (Breaker size). Wall art is a placeholder: jan is having it reworked, keep the art data-driven.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

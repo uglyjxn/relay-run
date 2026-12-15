@@ -59,6 +59,7 @@ var BUILD_MASK: Image = null
 ## 0.27 cliff moves: where the runner climbs / hops (art/floors/<floor>_cliff.png from the map maker, 2 world units
 ## per texel): r = on a cliff face, g = height above the foot of the face (0..1), b = face height in world units / 64.
 var CLIFF_MASK: Image = null
+var WALK_MASK: Image = null   # 0.42 Last Stand pathfinding: where ground foes can walk (<floor>_walk.png)
 
 # ---------------------------------------------------------------- towers (data/towers.tres)
 var TOWER_ORDER: Array = []
@@ -223,6 +224,9 @@ func select_map(id: String) -> void:
 	BUILD_MASK = null
 	if bool(a.get("build_mask", false)) and FLOOR != "":
 		BUILD_MASK = load("res://art/floors/%s_build.png" % FLOOR) as Image
+	WALK_MASK = null
+	if (a.get("stand", {}) as Dictionary).has("pathfind") and FLOOR != "":
+		WALK_MASK = load("res://art/floors/%s_walk.png" % FLOOR) as Image
 	CLIFF_MASK = null
 	if bool(a.get("cliff_mask", false)) and FLOOR != "":
 		CLIFF_MASK = load("res://art/floors/%s_cliff.png" % FLOOR) as Image

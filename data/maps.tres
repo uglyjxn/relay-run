@@ -81,6 +81,14 @@ data = {
 "name": "Ashen Court",
 "waves": "res://data/waves_stand.tres"
 }, {
+"arena": "res://data/arena_ember.tres",
+"desc": "Emberbrook, an autumn hamlet on a river. Its own folk come for the keep: they walk round the water and over the bridge, and you can wall them in. Hold for twelve minutes and three bosses. Then Endless.",
+"id": "ember",
+"mode": "stand",
+"tier": "Intermediate",
+"name": "Emberbrook",
+"waves": "res://data/waves_ember.tres"
+}, {
 "arena": "res://data/arena_stand.tres",
 "desc": "Hollow Hill, a barrow hill at dusk. No roads: foes come from every side and break your towers first. Hold the Black Keep with the lens for twelve minutes and three bosses. Then Endless.",
 "id": "hollow",

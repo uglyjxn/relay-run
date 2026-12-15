@@ -1,4 +1,4 @@
-# chud-run (alpha 0.41)
+# chud-run (alpha 0.42)
 
 **A top-down tower-defense roguelite where you are the relay.** Between waves you build towers anywhere off the
 road. During a wave they shoot on their own, but their big special attacks only fire when *you* run into them.
@@ -261,6 +261,7 @@ Only the versions where the look changed. Click a picture for a bigger view.
 
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
+- **0.42:** A fourth Last Stand map, Emberbrook, with its own 15 foes and 3 new bosses. Foes there find their way round the river and over the bridge, and you can build walls (W in the placement view) to steer them. Shop cards have their own icons.
 - **0.41:** Last Stand only: new hand-pixel art for every runner, foe, tower (with a look per merge level) and the keep, walk and attack animations, two new maps (Hearthwick, Ashen Court). The title offers only Last Stand for now.
 - **0.40:** Last Stand rework: XP and levels from every kill, a full-screen pixel-art shop on each level-up (towers
   and cards, rerolls, freeze), towers merge 3 into 1 along their own paths, and a bench to keep them on. The Last Stand title button has its own sealed look.

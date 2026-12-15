@@ -370,10 +370,12 @@ func menu_item_rect(i: int, n: int) -> Rect2:
 				var si: int = 2 if SaveGame.exists(slot) else 1
 				if Balance.STAND_ONLY:
 					si = 1 if SaveGame.exists(slot) else 0
+				# 0.42: in the Last Stand-only build the seal button sits right under Continue's save line: more air
+				var extra: float = 6.0 if Balance.STAND_ONLY and SaveGame.exists(slot) else 0.0
 				if i == si:
-					y += 6.0
+					y += 6.0 + extra
 				elif i > si:
-					y += 16.0
+					y += 16.0 + extra
 			return Rect2(232, y, 176, 23)
 		"pause":
 			return Rect2(36, 104 + i * 19, 236, 16)
