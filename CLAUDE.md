@@ -135,6 +135,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   `hollow_hill_ls.py`; keep map and unit pixel size the same), waves are packs with per-wave foe unlocks
   (`stand.packs`), all LS maps pathfind with a road preference (`<floor>_road.png`, `offroad`, `loose`), in-game
   screens fade and slide (`Hud._update_transition`). jan found 0.43 too hard: bots read far easier than he plays.
+- UI-Kit (jan 2026-12-15): ChatGPT makes UI art in `piss1\Claude-Handoff\UI-Kit` (built from `tools/ui_handoff/`,
+  docs/DEVELOPMENT.md "UI-Kit handoff"). A pack goes live only after jan picks it; install with `tools/ui_art/import_ui_pack.py`.
+  A new UI piece the game draws from a PNG gets a slot in `build_handoff.py` so outside artists can replace it.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 
