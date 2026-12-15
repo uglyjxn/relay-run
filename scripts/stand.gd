@@ -893,7 +893,10 @@ func _update_ticks(dt: float) -> void:
 	last_hits = hits
 	var pitch: float = game.tf.lens_tick(hits)   # 0.43: ticks that keep hitting climb in pitch
 	if hits > 0:
-		Sfx.play("thump", (1.5 + minf(hits, 10) * 0.05) * pitch, 0.03)
+		if Sfx.has_sound("lens_tick"):   # 0.44 Last Stand bank
+			Sfx.play("lens_tick", (1.0 + minf(hits, 10) * 0.03) * pitch, 0.03)
+		else:
+			Sfx.play("thump", (1.5 + minf(hits, 10) * 0.05) * pitch, 0.03)
 
 
 var _twin: Vector2 = Vector2(320, 120)   # Twin Lens: a smaller lens that trails the cursor
@@ -1333,6 +1336,7 @@ func damage_tower(t: Tower, amount: float, from: Enemy) -> void:
 		return
 	t.hp -= amount
 	t.hurt_t = 0.15
+	Sfx.play("tower_hit", 1.0, 0.08)   # 0.44 (Last Stand bank only)
 	game.tf.on_tower_hit(t, amount, from)   # 0.43 Thorned
 	if has("ls_thornwall") and from != null and not from.dead:
 		from.core_reflect += amount * aug_v("ls_thornwall", "mult", 0.5)
@@ -1360,7 +1364,10 @@ func wreck(t: Tower) -> void:
 	game.fx.smoke(t.position, 6, Color(0.2, 0.18, 0.22, 0.7), 10.0, 18.0, 5.0, 1.4)
 	game.fx.text(t.position + Vector2(0, -26), "TOWER DOWN", Color("ff6a5a"), 8, 1.4)
 	game.add_shake(5.0)
-	Sfx.play("boom", 0.8)
+	if Sfx.has_sound("tower_wreck"):   # 0.44 Last Stand bank
+		Sfx.play("tower_wreck")
+	else:
+		Sfx.play("boom", 0.8)
 	t.queue_redraw()
 
 

@@ -4104,7 +4104,7 @@ func _test_audio() -> void:
 	check(missing.is_empty(), "All %d sound effects load (missing: %s)" % [Sfx.NAMES.size(), ", ".join(missing)])
 	check(Sfx.streams["hit"] is AudioStreamRandomizer and (Sfx.streams["hit"] as AudioStreamRandomizer).streams_count == 3, "Hits pick from 3 variants")
 	check(AudioServer.get_bus_index("Music") > 0 and AudioServer.get_bus_index("SFX") > 0, "Music and SFX buses exist")
-	check(Sfx.players[0].bus == "SFX", "Sound effects play on the SFX bus")
+	check(Sfx.players[0].bus in ["SFX", Sfx.SMALL_BUS] and AudioServer.get_bus_send(AudioServer.get_bus_index(Sfx.SMALL_BUS)) == "SFX", "Sound effects play on the SFX bus")
 	var tracks: Array[String] = ["menu", "boss"]
 	var steps: Array = Balance.DAY_NIGHT.get("steps", [])
 	for i in steps.size():
@@ -4120,10 +4120,10 @@ func _test_audio() -> void:
 	Sfx._coin_last = -10.0
 	Sfx.muted = false
 	Sfx.play("coin", 1.0, 0.0)
-	var p0: float = Sfx.players[posmod(Sfx._next - 1, Sfx.VOICES)].pitch_scale
+	var p0: float = Sfx.last_player.pitch_scale
 	Sfx.play("coin", 1.0, 0.0)
 	Sfx.play("coin", 1.0, 0.0)
-	var p2: float = Sfx.players[posmod(Sfx._next - 1, Sfx.VOICES)].pitch_scale
+	var p2: float = Sfx.last_player.pitch_scale
 	check(p2 > p0 * 1.2, "Quick coin pickups climb in pitch (%.2f -> %.2f)" % [p0, p2])
 	Sfx.muted = true
 	# music follows the game: build = muffled, wave = open, boss theme while the boss lives

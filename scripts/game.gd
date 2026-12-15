@@ -3665,7 +3665,8 @@ func tower_basic_attack(t: Tower) -> bool:
 					b2.vis = muzzle - b2.position
 					if t.lvl(0) >= 1:
 						b2.pierce_left = int(t.tv(0, 1, "pierce"))
-			Sfx.play("shoot", randf_range(0.95, 1.05), 0.06)
+			if not Sfx.has_sound("shot_ballista"):   # 0.44: Last Stand plays shot_<kind> from Tower
+				Sfx.play("shoot", randf_range(0.95, 1.05), 0.06)
 			return true
 		"bell":
 			var any: bool = false
@@ -3687,7 +3688,8 @@ func tower_basic_attack(t: Tower) -> bool:
 				fx.ring(t.position, 6.0, bell_radius(t), 0.5, Color("f4d24a", 0.7), 1.0)
 				if t.lvl(1) >= 2:
 					fx.ring(t.position, 4.0, bell_radius(t) * 0.8, 0.4, Color("a0f0a0", 0.6), 1.0)
-				Sfx.play("pulse", 1.0, 0.2)
+				if not Sfx.has_sound("shot_bell"):   # 0.44: Last Stand plays shot_<kind> from Tower
+					Sfx.play("pulse", 1.0, 0.2)
 			return any
 		"mortar":
 			if stand_on() and not t.turret and tf.mortar_stomp(t):
@@ -3700,7 +3702,8 @@ func tower_basic_attack(t: Tower) -> bool:
 			var s: Shell = new_shell()
 			var aoe_b: float = float(d["aoe"]) * (aug.v("big_payload", "aoe_mult") if has_upgrade("big_payload") else 1.0) * p36.shell_aoe_mult(t)
 			s.setup(self, t, t.position + t.muzzle(), best.position + lead, float(d["flight"]), float(d["damage"]) * dmg_mult, aoe_b, false)
-			Sfx.play("lob", 1.0, 0.1)
+			if not Sfx.has_sound("shot_mortar"):   # 0.44: Last Stand plays shot_<kind> from Tower
+				Sfx.play("lob", 1.0, 0.1)
 			return true
 		"cds":
 			return _cds_throw(t)
@@ -3737,7 +3740,8 @@ func tower_basic_attack(t: Tower) -> bool:
 					e.stun(aug.v("grounded", "stun_flyer") if e.is_flying() else aug.v("grounded", "stun"))
 			fx.lightning(pts, Color("5ad2ff"), 0.12)
 			kit.rod_arc(t, cdmg)
-			Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
+			if not Sfx.has_sound("shot_coil"):   # 0.44: Last Stand plays shot_<kind> from Tower
+				Sfx.play("zap", randf_range(0.9, 1.2), 0.08)
 			return true
 		"prism":
 			return _prism_tick(t, dmg_mult)
