@@ -135,6 +135,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
   `hollow_hill_ls.py`; keep map and unit pixel size the same), waves are packs with per-wave foe unlocks
   (`stand.packs`), all LS maps pathfind with a road preference (`<floor>_road.png`, `offroad`, `loose`), in-game
   screens fade and slide (`Hud._update_transition`). jan found 0.43 too hard: bots read far easier than he plays.
+- 0.44b sounds (jan 2026-12-15, board https://claude.ai/artifact/NDE37u3bHKZPwons7v85fY): Last Stand plays `audio/sfx_ls/`
+  (CC0 recordings + own synth layers, `tools/audio/cc0/build_ls.py`, sources in `SOURCES.md`; never hand-edit the WAVs).
+  jan: grounded and physical, readable, never harsh, no melodies or echo in UI; music unchanged. A new tower needs a
+  `shot_<kind>` recipe; big cues go in `Sfx.BIG`. Keep the smart mixing (stack, caps, duck, limiter). Only CC0 sources:
+  kenney.nl and opengameart.org forbid AI fetching, so jan downloads packs by hand.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

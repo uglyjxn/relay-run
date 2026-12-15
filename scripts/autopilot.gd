@@ -4105,6 +4105,32 @@ func _test_audio() -> void:
 	check(Sfx.streams["hit"] is AudioStreamRandomizer and (Sfx.streams["hit"] as AudioStreamRandomizer).streams_count == 3, "Hits pick from 3 variants")
 	check(AudioServer.get_bus_index("Music") > 0 and AudioServer.get_bus_index("SFX") > 0, "Music and SFX buses exist")
 	check(Sfx.players[0].bus in ["SFX", Sfx.SMALL_BUS] and AudioServer.get_bus_send(AudioServer.get_bus_index(Sfx.SMALL_BUS)) == "SFX", "Sound effects play on the SFX bus")
+	# 0.44b: the Last Stand bank (audio/sfx_ls) covers every name it plays, only while Last Stand runs
+	var ls_missing: Array[String] = []
+	for sname: String in Sfx.LS_ONLY + ["kill", "hit", "core_hit", "ui_click", "pick", "reroll", "wave_start"]:
+		if not Sfx.streams_ls.has(sname):
+			ls_missing.append(sname)
+	check(ls_missing.is_empty(), "Last Stand sound bank loads (%d sounds, missing: %s)" % [Sfx.streams_ls.size(), ", ".join(ls_missing)])
+	check((Sfx.streams_ls["kill"] as AudioStreamRandomizer).streams_count == 6, "Last Stand kills pick from 6 variants")
+	var mode0: String = Balance.MODE
+	Balance.MODE = ""
+	var normal_ok: bool = not Sfx.has_sound("shot_ballista") and Sfx._stream_for("kill") == Sfx.streams["kill"]
+	Balance.MODE = "stand"
+	var stand_ok: bool = Sfx.has_sound("shot_ballista") and Sfx._stream_for("kill") == Sfx.streams_ls["kill"]
+	Balance.MODE = mode0
+	check(normal_ok and stand_ok, "Normal keeps its sounds, Last Stand plays its own bank")
+	Sfx._duck_until = -10.0
+	Sfx.muted = false
+	Sfx.play("special_bell", 1.0, 0.0)
+	var ducked: bool = Sfx._duck_until > Time.get_ticks_msec() / 1000.0 and Sfx.last_player.bus == "SFX"
+	Sfx.play("thump", 1.0, 0.0)
+	var small_bus: bool = Sfx.last_player.bus == Sfx.SMALL_BUS
+	var g1: float = Sfx.last_player.volume_db
+	Sfx.play("thump", 1.0, 0.0)
+	var g2: float = Sfx.last_player.volume_db
+	Sfx.muted = true
+	check(ducked and small_bus, "Big cues duck the small sounds bus")
+	check(g2 < g1 - 2.0, "A stacked copy plays quieter (%.1f -> %.1f dB)" % [g1, g2])
 	var tracks: Array[String] = ["menu", "boss"]
 	var steps: Array = Balance.DAY_NIGHT.get("steps", [])
 	for i in steps.size():
