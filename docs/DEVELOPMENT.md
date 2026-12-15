@@ -354,6 +354,11 @@ jan points ChatGPT at `piss1\Claude-Handoff\UI-Kit` to make Last Stand UI art. T
   gives errors only for unusable files; style rules are warnings (jan wants variation).
 - Packs go into the game only after jan OKs them: `python3 tools/ui_art/import_ui_pack.py PACK [--variant V]` is a dry
   run; `--install --backup Desktop\piss1-removed\<date>_pre-ui-<pack>` writes the live slots into `art/ui/vault/`.
+- 0.45: jan picked ChatGPT's Mossbound "Soft Arcade" (delivered as `piss1\Claude-Handoff\Mossbound-UI\soft_arcade`: its own
+  layout, painted 2x panels in `illustrated/` + face masks). Its icons went into `art/ui/vault/` with the import tool; the
+  panels live in `tools/ui_art/soft_arcade/` and `python3 tools/ui_art/make_soft_ui.py` sizes them into `art/ui/soft/`
+  (9-slice, face translucency baked in, stored at 2x). The shop / HUD code places them (`StandShop.soft`,
+  `Hud._draw_soft_hud`); a new panel size is a new entry in `PANELS`. Small text goes through `StandShop.ft` (2x raster).
 
 ## Combat performance
 

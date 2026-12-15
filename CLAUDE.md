@@ -143,6 +143,11 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - UI-Kit (jan 2026-12-15): ChatGPT makes UI art in `piss1\Claude-Handoff\UI-Kit` (built from `tools/ui_handoff/`,
   docs/DEVELOPMENT.md "UI-Kit handoff"). A pack goes live only after jan picks it; install with `tools/ui_art/import_ui_pack.py`.
   A new UI piece the game draws from a PNG gets a slot in `build_handoff.py` so outside artists can replace it.
+- 0.45 Soft Arcade (jan 2026-12-15, round 2 of https://claude.ai/artifact/9Raz6LBWrE8qfqMCrP51LF): ChatGPT's Mossbound "Soft
+  Arcade" panels for the Last Stand shop and fight HUD (`StandShop.soft` from `art/ui/soft/`, made by
+  `tools/ui_art/make_soft_ui.py`; never hand-edit). Field visible behind the shop, panels in the corners in the fight
+  (`Hud._draw_soft_hud`). jan: bigger panels, a bit smaller text that stays readable (`StandShop.ft`, 2x raster),
+  anything we add on top stays subtle (muted colours, thin lines). The placement view keeps its old layout.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

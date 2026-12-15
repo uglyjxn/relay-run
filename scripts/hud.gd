@@ -497,20 +497,23 @@ func _draw_body() -> void:
 		draw_rect(Rect2(Vector2.ZERO, Balance.ARENA), Color(0.32, 0.34, 0.42, 0.28))
 	_draw_low_core()
 	_draw_warnings()
-	_draw_top_bar()
-	if game.state == Game.State.WAVE:
-		if game.stand_on():
-			game.stand.draw_clock(self)   # 0.39 Last Stand: the chapter clock with the boss mark
-		else:
-			_draw_wave_progress()
-	_draw_speed_button()
+	if _soft_hud():
+		_draw_soft_hud()   # 0.45 Soft Arcade: Last Stand's fight HUD (panels in the corners, no bars)
+	else:
+		_draw_top_bar()
+		if game.state == Game.State.WAVE:
+			if game.stand_on():
+				game.stand.draw_clock(self)   # 0.39 Last Stand: the chapter clock with the boss mark
+			else:
+				_draw_wave_progress()
+		_draw_speed_button()
 	_draw_boss_bar()
 	if game.stand_on() and game.stand.phase == "place":
 		game.stand.shop.draw_place(self)   # 0.40 Last Stand: the field with the bench
 	elif game.state == Game.State.BUILD:
 		if not game.stand_on():
 			_draw_build_bar()
-	else:
+	elif not _soft_hud():
 		_draw_wave_bar()
 	_draw_banner()
 	if game.player.ko_t > 0.0 and game.state == Game.State.WAVE:
@@ -535,7 +538,167 @@ func _draw_body() -> void:
 # ------------------------------------------------------------ top bar
 ## Game speed toggle in the top-right corner of the top bar (alpha 0.6).
 func speed_rect() -> Rect2:
+	if _soft_hud():
+		return Rect2(256, 332, 25, 10)   # 0.45 Soft Arcade: inside the lens panel (166, 314, 124, 34)
 	return Rect2(604, 4, 32, 14)
+
+
+## 0.45 Soft Arcade (jan 2026-12-15, round 2 of https://claude.ai/artifact/9Raz6LBWrE8qfqMCrP51LF): Last Stand's fight HUD
+## is ChatGPT's "lower-corner wings": keep bottom-left, lens / gold / speed beside it, the wave chip top centre and
+## the tower cards bottom-right. Panels from art/ui/soft (StandShop.soft). The shop and placement views draw their own.
+func _soft_hud() -> bool:
+	return game != null and game.stand_on() and game.stand.waves_mode() and game.stand.phase != "shop" and game.stand.phase != "place" \
+		and game.state != Game.State.VICTORY and game.state != Game.State.DEFEAT
+
+
+func _draw_soft_hud() -> void:
+	var st: Stand = game.stand
+	var txt_c: Color = Color("ece2d6")
+	var mute: Color = StandShop.MUTE
+	var lens_c: Color = Color("aad6e4")
+	# wave chip: WAVE n/10, the clock, the trophy row and a hairline of the wave's time
+	var r: Rect2 = Rect2(248, 6, 144, 26)
+	StandShop.soft(self, "wave", r)
+	var endless: bool = game.wave_index >= st.chapters()
+	var ws: String = ("ENDLESS %d" % (game.wave_index + 1 - st.chapters())) if endless else "WAVE %d/%d" % [mini(game.wave_index + 1, st.chapters()), st.chapters()]
+	StandShop.ft(self, r.position + Vector2(10, 13), ws, 9, StandShop.SOFT_GOLD)
+	var tt: float = game.wave_time if game.state == Game.State.WAVE else 0.0
+	StandShop.ft(self, r.position + Vector2(r.size.x - 10, 13), "%d:%02d" % [int(tt) / 60, int(tt) % 60], 9, txt_c, HORIZONTAL_ALIGNMENT_RIGHT)
+	st.draw_trophies_soft(self, r.position + Vector2(16, 19), game.wave_index if game.state == Game.State.WAVE else -1, 7.0)
+	if game.state == Game.State.WAVE:
+		var pr: Rect2 = Rect2(r.position.x + 90, r.position.y + 18, 44, 2)
+		draw_rect(pr, Color(0, 0, 0, 0.45))
+		draw_rect(Rect2(pr.position, Vector2(pr.size.x * clampf(game.wave_time / st.chapter_time(), 0.0, 1.0), pr.size.y)), Color(0.8, 0.42, 0.3, 0.75))
+		if st.is_boss_wave():
+			var bx: float = pr.position.x + pr.size.x * clampf(st.boss_at() / st.chapter_time(), 0.0, 1.0)
+			draw_rect(Rect2(bx - 0.5, pr.position.y - 1, 1, 4), Color(1, 0.55, 0.4, 0.9) if st.chiefs_spawned else Color(0.93, 0.85, 0.78, 0.8))
+		if game.wave_time > st.chapter_time() and not st.routed:
+			StandShop.ft(self, Vector2(320, 42), "OVERTIME", 7, Color("ff7a6a", 0.6 + 0.4 * sin(anim * 6.0)), HORIZONTAL_ALIGNMENT_CENTER)
+	# keep (no XP bar)
+	r = Rect2(10, 312, 150, 36)
+	StandShop.soft(self, "keep", r)
+	StandShop.soft_icon(self, "keep_icon", r.position + Vector2(15, 11))
+	StandShop.ft(self, r.position + Vector2(25, 15), "KEEP", 8, txt_c)
+	StandShop.ft(self, r.position + Vector2(r.size.x - 10, 15), "%d / %d" % [ceili(game.core_hp), int(game.core_max())], 8, txt_c, HORIZONTAL_ALIGNMENT_RIGHT)
+	var k: float = clampf(game.core_hp / game.core_max(), 0.0, 1.0)
+	var br: Rect2 = Rect2(r.position.x + 9, r.position.y + 21, r.size.x - 18, 5)
+	draw_rect(br, Color(0.04, 0.03, 0.04, 0.8))
+	var kc: Color = Color(0.36, 0.69, 0.75) if k > 0.35 else Color("e0605a")
+	if game.core_flash > 0.0:
+		kc = Color.WHITE
+	draw_rect(Rect2(br.position + Vector2(1, 1), Vector2((br.size.x - 2) * k, 3)), kc)
+	if game.core_shield > 0.0:
+		draw_rect(Rect2(br.position + Vector2(1, 1), Vector2((br.size.x - 2) * clampf(game.core_shield / game.core_max(), 0.0, 1.0), 1)), Color("c8e8ff"))
+	# lens / gold / speed
+	r = Rect2(166, 314, 124, 34)
+	StandShop.soft(self, "lens", r)
+	StandShop.ft(self, r.position + Vector2(9, 14), st.lens_chip(), 8, lens_c)
+	purse_pos = r.position + Vector2(13, 23)
+	_coin(purse_pos - Vector2(0, roundf(gold_pulse * 1.5)))
+	var gs: String = str(shown_gold())
+	StandShop.ft(self, r.position + Vector2(19, 27), gs, 9, GOLD.lerp(Color.WHITE, gold_pulse * 0.8))
+	var gx: float = r.position.x + 22 + StandShop.fw(gs, 9)
+	if gold_gain > 0:
+		StandShop.ft(self, Vector2(gx, r.position.y + 27), "+%d" % gold_gain, 7, Color(0.62, 0.84, 0.54, clampf(gold_gain_t * 2.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_LEFT, false)
+	var loose: int = game.coins.value_on_field()
+	if loose > 0:
+		StandShop.ft(self, Vector2(r.position.x + 62, r.position.y + 27), "%d loose" % loose, 7, Color(GOLD, 0.6), HORIZONTAL_ALIGNMENT_LEFT, false)
+	_draw_soft_speed()
+	# set badges (top left) and live card states (top right)
+	_draw_soft_sets(Vector2(8, 6), 236.0)
+	# tower cards bottom-right: icon, cooldown pie, seconds or GO (ready first, then the soonest)
+	_draw_soft_towers()
+
+
+func _draw_soft_speed() -> void:
+	var r: Rect2 = speed_rect()
+	r.position += _press_off(r)
+	var fast: bool = game.game_speed > 1
+	var hover: bool = r.has_point(get_local_mouse_position())
+	draw_rect(r, Color(0.07, 0.055, 0.07, 0.43) if not fast else Color(GOLD, 0.18))
+	draw_rect(r, Color(0.43, 0.38, 0.42, 0.55) if not (fast or hover) else Color(StandShop.SOFT_GOLD, 0.7), false, 1.0)
+	for i in 2:
+		var x0: float = r.position.x + 4 + i * 4
+		var col: Color = StandShop.MUTE if not fast else StandShop.SOFT_GOLD
+		if i == 1 and not fast:
+			col = Color(col, 0.6)
+		draw_colored_polygon(PackedVector2Array([Vector2(x0, r.position.y + 2.5), Vector2(x0 + 4, r.position.y + 5), Vector2(x0, r.position.y + 7.5)]), col)
+	StandShop.ft(self, r.position + Vector2(14, 8), "x%d" % game.game_speed, 7, StandShop.SOFT_GOLD if fast else StandShop.MUTE, HORIZONTAL_ALIGNMENT_LEFT, false)
+
+
+func _draw_soft_sets(p: Vector2, max_w: float) -> void:
+	var x: float = p.x
+	var hover_badge: String = ""
+	var hover_rect: Rect2 = Rect2()
+	for tag: String in Balance.SETS.keys():
+		if game.aug.tag_count(tag) <= 0:
+			continue
+		var bw: float = _set_badge_width(tag, true)
+		if x + bw > p.x + max_w:
+			break
+		var brr: Rect2 = Rect2(x, p.y, bw, 12)
+		_draw_set_badge(tag, brr, true)
+		if brr.has_point(get_local_mouse_position()):
+			hover_badge = tag
+			hover_rect = brr
+		x += bw + 3
+	var cx: float = 632.0
+	for chip: Array in game.aug.status_chips():
+		var s: String = chip[0]
+		var w: float = StandShop.fw(s, 7) + 6.0
+		if cx - w < 400.0:
+			break
+		cx -= w
+		draw_rect(Rect2(cx, p.y, w, 12), Color(0.12, 0.1, 0.16, 0.6))
+		StandShop.ft(self, Vector2(cx + 3, p.y + 9), s, 7, chip[1], HORIZONTAL_ALIGNMENT_LEFT, false)
+		cx -= 3.0
+	if hover_badge != "":
+		var sd2: Dictionary = Balance.SETS[hover_badge]
+		var parts2: Array[String] = []
+		for td2: Dictionary in sd2["tiers"]:
+			parts2.append("%d: %s" % [int(td2["count"]), String(td2["desc"])])
+		_tooltip_below(hover_rect, "%s (%d owned).  %s" % [sd2["name"], game.aug.tag_count(hover_badge), "   ".join(parts2)])
+
+
+func _draw_soft_towers() -> void:
+	var order: Array[Tower] = []
+	order.assign(game.towers)
+	order.sort_custom(func(a: Tower, b: Tower) -> bool:
+		var ar: bool = a.is_ready() and a.jam_t <= 0.0
+		var br2: bool = b.is_ready() and b.jam_t <= 0.0
+		if ar != br2:
+			return ar
+		return a.cooldown + a.jam_t < b.cooldown + b.jam_t)
+	var nxt: Tower = game.next_ready_tower()
+	var rows: int = maxi(1, ceili(order.size() / 3.0))
+	var top: float = 325.0 - (rows - 1) * 25.0
+	for i in order.size():
+		var t: Tower = order[i]
+		var r: Rect2 = Rect2(474 + (i % 3) * 52, top + (i / 3) * 25, 50, 23)
+		var ready: bool = t.is_ready() and t.jam_t <= 0.0
+		StandShop.soft(self, "tcard", r)
+		var c: Color = t.color().lerp(Color(0.75, 0.72, 0.7), 0.3)
+		Art.draw_sprite(self, t.kind, r.position + Vector2(11, 12), false, false, Color.WHITE if ready else Color(0.65, 0.65, 0.7), 0.4)
+		var pc: Vector2 = r.position + Vector2(27, 11.5)
+		if t.jam_t > 0.0:
+			draw_circle(pc, 4.0, Color(0.6, 0.3, 0.1, 0.7))
+			StandShop.ft(self, r.position + Vector2(34, 15), "J", 7, Color("ff9a5a"), HORIZONTAL_ALIGNMENT_LEFT, false)
+		elif ready:
+			draw_circle(pc, 4.0, Color(c, 0.85))
+			StandShop.ft(self, r.position + Vector2(34, 15), "GO", 7, Color("ece2d6"), HORIZONTAL_ALIGNMENT_LEFT, false)
+		else:
+			var k: float = 1.0 - t.cooldown / maxf(0.01, t.cooldown_total)
+			draw_circle(pc, 4.0, Color(0.08, 0.07, 0.08, 0.65))
+			if k > 0.02:
+				var pts: PackedVector2Array = PackedVector2Array([pc])
+				for j in 17:
+					pts.append(pc + Vector2.from_angle(-PI / 2.0 + TAU * k * j / 16.0) * 4.0)
+				draw_colored_polygon(pts, Color(c, 0.65))
+			draw_arc(pc, 4.0, 0.0, TAU, 16, Color(c, 0.55), 1.0)
+			StandShop.ft(self, r.position + Vector2(35, 15), "%.0f" % ceilf(t.cooldown), 7, StandShop.MUTE, HORIZONTAL_ALIGNMENT_LEFT, false)
+		if t == nxt and ready:
+			draw_rect(r.grow(-1), Color(1, 1, 1, 0.25 + 0.2 * sin(anim * 6.0)), false, 1.0)
+	StandShop.ft(self, Vector2(630, top - 6), "foes %d" % game.enemies.size(), 8, StandShop.MUTE, HORIZONTAL_ALIGNMENT_RIGHT)
 
 
 func _draw_speed_button() -> void:
@@ -791,7 +954,7 @@ func _draw_boss_bar() -> void:
 	var b: Enemy = game.boss
 	if b == null or b.dead or game.state != Game.State.WAVE:
 		return
-	var r: Rect2 = Rect2(170, 25, 300, 9)
+	var r: Rect2 = Rect2(170, 38 if _soft_hud() else 25, 300, 9)   # 0.45: under the Soft Arcade wave chip
 	draw_rect(r.grow(1), Color(0, 0, 0, 0.85))
 	draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(b.hp / b.max_hp, 0.0, 1.0), r.size.y)), Color("c8502a"))
 	for m: Variant in b.def["switch_at"]:
