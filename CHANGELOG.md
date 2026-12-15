@@ -2,6 +2,22 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand only, with the hi-bit art (0.41)
+
+jan (2026-12-14) approved the Eastward-style "hi-bit" art with a Hades tone (page https://claude.ai/artifact/99oS8RYiTjRo6rLMWfhyrR:
+new designs, smooth walk + attack animations, the 8 redesigned foes, Hearthwick and Ashen Court) and asked to put it
+into Last Stand first, as a build that offers only Last Stand.
+
+- **Title:** `maps.tres` -> `stand_only` (Balance.STAND_ONLY): Continue (stand save) / Last Stand / Settings / Quit.
+  Normal's code is untouched and its suites still run (`--test=standonly` checks the menu).
+- **Art** (`tools/hibit/build_stand.py`, `stand_towers.py`, then `tools/art_b/install_game.py`): foes `<key>_dk` with 8-frame
+  walks and 6 attack frames (`Enemy` plays them on `attack_anim`), runners `<runner>_ls` (9 views, a still pose and the
+  attack when the keep shot fires), towers L1 / L2 / L3 (`_dk`, `_0_1_dk`, `_0_2_dk`: crenels, house banners, gold, one part
+  per merge name), the tall keep. Atlases carry `texel` 0.75 (Art reads it per key), `fps_k` and `atk`.
+- **Maps:** Hearthwick and Ashen Court, baked from the mock-up scenes (`tools/hibit/scenes/stand_floor.py`, Godot viewer,
+  `tools/hibit/stand/make_floor.py`). Props are in the floor, so `stand.lane_ok` keeps only the radial lanes that pass
+  no big prop (`Balance.stand_lane_at` finds a lane by angle). Hollow Hill stays as the third map.
+
 ## Last Stand rework: levels, the Iron Vault and merging (0.40)
 
 jan asked (2026-12-13) for a new Last Stand flow: every kill counts toward a level, a level-up opens a full-screen shop
