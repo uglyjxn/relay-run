@@ -367,8 +367,9 @@ func _place_bench(bi: int) -> bool:
 func _tests() -> void:
 	await get_tree().process_frame
 	var st: Stand = game.stand
-	check(Balance.MODE == "stand" and st.on(), "Hollow Hill loads in Last Stand mode")
-	check(Balance.LANES.size() == int(Stand.num("lanes", 64)), "radial lanes: %d" % Balance.LANES.size())
+	check(Balance.MODE == "stand" and st.on(), "the Last Stand map loads in Last Stand mode")
+	var lok: Array = Balance.STAND.get("lane_ok", [])
+	check(Balance.LANES.size() == (lok.size() if not lok.is_empty() else int(Stand.num("lanes", 64))), "radial lanes: %d" % Balance.LANES.size())
 	var ends_ok: bool = true
 	for lane: Array in Balance.LANES:
 		var last: Vector2 = lane[lane.size() - 1]
@@ -530,7 +531,9 @@ func _tests() -> void:
 			break
 		await get_tree().process_frame
 	check(st.phase == "shop", "after the push the shop opens (phase %s, t %.2f, paused %s)" % [st.phase, st.push_t, str(game.paused)])
-	check(walker.position.distance_to(Balance.CORE_POS) > 200.0 and not walker.dead, "foes were thrown back to the edge (%.0f from the keep)" % walker.position.distance_to(Balance.CORE_POS))
+	var wp: Vector2 = walker.position
+	var edge: float = minf(minf(wp.x, Balance.ARENA.x - wp.x), minf(wp.y, Balance.ARENA.y - wp.y))   # 0.41: the keep is off centre on the new maps
+	check(edge < 40.0 and not walker.dead, "foes were thrown back to the edge (%.0f from the screen edge)" % edge)
 	await _wait(0.5)
 	check(is_equal_approx(game.wave_time, wt), "the chapter clock stands still in the shop")
 	# rebuild a wreck for half its cost (in the shop)

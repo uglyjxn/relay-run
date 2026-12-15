@@ -2,3 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://wvq7aaa2pb3l"
+path="res://.godot/imported/ashct_build.png-91f8bb0870ae469b755e6f84c2567839.image"
+
+[deps]
+
+source_file="res://art/floors/ashct_build.png"
+dest_files=["res://.godot/imported/ashct_build.png-91f8bb0870ae469b755e6f84c2567839.image"]
+
+[params]
+

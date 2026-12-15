@@ -2,3 +2,13 @@
 
 importer="image"
 type="Image"
+uid="uid://cl1natt5q3sna"
+path="res://.godot/imported/hearth_lamps.png-687605d0a3d068aa72b20a027929ab10.image"
+
+[deps]
+
+source_file="res://art/floors/hearth_lamps.png"
+dest_files=["res://.godot/imported/hearth_lamps.png-687605d0a3d068aa72b20a027929ab10.image"]
+
+[params]
+
