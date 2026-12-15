@@ -17,6 +17,9 @@ var h: int = 0
 var origin: Vector2 = Vector2.ZERO
 var ground: PackedByteArray = PackedByteArray()   # 1 = walkable
 var goal: PackedByteArray = PackedByteArray()     # 1 = at the keep's foot ring
+var road: PackedByteArray = PackedByteArray()     # 0.44: 1 = on a road / the plaza (cheap to walk)
+var offroad: float = 1.0                          # 0.44: cost of a step off the roads (jan: foes keep to the roads)
+var loose: float = 0.0                            # 0.44: how far (world units) a foe drifts to its own side of the road
 var wall: PackedInt32Array = PackedInt32Array()   # index into wall_keys, or -1
 var wall_keys: Array[Vector2i] = []
 var dist: PackedFloat32Array = PackedFloat32Array()
@@ -27,12 +30,15 @@ var far: float = 900.0                            # progress = far - distance to
 
 func _init(cfg: Dictionary) -> void:
 	cell = float(cfg.get("cell", 6.0))
+	offroad = float(cfg.get("offroad", 1.0))
+	loose = float(cfg.get("loose", 0.0))
 	pad = float(cfg.get("pad", 24.0))
-	origin = Vector2(-pad, -pad)
-	w = int(ceil((Balance.ARENA.x + pad * 2.0) / cell))
-	h = int(ceil((Balance.ARENA.y + pad * 2.0) / cell))
+	origin = Balance.VIEW.position - Vector2(pad, pad)   # 0.44: the grid covers the camera's view
+	w = int(ceil((Balance.VIEW.size.x + pad * 2.0) / cell))
+	h = int(ceil((Balance.VIEW.size.y + pad * 2.0) / cell))
 	ground.resize(w * h)
 	goal.resize(w * h)
+	road.resize(w * h)
 	wall.resize(w * h)
 	dist.resize(w * h)
 	nxt.resize(w * h)
@@ -50,15 +56,30 @@ func _init(cfg: Dictionary) -> void:
 			goal[i] = 1 if q.length() <= 1.0 else 0
 			ground[i] = 1 if ok or goal[i] == 1 else 0
 			wall[i] = -1
+			road[i] = 1 if goal[i] == 1 or _on_road(p) else 0
+
+
+func _on_road(c: Vector2) -> bool:
+	var m: Image = Balance.ROAD_MASK
+	if m == null:
+		return true
+	var k: Vector2 = Vector2(m.get_width(), m.get_height()) / Balance.FLOOR_RECT.size
+	var q: Vector2 = (c - Balance.FLOOR_RECT.position) * k
+	var x: int = int(q.x)
+	var y: int = int(q.y)
+	if x < 0 or y < 0 or x >= m.get_width() or y >= m.get_height():
+		return false
+	return m.get_pixel(x, y).r > 0.5
 
 
 ## A cell is ground only when its whole square is walkable on the mask (so foes never clip a river bank).
 func _open(mask: Image, c: Vector2) -> bool:
-	var k: Vector2 = Vector2(mask.get_width(), mask.get_height()) / Balance.ARENA
-	var x0: int = int(floor((c.x - cell * 0.5) * k.x))
-	var x1: int = int(ceil((c.x + cell * 0.5) * k.x)) - 1
-	var y0: int = int(floor((c.y - cell * 0.5) * k.y))
-	var y1: int = int(ceil((c.y + cell * 0.5) * k.y)) - 1
+	var k: Vector2 = Vector2(mask.get_width(), mask.get_height()) / Balance.FLOOR_RECT.size
+	var o: Vector2 = Balance.FLOOR_RECT.position
+	var x0: int = int(floor((c.x - o.x - cell * 0.5) * k.x))
+	var x1: int = int(ceil((c.x - o.x + cell * 0.5) * k.x)) - 1
+	var y0: int = int(floor((c.y - o.y - cell * 0.5) * k.y))
+	var y1: int = int(ceil((c.y - o.y + cell * 0.5) * k.y)) - 1
 	for y in range(maxi(0, y0), mini(mask.get_height() - 1, y1) + 1):
 		for x in range(maxi(0, x0), mini(mask.get_width() - 1, x1) + 1):
 			if mask.get_pixel(x, y).r <= 0.5:
@@ -137,6 +158,8 @@ func rebuild(wall_cost: Callable) -> void:
 			if ground[j] == 0:
 				continue
 			var step: float = 1.0 if k < 4 else 1.4142
+			if road[j] == 0:
+				step *= offroad
 			if k >= 4:
 				var a: int = y * w + nx
 				var b: int = ny * w + x

@@ -72,6 +72,9 @@ func _process(delta: float) -> void:
 		fails += 1
 		finish()
 		return
+	if mode == "queues":
+		_dump_queues()
+		return
 	if mode == "test" or mode == "menushots":
 		if not async_started:
 			async_started = true
@@ -86,6 +89,14 @@ func _process(delta: float) -> void:
 
 
 ## Wait `sec` seconds of game time (60 frames per second with --fixed-fps 60).
+## 0.44: wait out the short "cleared" beat after a wave (headless frames are short, so count by phase, not time).
+func _past_cleared(st: Stand) -> void:
+	for i in 6000:
+		if st.phase != "cleared":
+			return
+		await get_tree().process_frame
+
+
 func _wait(sec: float) -> void:
 	for i in maxi(1, int(round(sec * 60.0))):
 		await get_tree().process_frame
@@ -118,7 +129,7 @@ func _play(delta: float) -> void:
 		shot_pending = ""
 		shot_wait = 6
 		return
-	if st0.phase == "push":
+	if st0.phase == "push" or st0.phase == "cleared":
 		return
 	if st0.phase == "shop" or st0.phase == "place":
 		if endless_target > 0 and game.wave_index - st0.chapters() >= endless_target:
@@ -372,6 +383,8 @@ func _waves_checks(st: Stand, victim: Tower) -> void:
 	walker.place_on_lane(12, 200.0)
 	game.core_hp = 0.0
 	await _wait(0.2)
+	check(st.phase == "cleared", "the WAVE LOST banner gets a moment on the field before the shop (phase %s)" % st.phase)
+	await _past_cleared(st)
 	check(game.state == Game.State.BUILD and st.phase == "shop" and game.wave_index == w0 + 1, "a fallen keep loses the wave and opens the shop (state %d, phase %s, wave %d)" % [game.state, st.phase, game.wave_index])
 	check(st.trophies == t0 and st.results.size() >= 1 and st.results[st.results.size() - 1] == 0, "a lost wave pays no trophy")
 	check(walker.dead or not game.enemies.has(walker), "the foes leave when the wave is lost")
@@ -384,6 +397,7 @@ func _waves_checks(st: Stand, victim: Tower) -> void:
 	for e: Enemy in game.enemies:
 		e.dead = true
 	await _wait(0.3)
+	await _past_cleared(st)
 	check(st.trophies == t0 + 1 and st.phase == "shop", "a won wave pays a trophy (%d) and opens the shop" % st.trophies)
 	st.fight()
 	await _wait(0.2)
@@ -415,7 +429,7 @@ func _tests() -> void:
 	var q1: Array[Dictionary] = st.chapter_queue(0)
 	st._chapters.clear()
 	var q2: Array[Dictionary] = st.chapter_queue(0)
-	check(q1.size() > 30 and q1.size() == q2.size() and str(q1) == str(q2), "chapter 1 queue is seeded (%d foes)" % q1.size())
+	check(q1.size() > 10 and q1.size() == q2.size() and str(q1) == str(q2), "chapter 1 queue is seeded (%d foes)" % q1.size())
 	var chief: bool = false
 	for e: Dictionary in q1:
 		chief = chief or bool(e.get("chief", false))
@@ -612,6 +626,7 @@ func _tests() -> void:
 	await _wait(0.1)
 	game._kill(boss, false, false, null)
 	await _wait(0.2)
+	await _past_cleared(st)
 	if st.phase != "":
 		await _wait(1.0)
 		st.fight()
@@ -620,6 +635,7 @@ func _tests() -> void:
 		if game.wave_index >= wnext:
 			break
 		await _wait(0.5)
+		await _past_cleared(st)
 		if st.phase != "":
 			st.fight()
 	check(game.wave_index == wnext and (game.state == Game.State.WAVE or st.phase != ""), "then chapter 2 begins (state %d, phase %s)" % [game.state, st.phase])
@@ -650,6 +666,7 @@ func _path_tests(st: Stand) -> void:
 	var pf: StandPath = st.path
 	var w: StandWalls = st.walls
 	var sh: StandShop = st.shop
+	await _past_cleared(st)
 	if st.phase != "":
 		st.fight()
 	game.spawn_queue.clear()
@@ -666,6 +683,8 @@ func _path_tests(st: Stand) -> void:
 		if pf.dist_at(lane[0] as Vector2) >= StandPath.INF_D * 0.5:
 			reach = false
 	check(reach, "pathfinding: every spawn point has a way to the keep")
+	if Balance.MAP_ID != "ember" or not StandWalls.on():
+		return   # 0.44: every Last Stand map pathfinds; the river, bridge and wall checks are Emberbrook's
 	check(Balance.WALK_MASK != null and not pf.walkable(Vector2(80, 264)) and pf.walkable(Vector2(150, 160)), "the river is not walkable, the bridge is")
 	# a foe from the west crosses the river by the bridge, never through water
 	var west: int = Balance.stand_lane_at(PI)
@@ -726,7 +745,7 @@ func _path_tests(st: Stand) -> void:
 	e2.hp = e2.max_hp
 	var inside_early: bool = false
 	var hurt: bool = false
-	for _k2 in 60 * 60:
+	for _k2 in 60 * 120:   # 0.44: the spawn edge is further out (zoomed-out view)
 		await get_tree().process_frame
 		var full: int = 0
 		for p: Vector2i in w.posts:
@@ -760,3 +779,23 @@ func _menu_shots() -> void:
 	await _shot("menu_stand_runner")
 	finish()
 
+
+
+## 0.44: print every wave's queue (count, HP mass = sum of base HP x the wave's HP mult) to tune pack numbers.
+func _dump_queues() -> void:
+	var st: Stand = game.stand
+	var total: float = 0.0
+	for i in st.chapters():
+		game.wave_index = i
+		var q: Array[Dictionary] = st.chapter_queue(i)
+		var mass: float = 0.0
+		var kinds: Dictionary = {}
+		for e: Dictionary in q:
+			var k: String = String(e["type"])
+			mass += float(Balance.ENEMIES[k].get("hp", 10.0)) * float(e.get("hp", 1.0))
+			kinds[k] = int(kinds.get(k, 0)) + 1
+		mass *= st.hp_mult_at(st.minute_at(i, st.chapter_time() * 0.5)) * Balance.WAVE_HP_SCALE
+		total += mass
+		_log("wave %d: %d foes, hp mass %.0f  %s" % [i + 1, q.size(), mass, str(kinds)])
+	_log("total hp mass %.0f" % total)
+	get_tree().quit(0)

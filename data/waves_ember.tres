@@ -11,6 +11,22 @@ data = {
 "gap_mult": 1.0,
 "waves": [],
 "stand": {
+"packs": {
+"notes": "0.44 (jan 2026-12-15): see waves_stand.tres -> packs; Emberbrook's own foes in its own unlock order.",
+"unlock": [["burrling", "pilgrim"], ["bellhare", "needlewing"], ["pastepot", "gourdmonk"], ["sentinel", "cloudcarp"], [], ["raincaller", "stag"], ["ox"], ["mirroradept"], ["shrine"], []],
+"hp": [1.4, 1.6, 1.8, 2.0, 2.25, 2.45, 2.65, 2.9, 3.15, 3.5],
+"hp_after": 1.1,
+"size_lo": [4, 5, 5, 6, 6, 6, 7, 7, 8, 8],
+"size_hi": [6, 7, 8, 8, 9, 9, 10, 10, 10, 10],
+"gap": [2.2, 1.9, 1.7, 1.5, 1.9, 1.4, 1.2, 1.1, 1.0, 1.3],
+"two_sides": [0.1, 0.2, 0.3, 0.4, 0.3, 0.5, 0.55, 0.6, 0.65, 0.6],
+"crown": [0.0, 0.0, 0.0, 0.05, 0.05, 0.1, 0.12, 0.15, 0.18, 0.2],
+"first": 1.5,
+"member_gap": 0.22,
+"new_weight": 2.0,
+"slot_cost": 1.5,
+"boss_hp": 1.6,
+},
 "hp_ramp": [
 [
 0,

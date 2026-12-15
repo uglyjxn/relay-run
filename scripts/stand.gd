@@ -61,6 +61,7 @@ var phase: String = ""                   # "" fighting / "push" foes thrown back
 var push_t: float = 0.0
 var push_from: Dictionary = {}           # foe uid -> [start position, lane]
 var shop: StandShop
+var _sway_rng: RandomNumberGenerator = RandomNumberGenerator.new()   # 0.44: looks-only spread of foes over a road
 var path: StandPath = null               # 0.42: flow field on maps with stand.pathfind
 var walls: StandWalls
 var ember: EmberFoes                     # 0.42 Emberbrook foe rules
@@ -169,6 +170,15 @@ func path_advance(e: Enemy, step: float, speed: float) -> void:
 		game.charge_leak(e)
 		return
 	var target: Vector2 = s[0]
+	if path.loose > 0.0 and int(s[1]) < 0:
+		# 0.44 (jan: loose pathing, no rigid lines): each foe keeps to its own side of the road and sways a little,
+		# fading out near the keep so they still arrive at its foot
+		var dir: Vector2 = (target - e.position).normalized()
+		var near: float = clampf((e.position.distance_to(Balance.CORE_POS) - 40.0) / 60.0, 0.0, 1.0)
+		var off: float = (e.path_off + 0.25 * sin(game.run_time * 0.7 + e.path_off * 9.0)) * path.loose * near
+		var t2: Vector2 = target + dir.orthogonal() * off
+		if path.walkable(t2) and path._clear(e.position, t2):
+			target = t2
 	var to: Vector2 = target - e.position
 	var l: float = to.length()
 	if int(s[1]) >= 0 and ember.hop_wall(e, target):
@@ -311,6 +321,13 @@ static func _ramp(table: Array, m: float, growth: float) -> float:
 
 
 func hp_mult_at(m: float) -> float:
+	if packs_on():
+		# 0.44 (jan): a gentle per-wave HP list; later waves get harder through new foe types instead
+		var hl: Array = packs().get("hp", [])
+		var wi: int = game.wave_index
+		if hl.is_empty():
+			return 1.0
+		return float(hl[clampi(wi, 0, hl.size() - 1)]) * pow(float(packs().get("hp_after", 1.1)), maxi(0, wi - hl.size() + 1))
 	return _ramp(Balance.STAND_WAVES.get("hp_ramp", []), m, wnum("hp_growth", 1.2))
 
 
@@ -345,6 +362,91 @@ func chapter_def(i: int) -> Dictionary:
 	return {"name": name, "threat": String(b.get("threat", "")), "groups": [], "hp_mult": 1.0, "boss_name": String(b.get("name", ""))}
 
 
+## 0.44 (jan): waves come as packs of foes (stand -> packs in the waves table), each wave unlocking new foe types.
+func packs() -> Dictionary:
+	return Balance.STAND_WAVES.get("packs", {})
+
+
+func packs_on() -> bool:
+	return waves_mode() and not packs().is_empty()
+
+
+func _pv(key: String, i: int, fallback: float) -> float:
+	var a: Variant = packs().get(key, fallback)
+	if a is Array:
+		var arr: Array = a
+		return fallback if arr.is_empty() else float(arr[clampi(i, 0, arr.size() - 1)])
+	return float(a)
+
+
+## Foe types open in wave i (all unlocks up to it) and the ones new this wave.
+func pack_pool(i: int) -> Array:
+	var ul: Array = packs().get("unlock", [])
+	var all: Array[String] = []
+	var fresh: Array[String] = []
+	for w in mini(i + 1, ul.size()):
+		for k: Variant in ul[w]:
+			if not all.has(String(k)):
+				all.append(String(k))
+			if w == i:
+				fresh.append(String(k))
+	return [all, fresh]
+
+
+func _pack_slots(kind: String) -> float:
+	return clampf(cost_of(kind) / float(packs().get("slot_cost", 1.5)), 1.0, 4.0)
+
+
+func _pack_queue(i: int, out: Array[Dictionary], end_t: float) -> void:
+	var n: int = Balance.LANES.size()
+	var pool: Array = pack_pool(i)
+	var all: Array = pool[0]
+	var fresh: Array = pool[1]
+	if all.is_empty():
+		return
+	var t: float = float(packs().get("first", 1.5))
+	var fw: float = float(packs().get("new_weight", 3.0))
+	var crown_p: float = _pv("crown", i, 0.0)
+	while t < end_t:
+		var size: float = float(_rng.randi_range(int(_pv("size_lo", i, 4.0)), int(_pv("size_hi", i, 6.0))))
+		var li: int = _rng.randi_range(0, n - 1)
+		var li2: int = -1
+		if _rng.randf() < _pv("two_sides", i, 0.0):
+			li2 = (li + n / 4 + _rng.randi_range(0, n / 4) + n) % n
+		# the pack's members: weighted picks from the open types (new types more often), heavy foes take more room
+		if li2 >= 0:
+			size *= 2.0   # 0.44: a split pack is two full packs, one from each side
+		var kinds: Array[String] = []
+		var left: float = size
+		var guard: int = 0
+		while left > 0.5 and guard < 40:
+			guard += 1
+			var tot: float = 0.0
+			for k: String in all:
+				tot += fw if fresh.has(k) else 1.0
+			var roll: float = _rng.randf() * tot
+			var pick: String = String(all[0])
+			for k: String in all:
+				roll -= fw if fresh.has(k) else 1.0
+				if roll <= 0.0:
+					pick = k
+					break
+			var sl: float = _pack_slots(pick)
+			if sl > left + 0.5 and not kinds.is_empty():
+				continue
+			kinds.append(pick)
+			left -= sl
+		var crown: bool = _rng.randf() < crown_p
+		var st: float = t
+		var mg: float = float(packs().get("member_gap", 0.3))
+		for k in kinds.size():
+			var lane: int = li if li2 < 0 or k % 2 == 0 else li2
+			lane = (lane + _rng.randi_range(-1, 1) + n) % n
+			out.append({"t": st + (k / (2 if li2 >= 0 else 1)) * mg + _rng.randf() * 0.1, "type": kinds[k], "lane": lane,
+				"elite": crown and k == 0})
+		t += kinds.size() * mg / (2.0 if li2 >= 0 else 1.0) + _pv("gap", i, 5.0) + _rng.randf() * 1.5
+
+
 func cost_of(kind: String) -> float:
 	return float((Balance.STAND_WAVES.get("costs", {}) as Dictionary).get(kind, 1.0))
 
@@ -367,6 +469,9 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 		end_t = chapter_time() - wv("quiet_end", 6.0)   # 0.43: a plain wave spawns almost to its end
 	var next_cost: float = -1.0
 	var next_form: Dictionary = {}
+	if packs_on():
+		_pack_queue(i, out, end_t)
+		t = end_t   # the formation loop below is skipped
 	while t < end_t:
 		var m: float = minute_at(i, t)
 		bank += budget_at(m) * (wv("budget_mult", 1.0) if waves_mode() else 1.0)
@@ -381,7 +486,7 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 	# the closing ring: foes from every side just before the boss
 	var ring: Dictionary = Balance.STAND_WAVES.get("encircle", {})
 	var ci: int = i if not waves_mode() else int(minute_at(i, 0.0) / 4.0)   # 0.43: the old chapter this wave matches
-	if not ring.is_empty() and boss_wave:
+	if not ring.is_empty() and boss_wave and not packs_on():
 		var rt: float = boss_at() - float(ring.get("before_boss", 24.0))
 		var dirs: int = int(ring.get("dirs", 8))
 		var base: int = _rng.randi_range(0, n - 1)
@@ -404,7 +509,8 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 			else:
 				li2 = (bl + (k - cnt / 2) * 2 + n) % n
 			out.append({"t": bt + float(g.get("t", 0.0)) + k * float(g.get("gap", 0.4)), "type": String(g["type"]), "lane": li2,
-				"elite": bool(g.get("elite", false)), "chief": bool(g.get("chief", true)), "hp": float(g.get("hp_mult", 1.0))})
+				"elite": bool(g.get("elite", false)), "chief": bool(g.get("chief", true)),
+				"hp": float(g.get("hp_mult", 1.0)) * (float(packs().get("boss_hp", 1.0)) if packs_on() else 1.0)})
 	out.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return float(a["t"]) < float(c["t"]))
 	_chapters[i] = out.duplicate(true)
 	return out
@@ -496,6 +602,7 @@ func spawn_entry(q: Dictionary) -> Enemy:
 	var e: Enemy = game._spawn(String(q["type"]), lane, bool(q.get("elite", false)), String(q.get("crown", "")))
 	if e == null:
 		return null
+	e.path_off = _sway_rng.randf_range(-1.0, 1.0)   # 0.44: its own side of the road (loose pathing)
 	if bool(q.get("chief", false)):
 		e.chief = true
 		chiefs_spawned = true
@@ -621,6 +728,11 @@ func level_up() -> void:
 func update_intermission(dt: float) -> void:
 	shop.update(dt)
 	walls.update(dt)
+	if phase == "cleared":
+		push_t += dt
+		if push_t >= wv("cleared_time", 1.3):
+			open_shop()
+		return
 	if phase == "push":
 		push_t += dt
 		var dur: float = float(sect("levels").get("push_time", 0.75))
@@ -707,7 +819,9 @@ func fight() -> void:
 func after_chapter() -> void:
 	game.state = Game.State.BUILD
 	if waves_mode():
-		open_shop()   # 0.43: a shop after every wave
+		# 0.43: a shop after every wave; 0.44: the trophy (or WAVE LOST) banner gets a moment on the field first
+		phase = "cleared"
+		push_t = 0.0
 		return
 	if xp >= xp_need():
 		level_up()
@@ -781,8 +895,8 @@ func _update_cursor(dt: float) -> void:
 			cur = cur.lerp(near.body(), clampf(float(c.get("assist", 0.25)) * dt * 6.0, 0.0, 1.0))
 	else:
 		cur = get_global_mouse_position()
-	cur.x = clampf(cur.x, 0.0, Balance.ARENA.x)
-	cur.y = clampf(cur.y, 0.0, Balance.ARENA.y)
+	cur.x = clampf(cur.x, Balance.VIEW.position.x, Balance.VIEW.end.x)
+	cur.y = clampf(cur.y, Balance.VIEW.position.y, Balance.VIEW.end.y)
 	var sp: float = cur.distance_to(cur_prev) / maxf(dt, 0.001)
 	cur_speed = lerpf(cur_speed, sp, clampf(dt * 10.0, 0.0, 1.0))
 	if cur_speed < 40.0:

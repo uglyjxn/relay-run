@@ -134,7 +134,8 @@ func can_build(p: Vector2i) -> String:
 		return "taken"
 	var at: Vector2 = world(p)
 	var m: float = num("edge", 10.0)
-	if at.x < m or at.y < 40.0 or at.x > Balance.ARENA.x - m or at.y > Balance.ARENA.y - m:
+	var pr: Rect2 = game.play_rect()
+	if at.x < pr.position.x + m or at.y < pr.position.y + 20.0 or at.x > pr.end.x - m or at.y > pr.end.y - m:
 		return "edge"
 	var k: Vector2 = Vector2(p) / Vector2(num("keep_rx", 3.9), num("keep_ry", 2.1))
 	if k.length() <= 1.0:

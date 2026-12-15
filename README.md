@@ -1,4 +1,4 @@
-# chud-run (alpha 0.43)
+# chud-run (alpha 0.44)
 
 **A top-down tower-defense roguelite where you are the relay.** Between waves you build towers anywhere off the
 road. During a wave they shoot on their own, but their big special attacks only fire when *you* run into them.
@@ -81,8 +81,9 @@ A dark-fantasy survival mode, picked with **Last Stand** on the title screen (it
   go for the keep. A broken tower leaves a wreck you can rebuild for half its price.
 - Your mouse carries the **lens**, a circle that hurts every foe inside it 4 times a second (crits flash yellow).
   Move the **centre** of the lens into a READY tower ring to fire that tower's special.
-- A run is **10 short waves** (about 45 s each, random foes from random sides, a little harder every wave, bosses on
-  waves 5 and 10). Win a wave and you get a **trophy**; lose it (the keep falls) and the wave ends, the keep is refilled
+- A run is **10 short waves** (about 45 s each). Foes come in packs from one or two sides with short breaks, and every
+  wave brings one or two new foe types (bosses on waves 5 and 10). They keep to the roads, never cross water, and
+  spread out a little over the road. The camera shows a wider view of the map than before. Win a wave and you get a **trophy**; lose it (the keep falls) and the wave ends, the keep is refilled
   and you still go on. Your score is trophies out of 10; 10/10 is a victory.
 - After **every wave** the **Iron Vault** shop fills the screen: towers on the left, cards on the right, each with a
   price. Reroll for 5 gold (+2 more per roll after 15 rerolls in one shop), freeze ONE card for free (right-click it, its
@@ -264,6 +265,7 @@ Only the versions where the look changed. Click a picture for a bigger view.
 
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
+- **0.44:** Last Stand zooms out (all four maps drawn bigger), foes come in packs and keep to the roads, each wave brings new foe types instead of much more HP (easier overall), and the in-game screens fade and slide.
 - **0.43:** Last Stand is now 10 short waves with a trophy for each one you win and the shop after every wave. Towers feel much stronger: faster, heavy shots that knock foes back, big specials, level-3 ultimates, ranks and traits.
 - **0.42:** A fourth Last Stand map, Emberbrook, with its own 15 foes and 3 new bosses. Foes there find their way round the river and over the bridge, and you can build walls (W in the placement view) to steer them. Shop cards have their own icons.
 - **0.41:** Last Stand only: new hand-pixel art for every runner, foe, tower (with a look per merge level) and the keep, walk and attack animations, two new maps (Hearthwick, Ashen Court). The title offers only Last Stand for now.

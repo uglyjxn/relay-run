@@ -179,6 +179,15 @@ The pause menu lists what each one you own does. Runner damage (cyan numbers) st
 
 ## Last Stand (0.39, reworked in 0.40 and 0.43)
 
+**Waves 0.44 (packs):** each wave sends packs of foes from one side (or two at once: 10% on wave 1 up to 65% on wave 9),
+with 1.0-2.2 s breaks; pack sizes 4-6 slots on wave 1 up to 8-10 on wave 10 (a foe takes cost / 1.5 slots, 1-4).
+New types per wave: 1 Grunt; 2 Darter, Hunter; 3 Sapper, Harrier; 4 Heavy, Mender; 5 boss; 6 Glimmer, Broodsack;
+7 Bulwark, Tollwing; 8 Standardbearer, Threadkeeper; 9 Kilnback; 10 boss (Emberbrook: Burrling, Pilgrim; Bell Hare,
+Needlewing; Pastepot, Gourd Monk; Sentinel, Cloud Carp; boss; Rain Caller, Hollow Stag; Granary Ox; Mirror Adept;
+Walking Shrine; boss). New types come twice as often in their first wave. Foe HP x1.4, 1.6, 1.8, 2.0, 2.25, 2.45, 2.65,
+2.9, 3.15, 3.5 by wave; boss groups x1.6. Leaders crowned from wave 4 (5% up to 20%). The view is 800 x 450 world units
+(zoom 0.8). Foes pathfind on every map: off-road steps cost x2.6, each foe keeps to its own side of the road (up to 9).
+
 **Waves (0.43, replaces the clock, chapters and levels below):** 10 waves of 45 s (foes stop spawning 6 s before the end,
 stragglers flee 15 s after). Each wave rolls its foes and sides; difficulty climbs by 1.7 old-minutes per wave, spawn
 budget x2. Bosses: wave 5 The Breaker with an escort, wave 10 The Breaker behind a crowned shieldwall (ring of foes on
