@@ -126,6 +126,9 @@ Persistent rules for anyone (human or Claude) working in this folder.
   walls do (`scripts/stand_walls.gd`, 15 g, 12 a shop). The 15 foes keep ChatGPT's look (jan: no dark pass); their
   Last Stand rules are in `scripts/ember_foes.gd` (doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX). Bosses are
   rendered at x2 (Breaker size). Wall art is a placeholder: jan is having it reworked, keep the art data-driven.
+- UI-Kit (jan 2026-12-15): ChatGPT makes UI art in `piss1\Claude-Handoff\UI-Kit` (built from `tools/ui_handoff/`,
+  docs/DEVELOPMENT.md "UI-Kit handoff"). A pack goes live only after jan picks it; install with `tools/ui_art/import_ui_pack.py`.
+  A new UI piece the game draws from a PNG gets a slot in `build_handoff.py` so outside artists can replace it.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

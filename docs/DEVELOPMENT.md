@@ -295,6 +295,17 @@ shop_l1/5/9 and place_l5/9. Run several in parallel; a full 12-minute run takes 
   (rigs, tagged feet, hops / glides / flaps, attacks) through `build_stand.py OUT <key>_dk,...`.
 - Tests: `--stand=test --map=ember` adds the river, bridge, wall cost / cap / refund / save and sealed-keep checks.
 
+### UI-Kit handoff for outside artists (2026-12-15)
+jan points ChatGPT at `piss1\Claude-Handoff\UI-Kit` to make Last Stand UI art. The folder is built from
+`tools/ui_handoff/` (brief `README.md`, checker `check_pack.py`, standalone Godot `Preview/`) by
+`python3 tools/ui_handoff/build_handoff.py OUT "SHOTS1:SHOTS2"` (shots from `--stand=shots` / `--stand=menushots`).
+- `slots.json` lists every UI piece: `live` = the shop pieces the game draws from `art/ui/vault/` today, `new` = HUD,
+  panels, menu buttons and transition masks that are drawn in code today (they need a hook before they can go in).
+- A delivery is `packs/<name>/manifest.json` + PNGs (1 art px = 1 screen px, `variant` for alternatives). The checker
+  gives errors only for unusable files; style rules are warnings (jan wants variation).
+- Packs go into the game only after jan OKs them: `python3 tools/ui_art/import_ui_pack.py PACK [--variant V]` is a dry
+  run; `--install --backup Desktop\piss1-removed\<date>_pre-ui-<pack>` writes the live slots into `art/ui/vault/`.
+
 ## Combat performance
 
 - 0.23: F9 / F10 and the Benchmark (see the 0.23 notes in CHANGELOG.md). Code times a system with
