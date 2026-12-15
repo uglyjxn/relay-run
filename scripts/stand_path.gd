@@ -168,7 +168,7 @@ func rebuild(wall_cost: Callable) -> void:
 			if wall[j] >= 0:
 				step += float(cost_of.get(wall[j], 50.0))
 			var nd: float = d + step
-			if nd < dist[j]:
+			if nd < dist[j] - 0.001:
 				dist[j] = nd
 				nxt[j] = i
 				_push(heap_i, heap_d, j, nd)

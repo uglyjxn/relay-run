@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://debi8uv6oy36e"
+path="res://.godot/imported/hearth_road.png-e3de3a97b4e8611091b91c22f5b967e2.image"
+
+[deps]
+
+source_file="res://art/floors/hearth_road.png"
+dest_files=["res://.godot/imported/hearth_road.png-e3de3a97b4e8611091b91c22f5b967e2.image"]
+
+[params]
+
