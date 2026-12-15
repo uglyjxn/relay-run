@@ -499,6 +499,8 @@ func _draw_body() -> void:
 	_draw_warnings()
 	if _soft_hud():
 		_draw_soft_hud()   # 0.45 Soft Arcade: Last Stand's fight HUD (panels in the corners, no bars)
+	elif game.stand_on() and game.stand.waves_mode() and game.stand.phase == "place":
+		pass   # 0.45: the placement view draws its own top row (no band to hide the fight bar under any more)
 	else:
 		_draw_top_bar()
 		if game.state == Game.State.WAVE:

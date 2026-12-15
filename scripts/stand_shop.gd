@@ -1304,15 +1304,12 @@ func _draw_bench(h: Hud, mp: Vector2) -> void:
 		Art.draw_at_foot(h, "ballista_dk" if Art.hd2.has("ballista_dk") else "ballista", Vector2(bx, r.position.y + 15), false, false, Color(1, 1, 1, 0.7), 0.4)
 		ft(h, Vector2(bx + 7, r.position.y + 14), fc, 7, MUTE if field_count() < stand.max_towers() else Color("e8a08a"), HORIZONTAL_ALIGNMENT_LEFT, false)
 	else:
-		nine(h, "panel", r)
+		soft(h, "dock", r)
 	var merging: bool = flash.has("merge")
 	for k in bench_slots():
 		var sr: Rect2 = slot_rect(k)
 		var i: int = k + bench_scroll
-		if in_shop:
-			soft(h, "tray", sr)
-		else:
-			nine(h, "slot", sr)
+		soft(h, "tray" if in_shop else "slot", sr)
 		if i >= bench.size():
 			continue
 		if i == drag_from:
@@ -1347,20 +1344,30 @@ func _draw_bench(h: Hud, mp: Vector2) -> void:
 # ================================================================ drawing: the placement view
 func draw_place(h: Hud) -> void:
 	var mp: Vector2 = h.get_local_mouse_position()
-	# top band: back to the shop, level, gold, fight
-	h.draw_rect(Rect2(0, 0, 640, 36), Color(0.05, 0.03, 0.04))   # opaque: hides the fight HUD (clock, XP bar) under it
-	h.draw_rect(Rect2(0, 36, 640, 1), Color("3a3439"))
-	var sr: Rect2 = _btn(h, btn_rect("shop"), "button", btn_rect("shop").has_point(mp))
-	icon(h, "coin", sr.position + Vector2(12, 11), 2.0)
-	txt(h, sr.position + Vector2(24, 15), "Shop", 9, TXT)
-	_keycap(h, Vector2(sr.end.x - 16, sr.position.y + 5), "R")
-	_level_block(h, Vector2(112, 9))
-	icon(h, "coin", Vector2(296, 14), 2.0)
-	txt(h, Vector2(308, 20), str(game.gold), 12, GOLD)
-	var fr: Rect2 = _btn(h, btn_rect("fight"), "button_red", btn_rect("fight").has_point(mp))
+	# 0.45 Soft Arcade (jan: "make the ui for placing towers match"): no band; Shop top-left, the wave chip (wave,
+	# trophies, gold) top centre, Walls and Fight top-right, the bench in a strip at the bottom
+	var sb: Rect2 = btn_rect("shop")
+	var sr: Rect2 = Rect2(sb.position + h._press_off(sb), sb.size)
+	soft(h, "button", sr, Color(1.12, 1.1, 1.1) if sb.has_point(mp) else Color.WHITE)
+	icon(h, "coin", sr.position + Vector2(13, 11), 1.5)
+	ft(h, sr.position + Vector2(24, 15), "Shop", 9, TXT)
+	soft_key(h, Vector2(sr.end.x - 20, sr.position.y + 6), "R")
+	var wr: Rect2 = Rect2(248, 6, 144, 26)
+	soft(h, "wave", wr)
+	if stand.waves_mode():
+		ft(h, wr.position + Vector2(10, 13), "WAVE %d/%d" % [mini(game.wave_index + 1, stand.chapters()), stand.chapters()], 9, SOFT_GOLD)
+		stand.draw_trophies_soft(h, wr.position + Vector2(16, 19), -1, 7.0)
+	else:
+		ft(h, wr.position + Vector2(10, 13), "LEVEL %d" % stand.level, 9, SOFT_GOLD)
+	var gs: String = str(game.gold)
+	ft(h, wr.position + Vector2(wr.size.x - 10, 14), gs, 10, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	icon(h, "coin", wr.position + Vector2(wr.size.x - 16 - fw(gs, 10), 10.5))
+	var fb: Rect2 = btn_rect("fight")
+	var fr: Rect2 = Rect2(fb.position + h._press_off(fb), fb.size)
+	soft(h, "button", fr, Color(1.12, 1.1, 1.1) if fb.has_point(mp) else Color.WHITE)
 	icon(h, "fight", fr.position + Vector2(13, 11))
-	txt(h, fr.position + Vector2(26, 15), "Fight", 9, Color("fff0e0"))
-	_keycap(h, Vector2(fr.end.x - Hud.text_width("Space", 7) - 10, fr.position.y + 5), "Space")
+	ft(h, fr.position + Vector2(24, 15), "Fight", 9, TXT)
+	soft_key(h, Vector2(fr.end.x - 38, fr.position.y + 6), "Space")
 	if StandWalls.on():
 		_draw_wall_button(h, mp)
 	# foes wait beyond the edges (red chevrons)
@@ -1403,15 +1410,20 @@ func draw_place(h: Hud) -> void:
 ## 0.42: the wall button: a segment, how many are left this shop and the price. Lit while wall mode is on.
 func _draw_wall_button(h: Hud, mp: Vector2) -> void:
 	var w: StandWalls = stand.walls
-	var r: Rect2 = _btn(h, btn_rect("walls"), "button_red" if wall_mode else "button", btn_rect("walls").has_point(mp))
+	var wb: Rect2 = btn_rect("walls")
+	var r: Rect2 = Rect2(wb.position + h._press_off(wb), wb.size)
+	soft(h, "button_w", r, Color(1.12, 1.1, 1.1) if wb.has_point(mp) else Color.WHITE)
+	if wall_mode:
+		h.draw_rect(r.grow(-2), Color(SOFT_GOLD, 0.12))
+		h.draw_rect(r.grow(-1), Color(SOFT_GOLD, 0.6), false, 1.0)
 	var key: String = w._look() + "_base_post_intact"
 	var t: Texture2D = w._art(key)
 	if t != null:
-		h.draw_texture_rect(t, Rect2(r.position + Vector2(6, 3), Vector2(t.get_width(), t.get_height()) * 0.9), false)
-	txt(h, r.position + Vector2(20, 15), "x%d" % maxi(0, w.left()), 9, TXT if w.left() > 0 else Color("ff7a6a"))
-	icon(h, "coin", r.position + Vector2(52, 11), 2.0)
-	txt(h, r.position + Vector2(62, 15), str(w.price()), 9, GOLD if game.gold >= w.price() else Color("ff7a6a"))
-	_keycap(h, Vector2(r.end.x - 16, r.position.y + 5), "W")
+		h.draw_texture_rect(t, Rect2(r.position + Vector2(7, 3), Vector2(t.get_width(), t.get_height()) * 0.9), false)
+	ft(h, r.position + Vector2(21, 15), "x%d" % maxi(0, w.left()), 9, TXT if w.left() > 0 else Color("ff7a6a"))
+	icon(h, "coin", r.position + Vector2(50, 11))
+	ft(h, r.position + Vector2(56, 15), str(w.price()), 9, GOLD if game.gold >= w.price() else Color("ff7a6a"))
+	soft_key(h, Vector2(r.end.x - 20, r.position.y + 6), "W")
 	if wall_mode:
 		# the wall grid round the keep: faint where a segment may go
 		game.world_xform(h)

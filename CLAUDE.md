@@ -147,7 +147,7 @@ Persistent rules for anyone (human or Claude) working in this folder.
   Arcade" panels for the Last Stand shop and fight HUD (`StandShop.soft` from `art/ui/soft/`, made by
   `tools/ui_art/make_soft_ui.py`; never hand-edit). Field visible behind the shop, panels in the corners in the fight
   (`Hud._draw_soft_hud`). jan: bigger panels, a bit smaller text that stays readable (`StandShop.ft`, 2x raster),
-  anything we add on top stays subtle (muted colours, thin lines). The placement view keeps its old layout.
+  anything we add on top stays subtle (muted colours, thin lines). The placement view matches (Shop / wave chip with gold / Walls / Fight on top, bench in a "dock" strip).
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

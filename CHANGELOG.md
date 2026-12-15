@@ -17,6 +17,8 @@ bigger, the text a little smaller, the added elements more subtle").
 - Panels: `tools/ui_art/make_soft_ui.py` 9-slices ChatGPT's 2x illustrations (`tools/ui_art/soft_arcade/`) to their sizes
   into `art/ui/soft/`; the vault icons (coin, dice, lens icons, locks, pips ...) are the pack's (`import_ui_pack.py`).
 - Small UI text is drawn at 2x and scaled down (`StandShop.ft`), so it stays sharp at the smaller sizes.
+- **Placement view** matches: Shop, the wave chip (wave, trophies, gold), Walls and Fight as panels along the top, the
+  bench in a Soft Arcade strip at the bottom.
 - Normal mode unchanged (benchmark checksum 1387510579).
 
 ## Last Stand sound rework (0.44b)

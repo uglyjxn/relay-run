@@ -31,6 +31,11 @@ PANELS = {
     "keep": ("control_132x31", 150, 36, .86),
     "lens": ("control_108x29", 124, 34, .86),
     "tcard": ("control_44x20", 50, 23, .86),
+    # placement view (jan 22:19: "make the ui for placing towers match")
+    "button": ("control_75x20", 92, 22, .90),         # Shop / Fight
+    "button_w": ("control_76x20", 110, 22, .90),      # Walls
+    "dock": ("control_132x31", 624, 58, .88),         # the bench strip
+    "slot": ("tray_34x30", 44, 50, .90),              # a bench tray in the strip
 }
 # 9-slice margins in source (2x) pixels: left, top, right, bottom. The offer keeps its portrait inset whole.
 MARG = {"offer": (74, 16, 72, 18), "title": (70, 10, 70, 10), "bench": (40, 40, 40, 30), "tray": (24, 14, 24, 14)}
