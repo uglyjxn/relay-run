@@ -106,8 +106,16 @@ def soft_clip(x: np.ndarray, drive_db: float = 0.0) -> np.ndarray:
     return np.tanh(x * db(drive_db)).astype(np.float32)
 
 
+def kweight(x: np.ndarray) -> np.ndarray:
+    """Rough ITU K-weighting: cut lows (ears and laptop speakers hear little sub), lift the presence band."""
+    y = hp(x, 120.0, 2)
+    lo = lp(y, 1500.0, 1)
+    return (lo + (y - lo) * db(4.0)).astype(np.float32)
+
+
 def loudness(x: np.ndarray, win_ms: float = 60.0) -> float:
-    """Peak short-term RMS in dB (what a short game sound 'feels' like)."""
+    """Peak short-term K-weighted RMS in dB (what a short game sound 'feels' like)."""
+    x = kweight(x)
     n = max(1, int(win_ms * SR / 1000))
     if len(x) < n:
         return 20 * np.log10(np.sqrt(np.mean(x ** 2)) + 1e-9)
@@ -115,11 +123,35 @@ def loudness(x: np.ndarray, win_ms: float = 60.0) -> float:
     return float(10 * np.log10(c.max() + 1e-12))
 
 
-def level(x: np.ndarray, target_db: float, peak_ceiling_db: float = -1.0) -> np.ndarray:
-    """Set peak short-term loudness to target, then keep the sample peak under the ceiling."""
+def limit(x: np.ndarray, ceiling_db: float = -1.0, look_ms: float = 1.5, release_ms: float = 60.0) -> np.ndarray:
+    """Look-ahead peak limiter: transients are tucked under the ceiling so the body can be loud."""
+    from scipy.ndimage import minimum_filter1d
+    ceil = db(ceiling_db)
+    req = np.minimum(1.0, ceil / (np.abs(x) + 1e-9))
+    la = max(1, int(look_ms * SR / 1000))
+    req = minimum_filter1d(req, 2 * la + 1)
+    rel = 1.0 / max(1.0, release_ms * SR / 1000)
+    g = np.empty_like(req)
+    v = 1.0
+    for i in range(len(req)):
+        r = req[i]
+        v = r if r < v else min(r, v + (1.0 - v) * rel * 4.0 + rel * 0.0)
+        g[i] = v
+    return (x * g).astype(np.float32)
+
+
+def level(x: np.ndarray, target_db: float, peak_ceiling_db: float = -1.0, max_gr_db: float = 7.0) -> np.ndarray:
+    """Set peak short-term loudness to target. Peaks above the ceiling are limited by up to max_gr_db;
+    past that the whole sound is turned down instead (no squashed mush)."""
     y = x * db(target_db - loudness(x))
     pk = np.abs(y).max() + 1e-9
     ceil = db(peak_ceiling_db)
+    over = 20 * np.log10(pk / ceil)
+    if over > max_gr_db:
+        y = y * db(max_gr_db - over)
+    if over > 0:
+        y = limit(y, peak_ceiling_db)
+    pk = np.abs(y).max() + 1e-9
     if pk > ceil:
         y = y * (ceil / pk)
     return y.astype(np.float32)
