@@ -6,6 +6,39 @@
 script = ExtResource("1_sl6ga")
 notes = "0.37 (jan): targeting = the per-tower target modes (First / Strongest / Grouped) for towers that pick a target, default = the mode a new tower starts with, group_radius = how close foes count as a group (Mortar and Spore Still use their own blast / cloud size). 0.36 (jan): every tower has a third upgrade path (a tower uses at most economy.max_paths = 2 of its 3 paths, one past tier max_secondary_tier); economy.tower_damage_mult multiplies all tower damage (jan: +20% so late elites are no bullet sponges). 0.28: Prism Relay (prism), Spore Still (spore), Kite Winch (winch) from the ChatGPT pack (jan). 0.17: the Cockcage Distribution System (cds): traps on the lane the runner re-arms, Tripwire special, Barbs / Nets paths. Towers, their upgrade paths and the gold economy. 0.20: economy.max_per_kind = most towers of one type on the field (jan: 5). motion (0.16): how towers turn, tilt, swing and recharge on screen (turn_rate rad/s, idle_sweep rad, tilt in rad, times in s, dim = tint while recharging). Looks only, no balance."
 data = {
+"last_stand": {
+"notes": "0.43 tower fun (jan 2026-12-15, Last Stand only; logic scripts/tower_fun.gd). rate / shot_dmg = attack interval and per-shot damage per kind (A1). clock = tower damage gained per wave/chapter index (A2). heavy = every Nth basic attack hits harder (A3). stagger = knock-back px per hit (B1). point_blank = damage to a foe biting that tower (B2). special_cd_mult (C3), impact (C1), charge (C2), ultimate = L3 specials (C4). vet = veteran ranks (D1). traits = random trait on L2/L3 shop towers (D2). cds / winch / bell / spore / mortar = Last Stand fixes (E1-E5). lens = lens feel (F1-F3).",
+"rate": {"ballista": 0.6, "bell": 0.65, "mortar": 0.62, "coil": 0.7, "cds": 0.64, "prism": 1.0, "spore": 0.67, "winch": 0.62},
+"shot_dmg": {"ballista": 0.78, "mortar": 0.8, "coil": 0.85},
+"clock": 0.2,
+"heavy": {"every": 4, "mult": 2.5, "kinds": ["ballista", "mortar", "coil", "bell"], "shake": 1.2},
+"stagger": {"ballista": 4.0, "mortar": 10.0, "bell": 8.0, "coil_every": 3, "coil_stun": 0.15, "heavy_mult": 2.0, "big_mult": 0.5, "gap": 0.12},
+"point_blank": 1.6,
+"special_cd_mult": 0.7,
+"impact": {"hitstop": 0.06, "shake": 3.5, "flash": 70.0},
+"charge": {"ticks": [0.75, 0.5, 0.25]},
+"ultimate": {"ballista_bolts": 24, "ballista_mult": 1.0, "bell_stun": 1.5, "mortar_shells": 12, "mortar_mult": 1.0, "coil_jumps": 20, "cds_traps": 8, "cds_ring": 34.0, "prism_reach": 230.0, "prism_mult": 1.0, "spore_seeds": 4, "winch_pull": 60.0, "winch_count": 5, "winch_ground": 3.0},
+"vet": {"kills": [25, 75, 200], "damage": 0.1, "rate": 0.1},
+"traits": {
+"order": ["twin", "swift", "keen", "restless", "heavy", "far", "thorned", "stout", "hungry", "lucky"],
+"swift": {"name": "Swift", "text": "+30% attack speed", "color": Color(0.55, 0.9, 1, 1), "rate": 1.3},
+"stout": {"name": "Stout", "text": "+60% health", "color": Color(0.75, 0.6, 0.45, 1), "hp": 1.6},
+"far": {"name": "Far-sighted", "text": "+25% range", "color": Color(0.6, 1, 0.7, 1), "range": 1.25},
+"keen": {"name": "Keen", "text": "15% crit for x2.5", "color": Color(1, 0.88, 0.3, 1), "chance": 0.15, "mult": 2.5},
+"thorned": {"name": "Thorned", "text": "biters take 40% back", "color": Color(0.85, 0.35, 0.35, 1), "back": 0.4},
+"restless": {"name": "Restless", "text": "special cooldown -25%", "color": Color(1, 0.55, 0.9, 1), "cd": 0.75},
+"hungry": {"name": "Hungry", "text": "kills heal it 5%", "color": Color(0.5, 0.95, 0.4, 1), "heal": 0.05},
+"heavy": {"name": "Heavy", "text": "hits stagger twice as far", "color": Color(0.7, 0.72, 0.85, 1), "stagger": 2.0},
+"twin": {"name": "Twin", "text": "a second shot at 50%", "color": Color(0.7, 0.55, 1, 1), "mult": 0.5, "delay": 0.12, "not": ["prism", "winch", "cds"]},
+"lucky": {"name": "Lucky", "text": "kills drop +1 gold", "color": Color(1, 0.8, 0.35, 1), "gold": 1}
+},
+"cds": {"lens_rearm": true, "front": 4.0},
+"winch": {"tether_mult": 2.5, "drag": 30.0, "drag_every": 2.0},
+"bell": {"pulse_damage": 10.0, "toll_mult": 1.5, "toll_time": 2.0},
+"spore": {"dps_mult": 1.5, "front_bonus": 1.5},
+"mortar": {"stomp_range": 40.0, "stomp_flight": 0.3},
+"lens": {"combo_max": 8, "combo_pitch": 0.07, "kill_hitstop": 0.03}
+},
 "targeting": {
 "modes": ["first", "strong", "group"],
 "names": {"first": "First", "strong": "Strongest", "group": "Grouped"},

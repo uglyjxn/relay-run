@@ -277,6 +277,36 @@ The bot (`scripts/stand_bot.gd`, left out of the export) moves the lens at a cap
 field, cards, a free reroll, then lens levels) and arranges the field (best towers out). With `--shots=DIR` it saves
 shop_l1/5/9 and place_l5/9. Run several in parallel; a full 12-minute run takes ~4 minutes headless.
 
+### Zoom, packs, roads and transitions (0.44)
+
+- Camera: an arena table with `view` [x, y, w, h] zooms the camera to show that world rect (`Balance.VIEW`,
+  `VIEW_ZOOM` = 640 / w); `floor_rect` says where the floor art and the build / walk / road / cliff masks lie. World
+  positions drawn on the HUD go through `Game.w2h` (coin flights, edge warnings, placement chevrons) or
+  `Game.world_xform` (placement view ghosts, pips, wall grid); HUD mouse positions used on the field go through
+  `Game.h2w`. `Game.play_rect()` is the world rect towers may stand in.
+- Floors: `HB_BASE=hamlet4|ashen4 HB_ROAD=road.png HB_WALK=walk.png python3 build_scene.py scenes/stand_floor.py OUT hades`
+  (Emberbrook: `scenes/ember_floor.py`), then `godot --path godot --write-movie OUT_M/f.png --fixed-fps 20 --quit-after 40 --
+  --scene=OUT --mode=bake --full`, then with `OFF=-80.25,-45 VIEW=-80,-45,800,450 CORE=323.25,228`:
+  `stand/make_floor.py OUT OUT_M/f00000039.png FLOOR REPO` and `stand/make_walk.py OUT walk.png FLOOR REPO road.png`
+  (prints `lane_ok`). Hollow Hill: `MM_ARENA=801,450` + `maps/hollow_hill_ls.py` in the map maker (build, the two
+  `_nounits` renders, `game_layers`), base and lamps boxed to half size and scaled back up (unit pixel size).
+- Waves: `stand.packs` (see its notes in `waves_stand.tres`); `--stand=queues --map=ID` prints each wave's queue.
+- Pathing: `stand.pathfind.offroad` / `loose`; `Enemy.path_off` must stay reset in `setup()`.
+
+### Waves mode and tower fun (0.43)
+
+- `stand.waves` in an arena table switches Last Stand to waves mode (`Stand.waves_mode()`): `level` is the wave number,
+  `chapters()` = waves.count, `chapter_time()` / `boss_at()` from waves, `minute_at(i, t)` maps a wave to the old
+  difficulty clock (`minute_per_wave`), `chapter_k()` replaces the chapter index for per-chapter scaling (tower hp, walls,
+  Emberbrook rules). `lose_wave()` ends a wave when the keep falls (Game calls it instead of the defeat); `results` /
+  `trophies` are saved. Without the section the 0.40 level / XP flow still works.
+- Shop (`StandShop`): `shop.reroll_flat`, `shop.freeze_one` (per-card `frz`), tower offers carry a trait `tr`; bench and
+  field towers carry `tr` and veteran kills `vk` (saved, merged).
+- `scripts/tower_fun.gd` (`Game.tf`, only when `Game.tf_on`) holds all tower-fun hooks: rate / damage / cooldown mults,
+  `hit_mult` + `after_hit` in `Game.damage_enemy`, heavy shots around `tower_basic_attack`, `on_special` (impact +
+  ultimates), ranks, traits (`Tower.trait_id`: `trait` is a reserved word), tower fixes, lens feel. Numbers in
+  `towers.tres` -> `last_stand`. New pooled fields on Enemy (`tf_stag_t`, `toll_t`, `tf_squash`) reset in `setup()`.
+
 ### Emberbrook: pathfinding, walls and its own foes (0.42)
 
 - **Pathfinding** (`scripts/stand_path.gd`, class `StandPath`): only maps whose arena `stand` dict has `pathfind`

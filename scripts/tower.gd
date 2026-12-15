@@ -85,6 +85,15 @@ var hp_max: float = 0.0
 var wrecked: bool = false
 var turret: bool = false
 var hurt_t: float = 0.0
+# 0.43 Last Stand tower fun (TowerFun)
+var tf_shots: int = 0              # basic attacks fired (every Nth is heavy)
+var tf_heavy: bool = false         # the attack being fired now is the heavy one
+var tf_half: bool = false          # Twin trait's second, weaker attack
+var tf_zaps: int = 0               # Coil hits (every 3rd stuns)
+var tf_kills: int = 0              # veteran kills (ranks), summed on merges
+var tf_drag_t: float = 0.0         # Kite Winch drag-back timer
+var tf_thorn: float = 0.0          # Thorned trait: bite damage waiting to be dealt back
+var trait_id: String = ""             # D2 trait id from an L2/L3 shop tower ("" = none)
 
 
 func setup(g: Game, k: String, at: Vector2) -> void:
@@ -211,7 +220,10 @@ func update(delta: float) -> void:
 	if cooldown <= 0.0 and game.state == Game.State.WAVE:
 		ready_wait += delta
 	if cooldown > 0.0:
+		var cd0: float = cooldown
 		cooldown -= delta * game.cooldown_rate(self)
+		if game.tf_on:
+			game.tf.charge_tick(self, cd0, cooldown)
 		if cooldown <= 0.0:
 			cooldown = 0.0
 			ready_pop = 0.5
@@ -225,7 +237,12 @@ func update(delta: float) -> void:
 	if attack_timer <= 0.0 and jam_t <= 0.0 and not flooded:
 		var interval: float = float(def.get("interval", def.get("pulse_interval", 1.0)))
 		interval *= game.attack_interval_mult(self)
-		if game.tower_basic_attack(self):
+		if game.tf_on:
+			game.tf.before_attack(self)
+		var shot: bool = game.tower_basic_attack(self)
+		if game.tf_on:
+			game.tf.after_attack(self, shot)
+		if shot:
 			attack_timer = interval
 			fired()
 		else:
@@ -372,6 +389,8 @@ func _draw_body() -> void:
 		var hk: float = clampf(hp / hp_max, 0.0, 1.0)
 		draw_rect(Rect2(-10, 11, 20, 3), Color(0, 0, 0, 0.75))
 		draw_rect(Rect2(-9.5, 11.5, 19.0 * hk, 2), Color("8cf06b") if hk > 0.5 else (Color("ffd84a") if hk > 0.25 else Color("ff5a4a")))
+	if game.tf_on:
+		game.tf.draw_badges(self)   # 0.43: veteran chevrons + trait gem
 	# ---- labels
 	if flooded and in_wave:
 		Hud.text(self, Vector2(0, -26), "FLOODED", 7, Color("8fc3d6"), HORIZONTAL_ALIGNMENT_CENTER)

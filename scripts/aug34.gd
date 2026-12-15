@@ -354,7 +354,7 @@ func zone_enter(t: Tower) -> void:
 		return
 	zip_cd = v("zip_line", "cd")
 	var from: Vector2 = game.player.position
-	var to: Vector2 = target.position.clamp(Vector2(8, 8), Balance.ARENA - Vector2(8, 8))
+	var to: Vector2 = target.position.clamp(Balance.VIEW.position + Vector2(8, 8), Balance.VIEW.end - Vector2(8, 8))
 	game.fx.beam(from, to, Color("d9b574"), 3.0, 0.35)
 	game.fx.beam(from, to, Color("fff2dc"), 1.0, 0.25)
 	game.player.position = to

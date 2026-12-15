@@ -72,6 +72,9 @@ func _process(delta: float) -> void:
 		fails += 1
 		finish()
 		return
+	if mode == "queues":
+		_dump_queues()
+		return
 	if mode == "test" or mode == "menushots":
 		if not async_started:
 			async_started = true
@@ -86,6 +89,14 @@ func _process(delta: float) -> void:
 
 
 ## Wait `sec` seconds of game time (60 frames per second with --fixed-fps 60).
+## 0.44: wait out the short "cleared" beat after a wave (headless frames are short, so count by phase, not time).
+func _past_cleared(st: Stand) -> void:
+	for i in 6000:
+		if st.phase != "cleared":
+			return
+		await get_tree().process_frame
+
+
 func _wait(sec: float) -> void:
 	for i in maxi(1, int(round(sec * 60.0))):
 		await get_tree().process_frame
@@ -118,7 +129,7 @@ func _play(delta: float) -> void:
 		shot_pending = ""
 		shot_wait = 6
 		return
-	if st0.phase == "push":
+	if st0.phase == "push" or st0.phase == "cleared":
 		return
 	if st0.phase == "shop" or st0.phase == "place":
 		if endless_target > 0 and game.wave_index - st0.chapters() >= endless_target:
@@ -364,6 +375,34 @@ func _place_bench(bi: int) -> bool:
 
 
 # ================================================================ tests
+## 0.43 waves mode: a fallen keep loses the wave (shop, no trophy), the keep refills, wrecks stand again, a won wave pays a trophy.
+func _waves_checks(st: Stand, victim: Tower) -> void:
+	var w0: int = game.wave_index
+	var t0: int = st.trophies
+	var walker: Enemy = game._spawn("grunt", 12)
+	walker.place_on_lane(12, 200.0)
+	game.core_hp = 0.0
+	await _wait(0.2)
+	check(st.phase == "cleared", "the WAVE LOST banner gets a moment on the field before the shop (phase %s)" % st.phase)
+	await _past_cleared(st)
+	check(game.state == Game.State.BUILD and st.phase == "shop" and game.wave_index == w0 + 1, "a fallen keep loses the wave and opens the shop (state %d, phase %s, wave %d)" % [game.state, st.phase, game.wave_index])
+	check(st.trophies == t0 and st.results.size() >= 1 and st.results[st.results.size() - 1] == 0, "a lost wave pays no trophy")
+	check(walker.dead or not game.enemies.has(walker), "the foes leave when the wave is lost")
+	check(not victim.wrecked and game.towers.has(victim) and victim.hp >= victim.hp_max - 0.5, "wrecks stand again, whole and free, in the shop")
+	st.fight()
+	await _wait(0.3)
+	check(game.state == Game.State.WAVE and game.core_hp >= game.core_max() - 0.5, "the next wave starts with the keep whole (%d/%d)" % [int(game.core_hp), int(game.core_max())])
+	game.spawn_queue.clear()
+	game.pending_summons.clear()
+	for e: Enemy in game.enemies:
+		e.dead = true
+	await _wait(0.3)
+	await _past_cleared(st)
+	check(st.trophies == t0 + 1 and st.phase == "shop", "a won wave pays a trophy (%d) and opens the shop" % st.trophies)
+	st.fight()
+	await _wait(0.2)
+
+
 func _tests() -> void:
 	await get_tree().process_frame
 	var st: Stand = game.stand
@@ -390,30 +429,58 @@ func _tests() -> void:
 	var q1: Array[Dictionary] = st.chapter_queue(0)
 	st._chapters.clear()
 	var q2: Array[Dictionary] = st.chapter_queue(0)
-	check(q1.size() > 30 and q1.size() == q2.size() and str(q1) == str(q2), "chapter 1 queue is seeded (%d foes)" % q1.size())
+	check(q1.size() > 10 and q1.size() == q2.size() and str(q1) == str(q2), "chapter 1 queue is seeded (%d foes)" % q1.size())
 	var chief: bool = false
 	for e: Dictionary in q1:
 		chief = chief or bool(e.get("chief", false))
-	check(chief, "chapter 1 ends with a boss group")
+	if st.waves_mode():
+		# 0.43: 10 short waves, bosses on 5 and 10 only
+		var chief5: bool = false
+		for e5: Dictionary in st.chapter_queue(4):
+			chief5 = chief5 or bool(e5.get("chief", false))
+		check(not chief and chief5 and st.chapters() == 10, "wave 1 has no boss, wave 5 ends with a boss group (%d waves)" % st.chapters())
+		st._chapters.clear()
+	else:
+		check(chief, "chapter 1 ends with a boss group")
 	# buying, rerolls, freeze
 	game.gold = 5000
 	var g0: int = game.gold
 	check(sh.buy_tower(0) and sh.bench.size() == 1 and bool(sh.towers_offer[0]["sold"]) and game.gold == g0 - int(sh.towers_offer[0]["price"]), "buying a tower puts it on the bench")
 	check(not sh.buy_tower(0), "a sold offer can't be bought again")
 	g0 = game.gold
-	check(sh.reroll_cost() == 0 and sh.reroll() and game.gold == g0, "the first reroll in a shop is free")
-	var rc1: int = sh.reroll_cost()
-	check(rc1 > 0 and sh.reroll() and game.gold == g0 - rc1 and sh.reroll_cost() > rc1, "then rerolls cost gold and ramp (%d, then %d)" % [rc1, sh.reroll_cost()])
+	if sh.one_freeze():
+		# 0.43 (jan: like Oaken Tower): a small flat price that only rises after many rerolls in one shop
+		var rc0: int = sh.reroll_cost()
+		check(rc0 == 5 and sh.reroll() and game.gold == g0 - rc0 and sh.reroll_cost() == rc0, "rerolls cost a flat %d" % rc0)
+		sh.rerolls = 15
+		check(sh.reroll_cost() == rc0 + 2, "after 15 rerolls the price climbs (%d)" % sh.reroll_cost())
+		sh.rerolls = 1
+	else:
+		check(sh.reroll_cost() == 0 and sh.reroll() and game.gold == g0, "the first reroll in a shop is free")
+		var rc1: int = sh.reroll_cost()
+		check(rc1 > 0 and sh.reroll() and game.gold == g0 - rc1 and sh.reroll_cost() > rc1, "then rerolls cost gold and ramp (%d, then %d)" % [rc1, sh.reroll_cost()])
 	var a0: String = String(sh.augs_offer[0]["id"])
 	check(sh.buy_aug(0) and game.aug.has(a0), "buying a card gives it at once (%s)" % a0)
 	var before: String = str(sh.towers_offer.map(func(o: Dictionary) -> String: return String(o["kind"])))
-	check(sh.toggle_freeze() and sh.frozen, "freeze the shop")
-	sh.open()
-	check(str(sh.towers_offer.map(func(o: Dictionary) -> String: return String(o["kind"]))) == before and sh.reroll_cost() == 0, "a frozen shop opens with the same towers (and a free reroll)")
-	check(not sh.toggle_freeze() and sh.freeze_wait == int(StandShop.num("freeze_every", 3)), "freeze then waits %d shops" % sh.freeze_wait)
-	for _i in sh.freeze_wait:
+	if sh.one_freeze():
+		# 0.43: one card frozen at a time, free; it survives rerolls and the next shop
+		var fo: Dictionary = sh.towers_offer[1]
+		sh.toggle_card_freeze(false, 1)
+		check(bool(fo.get("frz", false)), "a card can be frozen")
+		sh.reroll()
 		sh.open()
-	check(sh.freeze_ready(), "freeze is ready again after %d shops" % int(StandShop.num("freeze_every", 3)))
+		check(sh.towers_offer[1] == fo, "the frozen card stays through a reroll and the next shop")
+		sh.toggle_card_freeze(true, 0)
+		check(not bool(fo.get("frz", false)) and bool(sh.augs_offer[0].get("frz", false)), "freezing another card thaws the first (one at a time)")
+		sh.toggle_card_freeze(true, 0)
+	else:
+		check(sh.toggle_freeze() and sh.frozen, "freeze the shop")
+		sh.open()
+		check(str(sh.towers_offer.map(func(o: Dictionary) -> String: return String(o["kind"]))) == before and sh.reroll_cost() == 0, "a frozen shop opens with the same towers (and a free reroll)")
+		check(not sh.toggle_freeze() and sh.freeze_wait == int(StandShop.num("freeze_every", 3)), "freeze then waits %d shops" % sh.freeze_wait)
+		for _i in sh.freeze_wait:
+			sh.open()
+		check(sh.freeze_ready(), "freeze is ready again after %d shops" % int(StandShop.num("freeze_every", 3)))
 	# merging: 3 alike on the bench -> level 2; with a copy on the field the field tower levels up in place
 	sh.bench.clear()
 	for _i in 2:
@@ -517,37 +584,41 @@ func _tests() -> void:
 	var thp: float = tg.hp
 	await _wait(2.0)
 	check(tg.hp < thp or hitter.siege == tg, "a ground foe next to a tower attacks it (hp %d -> %d)" % [int(thp), int(tg.hp)])
-	# 0.40: a full level bar throws every foe off screen, stops the clock and opens the shop
-	var walker: Enemy = game._spawn("grunt", 12)
-	walker.place_on_lane(12, 200.0)
-	var victim_xp: Enemy = game._spawn("grunt", 30)
-	var lv0: int = st.level
-	st.xp = st.xp_need() - 0.5
-	game._kill(victim_xp, false, false, null)
-	check(st.level == lv0 + 1 and st.phase == "push", "a kill that fills the bar levels up (%d -> %d)" % [lv0, st.level])
-	var wt: float = game.wave_time
-	for _k in 300:
-		if st.phase != "push":
-			break
-		await get_tree().process_frame
-	check(st.phase == "shop", "after the push the shop opens (phase %s, t %.2f, paused %s)" % [st.phase, st.push_t, str(game.paused)])
-	var wp: Vector2 = walker.position
-	var edge: float = minf(minf(wp.x, Balance.ARENA.x - wp.x), minf(wp.y, Balance.ARENA.y - wp.y))   # 0.41: the keep is off centre on the new maps
-	check(edge < 40.0 and not walker.dead, "foes were thrown back to the edge (%.0f from the screen edge)" % edge)
-	await _wait(0.5)
-	check(is_equal_approx(game.wave_time, wt), "the chapter clock stands still in the shop")
-	# rebuild a wreck for half its cost (in the shop)
-	var g1: int = game.gold
-	var rc: int = st.rebuild_cost(victim)
-	check(rc == int(round(victim.invested * 0.5)) or game.has_upgrade("ls_rebuild"), "rebuild costs half the invested gold (%d of %d)" % [rc, victim.invested])
-	check(st.try_rebuild(victim) and game.towers.has(victim) and game.gold == g1 - rc, "the wreck is rebuilt with its level")
-	st.fight()
-	for _k in 120:
-		if game.wave_time > wt:
-			break
-		await get_tree().process_frame
-	check(st.phase == "" and game.wave_time > wt, "Fight: the clock runs again")
+	if st.waves_mode():
+		await _waves_checks(st, victim)
+	else:
+		# 0.40: a full level bar throws every foe off screen, stops the clock and opens the shop
+		var walker: Enemy = game._spawn("grunt", 12)
+		walker.place_on_lane(12, 200.0)
+		var victim_xp: Enemy = game._spawn("grunt", 30)
+		var lv0: int = st.level
+		st.xp = st.xp_need() - 0.5
+		game._kill(victim_xp, false, false, null)
+		check(st.level == lv0 + 1 and st.phase == "push", "a kill that fills the bar levels up (%d -> %d)" % [lv0, st.level])
+		var wt: float = game.wave_time
+		for _k in 300:
+			if st.phase != "push":
+				break
+			await get_tree().process_frame
+		check(st.phase == "shop", "after the push the shop opens (phase %s, t %.2f, paused %s)" % [st.phase, st.push_t, str(game.paused)])
+		var wp: Vector2 = walker.position
+		var edge: float = minf(minf(wp.x, Balance.ARENA.x - wp.x), minf(wp.y, Balance.ARENA.y - wp.y))   # 0.41: the keep is off centre on the new maps
+		check(edge < 40.0 and not walker.dead, "foes were thrown back to the edge (%.0f from the screen edge)" % edge)
+		await _wait(0.5)
+		check(is_equal_approx(game.wave_time, wt), "the chapter clock stands still in the shop")
+		# rebuild a wreck for half its cost (in the shop)
+		var g1: int = game.gold
+		var rc: int = st.rebuild_cost(victim)
+		check(rc == int(round(victim.invested * 0.5)) or game.has_upgrade("ls_rebuild"), "rebuild costs half the invested gold (%d of %d)" % [rc, victim.invested])
+		check(st.try_rebuild(victim) and game.towers.has(victim) and game.gold == g1 - rc, "the wreck is rebuilt with its level")
+		st.fight()
+		for _k in 120:
+			if game.wave_time > wt:
+				break
+			await get_tree().process_frame
+		check(st.phase == "" and game.wave_time > wt, "Fight: the clock runs again")
 	# the boss and the rout: the next chapter starts on its own
+	var wnext: int = game.wave_index + 1
 	game.spawn_queue.clear()
 	var boss: Enemy = game._spawn("heavy", 20)
 	boss.chief = true
@@ -555,17 +626,19 @@ func _tests() -> void:
 	await _wait(0.1)
 	game._kill(boss, false, false, null)
 	await _wait(0.2)
+	await _past_cleared(st)
 	if st.phase != "":
 		await _wait(1.0)
 		st.fight()
-	check(st.routed or game.wave_index == 1, "killing the chapter boss routs the rest")
+	check(st.routed or game.wave_index == wnext, "killing the chapter boss routs the rest")
 	for _k in 20:
-		if game.wave_index >= 1:
+		if game.wave_index >= wnext:
 			break
 		await _wait(0.5)
+		await _past_cleared(st)
 		if st.phase != "":
 			st.fight()
-	check(game.wave_index == 1 and (game.state == Game.State.WAVE or st.phase != ""), "then chapter 2 begins (state %d, phase %s)" % [game.state, st.phase])
+	check(game.wave_index == wnext and (game.state == Game.State.WAVE or st.phase != ""), "then chapter 2 begins (state %d, phase %s)" % [game.state, st.phase])
 	# save and continue
 	var snap: Dictionary = SaveGame.snapshot(game)
 	check(snap.has("stand") and int((snap["stand"] as Dictionary).get("lv", {}).get("damage", 0)) == int(st.lv["damage"]), "the run save holds the Last Stand state")
@@ -593,6 +666,7 @@ func _path_tests(st: Stand) -> void:
 	var pf: StandPath = st.path
 	var w: StandWalls = st.walls
 	var sh: StandShop = st.shop
+	await _past_cleared(st)
 	if st.phase != "":
 		st.fight()
 	game.spawn_queue.clear()
@@ -609,6 +683,8 @@ func _path_tests(st: Stand) -> void:
 		if pf.dist_at(lane[0] as Vector2) >= StandPath.INF_D * 0.5:
 			reach = false
 	check(reach, "pathfinding: every spawn point has a way to the keep")
+	if Balance.MAP_ID != "ember" or not StandWalls.on():
+		return   # 0.44: every Last Stand map pathfinds; the river, bridge and wall checks are Emberbrook's
 	check(Balance.WALK_MASK != null and not pf.walkable(Vector2(80, 264)) and pf.walkable(Vector2(150, 160)), "the river is not walkable, the bridge is")
 	# a foe from the west crosses the river by the bridge, never through water
 	var west: int = Balance.stand_lane_at(PI)
@@ -669,7 +745,7 @@ func _path_tests(st: Stand) -> void:
 	e2.hp = e2.max_hp
 	var inside_early: bool = false
 	var hurt: bool = false
-	for _k2 in 60 * 60:
+	for _k2 in 60 * 120:   # 0.44: the spawn edge is further out (zoomed-out view)
 		await get_tree().process_frame
 		var full: int = 0
 		for p: Vector2i in w.posts:
@@ -703,3 +779,23 @@ func _menu_shots() -> void:
 	await _shot("menu_stand_runner")
 	finish()
 
+
+
+## 0.44: print every wave's queue (count, HP mass = sum of base HP x the wave's HP mult) to tune pack numbers.
+func _dump_queues() -> void:
+	var st: Stand = game.stand
+	var total: float = 0.0
+	for i in st.chapters():
+		game.wave_index = i
+		var q: Array[Dictionary] = st.chapter_queue(i)
+		var mass: float = 0.0
+		var kinds: Dictionary = {}
+		for e: Dictionary in q:
+			var k: String = String(e["type"])
+			mass += float(Balance.ENEMIES[k].get("hp", 10.0)) * float(e.get("hp", 1.0))
+			kinds[k] = int(kinds.get(k, 0)) + 1
+		mass *= st.hp_mult_at(st.minute_at(i, st.chapter_time() * 0.5)) * Balance.WAVE_HP_SCALE
+		total += mass
+		_log("wave %d: %d foes, hp mass %.0f  %s" % [i + 1, q.size(), mass, str(kinds)])
+	_log("total hp mass %.0f" % total)
+	get_tree().quit(0)

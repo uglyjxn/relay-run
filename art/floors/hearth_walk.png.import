@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bbitel752xekb"
+path="res://.godot/imported/hearth_walk.png-84ae7a37e737c6c0cfd17d867e084e7d.image"
+
+[deps]
+
+source_file="res://art/floors/hearth_walk.png"
+dest_files=["res://.godot/imported/hearth_walk.png-84ae7a37e737c6c0cfd17d867e084e7d.image"]
+
+[params]
+

@@ -1,4 +1,4 @@
-# chud-run (alpha 0.42)
+# chud-run (alpha 0.44)
 
 **A top-down tower-defense roguelite where you are the relay.** Between waves you build towers anywhere off the
 road. During a wave they shoot on their own, but their big special attacks only fire when *you* run into them.
@@ -81,22 +81,26 @@ A dark-fantasy survival mode, picked with **Last Stand** on the title screen (it
   go for the keep. A broken tower leaves a wreck you can rebuild for half its price.
 - Your mouse carries the **lens**, a circle that hurts every foe inside it 4 times a second (crits flash yellow).
   Move the **centre** of the lens into a READY tower ring to fire that tower's special.
-- Every foe you kill gives XP. **Levels** come quickly at first and slower later. On a level-up all foes are pushed
-  off the screen and the **Iron Vault** shop fills the screen: towers on the left, cards on the right, each with a price.
-  Reroll (the first one each shop is free, then it costs more each time), freeze the whole shop (once every 3 shops),
-  level the lens (damage, radius, tick rate, crit) and mend the keep. Then place your towers and fight on.
+- A run is **10 short waves** (about 45 s each). Foes come in packs from one or two sides with short breaks, and every
+  wave brings one or two new foe types (bosses on waves 5 and 10). They keep to the roads, never cross water, and
+  spread out a little over the road. The camera shows a wider view of the map than before. Win a wave and you get a **trophy**; lose it (the keep falls) and the wave ends, the keep is refilled
+  and you still go on. Your score is trophies out of 10; 10/10 is a victory.
+- After **every wave** the **Iron Vault** shop fills the screen: towers on the left, cards on the right, each with a
+  price. Reroll for 5 gold (+2 more per roll after 15 rerolls in one shop), freeze ONE card for free (right-click it, its
+  lock, or F) so it waits for the next shop, and level the lens (damage, radius, tick rate, crit). Broken towers come
+  back for free. Then place your towers and fight on.
+- Towers hit harder and faster, every 4th shot is a heavy one that shoves foes back, specials hit big, a level-3 tower's
+  special adds an ultimate, towers rank up with kills (chevrons) and level-2/3 shop towers can roll a **trait** (gem).
 - Towers have no upgrade buttons here: **3 copies of a tower merge into the next level** (L1 -> L2 -> L3), and every
   tower has its own merge path (Ballista Twin Rack -> Skewer, Bell Deep Toll -> Death Knell, and so on). Bought towers
   wait on the **bench**; drag them onto the field (6 at most). Right-click sells (full price from the bench, half from
   the field).
-- A run is **12 minutes in 3 chapters**. The clock stops only in the shop. At 3:30 of each chapter a boss group
-  comes; kill it and the rest flee, which gives a big pile of XP and gold. Win and carry on into **Endless**.
 - Every runner gives the lens a trick: Chuddy's bolts follow it, Kestrel's ticks arc, Lamplighter's lens slows,
   Warden calls shells onto it, Vesper's fast sweeps leave burning light, Bracken's kills burst into spores, Rook pulls
   flyers down, Latch cages the foe it rests on.
 - Its own 33 cards in four sets (Lens, Wake, Rampart, Hoard) plus a few jokes. Normal cards don't show up there.
 
-Controls: move the mouse (or the right stick). In the shop: click to buy, R rerolls, F freezes, Space goes to the
+Controls: move the mouse (or the right stick). In the shop: click to buy, R rerolls, right-click or F freezes a card, Space goes to the
 field. On the field: drag towers, right-click to sell or clear a wreck, Space fights, R goes back to the shop.
 
 ## Controls
@@ -261,6 +265,8 @@ Only the versions where the look changed. Click a picture for a bigger view.
 
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
+- **0.44:** Last Stand zooms out (all four maps drawn bigger), foes come in packs and keep to the roads, each wave brings new foe types instead of much more HP (easier overall), and the in-game screens fade and slide.
+- **0.43:** Last Stand is now 10 short waves with a trophy for each one you win and the shop after every wave. Towers feel much stronger: faster, heavy shots that knock foes back, big specials, level-3 ultimates, ranks and traits.
 - **0.42:** A fourth Last Stand map, Emberbrook, with its own 15 foes and 3 new bosses. Foes there find their way round the river and over the bridge, and you can build walls (W in the placement view) to steer them. Shop cards have their own icons.
 - **0.41:** Last Stand only: new hand-pixel art for every runner, foe, tower (with a look per merge level) and the keep, walk and attack animations, two new maps (Hearthwick, Ashen Court). The title offers only Last Stand for now.
 - **0.40:** Last Stand rework: XP and levels from every kill, a full-screen pixel-art shop on each level-up (towers

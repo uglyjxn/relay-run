@@ -23,6 +23,10 @@ from shade import shade, normal_map, ramp, hexc
 T = 0.375
 W, H = 1707, 960
 ARENA = (640.0, 360.0)
+if os.environ.get('MM_ARENA'):   # 0.44: a bigger canvas (the zoomed-out Last Stand floors), e.g. MM_ARENA=801,450
+    ARENA = tuple(float(v) for v in os.environ['MM_ARENA'].split(','))
+    W, H = int(round(ARENA[0] / T)), int(round(ARENA[1] / T))
+MW_, MH_ = int(round(ARENA[0] / 2)), int(round(ARENA[1] / 2))   # game masks: 2 world units per cell
 CLIFF = 24.0
 ys, xs = np.mgrid[0:H, 0:W]
 WX = (xs + 0.5) * T
@@ -492,7 +496,7 @@ def build(spec_path, OUT):
     json.dump(scene, open(f'{out}/scene.json', 'w'), indent=1)
     ok = mp.build_mask(props)
     # game build mask at 2 world units per cell (320 x 180), white = towers allowed
-    small = Image.fromarray((ok * 255).astype(np.uint8)).resize((320, 180), Image.BILINEAR)
+    small = Image.fromarray((ok * 255).astype(np.uint8)).resize((MW_, MH_), Image.BILINEAR)
     small = Image.fromarray(((np.array(small) > 200) * 255).astype(np.uint8))
     small.save(f'{out}/build.png')
     cliff_mask(mp, f'{out}/cliff.png')
@@ -515,8 +519,8 @@ def cliff_mask(mp, path):
     """0.27 cliff moves: the game's climb map at 2 world units per cell (320 x 180), sampled at cell centres.
     R = 255 on a cliff face the runner climbs / hops (face height >= MIN_CLIFF), G = height above the foot of the face
     (0 = foot, 255 = top edge), B = face height in world units x 4. Water falls count as faces too (the runner wades)."""
-    cy = ((np.arange(180) + 0.5) * 2.0 / T).astype(int).clip(0, H - 1)
-    cx = ((np.arange(320) + 0.5) * 2.0 / T).astype(int).clip(0, W - 1)
+    cy = ((np.arange(MH_) + 0.5) * 2.0 / T).astype(int).clip(0, H - 1)
+    cx = ((np.arange(MW_) + 0.5) * 2.0 / T).astype(int).clip(0, W - 1)
     face = mp.face[np.ix_(cy, cx)]; lip = mp.lip[np.ix_(cy, cx)]; fall = mp.fall[np.ix_(cy, cx)]
     on = face & (fall >= MIN_CLIFF)
     lab, n = ndi.label(on)
@@ -586,13 +590,13 @@ MAPVIEW = os.path.join(HERE, 'mapview')
 
 
 def godot_render(scene_dir, units_dir, out_png, night=False, nounits=False, shadowless=False):
-    cmd = ['godot', '--path', MAPVIEW, '--rendering-driver', 'opengl3', '--', f'--scene={scene_dir}', f'--units={units_dir}', f'--out={out_png}']
+    cmd = ['godot', '--path', MAPVIEW, '--rendering-driver', 'opengl3', '--resolution', f'{W}x{H}', '--', f'--scene={scene_dir}', f'--units={units_dir}', f'--out={out_png}']
     if night:
         cmd.append('--night')
     if nounits:
         cmd.append('--nounits')
     if os.name != 'nt' and not os.environ.get('DISPLAY'):
-        cmd = ['xvfb-run', '-a', '-s', '-screen 0 1920x1080x24'] + cmd
+        cmd = ['xvfb-run', '-a', '-s', '-screen 0 %dx%dx24' % (max(1920, W + 64), max(1080, H + 64))] + cmd
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
     if not os.path.exists(out_png):
         print(r.stdout[-2000:], r.stderr[-2000:])

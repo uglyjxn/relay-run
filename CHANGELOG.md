@@ -2,6 +2,55 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Last Stand: zoom out, packs, roads, transitions (0.44)
+
+jan's playtest of 0.43 (2026-12-15): it felt cramped with many foes, too hard "in a way where it's hard to have fun",
+the HP growth was too drastic, and he wanted foes in groups, new foe types per wave, road pathing without rigid lines,
+and smooth in-game transitions. His answers: +25% view, fixed zoom, the maps drawn bigger; every in-game screen with a
+quick fade and slide; packs of 4-10 from one or two sides; HP about x2.5 over the run; one or two new foe types per
+wave in a fixed order; roads strongly preferred, loose spread; all four maps. (Sound and a ChatGPT UI-asset tool are
+separate threads.)
+
+- **Zoom:** arena tables `view` (world rect the camera shows, -80,-45 800x450 = zoom 0.8) and `floor_rect` (where the
+  floor art and every mask lie). `Balance.VIEW / VIEW_ZOOM / FLOOR_RECT`, `Game.w2h / h2w / world_xform / play_rect`.
+  Spawns leave the view's edges. Floors are 1068 x 600 art px (1 px = 0.75 world, the units' pixel size):
+  `tools/hibit/scenes/stand_pad.py` pads Hearthwick / Ashen Court / Emberbrook (roads run on, the border gets the
+  map's own props); Hollow Hill = `tools/mapmaker/maps/hollow_hill_ls.py` (`MM_ARENA=801,450`), boxed down to the
+  same pixel size. The hibit viewer has `--full`; `make_floor.py` / `make_walk.py` take any size (`OFF`, `VIEW`, `CORE`).
+- **Waves:** `stand.packs` in the wave tables (`Stand._pack_queue`): per-wave pack sizes, breaks, two-side chance,
+  crowns, `unlock` order, HP list (1.4 .. 3.5), boss HP x1.6. Total foe HP over a run is about a fifth of 0.43's.
+  `--stand=queues` prints every wave's queue and HP mass.
+- **Pathing:** every Last Stand map pathfinds. `<floor>_road.png` makes off-road steps cost `offroad` (2.6);
+  `loose` (9 world units) gives each foe its own side of the road (`Enemy.path_off`) plus a slow sway.
+- **Transitions:** `Hud._screen_key` / `_update_transition`: 0.25 s fade from dark (0.35 for pause / draft) and a
+  10 px slide for panels. A cleared wave holds 1.3 s on the field (`phase "cleared"`) so the trophy banner shows.
+
+## Last Stand waves and tower fun (0.43)
+
+jan (2026-12-15): Last Stand towers "don't feel strong, they shoot slow and the enemies always reach the tower", and
+"the foes reach the main tower way too easy". He picked 19 of 28 ideas on the pick page
+(https://claude.ai/artifact/RhaLBTaCef1rMH4w7zabCf: A1-A3, B1-B2, C1-C4, D1-D2, E1-E5, F1-F3) and asked for a wave rework.
+From now on only Last Stand matters unless he says otherwise. jan tests the feel himself; bots only check that it runs.
+
+- **Waves instead of levels** (`stand.waves` in the 4 arena tables): 10 waves of 45 s, random foes from random sides,
+  budget x2.0, difficulty `minute_per_wave` 1.7 of the old ramp per wave, bosses on waves 5 and 10 (Breaker groups).
+  A won wave = a trophy; a lost wave (keep at 0) ends the wave, the keep refills and the run goes on. The score is
+  trophies / 10, 10/10 = victory, no Endless. Keep 250 HP, refilled before every wave. Stragglers flee 15 s after the wave
+  time. XP and levels are off. Gold: kills (x0.2) + 40 + 8 per wave (+ boss gold), half on a lost wave.
+- **Shop after every wave:** reroll 5 g flat, +2 per roll after 15 rerolls (jan: "like Oaken Tower"), reset per shop.
+  Freeze ONE card at any time for free (right-click, its lock or F); it stays in the next shop. Wrecks are repaired for
+  free. Mend and the whole-shop freeze are gone in this mode.
+- **Tower fun** (`scripts/tower_fun.gd`, numbers `towers.tres` -> `last_stand`): faster attacks per kind, per-wave damage
+  growth (+20% per wave-equivalent), every 4th shot heavy (x2.5, ring, shake), hits shove foes back (bosses and flyers
+  immune), x1.6 damage to foes biting that tower, specials 30% shorter cooldown with hit-stop / flash / shake and a charge
+  tick, level-3 specials add an ultimate, veteran ranks at 25 / 75 / 200 kills (+10% dmg and rate each, chevrons),
+  random traits on L2/L3 shop towers (Twin, Swift, Keen, Restless, Heavy, Far-sighted, Thorned, Stout, Hungry, Lucky;
+  merges keep the best one).
+- **Weak tower fixes:** the lens centre re-arms C.D.S. traps and throws land in front; the Winch picks the strongest
+  ground foe, tethers harder and drags it back; the Bell pulse deals damage and marks foes to take +50% from others;
+  the Spore Still ticks harder and favours the front; the Mortar stomps foes on top of it.
+- **Lens feel:** hits squash foes and spray sparks, kills hit-stop, a tick combo raises the pitch and makes the rim glow.
+
 ## Emberbrook, pathfinding and walls (0.42)
 
 jan (2026-12-15) had ChatGPT make a second hi-bit map (Emberbrook), 15 foes for it, 33 Last Stand card icons and a

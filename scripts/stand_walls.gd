@@ -134,7 +134,8 @@ func can_build(p: Vector2i) -> String:
 		return "taken"
 	var at: Vector2 = world(p)
 	var m: float = num("edge", 10.0)
-	if at.x < m or at.y < 40.0 or at.x > Balance.ARENA.x - m or at.y > Balance.ARENA.y - m:
+	var pr: Rect2 = game.play_rect()
+	if at.x < pr.position.x + m or at.y < pr.position.y + 20.0 or at.x > pr.end.x - m or at.y > pr.end.y - m:
 		return "edge"
 	var k: Vector2 = Vector2(p) / Vector2(num("keep_rx", 3.9), num("keep_ry", 2.1))
 	if k.length() <= 1.0:
@@ -172,7 +173,7 @@ func build(p: Vector2i) -> bool:
 	if can_build(p) != "" or left() <= 0 or game.gold < price():
 		return false
 	game.gold -= price()
-	var mx: float = num("hp", 160.0) * (1.0 + num("per_chapter", 0.35) * float(game.wave_index))
+	var mx: float = num("hp", 160.0) * (1.0 + num("per_chapter", 0.35) * game.stand.chapter_k())
 	posts[p] = {"hp": mx, "max": mx, "new": true}
 	built += 1
 	Sfx.play("place", 1.5)

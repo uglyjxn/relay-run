@@ -126,6 +126,15 @@ Persistent rules for anyone (human or Claude) working in this folder.
   walls do (`scripts/stand_walls.gd`, 15 g, 12 a shop). The 15 foes keep ChatGPT's look (jan: no dark pass); their
   Last Stand rules are in `scripts/ember_foes.gd` (doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX). Bosses are
   rendered at x2 (Breaker size). Wall art is a placeholder: jan is having it reworked, keep the art data-driven.
+- 0.43 (jan 2026-12-15, https://claude.ai/artifact/RhaLBTaCef1rMH4w7zabCf): Last Stand is 10 waves with trophies (`stand.waves`),
+  shop after every wave, flat rerolls, freeze one card, free wreck repair, no levels / Endless. Tower feel lives in
+  `scripts/tower_fun.gd` (`towers.tres` -> `last_stand`), active only in Last Stand. jan: still no combos or neighbour
+  links between towers; traits only on L2/L3 shop towers; jan judges fun himself, bots only check that runs work.
+- 0.44 (jan 2026-12-15 playtest): Last Stand zooms out (arena `view` + `floor_rect`, `Game.w2h/h2w`; world things drawn
+  on the HUD must go through them), floors are padded to 1068 x 600 art px at the units' pixel size (`stand_pad.py`,
+  `hollow_hill_ls.py`; keep map and unit pixel size the same), waves are packs with per-wave foe unlocks
+  (`stand.packs`), all LS maps pathfind with a road preference (`<floor>_road.png`, `offroad`, `loose`), in-game
+  screens fade and slide (`Hud._update_transition`). jan found 0.43 too hard: bots read far easier than he plays.
 - UI-Kit (jan 2026-12-15): ChatGPT makes UI art in `piss1\Claude-Handoff\UI-Kit` (built from `tools/ui_handoff/`,
   docs/DEVELOPMENT.md "UI-Kit handoff"). A pack goes live only after jan picks it; install with `tools/ui_art/import_ui_pack.py`.
   A new UI piece the game draws from a PNG gets a slot in `build_handoff.py` so outside artists can replace it.
