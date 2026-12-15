@@ -6,6 +6,7 @@ plus `texel` 0.75 (one art px = 2 screen px at 1708x960, the size jan approved o
 (<key>_dk, <kind>_0_1_dk = merge L2, <kind>_0_2_dk = L3), runners <runner>_ls, the keep `keep`.
 
 Usage: python3 build_stand.py OUTDIR [key,key,...]      (then tools/art_b/install_game.py OUTDIR REPO)
+HB_WORKERS=n sets the number of render processes (default 4).
 Every cell is cached in OUTDIR/cells/<key>/<row>_<col>.png, so a stopped build resumes where it was."""
 import sys, os, json, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -171,7 +172,8 @@ def sheet(cells, rows, cols, pad=1):
     return Image.fromarray(out), w, h, (x0, y0)
 
 
-def build(OUT, only=None, workers=4, planners=None):
+def build(OUT, only=None, workers=None, planners=None):
+    workers = workers or int(os.environ.get('HB_WORKERS', '4'))
     import stand_towers as ST
     planners = planners or [plan_units, ST.plan_towers, plan_keep]
     os.makedirs(OUT, exist_ok=True)
