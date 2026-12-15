@@ -1,0 +1,328 @@
+{
+  "pack": "soft_arcade",
+  "author": "Codex",
+  "version": 2,
+  "notes": "Default Mossbound outpost theme. Augment art uses the existing game assets.",
+  "assets": [
+    {
+      "slot": "bg_plate",
+      "file": "assets/bg_plate.png"
+    },
+    {
+      "slot": "panel",
+      "file": "assets/panel.png",
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "slot": "card",
+      "file": "assets/card.png",
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "slot": "card_hot",
+      "file": "assets/card_hot.png",
+      "margins": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "slot": "slot",
+      "file": "assets/slot.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "slot": "button",
+      "file": "assets/button.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "slot": "button_hot",
+      "file": "assets/button_hot.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "slot": "button_red",
+      "file": "assets/button_red.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "slot": "plaque",
+      "file": "assets/plaque.png",
+      "cap": 14
+    },
+    {
+      "slot": "chain_v",
+      "file": "assets/chain_v.png"
+    },
+    {
+      "slot": "brazier",
+      "file": "assets/brazier.png",
+      "frames": 4
+    },
+    {
+      "slot": "rune",
+      "file": "assets/rune.png",
+      "frames": 6
+    },
+    {
+      "slot": "coin",
+      "file": "assets/coin.png"
+    },
+    {
+      "slot": "xp",
+      "file": "assets/xp.png"
+    },
+    {
+      "slot": "dice",
+      "file": "assets/dice.png"
+    },
+    {
+      "slot": "lock",
+      "file": "assets/lock.png"
+    },
+    {
+      "slot": "lock_open",
+      "file": "assets/lock_open.png"
+    },
+    {
+      "slot": "sword",
+      "file": "assets/sword.png"
+    },
+    {
+      "slot": "ring",
+      "file": "assets/ring.png"
+    },
+    {
+      "slot": "hourglass",
+      "file": "assets/hourglass.png"
+    },
+    {
+      "slot": "crit",
+      "file": "assets/crit.png"
+    },
+    {
+      "slot": "hammer",
+      "file": "assets/hammer.png"
+    },
+    {
+      "slot": "fight",
+      "file": "assets/fight.png"
+    },
+    {
+      "slot": "skull",
+      "file": "assets/skull.png"
+    },
+    {
+      "slot": "pip_on",
+      "file": "assets/pip_on.png"
+    },
+    {
+      "slot": "pip_off",
+      "file": "assets/pip_off.png"
+    },
+    {
+      "slot": "hud_topbar",
+      "file": "assets/hud_topbar.png",
+      "margins": [
+        8,
+        4,
+        8,
+        6
+      ]
+    },
+    {
+      "slot": "hud_bottombar",
+      "file": "assets/hud_bottombar.png",
+      "margins": [
+        8,
+        6,
+        8,
+        4
+      ]
+    },
+    {
+      "slot": "hud_chip",
+      "file": "assets/hud_chip.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "slot": "hud_tower_card",
+      "file": "assets/hud_tower_card.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "slot": "bar_frame",
+      "file": "assets/bar_frame.png",
+      "margins": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "slot": "bar_fill_keep",
+      "file": "assets/bar_fill_keep.png"
+    },
+    {
+      "slot": "bar_fill_xp",
+      "file": "assets/bar_fill_xp.png"
+    },
+    {
+      "slot": "bar_fill_chapter",
+      "file": "assets/bar_fill_chapter.png"
+    },
+    {
+      "slot": "boss_mark",
+      "file": "assets/boss_mark.png"
+    },
+    {
+      "slot": "speed_button",
+      "file": "assets/speed_button.png",
+      "frames": 3
+    },
+    {
+      "slot": "keep_icon",
+      "file": "assets/keep_icon.png"
+    },
+    {
+      "slot": "tooltip",
+      "file": "assets/tooltip.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "slot": "dialog",
+      "file": "assets/dialog.png",
+      "margins": [
+        12,
+        12,
+        12,
+        12
+      ]
+    },
+    {
+      "slot": "banner",
+      "file": "assets/banner.png",
+      "cap": 16
+    },
+    {
+      "slot": "divider",
+      "file": "assets/divider.png",
+      "cap": 12
+    },
+    {
+      "slot": "menu_button",
+      "file": "assets/menu_button.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "slot": "menu_button_hot",
+      "file": "assets/menu_button_hot.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "slot": "menu_button_down",
+      "file": "assets/menu_button_down.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "slot": "menu_button_off",
+      "file": "assets/menu_button_off.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "slot": "keycap",
+      "file": "assets/keycap.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "slot": "cursor",
+      "file": "assets/cursor.png"
+    },
+    {
+      "slot": "wipe_mask",
+      "file": "assets/wipe_mask.png"
+    },
+    {
+      "slot": "wipe_edge",
+      "file": "assets/wipe_edge.png"
+    },
+    {
+      "slot": "wipe_tile",
+      "file": "assets/wipe_tile.png"
+    }
+  ]
+}

@@ -2,6 +2,25 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Soft Arcade UI (0.45)
+
+jan (2026-12-15) had ChatGPT design Last Stand UI themes in the UI-Kit handoff folder, picked "Soft Arcade" from the
+Mossbound set and approved round 2 of https://claude.ai/artifact/9Raz6LBWrE8qfqMCrP51LF ("make the windows a little
+bigger, the text a little smaller, the added elements more subtle").
+
+- **Shop**: the field shows through a light scrim. Towers down the left, cards down the right (ChatGPT's painted panels),
+  reroll under the towers, LENS rows on the right, a 5 x 2 bench dock bottom-left, "To the field" bottom centre. Gold and
+  keep sit in a chip under THE IRON VAULT, with the wave and a quiet trophy row.
+- **Fight HUD**: keep panel bottom-left (no bar across the screen), lens / gold / speed beside it, the wave chip top centre
+  (WAVE n/10, clock, trophies, a hairline of the wave's time with the boss mark), tower cards bottom-right in a 3-wide grid.
+  The boss bar moved under the wave chip. Set badges top-left, card states top-right.
+- Panels: `tools/ui_art/make_soft_ui.py` 9-slices ChatGPT's 2x illustrations (`tools/ui_art/soft_arcade/`) to their sizes
+  into `art/ui/soft/`; the vault icons (coin, dice, lens icons, locks, pips ...) are the pack's (`import_ui_pack.py`).
+- Small UI text is drawn at 2x and scaled down (`StandShop.ft`), so it stays sharp at the smaller sizes.
+- **Placement view** matches: Shop, the wave chip (wave, trophies, gold), Walls and Fight as panels along the top, the
+  bench in a Soft Arcade strip at the bottom.
+- Normal mode unchanged (benchmark checksum 1387510579).
+
 ## Last Stand sound rework (0.44b)
 
 jan (2026-12-15, after playtesting 0.43): "rework all sounds, they don't fit the vibe, no low quality audio cues, it needs

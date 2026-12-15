@@ -1566,6 +1566,27 @@ func draw_trophies(h: CanvasItem, p: Vector2, s: float) -> void:
 			h.draw_rect(Rect2(c + Vector2(-4, -4) * s, Vector2(8, 8) * s), Color(1, 1, 1, 0.5), false, 1.0)
 
 
+## 0.45 Soft Arcade: the same trophy row, small and muted (gold = won, dark red = lost, dim = to come);
+## `cur` gets a thin line under it, boss waves a small red dot.
+func draw_trophies_soft(h: CanvasItem, p: Vector2, cur: int, step: float = 8.0) -> void:
+	var s: float = 0.75
+	for i in chapters():
+		var c: Vector2 = p + Vector2(i * step, 0)
+		var col: Color = Color(0.35, 0.31, 0.34, 0.67)
+		if i < results.size():
+			col = Color(StandShop.SOFT_GOLD, 0.86) if results[i] == 1 else Color(0.43, 0.24, 0.21, 0.8)
+		h.draw_rect(Rect2(c + Vector2(-2.5, -2.5) * s, Vector2(5, 3) * s), col)
+		h.draw_rect(Rect2(c + Vector2(-0.5, 0.5) * s, Vector2(1, 1.5) * s), col)
+		h.draw_rect(Rect2(c + Vector2(-2, 2) * s, Vector2(4, 1) * s), col)
+		if is_boss_wave(i):
+			h.draw_rect(Rect2(c + Vector2(-0.5, -5) * s, Vector2(1, 1)), Color(0.78, 0.43, 0.35, 0.8))
+		if i == results.size() - 1 and phase == "shop" and game.banner_t > 0.0:
+			var g: float = 0.5 + 0.5 * sin(game.banner_t * 12.0)
+			h.draw_rect(Rect2(c + Vector2(-3.5, -3.5), Vector2(7, 6)), Color(1, 0.85, 0.4, 0.6 * g), false, 1.0)
+		if i == cur:
+			h.draw_rect(Rect2(c + Vector2(-3, 3.5), Vector2(6, 0.5)), Color(0.93, 0.89, 0.84, 0.63))
+
+
 ## Right click on a wreck in the shop: clear the rubble (frees the slot; Scavenger pays a little back).
 func clear_wreck(t: Tower) -> void:
 	if not wrecks.has(t):

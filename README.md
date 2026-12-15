@@ -1,4 +1,4 @@
-# chud-run (alpha 0.44)
+# chud-run (alpha 0.45)
 
 **A top-down tower-defense roguelite where you are the relay.** Between waves you build towers anywhere off the
 road. During a wave they shoot on their own, but their big special attacks only fire when *you* run into them.
@@ -265,6 +265,7 @@ Only the versions where the look changed. Click a picture for a bigger view.
 
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
+- **0.45:** Last Stand has a new look: the shop and the fight HUD use the "Soft Arcade" panels, the field stays visible behind the shop, bigger panels with smaller, cleaner text.
 - **0.44b:** Last Stand has a new sound set: real wood, iron, stone and leather recordings, a sound for every tower, crunchy kills, and smarter mixing so big moments always cut through.
 - **0.44:** Last Stand zooms out (all four maps drawn bigger), foes come in packs and keep to the roads, each wave brings new foe types instead of much more HP (easier overall), and the in-game screens fade and slide.
 - **0.43:** Last Stand is now 10 short waves with a trophy for each one you win and the shop after every wave. Towers feel much stronger: faster, heavy shots that knock foes back, big specials, level-3 ultimates, ranks and traits.

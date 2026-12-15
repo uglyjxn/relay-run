@@ -1,0 +1,451 @@
+{
+  "reference_size": [
+    640,
+    360
+  ],
+  "shop_name": "Field outposts",
+  "hud_name": "Lower-corner wings with a slim wave marker",
+  "shop_background_scrim_opacity": 0.12,
+  "tower_atlases": [
+    "mortar_dk",
+    "bell_dk",
+    "ballista_dk"
+  ],
+  "crest": null,
+  "shop": [
+    {
+      "role": "shop_title",
+      "slot": "plaque",
+      "rect": [
+        200,
+        9,
+        240,
+        24
+      ],
+      "face_opacity": 0.91,
+      "illustration": "illustrated/title_240x24.png"
+    },
+    {
+      "role": "purse_and_level",
+      "slot": "hud_chip",
+      "rect": [
+        270,
+        38,
+        104,
+        17
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_104x17.png"
+    },
+    {
+      "role": "offer_1",
+      "slot": "card",
+      "rect": [
+        14,
+        65,
+        157,
+        42
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/offer_157x42.png"
+    },
+    {
+      "role": "offer_4",
+      "slot": "card",
+      "rect": [
+        469,
+        65,
+        157,
+        42
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/offer_157x42.png"
+    },
+    {
+      "role": "offer_2",
+      "slot": "card_hot",
+      "rect": [
+        14,
+        113,
+        157,
+        42
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/offer_157x42_hot.png"
+    },
+    {
+      "role": "offer_5",
+      "slot": "card",
+      "rect": [
+        469,
+        113,
+        157,
+        42
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/offer_157x42.png"
+    },
+    {
+      "role": "offer_3",
+      "slot": "card",
+      "rect": [
+        14,
+        161,
+        157,
+        42
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/offer_157x42.png"
+    },
+    {
+      "role": "offer_6",
+      "slot": "card",
+      "rect": [
+        469,
+        161,
+        157,
+        42
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/offer_157x42.png"
+    },
+    {
+      "role": "reroll",
+      "slot": "button",
+      "rect": [
+        14,
+        208,
+        75,
+        20
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_75x20.png"
+    },
+    {
+      "role": "freeze",
+      "slot": "button",
+      "rect": [
+        95,
+        208,
+        76,
+        20
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_76x20.png"
+    },
+    {
+      "role": "upgrade_sword",
+      "slot": "button",
+      "rect": [
+        469,
+        233,
+        157,
+        19
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_157x19.png"
+    },
+    {
+      "role": "upgrade_ring",
+      "slot": "button",
+      "rect": [
+        469,
+        255,
+        157,
+        19
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_157x19.png"
+    },
+    {
+      "role": "upgrade_hourglass",
+      "slot": "button",
+      "rect": [
+        469,
+        277,
+        157,
+        19
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_157x19.png"
+    },
+    {
+      "role": "upgrade_crit",
+      "slot": "button",
+      "rect": [
+        469,
+        299,
+        157,
+        19
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_157x19.png"
+    },
+    {
+      "role": "upgrade_hammer",
+      "slot": "button",
+      "rect": [
+        469,
+        321,
+        157,
+        19
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_157x19.png"
+    },
+    {
+      "role": "bench_dock",
+      "slot": "hud_bottombar",
+      "rect": [
+        15,
+        252,
+        205,
+        97
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/bench_205x97.png"
+    },
+    {
+      "role": "bench_1",
+      "slot": "slot",
+      "rect": [
+        25,
+        273,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_2",
+      "slot": "slot",
+      "rect": [
+        62,
+        273,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_3",
+      "slot": "slot",
+      "rect": [
+        99,
+        273,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_4",
+      "slot": "slot",
+      "rect": [
+        136,
+        273,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_5",
+      "slot": "slot",
+      "rect": [
+        173,
+        273,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_6",
+      "slot": "slot",
+      "rect": [
+        25,
+        306,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_7",
+      "slot": "slot",
+      "rect": [
+        62,
+        306,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_8",
+      "slot": "slot",
+      "rect": [
+        99,
+        306,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_9",
+      "slot": "slot",
+      "rect": [
+        136,
+        306,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "bench_10",
+      "slot": "slot",
+      "rect": [
+        173,
+        306,
+        34,
+        30
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/tray_34x30.png"
+    },
+    {
+      "role": "return_to_field",
+      "slot": "button_red",
+      "rect": [
+        254,
+        315,
+        167,
+        29
+      ],
+      "face_opacity": 0.9,
+      "illustration": "illustrated/control_167x29.png"
+    }
+  ],
+  "hud": [
+    {
+      "role": "keep_and_experience",
+      "slot": "hud_topbar",
+      "rect": [
+        11,
+        316,
+        132,
+        31
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_132x31.png"
+    },
+    {
+      "role": "chapter_clock",
+      "slot": "hud_chip",
+      "rect": [
+        259,
+        8,
+        122,
+        23
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_122x23.png"
+    },
+    {
+      "role": "lens_gold_speed",
+      "slot": "hud_chip",
+      "rect": [
+        151,
+        318,
+        108,
+        29
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_108x29.png"
+    },
+    {
+      "role": "tower_cooldown_1",
+      "slot": "hud_tower_card",
+      "rect": [
+        487,
+        296,
+        44,
+        20
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_44x20.png"
+    },
+    {
+      "role": "tower_cooldown_2",
+      "slot": "hud_tower_card",
+      "rect": [
+        533,
+        296,
+        44,
+        20
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_44x20.png"
+    },
+    {
+      "role": "tower_cooldown_3",
+      "slot": "hud_tower_card",
+      "rect": [
+        579,
+        296,
+        44,
+        20
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_44x20.png"
+    },
+    {
+      "role": "tower_cooldown_4",
+      "slot": "hud_tower_card",
+      "rect": [
+        487,
+        318,
+        44,
+        20
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_44x20.png"
+    },
+    {
+      "role": "tower_cooldown_5",
+      "slot": "hud_tower_card",
+      "rect": [
+        533,
+        318,
+        44,
+        20
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_44x20.png"
+    },
+    {
+      "role": "tower_cooldown_6",
+      "slot": "hud_tower_card",
+      "rect": [
+        579,
+        318,
+        44,
+        20
+      ],
+      "face_opacity": 0.86,
+      "illustration": "illustrated/control_44x20.png"
+    }
+  ]
+}
