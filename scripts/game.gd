@@ -2176,7 +2176,7 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 				var so: Dictionary = SaveGame.peek(1)
 				if not so.is_empty():
 					var son: String = String(Balance.character(String(so.get("character", ""))).get("name", ""))
-					items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [son, "Endless" if bool(so.get("endless", false)) else "chapter", int(so.get("wave_index", 0)) + 1, int(so.get("gold", 0))]})
+					items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [son, "Endless" if bool(so.get("endless", false)) else "wave", int(so.get("wave_index", 0)) + 1, int(so.get("gold", 0))]})
 				items.append({"id": "stand_new", "label": "New stand" if not so.is_empty() else "Last Stand", "value": "press again: the saved stand is lost" if confirm_id == "stand_new" and not so.is_empty() else ""})
 				items.append({"id": "settings", "label": "Settings", "value": ""})
 				items.append({"id": "quit", "label": "Quit", "value": ""})
@@ -2194,7 +2194,7 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 			var ss: Dictionary = SaveGame.peek(1)
 			if not ss.is_empty():
 				var cn: String = String(Balance.character(String(ss.get("character", ""))).get("name", ""))
-				items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [cn, "Endless" if bool(ss.get("endless", false)) else "chapter", int(ss.get("wave_index", 0)) + 1, int(ss.get("gold", 0))]})
+				items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [cn, "Endless" if bool(ss.get("endless", false)) else "wave", int(ss.get("wave_index", 0)) + 1, int(ss.get("gold", 0))]})
 			items.append({"id": "stand_new", "label": "New stand", "value": "press again: the saved stand is lost" if confirm_id == "stand_new" and not ss.is_empty() else ""})
 			items.append({"id": "back", "label": "Back", "value": ""})
 		"maps":
