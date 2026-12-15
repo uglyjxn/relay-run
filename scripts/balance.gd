@@ -18,6 +18,7 @@ const TABLES := {
 # ---------------------------------------------------------------- maps (data/maps.tres)
 var MAPS: Array = []               # [{id, name, desc, arena, waves}] in title-screen order (Normal maps only)
 var STAND_MAPS: Array = []         # 0.39: Last Stand maps (mode "stand" in maps.tres), their own map select
+var STAND_ONLY: bool = false       # 0.41 (jan): the build offers only Last Stand; maps.tres -> stand_only
 var MAP_ID: String = ""            # the map whose arena and waves are loaded
 var MODE: String = ""              # 0.39: "" = Normal, "stand" = Last Stand (from the loaded map)
 var STAND: Dictionary = {}         # 0.39 Last Stand numbers (the arena table's "stand" dict)
@@ -58,6 +59,7 @@ var BUILD_MASK: Image = null
 ## 0.27 cliff moves: where the runner climbs / hops (art/floors/<floor>_cliff.png from the map maker, 2 world units
 ## per texel): r = on a cliff face, g = height above the foot of the face (0..1), b = face height in world units / 64.
 var CLIFF_MASK: Image = null
+var WALK_MASK: Image = null   # 0.42 Last Stand pathfinding: where ground foes can walk (<floor>_walk.png)
 
 # ---------------------------------------------------------------- towers (data/towers.tres)
 var TOWER_ORDER: Array = []
@@ -98,6 +100,7 @@ func _init() -> void:
 	var m: BalanceTable = load(MAPS_TABLE) as BalanceTable
 	if m != null:
 		_ALL_MAPS = m.data.get("maps", [])
+		STAND_ONLY = bool(m.data.get("stand_only", false))
 		for mp: Dictionary in _ALL_MAPS:
 			if String(mp.get("mode", "")) == "stand":
 				STAND_MAPS.append(mp)
@@ -221,6 +224,9 @@ func select_map(id: String) -> void:
 	BUILD_MASK = null
 	if bool(a.get("build_mask", false)) and FLOOR != "":
 		BUILD_MASK = load("res://art/floors/%s_build.png" % FLOOR) as Image
+	WALK_MASK = null
+	if (a.get("stand", {}) as Dictionary).has("pathfind") and FLOOR != "":
+		WALK_MASK = load("res://art/floors/%s_walk.png" % FLOOR) as Image
 	CLIFF_MASK = null
 	if bool(a.get("cliff_mask", false)) and FLOOR != "":
 		CLIFF_MASK = load("res://art/floors/%s_cliff.png" % FLOOR) as Image
@@ -243,7 +249,10 @@ func stand_lanes() -> Array:
 	var rx: float = float(STAND.get("bastion_rx", 30.0))
 	var ry: float = float(STAND.get("bastion_ry", 16.0))
 	var c: Vector2 = CORE_POS
+	var ok: Array = STAND.get("lane_ok", [])   # 0.41: maps with baked props only send foes down the clear rays
 	for i in n:
+		if not ok.is_empty() and not ok.has(i):
+			continue
 		var d: Vector2 = Vector2.from_angle(TAU * i / n)
 		# where the ray leaves the screen rectangle (+ margin)
 		var tx: float = INF if absf(d.x) < 0.0001 else ((ARENA.x + margin - c.x) / d.x if d.x > 0.0 else (-margin - c.x) / d.x)
@@ -252,6 +261,23 @@ func stand_lanes() -> Array:
 		var k: float = 1.0 / sqrt(pow(d.x / rx, 2.0) + pow(d.y / ry, 2.0))
 		out.append([start, c + d * k])
 	return out
+
+
+## 0.41: the Last Stand lane nearest to a direction from the keep (radians). Maps with `lane_ok` leave gaps, so the
+## lanes are no longer evenly spread round the circle.
+func stand_lane_at(a: float) -> int:
+	var n: int = LANES.size()
+	if (STAND.get("lane_ok", []) as Array).is_empty():
+		return posmod(roundi(a / TAU * n), n)
+	var best: int = 0
+	var gap: float = INF
+	for i in n:
+		var la: float = ((LANES[i] as Array)[0] as Vector2 - CORE_POS).angle()
+		var g: float = absf(angle_difference(a, la))
+		if g < gap:
+			gap = g
+			best = i
+	return best
 
 
 ## 0.39: Last Stand value (arena table "stand" dict), with a fallback.

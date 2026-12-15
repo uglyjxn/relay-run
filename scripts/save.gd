@@ -26,7 +26,7 @@ static func snapshot(g: Game) -> Dictionary:
 	var unmoved: Array = []
 	for t: Tower in g.towers:
 		unmoved.append(t.unmoved_waves)
-		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "c": t.lvl(2), "invested": t.invested, "f": t.first_path, "oc": t.overcharge, "tm": t.target_mode})
+		towers.append({"kind": t.kind, "x": t.home.x, "y": t.home.y, "a": t.lvl(0), "b": t.lvl(1), "c": t.lvl(2), "invested": t.invested, "f": t.first_path, "oc": t.overcharge, "tm": t.target_mode, "ml": t.mlv})
 	return {
 		"version": VERSION,
 		"map": Balance.MAP_ID,   # map selector; older saves without it are Alpha Map runs
@@ -129,6 +129,7 @@ static func apply(g: Game, d: Dictionary) -> void:
 			t.target_mode = String(tdict["tm"])   # 0.37 (older saves: the kind's default)
 		t.invested = int(tdict.get("invested", 0))
 		t.overcharge = int(tdict.get("oc", 0))
+		t.mlv = int(tdict.get("ml", 0))   # 0.40 Last Stand merged level
 		t.unmoved_waves = int(unmoved[ti]) if ti < unmoved.size() else 0
 		ti += 1
 	if g.stand_on():

@@ -56,10 +56,42 @@ def set_key(text, key, value):
 STAND = {
     'lanes': 64, 'spawn_margin': 14.0, 'bastion_rx': 30.0, 'bastion_ry': 15.0, 'deck_lift': 37.6,
     'chapter_time': 240.0, 'chapters': 3, 'boss_at': 210.0,
-    'start_gold': 220, 'keep_damage_mult': 0.6, 'keep_mend': 0.2, 'kill_gold_mult': 0.7, 'boss_gold': [160, 220, 280, 320],
+    'start_gold': 220, 'keep_damage_mult': 0.6, 'keep_mend': 0.2, 'kill_gold_mult': 0.34, 'boss_gold': [160, 220, 280, 320],
     'max_towers': 6, 'offers': 3, 'rebuild_mult': 0.5,
     'repair': {'hp': 60.0, 'cost': 50, 'growth': 1.3},
     'turret_per_chapter': 0.4, 'turret_rate': 1.0,
+    # 0.40 (jan): every kill gives XP (its threat cost; elites x elite_mult, boss chiefs + chief_xp). xp[i] = XP from level i+1
+    # to i+2, past the list x xp_growth per level. A level-up throws the foes off screen (push_time) and opens the shop.
+    'levels': {'xp': [68, 98, 128, 158, 188, 225, 248, 270, 293, 315, 330, 345, 360], 'xp_growth': 1.08, 'elite_mult': 3.0,
+               'chief_xp': 30.0, 'push_time': 0.75, 'turret_per_level': 0.06},
+    # the full-screen shop: towers + augments for gold, reroll (first free, then the list, then x growth), freeze the whole
+    # shop (ready again freeze_every shops later), level-2 offers from l2_from (chance + per level, capped), augment
+    # rarity weights = a + b x level, selling: the bench refunds in full, the field sell_field
+    'shop': {'towers': 3, 'augments': 3, 'tower_price': 60, 'l2_price_mult': 3.3, 'l2_from': 6, 'l2_chance': 0.12,
+             'l2_per_level': 0.03, 'l2_max': 0.4, 'aug_price': {'standard': 60, 'rare': 110, 'mythic': 180}, 'aug_step': 0.08,
+             'rarity': {'standard': [1.0, -0.05], 'rare': [0.2, 0.05], 'mythic': [-0.1, 0.025]},
+             'reroll': [0, 10, 20, 35, 55, 80, 110], 'reroll_growth': 1.3, 'freeze_every': 3, 'sell_field': 0.5, 'interest_cap': 0},
+    # 3 alike merge into the next level. dmg / hp / special = multipliers per level (1-3); recipes = the existing upgrade tiers
+    # a merged tower gets (path: tier), names + text = what the shop shows
+    'merge': {'dmg': [1.0, 1.7, 3.2], 'hp': [1.0, 1.9, 3.6], 'special': [1.0, 1.4, 2.0],
+              'recipes': {
+                  'ballista': {'2': [[0, 2]], '3': [[0, 3], [1, 2]], 'names': ['Twin Rack', 'Skewer'],
+                               'text': ['Bolts pierce and fly in pairs', 'Bleeding bolts, triple volley']},
+                  'bell': {'2': [[2, 1], [0, 1]], '3': [[0, 3], [2, 2]], 'names': ['Deep Toll', 'Death Knell'],
+                           'text': ['Tolls hurt and mark foes', 'Tolls execute, special stuns 3s']},
+                  'mortar': {'2': [[0, 1], [2, 1]], '3': [[0, 3], [2, 1]], 'names': ['Cluster Shells', 'Hellfire'],
+                             'text': ['Heavy shells burst in 3', 'Burning ground, carpet bombing']},
+                  'coil': {'2': [[0, 1], [2, 1]], '3': [[0, 2], [2, 2], [1, 1]], 'names': ['Forked Coil', 'Storm Crown'],
+                           'text': ['Chains fork, +35% shock', 'Long chains melt armour']},
+                  'cds': {'2': [[2, 2]], '3': [[2, 2], [0, 2]], 'names': ['Iron Cages', 'Gibbet'],
+                          'text': ['Traps pierce armour and lock elites', 'Traps bleed and blow up']},
+                  'prism': {'2': [[1, 1], [0, 1]], '3': [[1, 2], [0, 2]], 'names': ['Split Beam', 'Twin Sun'],
+                            'text': ['A second beam', 'Twin full beams burn through armour']},
+                  'spore': {'2': [[1, 2]], '3': [[0, 3], [1, 2]], 'names': ['Bloom', 'Blight'],
+                            'text': ['Wider clouds that last and slow', 'Acid clouds that spread on death']},
+                  'winch': {'2': [[0, 1], [1, 1]], '3': [[1, 3], [0, 2]], 'names': ['Twin Lines', 'Gallows'],
+                            'text': ['Two tethers, foes stay down', 'Steel lines, crash landings']},
+              }},
     'tower_hp': {'base': 340.0, 'per_tier': 0.22, 'per_chapter': 0.35, 'ballista': 1.0, 'bell': 1.25, 'mortar': 1.1, 'coil': 1.0, 'cds': 0.9,
                  'prism': 0.9, 'spore': 1.0, 'winch': 1.0},
     'foe': {'aggro': 52.0, 'heavy_aggro_mult': 1.4, 'block_dist': 12.0, 'tower_dps_mult': 0.7, 'heavy_tower_mult': 2.0,
@@ -133,8 +165,8 @@ ENDLESS_BOSSES = [
 WAVES = {
     'hp_scale': 0.6, 'count_mult': 1.0, 'gap_mult': 1.0, 'waves': [],
     'stand': {
-        'hp_ramp': [[0, 1.0], [2, 1.25], [4, 1.55], [6, 1.95], [8, 2.45], [10, 3.05], [12, 3.8]], 'hp_growth': 1.15,
-        'budget': [[0, 1.5], [4, 2.6], [8, 3.2], [12, 4.2]], 'budget_growth': 1.08,
+        'hp_ramp': [[0, 1.0], [2, 1.5], [4, 2.25], [6, 3.25], [8, 4.55], [10, 6.1], [12, 7.9]], 'hp_growth': 1.15,
+        'budget': [[0, 2.0], [4, 3.95], [8, 5.35], [12, 7.0]], 'budget_growth': 1.08,
         'start_bank': 4.0, 'first_spawn': 1.5, 'quiet_before_boss': 6.0, 'overtime_every': 3.0,
         'elite_from': 3.0, 'elite_per_min': 0.05, 'elite_max': 0.45,
         'costs': COSTS, 'formations': FORMATIONS,

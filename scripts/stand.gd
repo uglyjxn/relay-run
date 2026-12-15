@@ -51,6 +51,16 @@ var _chapters: Dictionary = {}           # chapter index -> generated queue (kep
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var keep: KeepArt
 var atmos: Atmos
+# 0.40 (jan): levels from kills, the full-screen shop on every level-up, merging (scripts/stand_shop.gd)
+var xp: float = 0.0
+var level: int = 1
+var phase: String = ""                   # "" fighting / "push" foes thrown back / "shop" / "place"
+var push_t: float = 0.0
+var push_from: Dictionary = {}           # foe uid -> [start position, lane]
+var shop: StandShop
+var path: StandPath = null               # 0.42: flow field on maps with stand.pathfind
+var walls: StandWalls
+var ember: EmberFoes                     # 0.42 Emberbrook foe rules
 
 
 func _init() -> void:
@@ -67,6 +77,13 @@ func setup(g: Game) -> void:
 	atmos.stand = self
 	atmos.z_index = 5
 	g.world.add_child(atmos)
+	shop = StandShop.new(self)
+	walls = StandWalls.new(self)
+	walls.game = g
+	g.world.add_child(walls)
+	ember = EmberFoes.new(self)
+	ember.game = g
+	g.world.add_child(ember)
 	refresh_visible()
 
 
@@ -80,6 +97,8 @@ func refresh_visible() -> void:
 	if keep != null:
 		keep.visible = on()
 		atmos.visible = on()
+		walls.visible = on()
+		ember.visible = on()
 	Ornate.style = "iron" if on() else "gilded"
 	if game != null and game.kit != null:
 		game.kit.visible = not on()   # the runner's Normal kit (chalk, route arrow) has no part in this mode
@@ -111,8 +130,61 @@ func start_run() -> void:
 	iron_will_on = false
 	embers.clear()
 	light_lines.clear()
+	xp = 0.0
+	level = 1
+	phase = ""
+	push_from.clear()
+	shop.reset()
+	make_path()
+	walls.reset()
+	ember.reset()
 	make_turret()
-	roll_offers(true)
+
+
+## 0.42: the flow field for this map (null on maps without stand.pathfind: radial lanes as before).
+func make_path() -> void:
+	path = StandPath.new(sect("pathfind")) if Balance.STAND.has("pathfind") and on() else null
+	if walls != null:
+		walls._changed()
+
+
+## 0.42: one step of a ground foe along the flow field (Enemy._advance on pathfinding maps).
+func path_advance(e: Enemy, step: float, speed: float) -> void:
+	if path.dirty:
+		Prof.begin(&"stand path")
+		path.rebuild(walls.cost_of)
+		Prof.end(&"stand path")
+	var s: Array = path.steer(e.position)
+	if bool(s[2]):
+		e.at_core = true
+		e.vel = Vector2.ZERO
+		if e.reserve:
+			game.reserve_leaked = true
+		game.charge_leak(e)
+		return
+	var target: Vector2 = s[0]
+	var to: Vector2 = target - e.position
+	var l: float = to.length()
+	if int(s[1]) >= 0 and ember.hop_wall(e, target):
+		return   # a Bell Hare in mid-hop clears the wall
+	if int(s[1]) >= 0:
+		# a wall in the way and no cheaper way round: bash it
+		e.vel = to.normalized() * 1.5
+		if e.attack_anim <= 0.0:
+			e.attack_anim = 0.5
+		walls.hit(int(s[1]), e, step / maxf(1.0, speed))
+		return
+	if l < 0.01:
+		return
+	if not path.walkable(e.position + to / l * minf(step, l)) and path.walkable(e.position):
+		# the smooth line would clip a bank: take the plain next cell instead
+		to = path.next_centre(e.position) - e.position
+		l = to.length()
+		if l < 0.01:
+			return
+	e.vel = to / l * speed
+	e.position += to / l * minf(step, l)
+	e.progress = maxf(0.0, path.far - path.dist_at(e.position))
 
 
 func deck_lift() -> float:
@@ -148,30 +220,15 @@ func make_turret() -> void:
 
 
 func turret_mult() -> float:
-	return (1.0 + num("turret_per_chapter", 0.35) * game.wave_index) * (aug_v("ls_mortar_holes", "dmg_mult", 1.0))
+	return (1.0 + float(sect("levels").get("turret_per_level", 0.06)) * (level - 1)) * (aug_v("ls_mortar_holes", "dmg_mult", 1.0))
 
 
 func turret_rate_mult() -> float:
 	return 1.0 / aug_v("ls_mortar_holes", "rate_mult", 1.0) / maxf(0.1, num("turret_rate", 1.0))
 
 
-## Three tower kinds the shop sells this chapter (the runner's own is always in the first shop).
-func roll_offers(first: bool) -> void:
-	offers.clear()
-	var pool: Array = Balance.TOWER_ORDER.duplicate()
-	var r: RandomNumberGenerator = RandomNumberGenerator.new()
-	r.seed = hash("%d:offers:%d" % [game.endless_seed, game.wave_index])
-	if first and pool.has(game.runner_tower()):
-		offers.append(game.runner_tower())
-		pool.erase(game.runner_tower())
-	while offers.size() < int(num("offers", 3)) and not pool.is_empty():
-		var k: String = String(pool[r.randi_range(0, pool.size() - 1)])
-		pool.erase(k)
-		offers.append(k)
-
-
-func offered(kind: String) -> bool:
-	return offers.has(kind)
+func offered(_kind: String) -> bool:
+	return true   # 0.40: the shop sells towers onto the bench (kept for old callers)
 
 
 func tower_total() -> int:
@@ -182,10 +239,8 @@ func max_towers() -> int:
 	return int(num("max_towers", 6))
 
 
-## Why a new tower of `kind` can't be built now ("" = fine).
-func build_block(kind: String) -> String:
-	if not offered(kind):
-		return "not in this shop"
+## Why a new tower of `kind` can't be built now ("" = fine). 0.40: towers come from the bench; only the field cap.
+func build_block(_kind: String) -> String:
 	if tower_total() >= max_towers():
 		return "%d towers max" % max_towers()
 	return ""
@@ -292,7 +347,7 @@ func chapter_queue(i: int) -> Array[Dictionary]:
 			for k in int(ring.get("count", 2)) + int(float(ring.get("per_chapter", 1.0)) * i):
 				out.append({"t": rt + k * 0.5 + d * 0.15, "type": String(ring.get("type", "grunt")), "lane": li, "elite": false})
 			if i >= int(ring.get("heavy_from", 1)) and d % maxi(1, int(ring.get("heavy_every", 1))) == 0:
-				out.append({"t": rt + 2.0 + d * 0.15, "type": "heavy", "lane": li, "elite": false})
+				out.append({"t": rt + 2.0 + d * 0.15, "type": String(ring.get("heavy_type", "heavy")), "lane": li, "elite": false})
 	# the boss group: the chapter ends when all of its chiefs are down
 	var b: Dictionary = boss_def(i)
 	var bl: int = _rng.randi_range(0, n - 1)
@@ -390,8 +445,7 @@ func _emit_form(out: Array[Dictionary], f: Dictionary, t: float, m: float, li: i
 
 ## The lane opposite the lens (Ambush).
 func lane_opposite_cursor() -> int:
-	var a: float = (Balance.CORE_POS - cur).angle()
-	return posmod(roundi(a / TAU * Balance.LANES.size()), Balance.LANES.size())
+	return Balance.stand_lane_at((Balance.CORE_POS - cur).angle())
 
 
 func spawn_entry(q: Dictionary) -> Enemy:
@@ -409,6 +463,7 @@ func spawn_entry(q: Dictionary) -> Enemy:
 
 
 func on_chapter_start() -> void:
+	shop.free_removed()
 	chiefs_spawned = false
 	routed = false
 	filler_t = 0.0
@@ -448,16 +503,170 @@ func on_chapter_cleared() -> void:
 	if mend > 0.5:
 		game.core_hp += mend
 		game.fx.text(deck_pos() + Vector2(0, -20), "+%d" % int(mend), Color("8cf06b"), 9, 1.4)
-	if has("ls_interest"):
-		var add: int = int(floor(game.gold * aug_v("ls_interest", "rate", 0.08)))
-		if add > 0:
-			game.earn(add, Vector2.INF, false)
-			game.fx.text(Balance.CORE_POS + Vector2(0, -60), "INTEREST +%d" % add, Color("ffd84a"), 8, 1.6)
-	roll_offers(false)
+
+
+
+# ================================================================ 0.40 levels, the level-up push and the shop phases
+func xp_need(at: int = -1) -> float:
+	var L: Dictionary = sect("levels")
+	var tab: Array = L.get("xp", [60])
+	var i: int = (level if at < 0 else at) - 1
+	if i < tab.size():
+		return float(tab[i])
+	return float(tab[tab.size() - 1]) * pow(float(L.get("xp_growth", 1.1)), i - tab.size() + 1)
+
+
+## A kill: XP = the foe's threat cost (elites x elite_mult, boss chiefs + chief_xp). A full bar = a level-up.
+func gain_xp(e: Enemy) -> void:
+	if not on() or game.state != Game.State.WAVE:
+		return
+	var L: Dictionary = sect("levels")
+	var g: float = cost_of(e.kind) * (float(L.get("elite_mult", 3.0)) if e.elite else 1.0)
+	if e.chief:
+		g += float(L.get("chief_xp", 30.0))
+	xp += g
+	if xp >= xp_need() and phase == "" and game.core_hp > 0.0:
+		level_up()
+
+
+func level_up() -> void:
+	xp -= xp_need()
+	level += 1
+	xp = clampf(xp, 0.0, xp_need() - 1.0)   # one level per shop
+	phase = "push"
+	push_t = 0.0
+	push_from.clear()
+	for e: Enemy in game.enemies:
+		if e.dead:
+			continue
+		var li: int = Balance.stand_lane_at((e.position - Balance.CORE_POS).angle())
+		push_from[e.uid] = [e.position, li]
+	game.fx.ring(Balance.CORE_POS, 20.0, 340.0, 0.7, Color(1.0, 0.55, 0.3, 0.9), 6.0, 0.62)
+	game.fx.ring(Balance.CORE_POS, 10.0, 300.0, 0.6, Color(0.9, 0.2, 0.1, 0.6), 3.0, 0.62)
+	game.fx.spark(deck_pos(), Color("b49aff"), 24, 120.0)
+	game.fx.text(deck_pos() + Vector2(0, -30), "LEVEL %d" % level, Color("d8ccff"), 12, 1.4)
+	game.add_shake(7.0)
+	Sfx.play("wave_clear", 1.1)
+	Sfx.play("boom", 0.7)
+
+
+## While the shop is open the chapter stands still (no clock, no spawns). Called instead of the wave update.
+func update_intermission(dt: float) -> void:
+	shop.update(dt)
+	walls.update(dt)
+	if phase == "push":
+		push_t += dt
+		var dur: float = float(sect("levels").get("push_time", 0.75))
+		var k: float = clampf(push_t / dur, 0.0, 1.0)
+		var ez: float = 1.0 - pow(1.0 - k, 3.0)
+		for e: Enemy in game.enemies:
+			if e.dead or not push_from.has(e.uid):
+				continue
+			var pf: Array = push_from[e.uid]
+			var lane: Array = Balance.LANES[int(pf[1])]
+			e.position = (pf[0] as Vector2).lerp(lane[0] as Vector2, ez)
+			e.queue_redraw()
+		if k >= 1.0:
+			for e2: Enemy in game.enemies:
+				if e2.dead or not push_from.has(e2.uid):
+					continue
+				_reset_foe(e2, int((push_from[e2.uid] as Array)[1]))
+			push_from.clear()
+			open_shop()
+
+
+func _reset_foe(e: Enemy, li: int) -> void:
+	e.siege = null
+	e.rejoin = false
+	e.lure_state = 0
+	e.held_t = 0.0
+	if e.role == "sapper" and e.plant_state != 4:
+		e.plant_state = 0
+		e.plant_tower = null
+	e.place_on_lane(li, 0.0)
+	e.at_core = false
+
+
+func open_shop() -> void:
+	phase = "shop"
+	game.bolts_clear()   # bolts / shells in flight would hang in the air while the shop is open
+	shop.open()
+	walls.on_shop_open()
+	shop.drag_from = -1
+	shop.drag_tower = null
+	Sfx.play("card_deal")
+
+
+func to_place() -> void:
+	if phase != "shop":
+		return
+	phase = "place"
+	Sfx.play("ui_click")
+
+
+func back_to_shop() -> void:
+	if phase != "place":
+		return
+	if shop.drag_tower != null:
+		shop.drag_tower.return_home()
+	shop.drag_from = -1
+	shop.drag_tower = null
+	phase = "shop"
+	Sfx.play("ui_click")
+
+
+## Leave the shop: between chapters the next one starts, mid-chapter the foes walk back in.
+func fight() -> void:
+	if phase != "place" and phase != "shop":
+		return
+	if shop.drag_tower != null:
+		shop.drag_tower.return_home()
+	shop.drag_from = -1
+	shop.drag_tower = null
+	phase = ""
+	for t: Tower in game.towers:
+		t.home = t.position
+	if game.state == Game.State.BUILD:
+		game.start_wave()
+	else:
+		Sfx.play("wave_start", 1.1)
+		if turret != null:
+			turret.attack_timer = 0.4
+
+
+## A chapter was won (and it was not the last): straight into the next one, or the shop if a level is due.
+func after_chapter() -> void:
+	game.state = Game.State.BUILD
+	if xp >= xp_need():
+		level_up()
+		phase = "shop"
+		push_from.clear()
+		shop.open()
+	else:
+		phase = ""
+		game.start_wave()
+
+
+## The run starts (or Endless begins): the shop opens.
+func open_start_shop() -> void:
+	phase = "shop"
+	game.bolts_clear()   # bolts / shells in flight would hang in the air while the shop is open
+	shop.open()
+
+
+## Merged towers: damage / health / special power by level (merge.dmg / hp / special).
+func merge_mult(t: Tower, what: String) -> float:
+	if not on() or t.turret:
+		return 1.0
+	var tab: Array = (sect("merge").get(what, [1.0]) as Array)
+	var i: int = clampi(t.mlv - 1, 0, tab.size() - 1)
+	return float(tab[i])
 
 
 # ================================================================ per frame
 func update(dt: float) -> void:
+	walls.update(dt)
+	ember.tick(dt)
 	_update_cursor(dt)
 	_update_ticks(dt)
 	_update_turret(dt)
@@ -893,6 +1102,8 @@ func _rout() -> void:
 # ================================================================ foes vs towers
 ## Ground foes go for the towers in their way (or near them) before the keep. True when it moved the foe.
 func foe_update(e: Enemy, dt: float, speed: float) -> bool:
+	if e.def.has("ls_rule") and ember.update(e, dt, speed):
+		return true
 	if e.is_flying() or e.role in ["diver", "swooper", "phaser", "toll", "sapper"]:
 		return false
 	var f: Dictionary = sect("foe")
@@ -906,6 +1117,9 @@ func foe_update(e: Enemy, dt: float, speed: float) -> bool:
 			_siege(e, dt, speed, f)
 			return true
 	if e.rejoin:
+		if path != null:
+			e.rejoin = false   # the flow field works from anywhere
+			return false
 		_rejoin(e, dt, speed)
 		return true
 	if e.at_core:
@@ -923,7 +1137,7 @@ func foe_update(e: Enemy, dt: float, speed: float) -> bool:
 
 
 func _tower_in_way(e: Enemy, f: Dictionary) -> Tower:
-	var aggro: float = float(f.get("aggro", 56.0)) * (float(f.get("heavy_aggro_mult", 1.4)) if e.kind == "heavy" or e.kind == "kilnback" else 1.0)
+	var aggro: float = float(f.get("aggro", 56.0)) * (float(f.get("heavy_aggro_mult", 1.4)) if e.kind == "heavy" or e.kind == "kilnback" or e.kind == "ox" else 1.0)
 	var lane_w: float = float(f.get("block_dist", 14.0)) + e.radius
 	var to_core: Vector2 = Balance.CORE_POS - e.position
 	var dist_core: float = to_core.length()
@@ -960,9 +1174,7 @@ func _siege(e: Enemy, dt: float, speed: float, f: Dictionary) -> void:
 
 
 func _rejoin(e: Enemy, dt: float, speed: float) -> void:
-	var n: int = Balance.LANES.size()
-	var a: float = (e.position - Balance.CORE_POS).angle()
-	var li: int = posmod(roundi(a / TAU * n), n)
+	var li: int = Balance.stand_lane_at((e.position - Balance.CORE_POS).angle())
 	var lane: Array = Balance.LANES[li]
 	var start: Vector2 = lane[0]
 	var end_p: Vector2 = lane[1]
@@ -984,6 +1196,13 @@ func _hunter(e: Enemy, dt: float, speed: float, f: Dictionary) -> bool:
 	if e.siege != null:
 		_siege(e, dt, speed, f)
 		return true
+	if path != null:
+		if e.at_core:
+			e.vel = Vector2.ZERO
+			e._attack_core(dt)
+		else:
+			path_advance(e, speed * dt, speed)
+		return true
 	var to: Vector2 = Balance.CORE_POS - e.position
 	var k: float = 1.0 / sqrt(pow(to.normalized().x / num("bastion_rx", 30.0), 2.0) + pow(to.normalized().y / num("bastion_ry", 16.0), 2.0))
 	if to.length() <= k + 2.0:
@@ -996,10 +1215,7 @@ func _hunter(e: Enemy, dt: float, speed: float, f: Dictionary) -> bool:
 
 func tower_hp_max(t: Tower) -> float:
 	var th: Dictionary = sect("tower_hp")
-	var tiers: int = 0
-	for p in t.levels.size():
-		tiers += t.lvl(p)
-	var h: float = float(th.get("base", 240.0)) * float(th.get(t.kind, 1.0)) * (1.0 + float(th.get("per_tier", 0.25)) * tiers)
+	var h: float = float(th.get("base", 240.0)) * float(th.get(t.kind, 1.0)) * merge_mult(t, "hp")
 	h *= 1.0 + float(th.get("per_chapter", 0.0)) * game.wave_index   # towers harden with the run, like the foes
 	h *= game.aug.set_value("rampart", "tower_hp_mult", 1.0) * aug_v("ls_stone_skin", "hp_mult", 1.0)
 	return h
@@ -1063,7 +1279,7 @@ func wreck_at(p: Vector2, r: float = 14.0) -> Tower:
 
 
 func try_rebuild(t: Tower) -> bool:
-	if game.state != Game.State.BUILD or not wrecks.has(t):
+	if phase == "" or not wrecks.has(t):
 		return false
 	var c: int = rebuild_cost(t)
 	if not game.spend(c, "rebuild"):
@@ -1102,7 +1318,7 @@ func level_cost(stat: String) -> int:
 
 
 func buy_level(stat: String) -> bool:
-	if game.state != Game.State.BUILD:
+	if phase == "":
 		return false
 	if not game.spend(level_cost(stat), "lens"):
 		game.hud.deny("lens:" + stat)
@@ -1124,7 +1340,7 @@ func repair_cost() -> int:
 
 
 func try_repair() -> bool:
-	if game.state != Game.State.BUILD or game.core_hp >= game.core_max() - 0.5:
+	if phase == "" or game.core_hp >= game.core_max() - 0.5:
 		Sfx.play("denied")
 		return false
 	if not game.spend(repair_cost(), "repair"):
@@ -1201,17 +1417,18 @@ func save_keep() -> bool:
 func snapshot() -> Dictionary:
 	var w: Array = []
 	for t: Tower in wrecks:
-		w.append({"kind": t.kind, "x": t.position.x, "y": t.position.y, "levels": Array(t.levels), "inv": t.invested, "fp": t.first_path, "oc": t.overcharge, "tm": t.target_mode})
-	return {"lv": lv.duplicate(), "offers": Array(offers), "wrecks": w, "repairs": repairs, "copium": copium_used}
+		w.append({"kind": t.kind, "x": t.position.x, "y": t.position.y, "levels": Array(t.levels), "inv": t.invested, "fp": t.first_path, "oc": t.overcharge, "tm": t.target_mode, "ml": t.mlv})
+	return {"lv": lv.duplicate(), "wrecks": w, "repairs": repairs, "copium": copium_used, "xp": xp, "level": level, "shop": shop.snapshot(),
+		"walls": walls.snapshot()}
 
 
 func apply(d: Dictionary) -> void:
 	var l: Dictionary = d.get("lv", {})
 	for s: String in STATS:
 		lv[s] = int(l.get(s, 0))
-	offers.clear()
-	for k: Variant in d.get("offers", []):
-		offers.append(String(k))
+	xp = float(d.get("xp", 0.0))
+	level = int(d.get("level", 1))
+	shop.apply(d.get("shop", {}))
 	repairs = int(d.get("repairs", 0))
 	copium_used = bool(d.get("copium", false))
 	for t: Tower in wrecks:
@@ -1226,16 +1443,24 @@ func apply(d: Dictionary) -> void:
 		t2.invested = int(wd.get("inv", 0))
 		t2.overcharge = int(wd.get("oc", 0))
 		t2.target_mode = String(wd.get("tm", t2.target_mode))
+		t2.mlv = int(wd.get("ml", 1))
 		game.towers.erase(t2)
 		t2.wrecked = true
 		t2.hp = 0.0
 		wrecks.append(t2)
+	for t3: Tower in game.towers:
+		if t3.mlv <= 0:
+			t3.mlv = 1   # 0.39 saves: towers count as level 1 (their upgrade tiers stay)
+		refresh_tower_hp(t3, true)
+	phase = ""
+	make_path()
+	walls.apply(d.get("walls", {}))
 	make_turret()
 
 
 # ================================================================ drawing (the lens)
 func _draw() -> void:
-	if not on() or game.state != Game.State.WAVE:
+	if not on() or game.state != Game.State.WAVE or phase != "":
 		return
 	var c: Color = color()
 	var r: float = radius()
@@ -1295,6 +1520,14 @@ func lens_chip() -> String:
 
 ## The chapter clock under the top bar: the boss mark, then overtime in red.
 func draw_clock(h: Hud) -> void:
+	# 0.40: the level bar under the clock (a gem with the level, purple fill)
+	var xr: Rect2 = Rect2(14, 28, 180, 4)
+	h.draw_rect(xr.grow(1), Color(0, 0, 0, 0.7))
+	var xk: float = clampf(xp / maxf(1.0, xp_need()), 0.0, 1.0)
+	h.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xk, xr.size.y)), Color("8c6aff"))
+	h.draw_rect(Rect2(xr.position, Vector2(xr.size.x * xk, 1)), Color("d8ccff"))
+	StandShop.icon(h, "xp", Vector2(8, 30))
+	Hud.text(h, Vector2(198, 34), str(level), 8, Color("d8ccff"))
 	var r: Rect2 = Rect2(0, 23, 640, 3)
 	var k: float = clampf(game.wave_time / chapter_time(), 0.0, 1.0)
 	h.draw_rect(r, Color(0, 0, 0, 0.6))
@@ -1309,36 +1542,6 @@ func draw_clock(h: Hud) -> void:
 		Hud.text(h, Vector2(634, 36), "OVERTIME", 7, Color("ff7a6a", 0.6 + 0.4 * sin(h.anim * 6.0)), HORIZONTAL_ALIGNMENT_RIGHT)
 
 
-## Shop buttons: id -> rect ("lv:<stat>", "repair").
-func shop_rects() -> Dictionary:
-	var out: Dictionary = {}
-	var y: float = 27.0 + 40.0
-	for st: String in STATS:
-		out["lv:" + st] = Rect2(SHOP_X + 6, y, SHOP_W - 12, 15)
-		y += 17.0
-	out["repair"] = Rect2(SHOP_X + 6, y + 2, SHOP_W - 12, 15)
-	return out
-
-
-func shop_rect() -> Rect2:
-	return Rect2(SHOP_X, 27, SHOP_W, 40 + 17 * STATS.size() + 2 + 15 + 32)
-
-
-## A click in the build phase: true if it hit a shop button (then the click is used up).
-func shop_click(mp: Vector2) -> bool:
-	if not on() or game.state != Game.State.BUILD:
-		return false
-	var rs: Dictionary = shop_rects()
-	for id: String in rs.keys():
-		if (rs[id] as Rect2).has_point(mp):
-			if id == "repair":
-				try_repair()
-			else:
-				buy_level(id.substr(3))
-			return true
-	return shop_rect().has_point(mp)   # the panel itself swallows clicks (no tower placed under it)
-
-
 func _stat_now(st: String) -> String:
 	match st:
 		"damage": return "%d" % roundi(damage())
@@ -1348,55 +1551,9 @@ func _stat_now(st: String) -> String:
 	return ""
 
 
-## The shop (top right in the build phase): start line, lens levels, keep repair, what the shop offers.
-func draw_shop(h: Hud) -> void:
-	var r: Rect2 = shop_rect()
-	Ornate.frame(h, r, Color(0, 0, 0, 0), 1, h.anim, [], 0.9)
-	var blink: float = 0.6 + 0.4 * sin(h.anim * 4.0)
-	var d: Dictionary = game.wave_def()
-	Hud.text(h, r.position + Vector2(9, 11), "%s: start %s" % [Settings.key_hint("start"), String(d.get("name", ""))], 7, Color(Color("ff7a5a"), blink))
-	var threat: String = String(d.get("threat", ""))
-	if threat != "":
-		h._wrapped(r.position + Vector2(8, 22), threat, SHOP_W - 16, 6, Color("ffc890"), 2, 9.0)
-	var mp: Vector2 = h.get_local_mouse_position()
-	var rs: Dictionary = shop_rects()
-	var c: Color = color()
-	for st: String in STATS:
-		var br: Rect2 = rs["lv:" + st]
-		var cost: int = level_cost(st)
-		var afford: bool = cost <= game.gold
-		var hot: bool = br.has_point(mp)
-		br.position += h._press_off(br)
-		Ornate.button(h, br, c if afford else Color("6a5a5e"), hot)
-		Hud.text(h, br.position + Vector2(5, 11), "%s %d" % [STAT_NAMES[st], int(lv[st])], 7, Hud.TXT if afford else Hud.DIM)
-		Hud.text(h, br.position + Vector2(86, 11), _stat_now(st), 7, c.lightened(0.4))
-		var dx: float = h._deny_off("lens:" + st)
-		h._coin(br.position + Vector2(br.size.x - 30 + dx, 7))
-		Hud.text(h, br.position + Vector2(br.size.x - 24 + dx, 11), str(cost), 7, Hud.GOLD if afford else Color("ff7a6a"))
-	var rr: Rect2 = rs["repair"]
-	var full: bool = game.core_hp >= game.core_max() - 0.5
-	var rc: int = repair_cost()
-	var hot2: bool = rr.has_point(mp)
-	rr.position += h._press_off(rr)
-	Ornate.button(h, rr, Color("8cf06b") if not full and rc <= game.gold else Color("6a5a5e"), hot2)
-	Hud.text(h, rr.position + Vector2(5, 11), "Mend keep +%d" % int(repair_amount()) if not full else "Keep is whole", 7, Hud.TXT if not full else Hud.DIM)
-	if not full:
-		var dx2: float = h._deny_off("repair")
-		h._coin(rr.position + Vector2(rr.size.x - 30 + dx2, 7))
-		Hud.text(h, rr.position + Vector2(rr.size.x - 24 + dx2, 11), str(rc), 7, Hud.GOLD if rc <= game.gold else Color("ff7a6a"))
-	# what the shop sells this time
-	var y: float = rr.end.y + 11.0
-	Hud.text(h, Vector2(r.position.x + 8, y), "Towers for sale:", 7, Hud.DIM)
-	var x: float = r.position.x + 82.0
-	for kind: String in offers:
-		Art.draw_sprite(h, kind, Vector2(x + 6, y - 3), false, false, Color.WHITE, 0.5)
-		x += 16.0
-	Hud.text(h, Vector2(r.position.x + 8, y + 11), "%d/%d built  -  wrecks: click to rebuild" % [tower_total(), max_towers()] if not wrecks.is_empty() else "%d/%d built" % [tower_total(), max_towers()], 6, Hud.DIM)
-
-
 ## A build card in the build bar: greyed and locked when this shop does not sell it.
-func card_locked(kind: String) -> bool:
-	return on() and not offered(kind)
+func card_locked(_kind: String) -> bool:
+	return false   # 0.40: no build bar in Last Stand (towers come from the bench)
 
 
 ## The keep (drawn under the runner and over the foes in front of it, see the z order in update()).

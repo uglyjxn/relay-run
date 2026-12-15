@@ -424,6 +424,8 @@ func placement_block(p: Vector2, ignore: Tower = null) -> String:
 		for w: Tower in stand.wrecks:
 			if w.position.distance_to(p) < Balance.TOWER_SPACING:
 				return "rubble (right-click: clear)"
+		if StandWalls.on() and stand.walls.blocks_tower(p):
+			return "on a wall"
 	return ""
 
 
@@ -840,6 +842,10 @@ func _start_run() -> void:
 	if stand_on():
 		gold = int(Stand.num("start_gold", 200.0))
 		stand.start_run()
+		if forced_augment == "-" or forced_augment == "":
+			_enter_build("")
+			stand.open_start_shop()   # 0.40 Last Stand: no draft, the shop opens at level 1
+			return
 	if forced_augment != "-":
 		aug.owned.clear()
 		if forced_augment != "":
@@ -1111,7 +1117,8 @@ func _enter_build(msg: String) -> void:
 	core_hp = minf(core_hp, core_max())
 	for t: Tower in towers:
 		t.fresh_spent = 0
-	banner(msg, 3.0)
+	if msg != "":
+		banner(msg, 3.0)
 	SaveGame.write(SaveGame.snapshot(self))
 
 
@@ -1156,6 +1163,10 @@ func continue_to_endless() -> void:
 	confirm_id = ""
 	wave_def()   # roll the first Endless wave now, so the draft's save already holds it
 	Sfx.play("pick")
+	if stand_on():
+		_enter_build("")
+		stand.open_start_shop()   # 0.40 Last Stand: a shop before Endless instead of a draft
+		return
 	_roll_augments(false)
 	state = State.DRAFT
 	banner_t = 0.0
@@ -1450,6 +1461,9 @@ func _wave_cleared() -> void:
 		return
 	if endless:
 		wave_def()   # roll the next Endless wave now, so the draft save holds it
+	if stand_on():
+		stand.after_chapter()   # 0.40 Last Stand: no drafts; the next chapter (or the shop if a level is due)
+		return
 	if not draft_due():
 		# 0.20 (jan): augments only every second wave
 		_enter_build("Wave %d cleared (+%d gold). Next augment after wave %d. Press %s" % [wave_index, bonus, next_draft_wave(), Settings.key_hint("start")])
@@ -1928,6 +1942,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				open_menu("pause")
 				return
 			# 0.36: in the build phase the controller's right-stick click buys path 3 (it is also the speed button)
+			if stand_on() and stand.phase != "":
+				if stand.phase != "push":
+					stand.shop.input(event)   # 0.40 Last Stand: the shop and the placement view take all input
+				return
 			if event.is_action_pressed("speed") and not (event is InputEventJoypadButton and state == State.BUILD and focus_tower() != null):
 				toggle_speed()
 				return
@@ -1985,8 +2003,6 @@ func _build_input(event: InputEvent) -> void:
 			if hud.contract_rect().has_point(hud.get_local_mouse_position()):
 				toggle_contract()
 				return
-			if stand_on() and stand.shop_click(hud.get_local_mouse_position()):
-				return   # 0.39 Last Stand: lens levels, keep repair
 			if stand_on() and mp.y < Hud.BUILD_BAR_Y and stand.wreck_at(mp) != null:
 				stand.try_rebuild(stand.wreck_at(mp))
 				return
@@ -2150,6 +2166,15 @@ func menu_items_for(screen: String) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
 	match screen:
 		"title":
+			if Balance.STAND_ONLY and not Balance.STAND_MAPS.is_empty():   # 0.41: Last Stand-only build (jan)
+				var so: Dictionary = SaveGame.peek(1)
+				if not so.is_empty():
+					var son: String = String(Balance.character(String(so.get("character", ""))).get("name", ""))
+					items.append({"id": "stand_continue", "label": "Continue", "value": "%s, %s %d, %d gold" % [son, "Endless" if bool(so.get("endless", false)) else "chapter", int(so.get("wave_index", 0)) + 1, int(so.get("gold", 0))]})
+				items.append({"id": "stand_new", "label": "New stand" if not so.is_empty() else "Last Stand", "value": "press again: the saved stand is lost" if confirm_id == "stand_new" and not so.is_empty() else ""})
+				items.append({"id": "settings", "label": "Settings", "value": ""})
+				items.append({"id": "quit", "label": "Quit", "value": ""})
+				return items
 			var sv: Dictionary = SaveGame.peek()
 			if not sv.is_empty():
 				var cname: String = String(Balance.character(String(sv.get("character", ""))).get("name", ""))
@@ -2445,6 +2470,17 @@ func _process(delta: float) -> void:
 			fx.update(dt)
 			return
 	if paused:
+		return
+	if stand_on() and stand.phase != "":
+		stand.update_intermission(dt)   # 0.40 Last Stand: level-up push, shop, placement (the chapter stands still)
+		stand.pin_runner(dt)
+		for t0: Tower in towers:
+			t0.pop_t = maxf(0.0, t0.pop_t - dt)
+			t0.hurt_t = maxf(0.0, t0.hurt_t - dt)       # hit flashes and beams fade instead of hanging in the shop
+			t0.beam_vis = maxf(0.0, t0.beam_vis - dt)
+			t0.motion(dt)
+			t0.queue_redraw()
+		fx.update(dt)
 		return
 	if state == State.BUILD:
 		if stand_on():
@@ -2930,6 +2966,8 @@ func _on_zone_enter(t: Tower) -> void:
 		t.denied_flash = 0.4   # 0.30 Tidemill: under water, no special until the shelf drains
 		Sfx.play("denied", 1.0, 0.2)
 		return
+	if stand_on() and t.is_ready() and stand.ember.zone_block(t):
+		return   # 0.42: an Abbess seal, or a Pastepot's glue (a second pass fires it)
 	if t.is_ready() or kit.zone_override(t):
 		# 0.15: stepping in should feel like a hit: a burst ring in the tower's colour
 		fx.ring(t.position, zone_radius() * 0.5, zone_radius() + 8.0, 0.35, Color(t.color(), 0.9), 3.0)
@@ -2969,6 +3007,8 @@ func attack_interval_mult(t: Tower) -> float:
 		m *= aug.v("full_roster", "rate_mult")
 	if t.overcharge > 0:
 		m /= overcharge_mult(t, "rate")
+	if stand_on():
+		m *= stand.ember.rate_mult(t)   # 0.42 Tea Sentinel steam
 	if t.turret:
 		m *= stand.turret_rate_mult()   # 0.39 Last Stand: the runner's shot
 	elif stand_on() and has_upgrade("ls_watchfire") and t.position.distance_to(Balance.CORE_POS) <= stand.aug_v("ls_watchfire", "reach", 90.0):
@@ -2987,9 +3027,11 @@ func basic_damage_mult(t: Tower) -> float:
 	if t.overcharge > 0:
 		m *= overcharge_mult(t, "damage")
 	if t.turret:
-		m *= stand.turret_mult()   # 0.39 Last Stand: the runner's shot grows each chapter
+		m *= stand.turret_mult()   # 0.39 Last Stand: the runner's shot grows with the level (0.40)
 	elif stand.iron_will_on:
 		m *= stand.aug_v("ls_iron_will", "mult", 1.4)
+	if stand_on():
+		m *= stand.merge_mult(t, "dmg")   # 0.40: merged towers hit harder
 	return m * p36.basic_mult(t)
 
 
@@ -3004,6 +3046,7 @@ func trigger_special(t: Tower, from_lantern: bool = false, mult: float = 1.0) ->
 	power += aug.set_value("greentext", "special_power", 0.0)
 	if stand_on():
 		power += aug.set_value("wake", "special_power", 0.0) + stand.on_special(t)
+		power *= stand.merge_mult(t, "special")   # 0.40: merged towers fire bigger specials
 	if has_upgrade("gigachad"):
 		power += aug.v("gigachad", "power")
 	if has_upgrade("all_in"):
@@ -3406,14 +3449,19 @@ func _danger_close(t: Tower, power: float, aoe: float, flyers: bool) -> void:
 ## Barrage tier 3: a line of shells walking up the lane with the most ground foes.
 func _carpet_bomb(t: Tower, power: float, aoe: float) -> void:
 	var d: Dictionary = t.def
-	var counts: Array[int] = [0, 0]
-	var lead: Array[float] = [0.0, 0.0]
+	var counts: Array[int] = []
+	var lead: Array[float] = []
+	counts.resize(maxi(2, Balance.LANES.size()))
+	lead.resize(maxi(2, Balance.LANES.size()))
 	for e: Enemy in enemies:
-		if e.dead or not e.on_lane():
+		if e.dead or not e.on_lane() or e.lane >= counts.size():
 			continue
 		counts[e.lane] += 1
 		lead[e.lane] = maxf(lead[e.lane], e.progress)
-	var li: int = 0 if counts[0] >= counts[1] else 1
+	var li: int = 0
+	for i in counts.size():
+		if counts[i] > counts[li]:
+			li = i   # 0.40: any number of lanes (Last Stand has 64); ties keep the lower lane like before
 	var n: int = int(t.tv(0, 3, "carpet_shells"))
 	var spacing: float = t.tv(0, 3, "carpet_spacing")
 	var start: float = lead[li] + spacing
@@ -3902,6 +3950,10 @@ func damage_enemy(e: Enemy, amount: float, special: bool, at: Vector2, source: S
 		fx.text(e.position + Vector2(0, -20), "x%s" % str(snappedf(pm, 0.1)).trim_suffix(".0"), Color("ffd27a"), 7, 0.5)
 	if source == "tower" and has_upgrade("kite_fight") and e.tether_by != null and is_instance_valid(e.tether_by):
 		dmg *= aug.v("kite_fight", "mult")
+	if stand_on() and e.def.has("ls_rule"):
+		dmg = stand.ember.on_hit(e, dmg, special, source, tw, flags)   # 0.42 Emberbrook foe rules
+		if dmg <= 0.0:
+			return 0.0
 	var armor: float = 0.0 if (flags & DMG_PIERCE_ARMOR) or (source == "tower" and p36.pierces(tw)) else e.armor()
 	var raw: float = dmg
 	dmg = maxf(1.0, dmg - armor)
@@ -4087,6 +4139,10 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 	e.dead = true
 	_spore_on_kill(e)
 	stats["kills"] = int(stats["kills"]) + 1
+	if stand_on():
+		if e.def.has("ls_rule"):
+			stand.ember.on_death(e)
+		stand.gain_xp(e)   # 0.40 Last Stand: every kill fills the level bar
 	var g: float = enemy_gold_value(e) * aug.set_value("salvage", "kill_gold_mult", 1.0)
 	if e.elite and has_upgrade("bounty_board"):
 		g *= aug.v("bounty_board", "mult")
@@ -4148,7 +4204,7 @@ func _kill(e: Enemy, by_special: bool = false, was_marked: bool = false, tw: Tow
 		hitstop(juice("hitstop_boss") * 2.0)
 		fx.ring(e.position, 6.0, 90.0, 0.9, Color("ff9a5a"), 3.0)
 		fx.spark(e.position, Color("ffb070"), 40, 160.0)
-		banner("THE BREAKER FALLS!", 3.0)
+		banner("THE BREAKER FALLS!" if e.role == "boss" else "%s FALLS!" % String(e.def.get("name", "THE BOSS")).to_upper(), 3.0)
 		Sfx.play("boss_kill")
 	# Bell Toll tier 2 (Resonance): a marked foe passes its mark on
 	if was_marked:

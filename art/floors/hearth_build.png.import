@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://q5lrib64pdu2"
+path="res://.godot/imported/hearth_build.png-0f51f489182bb61bbd08ac06afe9ef8a.image"
+
+[deps]
+
+source_file="res://art/floors/hearth_build.png"
+dest_files=["res://.godot/imported/hearth_build.png-0f51f489182bb61bbd08ac06afe9ef8a.image"]
+
+[params]
+

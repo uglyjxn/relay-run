@@ -98,7 +98,7 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - Coins: jan picked look D "Nuggets and bars" (https://claude.ai/artifact/Bazg7V2T7Gu634J8GCx6LJ), `tools/art_b/coins.py`
   -> `art/hd2/coin_0..2` (nugget / bar / pile of bars by value, `Coins.tier_of`).
 
-## Last Stand (0.39, jan 2026-12-13)
+## Last Stand (0.39 / 0.40, jan 2026-12-13)
 - jan's tower-survival mode (concept + answers: https://claude.ai/artifact/VNag5WQiQHspjULWqrTv1j): the runner stands on
   the Black Keep, foes come from every screen side on radial lanes, the cursor "lens" deals ticks and its CENTRE fires
   READY zones. 12 min = 3 chapters with boss minutes, shop only after a boss (draft first), max 6 towers, 3 kinds per
@@ -109,7 +109,23 @@ Persistent rules for anyone (human or Claude) working in this folder.
 - jan wanted it "way more dark fantasy": dark foe / tower atlases `<key>_dk` and the keep from `tools/art_b/dark_stand.py`
   (used only in this mode), Hollow Hill (map maker, `props_dark.py`), lighter dusk, iron / dark-red HUD (`Ornate.style`
   "iron"), own music. A new foe or tower needs its `_dk` atlas too.
+- 0.40 rework (jan, https://claude.ai/artifact/7xCFc125ANFvFbkTup3s7r, look C "Iron Vault"): kills give XP, a level-up
+  pushes foes off screen and opens the full-screen shop (`scripts/stand_shop.gd`: towers | cards, reroll ramp, whole-shop
+  freeze every 3 shops, lens levels below, bench, placement view). No tower upgrades in this mode: 3 copies merge (L1 ->
+  L2 -> L3) along `stand.merge.recipes`; a new tower needs a recipe there. jan: keep the shop nearly text-free (no
+  "buy = ..." labels, no rule lines), the UI must show the rules; shop art is pixel art from `tools/ui_art/make_vault.py`.
+- Title button: jan picked look C "Blood Seal" (https://claude.ai/artifact/FHWKjVZUCzdK2kCv6haJBA): the trail wood board with a
+  wax keep seal, red band and chains, from `tools/ui_art/make_stand_button.py --install` (`art/ui/stand_btn/`, never hand-edit);
+  the title layout leaves extra room around it (`Hud.menu_item_rect`, `Hud.stand_button_look`).
 - A new Last Stand card needs `mode: "stand"` (Normal drafts skip those, Last Stand drafts only use those).
+- 0.41 (jan 2026-12-14): the build is Last Stand-only: `maps.tres` -> `stand_only` (`Balance.STAND_ONLY`) makes the title
+  offer only Continue (stand save) / Last Stand / Settings / Quit. Normal's code stays and its suites still run (autopilot
+  turns the flag off for `--test=` suites except `titleshots` / `standonly`). Set `stand_only` false to bring Normal back.
+- 0.42 (jan 2026-12-15): Emberbrook (ChatGPT's map, foes, card icons; my lane-fixed layout jan kept "as is"). Foes there
+  pathfind (`scripts/stand_path.gd`): no water, bridges ok; towers never block a path (foes attack them instead);
+  walls do (`scripts/stand_walls.gd`, 15 g, 12 a shop). The 15 foes keep ChatGPT's look (jan: no dark pass); their
+  Last Stand rules are in `scripts/ember_foes.gd` (doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX). Bosses are
+  rendered at x2 (Breaker size). Wall art is a placeholder: jan is having it reworked, keep the art data-driven.
 - Check with `--stand=test` and a few `--stand=bot` runs (spread of runners / seeds; no cliff, careful bots should
   usually win, sloppy ones fall late).
 

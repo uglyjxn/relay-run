@@ -247,18 +247,53 @@ tower.gd / hud.gd all check that, so Normal runs never touch it.
   then `install_game.py OUT .` as usual. `Enemy.look()` and `Tower.look_key()` add `_dk` only in this mode.
   Hollow Hill: `tools/mapmaker/maps/hollow_hill.py` (props in `tools/mapmaker/props_dark.py`).
 - **Music:** `python3 tools/audio/music.py OUT stand stand_boss`, then ogg as above. `Music` plays them in this mode.
+- **Levels and the shop (0.40):** `Stand.gain_xp` (from `Game._kill`) fills `xp`; `level_up` sets `phase` "push"
+  (foes slide to their lane start), then "shop" (full screen, `StandShop.draw_shop`), then "place" (`draw_place`, drag
+  between bench and field), then "" (fighting). While `phase` is set `Game._process` calls `update_intermission`
+  instead of `_update_wave` (no clock, no spawns) and input goes to `stand.shop.input`. `StandShop` holds offers,
+  rerolls, freeze, bench and merging; it saves inside the stand snapshot. Numbers: `stand.levels`, `stand.shop`,
+  `stand.merge` in arena_stand.tres.
+- **Merging:** `Tower.mlv` is the merge level (saved as `ml`). `StandShop.apply_level` sets `Tower.levels` from
+  `merge.recipes[kind][lv-2]` ((path, tier) pairs), so the normal tier effects and looks (`<kind>_<p>_<t>_dk`) work.
+  `Stand.merge_mult(t, "dmg"|"hp"|"special")` scales damage, health and special power. A new tower needs a recipe.
+- **Removed towers:** a merged or sold tower is hidden and kept in `StandShop.removed` until the next chapter starts
+  (`free_removed`), because C.D.S. traps and augment lines may still point at it.
+- **Shop art:** `python3 tools/ui_art/make_vault.py .` writes `art/ui/vault/` (panels, slots, buttons, plaque,
+  braziers, runes, chains, icons, gems, pips). Never hand-edit those PNGs. The title button art comes from
+  `python3 tools/ui_art/make_stand_button.py --install` (`art/ui/stand_btn/`, look C "Blood Seal"; `OUTDIR TITLE.png` makes
+  mock-ups of all three looks; `-- --ls-button=none` shows the plain button).
 - **Checks:**
 
 ```
-godot --headless --fixed-fps 60 -- --stand=test                       # 29 checks: lanes, queue, shop rules, lens, zones, wrecks, rout, save
+godot --fixed-fps 60 -- --test=standonly                             # 0.41: Last Stand-only title (maps.tres stand_only)
+godot --headless --fixed-fps 60 -- --stand=test                       # lanes, queue, shop, reroll, freeze, merges, bench, levels, push, lens, zones, wrecks, rout, save
 godot --headless --fixed-fps 60 -- --stand=bot --seed=N [--char=id] [--skill=0..1] [--endless=N]
 xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 -- --stand=shots --shots=DIR      # in-game pictures
 xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 -- --stand=menushots --shots=DIR  # its menus
 ```
 
 The bot (`scripts/stand_bot.gd`, left out of the export) moves the lens at a capped speed after a reaction delay
-(`--skill` scales both), sweeps through READY zones with foes near them and spends everything in each shop (two lens
-levels per tower upgrade). Run several in parallel; a full 12-minute run takes ~4 minutes headless.
+(`--skill` scales both), sweeps through READY zones with foes near them, buys in each shop (merges first, then filling the
+field, cards, a free reroll, then lens levels) and arranges the field (best towers out). With `--shots=DIR` it saves
+shop_l1/5/9 and place_l5/9. Run several in parallel; a full 12-minute run takes ~4 minutes headless.
+
+### Emberbrook: pathfinding, walls and its own foes (0.42)
+
+- **Pathfinding** (`scripts/stand_path.gd`, class `StandPath`): only maps whose arena `stand` dict has `pathfind`
+  (cell, pad). `Balance.WALK_MASK` = `art/floors/<floor>_walk.png` (white = walkable; made by
+  `tools/hibit/stand/make_walk.py` from the scene's water mask + big prop footprints, which also writes `lane_ok`).
+  `Enemy._advance` hands ground foes to `Stand.path_advance`; flyers keep their radial lanes. The field is rebuilt
+  (Dijkstra, ~8k cells) when walls change; `Prof` section "stand path".
+- **Walls** (`scripts/stand_walls.gd`, class `StandWalls`, numbers `stand.walls`): posts on a grid round the keep,
+  `can_build` (edge, keep ellipse, walk mask, towers / wrecks), `build` / `remove` / `on_shop_open`, `hit` / `damage`,
+  `snapshot` / `apply`. Placement view input in `StandShop._wall_input` (W / button, drag, right-drag).
+  Art from `art/walls/manifest.json` (ChatGPT's placeholder; a reworked set drops in with the same keys).
+- **Emberbrook foes:** `ls_rule` in `enemies.tres` -> `scripts/ember_foes.gd` (`update` from `Stand.foe_update`,
+  `on_hit` from `Game.damage_enemy`, `on_death` from `Game._kill`, `zone_block` from `Game._on_zone_enter`,
+  `rate_mult` from `Game.attack_interval_mult`). Per-foe state in `Enemy.ls` (reset in `setup`). `big: true` makes
+  `Enemy.is_boss()` true for the two Emberbrook bosses (they walk like lane foes). Art: `tools/hibit/ember_anim.py`
+  (rigs, tagged feet, hops / glides / flaps, attacks) through `build_stand.py OUT <key>_dk,...`.
+- Tests: `--stand=test --map=ember` adds the river, bridge, wall cost / cap / refund / save and sealed-keep checks.
 
 ## Combat performance
 

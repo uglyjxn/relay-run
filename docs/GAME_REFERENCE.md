@@ -177,22 +177,48 @@ tower this run (your runner's own tower counts from the start; selling does not 
 two towers need both (`needs` / `needs_any` in augments.tres).
 The pause menu lists what each one you own does. Runner damage (cyan numbers) stays small on purpose.
 
-## Last Stand (0.39)
+## Last Stand (0.39, reworked in 0.40)
 
 Hollow Hill, 12 minutes in 3 chapters of 4:00. Bosses at 3:30: **The Crowned Pack** (a crowned Heavy and four crowned
 Grunts from every side), **The Breaker** with an escort, **The Breaker** behind a crowned shieldwall. 24 s before each
-boss a ring of foes closes from 8 sides. Kill every boss foe and the rest flee. Then a draft (Last Stand cards only)
-and the shop. After chapter 3: Endless, a boss every 4 minutes.
+boss a ring of foes closes from 8 sides. Kill every boss foe and the rest flee. After chapter 3: Endless, a boss every
+4 minutes.
+
+**Levels (0.40):** a kill gives its threat cost as XP (crowned x3, boss foes +30 more). Level needs 68, 98, 128, 158, 188,
+225, 248, 270, 293, 315, 330, 345, 360, then x1.08 per level. On a level-up all foes are pushed back off screen and the
+shop opens; the clock stops until you fight again. The run starts in the shop at level 1. The runner on the keep shoots
+6% harder per level.
+
+**The Iron Vault (shop):** 3 towers (left) and 3 Last Stand cards (right). A tower costs 60; level-2 towers show up from
+level 6 (12% chance, +3% per level, at most 40%) and cost 3.3x. Cards cost 60 / 110 / 180 by rarity, +8% for each Last
+Stand card you own; rare and mythic cards get likelier with your level. Reroll: free, then 10, 20, 35, 55, 80, 110, then
+x1.3, reset every shop. Freeze keeps the whole shop for next time, once every 3 shops. Under the shop: lens levels and
+Mend. Bought towers go to the bench; the placement view puts up to 6 on the field. Selling: full price from the bench,
+half from the field.
+
+**Merging:** 3 towers of a kind at the same level merge into one of the next level (bench and field both count, the
+field tower keeps its spot). Level 2 / 3: damage x1.7 / x3.2, health x1.9 / x3.6, special power x1.4 / x2.0.
+
+| Tower | Level 2 | Level 3 |
+| --- | --- | --- |
+| Ballista | Twin Rack | Skewer |
+| Bell | Deep Toll | Death Knell |
+| Mortar | Cluster Shells | Hellfire |
+| Coil | Forked Coil | Storm Crown |
+| C.D.S. | Iron Cages | Gibbet |
+| Prism Relay | Split Beam | Twin Sun |
+| Spore Still | Bloom | Blight |
+| Kite Winch | Twin Lines | Gallows |
 
 **Keep:** 420 health, takes 60% of what foes deal, mends 20% after each chapter. Mend more in the shop (+60, 50 gold,
-x1.3 each time). **Gold:** 220 at the start, kills pay 0.7 x their base value (Normal: 0.4), bosses pay 160 / 220 / 280 / 320.
+x1.3 each time). **Gold:** 220 at the start, kills pay 0.34 x their base value (Normal: 0.4), bosses pay 160 / 220 / 280 / 320.
 
 **Lens:** radius 30, a tick every 0.25 s, 12 damage, 5% crits for x2.5. Armour counts at half. Shop levels (no caps):
 Damage +25% (70 gold, x1.4), Radius +4 (80, x1.45), Tick rate +12% (90, x1.45), Crit +5% (60, x1.4).
 
-**Towers:** at most 6 (wrecks count), 3 kinds for sale in each shop, built and moved only in the shop. Health 340 x the
-kind's factor, +22% per upgrade tier, +35% per chapter. Ground foes hit the towers in their way first (heavies and
-Kilnbacks deal double to towers). A wreck rebuilds for 50% of what the tower cost, upgrades kept.
+**Towers:** at most 6 on the field (wrecks count), placed and moved only between fights. Health 340 x the kind's
+factor x the merge level's health, +35% per chapter. Ground foes hit the towers in their way first (heavies and
+Kilnbacks deal double to towers). A wreck rebuilds for 50% of what the tower cost, level kept.
 
 | Runner | On the keep | Lens passive |
 | --- | --- | --- |

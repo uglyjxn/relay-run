@@ -2,6 +2,77 @@
 
 Detailed notes for each alpha, newest first. Earlier versions (0.2 to 0.8) are summarised in the git history of the `main` branch.
 
+## Emberbrook, pathfinding and walls (0.42)
+
+jan (2026-12-15) had ChatGPT make a second hi-bit map (Emberbrook), 15 foes for it, 33 Last Stand card icons and a
+placeholder wall set (Claude-Handoff), and asked to add it all to Last Stand: bosses at Breaker size, my lane-fixed
+version of the map as it is, ChatGPT's foe models as they are, and new Last Stand rules for every foe
+(rules doc https://claude.ai/artifact/3miPeewN87n3geDcBw1JoX, approved as written). His brainstorm: foes that find a
+path over the terrain (not through water, over bridges), towers that "block" only by being attacked, and walls.
+
+- **Map:** `tools/hibit/scenes/emberbrook_ls.py` (keep on the game's keep spot, 14 lane-blocking trees cut), baked by
+  `scenes/ember_floor.py` + `stand/make_floor.py` + `stand/make_walk.py` into `art/floors/ember_*` and `ember_walk.png`.
+- **Pathfinding** (`scripts/stand_path.gd`, maps with `stand.pathfind`): ground foes follow a flow field from the keep over
+  the walk mask (6-unit cells, no corner cutting, smooth look-ahead). Radial lanes only pick the spawn points
+  (`lane_ok` = edge points with a way in). Pull-backs go back up the field. Towers still are not obstacles.
+- **Walls** (`scripts/stand_walls.gd`, `stand.walls`): segments on an 18-unit grid round the keep, joined to their 4
+  neighbours (ChatGPT's Vesper slate set, `art/walls/`, swappable by `look`). 15 gold each, 12 a shop, this shop's
+  refund in full, older ones half by health. W or the wall button in the placement view; drag to build, right-drag to
+  take down. A wall cell costs its health to cross, so a sealed keep makes foes bash the weakest wall
+  (cracked at 50%, broken at 15%, rubble at 0). Saved with the run.
+- **Foes** (`tools/hibit/ember_anim.py` rigs + `build_stand.py`; rules `scripts/ember_foes.gd`, `ls_rule` in enemies.tres):
+  Burrling, Chestnut Pilgrim, Bell Hare, Hollow Stag, Tea Sentinel, Granary Ox, Rain Caller, Gourd Monk, Pastepot,
+  Needlewing, Cloud Carp, Mirror Adept, Walking Shrine; bosses The Bell Below (chapter 2) and Abbess of the Veil
+  (chapter 3) at x2 model size. Chapter 1 ends with a crowned Granary Ox. Wave table `data/waves_ember.tres`.
+- **Card icons:** `art/ui/ls_icons/` (33 icons, one per Last Stand card), drawn by `StandShop.card_icon`.
+
+## Last Stand only, with the hi-bit art (0.41)
+
+jan (2026-12-14) approved the Eastward-style "hi-bit" art with a Hades tone (page https://claude.ai/artifact/99oS8RYiTjRo6rLMWfhyrR:
+new designs, smooth walk + attack animations, the 8 redesigned foes, Hearthwick and Ashen Court) and asked to put it
+into Last Stand first, as a build that offers only Last Stand.
+
+- **Title:** `maps.tres` -> `stand_only` (Balance.STAND_ONLY): Continue (stand save) / Last Stand / Settings / Quit.
+  Normal's code is untouched and its suites still run (`--test=standonly` checks the menu).
+- **Art** (`tools/hibit/build_stand.py`, `stand_towers.py`, then `tools/art_b/install_game.py`): foes `<key>_dk` with 8-frame
+  walks and 6 attack frames (`Enemy` plays them on `attack_anim`), runners `<runner>_ls` (9 views, a still pose and the
+  attack when the keep shot fires), towers L1 / L2 / L3 (`_dk`, `_0_1_dk`, `_0_2_dk`: crenels, house banners, gold, one part
+  per merge name), the tall keep. Atlases carry `texel` 0.75 (Art reads it per key), `fps_k` and `atk`.
+- **Maps:** Hearthwick and Ashen Court, baked from the mock-up scenes (`tools/hibit/scenes/stand_floor.py`, Godot viewer,
+  `tools/hibit/stand/make_floor.py`). Props are in the floor, so `stand.lane_ok` keeps only the radial lanes that pass
+  no big prop (`Balance.stand_lane_at` finds a lane by angle). Hollow Hill stays as the third map.
+
+## Last Stand rework: levels, the Iron Vault and merging (0.40)
+
+jan asked (2026-12-13) for a new Last Stand flow: every kill counts toward a level, a level-up opens a full-screen shop
+(towers and cards, each priced, rerolls with a rising price), and towers merge 3 into 1 instead of buying upgrades, with
+a path of their own in this mode. Two rounds of questions and a concept page
+(https://claude.ai/artifact/7xCFc125ANFvFbkTup3s7r) came first; jan took all of my round-2 picks (look C "Iron Vault")
+and asked for far less text and more pixel art in the shop.
+
+- **Levels** (`Stand.gain_xp`): a kill gives its threat cost as XP (crowned x3, boss foes +30). Needs come from
+  `stand.levels.xp` (fast early, slower later, then x1.08 per level). The runner's turret gains 6% per level.
+- **Level-up:** a ring, "LEVEL n", then every foe slides back to its lane start (0.75 s) and the shop opens. The clock
+  and spawns stop while the shop or the placement view is open (`Stand.phase`, `update_intermission`). A boss rout gives
+  XP and gold; a chapter clear only opens the shop when a level is due. The run starts in the shop at level 1 (no draft).
+- **The Iron Vault** (`scripts/stand_shop.gd`, art `tools/ui_art/make_vault.py` -> `art/ui/vault/`): towers left, cards
+  right, 3 each. Rerolls: free, then 10, 20, 35, 55, 80, 110 and x1.3 after, reset every shop. Freeze keeps the whole
+  shop for the next one, ready once every 3 shops (three lamps). Tower price 60 flat, L2 offers from level 6 (x3.3).
+  Card prices by rarity 60 / 110 / 180, +8% per Last Stand card owned; rarity odds shift with the level. Lens levels and
+  Mend sit under the shop. Hardly any text: icons, prices, sockets and lamps show the rules.
+- **Merging:** 3 copies of a kind at the same level (bench or field) merge at once; the field tower keeps its spot.
+  Each kind has its own L2 / L3 recipe built from its normal upgrade tiers (`stand.merge.recipes`), plus damage, health
+  and special-power multipliers per level. The old upgrade buttons are gone in this mode.
+- **Bench and placement:** bought towers go to the bench (no limit); the placement view after the shop lets you drag
+  towers between bench and field (6 on the field), rebuild or clear wrecks and sell (bench full price, field half).
+- **Balance:** merged towers made the old numbers far too easy. More foes (threat budget 2 -> 7 per s over the run),
+  tougher foes (hp x7.9 by minute 12), kill gold 0.34 x base value, level needs raised to match. Five rounds of 4 bot
+  runs; the last: 3 of 4 won (one with skill 0.35), Chuddy (skill 0.7) fell at 11:36.
+- **Title button:** the Last Stand button got its own pixel art. jan picked look C "Blood Seal" of three
+  (https://claude.ai/artifact/FHWKjVZUCzdK2kCv6haJBA): a red wax seal of the keep over the wooden board, a red band and two
+  short chains; the seal pulses when selected. `tools/ui_art/make_stand_button.py` -> `art/ui/stand_btn/`.
+- Normal: unchanged, all 55 suites pass, benchmark checksum 1387510579.
+
 ## Last Stand, a tower-survival mode (0.39)
 
 jan asked (2026-12-13) for a new mode inspired by arena-survival games (not their card packs): a big tower in the

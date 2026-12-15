@@ -661,6 +661,18 @@ func _draw() -> void:
 
 
 func _runner_frame() -> String:
+	if Balance.MODE == "stand" and Art.hd2.has(sprite_key + "_ls"):
+		# 0.41 Last Stand: the hi-bit runner on the keep: a still pose, the attack when its shot fires
+		var ls: String = sprite_key + "_ls"
+		var dirv: Vector2 = Vector2.from_angle(float(look_sector) * TAU / float(look_sectors()))
+		var tu: Tower = game.stand.turret if game.stand != null else null
+		if tu != null:
+			var ft: float = minf(tu.fire_t, tu.swing_t)
+			if ft < 0.45:
+				var af: Array = Art.atk_frame(ls, 0.45 + ft / 0.45 * 0.55, dirv)
+				if not af.is_empty():
+					return String(af[0])
+		return String(Art.dir_frame(ls, 0.0, dirv)[0])
 	if is_dashing():
 		return _look_frame(sprite_key + "_dash", (1.0 - dash_t / maxf(0.01, dash_time())) * 2.0)
 	if airborne():

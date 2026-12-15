@@ -1,4 +1,4 @@
-# chud-run (alpha 0.39)
+# chud-run (alpha 0.42)
 
 **A top-down tower-defense roguelite where you are the relay.** Between waves you build towers anywhere off the
 road. During a wave they shoot on their own, but their big special attacks only fire when *you* run into them.
@@ -74,21 +74,30 @@ A dark-fantasy survival mode, picked with **Last Stand** on the title screen (it
 
 ![Last Stand](docs/screenshots/last-stand.png)
 
+![The Iron Vault shop](docs/screenshots/last-stand-shop.png)
+
 - Your runner stands on top of the **Black Keep** in the middle and shoots on its own, like its tower.
 - Foes walk in from **every side of the screen**. There are no roads. They break any tower in their way before they
   go for the keep. A broken tower leaves a wreck you can rebuild for half its price.
 - Your mouse carries the **lens**, a circle that hurts every foe inside it 4 times a second (crits flash yellow).
   Move the **centre** of the lens into a READY tower ring to fire that tower's special.
-- A run is **12 minutes in 3 chapters**. The clock never stops. At 3:30 of each chapter a boss group comes; kill
-  it and the rest flee. Then you draft a card and the **shop** opens: build or move towers (6 at most, 3 kinds on sale
-  each time), level the lens (damage, radius, tick rate, crit) and mend the keep. Win and carry on into **Endless**.
+- Every foe you kill gives XP. **Levels** come quickly at first and slower later. On a level-up all foes are pushed
+  off the screen and the **Iron Vault** shop fills the screen: towers on the left, cards on the right, each with a price.
+  Reroll (the first one each shop is free, then it costs more each time), freeze the whole shop (once every 3 shops),
+  level the lens (damage, radius, tick rate, crit) and mend the keep. Then place your towers and fight on.
+- Towers have no upgrade buttons here: **3 copies of a tower merge into the next level** (L1 -> L2 -> L3), and every
+  tower has its own merge path (Ballista Twin Rack -> Skewer, Bell Deep Toll -> Death Knell, and so on). Bought towers
+  wait on the **bench**; drag them onto the field (6 at most). Right-click sells (full price from the bench, half from
+  the field).
+- A run is **12 minutes in 3 chapters**. The clock stops only in the shop. At 3:30 of each chapter a boss group
+  comes; kill it and the rest flee, which gives a big pile of XP and gold. Win and carry on into **Endless**.
 - Every runner gives the lens a trick: Chuddy's bolts follow it, Kestrel's ticks arc, Lamplighter's lens slows,
   Warden calls shells onto it, Vesper's fast sweeps leave burning light, Bracken's kills burst into spores, Rook pulls
   flyers down, Latch cages the foe it rests on.
 - Its own 33 cards in four sets (Lens, Wake, Rampart, Hoard) plus a few jokes. Normal cards don't show up there.
 
-Controls: move the mouse (or the right stick). Click towers and the shop buttons between chapters, right-click a
-wreck to clear it. Enter starts the next chapter.
+Controls: move the mouse (or the right stick). In the shop: click to buy, R rerolls, F freezes, Space goes to the
+field. On the field: drag towers, right-click to sell or clear a wreck, Space fights, R goes back to the shop.
 
 ## Controls
 
@@ -252,6 +261,10 @@ Only the versions where the look changed. Click a picture for a bigger view.
 
 Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 
+- **0.42:** A fourth Last Stand map, Emberbrook, with its own 15 foes and 3 new bosses. Foes there find their way round the river and over the bridge, and you can build walls (W in the placement view) to steer them. Shop cards have their own icons.
+- **0.41:** Last Stand only: new hand-pixel art for every runner, foe, tower (with a look per merge level) and the keep, walk and attack animations, two new maps (Hearthwick, Ashen Court). The title offers only Last Stand for now.
+- **0.40:** Last Stand rework: XP and levels from every kill, a full-screen pixel-art shop on each level-up (towers
+  and cards, rerolls, freeze), towers merge 3 into 1 along their own paths, and a bench to keep them on. The Last Stand title button has its own sealed look.
 - **0.39:** New mode **Last Stand**: hold the Black Keep on Hollow Hill for 12 minutes against foes from every side,
   with a damage circle on the mouse, three bosses, a shop between chapters, its own cards, dark foe art and music.
 
@@ -305,7 +318,7 @@ Newest first. Full notes for every version: [CHANGELOG.md](CHANGELOG.md).
 - With many sets owned, the set badges in the top bar shorten to 3 letters.
 - With lots of towers firing at once (some augments copy specials) the screen gets busy.
 - Sound levels were set by measurement, not tuned by ear yet.
-- Last Stand is new and balanced with bots only. A careful bot usually wins it, a sloppy one falls in chapter 3.
+- Last Stand's level-up shop (0.40) is balanced with bots only. Please say if levels come too fast or too slow.
 - Fullscreen, controllers and alt-tab still need more testing on real Windows PCs.
 
 Older and development-side notes: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#known-issues-and-test-notes).

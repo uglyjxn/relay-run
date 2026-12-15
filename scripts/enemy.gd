@@ -116,12 +116,14 @@ var siege: Tower = null      # the tower it is going for / hitting
 var rejoin: bool = false     # walking back onto its lane after a tower fell
 var scan_t: float = 0.0      # time to the next look for towers in the way
 var chief: bool = false      # part of the chapter's boss group (the chapter ends when all chiefs are down)
+var ls: Dictionary = {}      # 0.42 Emberbrook foe rule state (EmberFoes), reset in setup
 
 static var _next_uid: int = 1
 
 
 func setup(g: Game, k: String, lane_index: int, spawn_pos: Vector2, is_elite: bool = false, crown_id: String = "") -> void:
 	game = g
+	ls = {}
 	reached_core = false
 	core_reflect = 0.0
 	core_reflect_t = 0.0
@@ -258,7 +260,7 @@ func body() -> Vector2:
 
 
 func is_boss() -> bool:
-	return role == "boss"
+	return role == "boss" or bool(def.get("big", false))   # 0.42: the Emberbrook bosses walk like lane foes
 
 
 func on_lane() -> bool:
@@ -292,7 +294,7 @@ func is_marked() -> bool:
 
 ## 0.28 Kilnback: the open state replaces its base numbers (before elites, crowns and modifiers).
 func base_stat(key: String) -> float:
-	if shell_state == 2 and def.has("open_" + key):
+	if (shell_state == 2 or bool(ls.get("open", false))) and def.has("open_" + key):
 		return float(def["open_" + key])
 	return float(def[key])
 
@@ -358,6 +360,11 @@ func place_on_lane(li: int, dist: float) -> void:
 ## Push a lane walker back down its lane (Harpoon, Concussion).
 func pull_back(dist: float) -> void:
 	if not on_lane() or path.is_empty():
+		return
+	if Balance.MODE == "stand" and game.stand.path != null and not is_flying():
+		position = game.stand.path.back_from(position, dist)   # 0.42: back up the flow field, never into water
+		at_core = false
+		game.enemy_relocated()
 		return
 	if role == "sapper" and plant_state != 0 and plant_state != 4:
 		# knocked back mid-errand: back on the lane; it keeps its keg if it had not planted yet
@@ -472,6 +479,9 @@ func _update_lane(delta: float, speed: float) -> void:
 
 ## Move `step` along the lane, corner by corner. Sets at_core at the lane's end.
 func _advance(step: float, speed: float) -> void:
+	if Balance.MODE == "stand" and game.stand.path != null and not is_flying():
+		game.stand.path_advance(self, step, speed)   # 0.42: walk the flow field (water, bridges, walls)
+		return
 	while step > 0.0 and path_i < path.size():
 		var target: Vector2 = path[path_i]
 		var to: Vector2 = target - position
@@ -934,6 +944,10 @@ func _draw_body() -> void:
 	if hd:
 		var face: Vector2 = vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position)
 		var df: Array = Art.dir_frame(lk, anim * fps, face)
+		if attack_anim > 0.0:
+			var af: Array = Art.atk_frame(lk, 1.0 - attack_anim / 0.5, face)   # 0.41: hi-bit attack frames
+			if not af.is_empty():
+				df = af
 		fkey = df[0]
 		hd_flip = df[1]
 		if fly:
