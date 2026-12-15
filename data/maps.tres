@@ -65,6 +65,22 @@ data = {
 "name": "Waystone Divide",
 "waves": "res://data/waves_waystone.tres"
 }, {
+"arena": "res://data/arena_hearth.tres",
+"desc": "Hearthwick, a hamlet at dusk where four roads meet. Foes come down the roads and over the fields. Hold the keep with the lens for twelve minutes and three bosses. Then Endless.",
+"id": "hearth",
+"mode": "stand",
+"tier": "Intermediate",
+"name": "Hearthwick",
+"waves": "res://data/waves_stand.tres"
+}, {
+"arena": "res://data/arena_ashct.tres",
+"desc": "Ashen Court, the ruins of a burnt chapel yard. Foes come in from every side past the ruins. Hold the keep for twelve minutes and three bosses. Then Endless.",
+"id": "ashct",
+"mode": "stand",
+"tier": "Advanced",
+"name": "Ashen Court",
+"waves": "res://data/waves_stand.tres"
+}, {
 "arena": "res://data/arena_stand.tres",
 "desc": "Hollow Hill, a barrow hill at dusk. No roads: foes come from every side and break your towers first. Hold the Black Keep with the lens for twelve minutes and three bosses. Then Endless.",
 "id": "hollow",

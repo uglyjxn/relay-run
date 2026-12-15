@@ -934,6 +934,10 @@ func _draw_body() -> void:
 	if hd:
 		var face: Vector2 = vel if vel.length_squared() > 1.0 else (Balance.CORE_POS - position)
 		var df: Array = Art.dir_frame(lk, anim * fps, face)
+		if attack_anim > 0.0:
+			var af: Array = Art.atk_frame(lk, 1.0 - attack_anim / 0.5, face)   # 0.41: hi-bit attack frames
+			if not af.is_empty():
+				df = af
 		fkey = df[0]
 		hd_flip = df[1]
 		if fly:

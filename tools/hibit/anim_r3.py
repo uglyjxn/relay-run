@@ -496,3 +496,99 @@ def tower_frame(name, fn, t):
             _move(pr, rot_x(deg(-360 * reel)), (7.8, top + 10.0, 0))
     return m
 
+
+
+# ------------------------------------------------------------------ round 7 (0.41, Last Stand build): the redesigned foes
+# (models_r3b). Spider / beast legs are grouped by side with rules (their knees sit above the hip line).
+_side = lambda mats, s: (lambda c, m: m in mats and c[0] * s > 0.5)
+RIGS.update({
+    'broodsack': _rig(13.0, 3.0, (0, 0, 0), (0, 14.0, 7.0), 99.0, (0, 0), 99.0,
+                      rules=[('legL', _side(('leg', 'joint'), -1)), ('legR', _side(('leg', 'joint'), 1))],
+                      walk=dict(A=12, B=0, bob=0.8, roll=2.0, lift=0.8, lean=0)),
+    'mite': _rig(3.4, 1.4, (0, 0, 0), (0, 3.6, 2.4), 99.0, (0, 0), 99.0,
+                 rules=[('legL', _side(('leg',), -1)), ('legR', _side(('leg',), 1))],
+                 walk=dict(A=18, B=0, bob=0.5, roll=3.0, lift=0.6, lean=0)),
+    'threadkeeper': _rig(10.0, 2.6, (0, 0, 0), (0, 10.4, 6.0), 99.0, (0, 0), 99.0,
+                         rules=[('legL', _side(('leg', 'joint'), -1)), ('legR', _side(('leg', 'joint'), 1))],
+                         walk=dict(A=12, B=0, bob=0.7, roll=2.0, lift=0.8, lean=0)),
+    'kilnback': _rig(6.6, 4.4, (0, 0, 0), (0, 9.0, 7.0), 99.0, (0, 0), 99.0,
+                     rules=[('legL', lambda c, m: m in ('hide', 'claw') and c[1] < 6.9 and abs(c[0]) > 3 and (c[0] < 0) == (c[2] > 0)),
+                            ('legR', lambda c, m: m in ('hide', 'claw') and c[1] < 6.9 and abs(c[0]) > 3 and (c[0] < 0) != (c[2] > 0)),
+                            ('head', lambda c, m: m in ('hide', 'nose', 'eye', 'horn', 'tusk') and c[2] > 7.5)],
+                     walk=dict(A=22, B=0, bob=0.8, roll=1.5, lift=1.0, lean=0)),
+    'bulwark': _rig(9.5, 4.6, (7.0, 18.0, 1.0), (0, 20.0, 1.5), 99.0, (0, 0), 19.6,
+                    rules=[('body', lambda c, m: m in ('shell', 'rim', 'rivet', 'chain') or (m == 'hide' and c[2] > 7)),
+                           ('legL', lambda c, m: m in ('hide', 'iron') and c[1] < 9.6 and c[0] < -2),
+                           ('legR', lambda c, m: m in ('hide', 'iron') and c[1] < 9.6 and c[0] > 2)],
+                    walk=dict(A=16, B=0, bob=1.2, roll=3.0, lean=6)),
+    'standardbearer': _rig(10.0, 2.8, (5.2, 18.4, 0.0), (0, 21.5, 0.5), 4.6, (6.0, 46.0), 21.5,
+                           rules=[('armR', lambda c, m: m in ('wood', 'bronze', 'cloth', 'hem', 'stripe', 'active', 'eye') and c[0] > 5.5),
+                                  ('armL', lambda c, m: c[0] < -4.6 and 6 < c[1] < 19.5)],
+                           walk=dict(A=20, B=10, bob=1.0, roll=2.0, lean=4)),
+    'glimmer': _rig(-99.0, 0.0, (0, 0, 0), (0, 18.0, 0.0), 99.0, (0, 0), 99.0,
+                    walk=dict(A=0, B=0, bob=1.6, roll=3.0, lift=0, lean=0)),
+    'tollwing': _rig(-99.0, 0.0, (0, 0, 0), (0, 18.0, 2.0), 99.0, (0, 0), 99.0,
+                     walk=dict(A=0, B=0, bob=1.8, roll=3.0, lift=0, lean=0)),
+})
+RIGS['broodsack']['flash'] = [((0.0, 10.6, 12.8), 1.4, 'eye')]
+RIGS['mite']['flash'] = [((0.0, 2.0, 4.8), 0.8, 'eye')]
+RIGS['threadkeeper']['flash'] = [((0.0, 15.6, -3.6), 3.6, 'thread')]
+RIGS['kilnback']['flash'] = [((0.0, 11.0, -9.6), 2.6, 'hot'), ((2.4, 22.0, -4.0), 1.6, 'hot')]
+RIGS['glimmer']['flash'] = [((0.0, 19.6, 0.0), 4.2, 'core')]
+RIGS['standardbearer']['flash'] = [((6.8, 21.2, 2.4), 1.8, 'active')]
+FLAP['tollwing'] = lambda ph: 0.5 + 0.45 * np.sin(2 * np.pi * ph)
+
+ATTACKS.update({
+    # Broodsack: rear the front up, then drive the fangs down
+    'broodsack': [(0.00, dict(), 'io'),
+                  (0.34, dict(lean=-14, dy=1.6, legL=-6, legR=-6), 'out'),
+                  (0.44, dict(lean=-16, dy=1.8, legL=-6, legR=-6, flash=0.4), 'io'),
+                  (0.54, dict(lean=16, dy=-1.2, legL=8, legR=8, flash=1.0), 'in'),
+                  (0.68, dict(lean=12, dy=-1.0, legL=6, legR=6, flash=0.5), 'out'),
+                  (1.00, dict(), 'io')],
+    'mite': [(0.00, dict(), 'io'),
+             (0.30, dict(lean=-12, dy=-0.4, legL=-10, legR=-10), 'out'),
+             (0.48, dict(lean=18, dy=2.4, legL=14, legR=14, flash=1.0), 'out'),
+             (0.66, dict(lean=10, dy=0.2, legL=4, legR=4, flash=0.4), 'in'),
+             (1.00, dict(), 'io')],
+    'threadkeeper': [(0.00, dict(), 'io'),
+                     (0.34, dict(lean=-12, dy=1.4, legL=-8, legR=-8, flash=0.5), 'out'),
+                     (0.46, dict(lean=-14, dy=1.6, legL=-8, legR=-8, flash=1.0), 'io'),
+                     (0.56, dict(lean=14, dy=-1.0, legL=8, legR=8, flash=0.8), 'in'),
+                     (0.70, dict(lean=10, dy=-0.8, legL=6, legR=6, flash=0.4), 'out'),
+                     (1.00, dict(), 'io')],
+    # Kilnback: lower the head, the kiln flares, ram forward
+    'kilnback': [(0.00, dict(), 'io'),
+                 (0.34, dict(lean=-8, dy=0.6, nod=10, legL=-10, legR=-10, flash=0.5), 'out'),
+                 (0.44, dict(lean=-10, dy=0.8, nod=14, legL=-12, legR=-12, flash=0.8), 'io'),
+                 (0.54, dict(lean=12, dy=-0.6, nod=-6, legL=14, legR=14, flash=1.0), 'in'),
+                 (0.68, dict(lean=10, dy=-0.4, nod=-4, legL=10, legR=10, flash=0.6), 'out'),
+                 (1.00, dict(), 'io')],
+    # Bulwark: pull the shield back, then a hard shield bash
+    'bulwark': [(0.00, dict(lean=6), 'io'),
+                (0.34, dict(lean=-12, twist=16, dy=0.6, nod=-6, legL=8, legR=-8), 'out'),
+                (0.44, dict(lean=-14, twist=18, dy=0.8, nod=-7, legL=8, legR=-8), 'io'),
+                (0.54, dict(lean=22, twist=-8, dy=-1.4, nod=8, legL=12, legR=-10), 'in'),
+                (0.68, dict(lean=20, twist=-6, dy=-1.2, nod=7, legL=12, legR=-10), 'out'),
+                (1.00, dict(lean=6), 'io')],
+    # Standardbearer: raise the banner high, chop it down like a pike
+    'standardbearer': [(0.00, dict(), 'io'),
+                       (0.34, dict(armR=30, armRz=8, lean=-8, twist=14, nod=-6, legL=8, legR=-6, flash=0.4), 'out'),
+                       (0.44, dict(armR=36, armRz=8, lean=-9, twist=16, nod=-7, legL=8, legR=-6, flash=0.6), 'io'),
+                       (0.54, dict(armR=-62, armRz=0, armL=20, lean=16, twist=-10, dy=-1.0, nod=8, legL=12, legR=-8, flash=1.0), 'in'),
+                       (0.68, dict(armR=-56, armL=16, lean=14, twist=-8, dy=-0.8, nod=7, legL=12, legR=-8, flash=0.5), 'out'),
+                       (1.00, dict(), 'io')],
+    # Glimmer: swell, the core flashes, a sting drop
+    'glimmer': [(0.00, dict(), 'io'),
+                (0.36, dict(dy=2.4, lean=-10, flash=0.6), 'out'),
+                (0.50, dict(dy=2.8, lean=-12, flash=1.0), 'io'),
+                (0.62, dict(dy=-3.0, lean=20, flash=0.8), 'in'),
+                (1.00, dict(), 'io')],
+    # Tollwing: climb, wings folded, swoop for the coins
+    'tollwing': [(0.00, dict(), 'io'),
+                 (0.30, dict(dy=3.0, lean=-14, _flap=0.95), 'out'),
+                 (0.42, dict(dy=3.4, lean=-16, _flap=1.0), 'io'),
+                 (0.56, dict(dy=-6.0, lean=30, _flap=0.15), 'in'),
+                 (0.70, dict(dy=-4.0, lean=10, _flap=0.9), 'out'),
+                 (1.00, dict(_flap=0.5), 'io')],
+})

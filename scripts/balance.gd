@@ -245,7 +245,10 @@ func stand_lanes() -> Array:
 	var rx: float = float(STAND.get("bastion_rx", 30.0))
 	var ry: float = float(STAND.get("bastion_ry", 16.0))
 	var c: Vector2 = CORE_POS
+	var ok: Array = STAND.get("lane_ok", [])   # 0.41: maps with baked props only send foes down the clear rays
 	for i in n:
+		if not ok.is_empty() and not ok.has(i):
+			continue
 		var d: Vector2 = Vector2.from_angle(TAU * i / n)
 		# where the ray leaves the screen rectangle (+ margin)
 		var tx: float = INF if absf(d.x) < 0.0001 else ((ARENA.x + margin - c.x) / d.x if d.x > 0.0 else (-margin - c.x) / d.x)
@@ -254,6 +257,23 @@ func stand_lanes() -> Array:
 		var k: float = 1.0 / sqrt(pow(d.x / rx, 2.0) + pow(d.y / ry, 2.0))
 		out.append([start, c + d * k])
 	return out
+
+
+## 0.41: the Last Stand lane nearest to a direction from the keep (radians). Maps with `lane_ok` leave gaps, so the
+## lanes are no longer evenly spread round the circle.
+func stand_lane_at(a: float) -> int:
+	var n: int = LANES.size()
+	if (STAND.get("lane_ok", []) as Array).is_empty():
+		return posmod(roundi(a / TAU * n), n)
+	var best: int = 0
+	var gap: float = INF
+	for i in n:
+		var la: float = ((LANES[i] as Array)[0] as Vector2 - CORE_POS).angle()
+		var g: float = absf(angle_difference(a, la))
+		if g < gap:
+			gap = g
+			best = i
+	return best
 
 
 ## 0.39: Last Stand value (arena table "stand" dict), with a fallback.

@@ -385,8 +385,7 @@ func _emit_form(out: Array[Dictionary], f: Dictionary, t: float, m: float, li: i
 
 ## The lane opposite the lens (Ambush).
 func lane_opposite_cursor() -> int:
-	var a: float = (Balance.CORE_POS - cur).angle()
-	return posmod(roundi(a / TAU * Balance.LANES.size()), Balance.LANES.size())
+	return Balance.stand_lane_at((Balance.CORE_POS - cur).angle())
 
 
 func spawn_entry(q: Dictionary) -> Enemy:
@@ -480,8 +479,7 @@ func level_up() -> void:
 	for e: Enemy in game.enemies:
 		if e.dead:
 			continue
-		var n: int = Balance.LANES.size()
-		var li: int = posmod(roundi((e.position - Balance.CORE_POS).angle() / TAU * n), n)
+		var li: int = Balance.stand_lane_at((e.position - Balance.CORE_POS).angle())
 		push_from[e.uid] = [e.position, li]
 	game.fx.ring(Balance.CORE_POS, 20.0, 340.0, 0.7, Color(1.0, 0.55, 0.3, 0.9), 6.0, 0.62)
 	game.fx.ring(Balance.CORE_POS, 10.0, 300.0, 0.6, Color(0.9, 0.2, 0.1, 0.6), 3.0, 0.62)
@@ -1107,9 +1105,7 @@ func _siege(e: Enemy, dt: float, speed: float, f: Dictionary) -> void:
 
 
 func _rejoin(e: Enemy, dt: float, speed: float) -> void:
-	var n: int = Balance.LANES.size()
-	var a: float = (e.position - Balance.CORE_POS).angle()
-	var li: int = posmod(roundi(a / TAU * n), n)
+	var li: int = Balance.stand_lane_at((e.position - Balance.CORE_POS).angle())
 	var lane: Array = Balance.LANES[li]
 	var start: Vector2 = lane[0]
 	var end_p: Vector2 = lane[1]

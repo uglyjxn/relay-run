@@ -87,6 +87,9 @@ func _ready() -> void:
 		var L = it["light"]
 		if L != null and (lamps_on or L.get("day", false)):
 			_light(Vector2(x + (-L.get("dx", 0.0) if flip else L.get("dx", 0.0)), y + L.get("dy", 0.0)), Color(L["color"]), L["energy"], L["radius"], 30.0, true)
+	# 0.41 floor bakes: free lights from the scene (the keep's glow without the keep sprite)
+	for L in js.get("lights", []):
+		_light(Vector2(L["x"], L["y"]), Color(L["color"]), L["energy"], L["radius"], 30.0, false)
 	# sun / moon
 	var sun := DirectionalLight2D.new(); sun.color = Color(env["sun"]); sun.energy = env["sun_energy"]; sun.height = env["height"]
 	var d: Array = env["sun_dir"]; sun.rotation = Vector2(d[0], d[1]).angle() - PI / 2.0
